@@ -5,7 +5,6 @@ namespace Tests\Feature\Livewire;
 use App\Enums\ChannelStatus;
 use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Queue as QueueComponent;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -47,7 +46,7 @@ class QueueRenderCountTest extends TestCase
         parent::setUp();
 
         Queue::fake();
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->mine = Sector::factory()->create();
         $this->other = Sector::factory()->create();
         $this->me->sectors()->attach($this->mine);
@@ -128,7 +127,7 @@ class QueueRenderCountTest extends TestCase
 
     public function test_supervisor_que_espia_ve_as_nao_lidas_do_responsavel(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $t = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
         Message::factory()->count(2)->for($t)->create(['direction' => MessageDirection::IN]);
 

@@ -5,7 +5,6 @@ namespace Tests\Feature\Inbox;
 use App\Enums\DeliveryStatus;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -48,7 +47,7 @@ class SendQuotedMessageTest extends TestCase
         Storage::fake('local');
         Http::fake(['*/api/send*' => Http::response(['id' => 'true_5516997524950@c.us_OUT1'], 201), '*' => Http::response([], 201)]);
 
-        $this->author = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->author = User::factory()->create();
         $this->ticket = Ticket::factory()
             ->for(Contact::factory()->create(['wa_id' => self::PEER, 'name' => 'Maria']))
             ->for(Channel::factory()->connected()->create(['waha_session' => 'main']))

@@ -5,7 +5,6 @@ namespace Tests\Feature\History;
 use App\Actions\Inbox\ReopenTicket;
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\History\Index;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -37,7 +36,7 @@ class HistoryLiveTest extends TestCase
 
     public function test_ticket_encerrado_depois_de_montar_aparece_e_os_filtros_ficam(): void
     {
-        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))
+        $page = Livewire::actingAs(User::factory()->supervisor()->create())
             ->test(Index::class)
             ->set('q', 'Maria')
             ->set('outcome', 'resolvido');
@@ -54,7 +53,7 @@ class HistoryLiveTest extends TestCase
 
     public function test_ticket_encerrado_depois_de_montar_aparece_com_o_evento(): void
     {
-        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);
         $ticket = $this->closed(Contact::factory()->create(['name' => 'Joana Lima']));
 
         $page->assertDontSee('Joana Lima')
@@ -64,7 +63,7 @@ class HistoryLiveTest extends TestCase
 
     private function page(): Testable
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+        return Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);
     }
 
     public function test_ticket_aberto_nao_redesenha_o_historico(): void
@@ -107,7 +106,7 @@ class HistoryLiveTest extends TestCase
     #[DataProvider('painelAberto')]
     public function test_ticket_reaberto_sai_da_lista_e_volta_ao_encerrar_de_novo(bool $selected): void
     {
-        $atendente = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $atendente = User::factory()->supervisor()->create();
         $ticket = $this->closed(Contact::factory()->create(['name' => 'Rita Prado']));
         $ticket->forceFill(['closed_reason' => ClosedReason::MANUAL])->save();
         $page = Livewire::actingAs($atendente)->test(Index::class)->assertSee('Rita Prado');
@@ -150,7 +149,7 @@ class HistoryLiveTest extends TestCase
     {
         $contact = Contact::factory()->create(['name' => 'Nome Antigo']);
         $this->closed($contact);
-        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);
 
         $contact->update(['name' => 'Nome Novo']);
 
@@ -185,14 +184,14 @@ class HistoryLiveTest extends TestCase
         $this->assertArrayHasKey('html', $aberto->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $ticket->contact_id])->effects);
 
         $filtrado = Contact::factory()->create();
-        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class, ['contactId' => $filtrado->id]);
+        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class, ['contactId' => $filtrado->id]);
         $this->assertArrayHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $filtrado->id])->effects);
     }
 
     public function test_contact_updated_com_ticket_da_url_que_o_usuario_nao_le_nao_redesenha(): void
     {
         $foreign = $this->closed(Contact::factory()->create());
-        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agent = User::factory()->create();
         $page = Livewire::actingAs($agent)->withQueryParams(['ticketId' => $foreign->id])->test(Index::class);
 
         $this->assertArrayNotHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $foreign->contact_id])->effects);
@@ -214,7 +213,7 @@ class HistoryLiveTest extends TestCase
     public function test_pagina_2_segue_a_mesma_depois_do_evento(): void
     {
         $tickets = collect(range(1, 26))->map(fn (int $i): Ticket => $this->closed(Contact::factory()->create(['name' => sprintf('Cliente %02d', $i)]), $i));
-        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)
+        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)
             ->call('gotoPage', 2)
             ->assertSee('Cliente 26')->assertDontSee('Cliente 01');
 
@@ -226,7 +225,7 @@ class HistoryLiveTest extends TestCase
 
     public function test_reconexao_tambem_relê(): void
     {
-        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);
         $this->closed(Contact::factory()->create(['name' => 'Rita Souza']));
 
         $page->assertDontSee('Rita Souza')->dispatch('realtime-reconnected')->assertSee('Rita Souza');

@@ -8,7 +8,6 @@ use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -98,7 +97,7 @@ class WaitingSinceTest extends TestCase
     public function test_resposta_do_painel_entregue_zera(): void
     {
         Http::fake(['*' => Http::response(['id' => 'true_5516997524950@c.us_P1'], 201)]);
-        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agent = User::factory()->create();
         $ticket = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $agent->id, 'waiting_since' => now()->subMinutes(5)]);
 
         app(SendTicketMessage::class)($ticket, $agent, 'Segue o orçamento');
@@ -182,8 +181,8 @@ class WaitingSinceTest extends TestCase
     {
         $from = Sector::factory()->create();
         $to = Sector::factory()->create();
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $supervisor = User::factory()->supervisor()->create();
+        $agent = User::factory()->create();
         $agent->sectors()->attach($to);
         $ticket = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'sector_id' => $from->id, 'waiting_since' => $this->utc('10:00:00'), 'sla_due_at' => $this->utc('10:10:00')]);
 

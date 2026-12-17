@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\UserRole;
 use App\Livewire\Automation\Editor;
 use App\Models\User;
 use App\Models\Workflow;
@@ -27,7 +26,7 @@ class AutomationEditorSaveTest extends TestCase
     public function test_grafo_recusado_nao_conta_como_salvo_e_aceito_conta(string $acao): void
     {
         $workflow = Workflow::factory()->create();
-        $editor = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Editor::class, ['workflow' => $workflow]);
+        $editor = Livewire::actingAs(User::factory()->supervisor()->create())->test(Editor::class, ['workflow' => $workflow]);
 
         // O JS lê o retorno da ação (`result.saved`), não a propriedade.
         $editor->call($acao, ['nodes' => [['id' => 'x', 'type' => 'desconhecido']], 'edges' => []])->assertReturned(fn (mixed $r): bool => is_array($r) && ! ($r['saved'] ?? false));
@@ -38,7 +37,7 @@ class AutomationEditorSaveTest extends TestCase
     {
         $workflow = Workflow::factory()->create();
         $draft = $workflow->draft;
-        $editor = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Editor::class, ['workflow' => $workflow]);
+        $editor = Livewire::actingAs(User::factory()->supervisor()->create())->test(Editor::class, ['workflow' => $workflow]);
 
         $editor->call('checkDraft', ['nodes' => [['id' => 'x', 'type' => 'desconhecido']], 'edges' => []])
             ->assertHasErrors('graph')

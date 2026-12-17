@@ -46,7 +46,7 @@ class NewConversationModalTest extends TestCase
         $this->channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
         $this->sector = Sector::factory()->create(['name' => 'Vendas']);
         CompanySettings::save(['signatureEnabled' => false]);
-        $this->agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->agent = User::factory()->create();
         $this->agent->sectors()->attach($this->sector);
         $this->contact = Contact::factory()->create(['wa_id' => '5516999999999@c.us', 'name' => 'Maria Souza']);
     }
@@ -332,7 +332,7 @@ class NewConversationModalTest extends TestCase
     public function test_ticket_aberto_de_outro_setor_abre_a_janela(): void
     {
         $foreign = Sector::factory()->create(['name' => 'Diretoria']);
-        $boss = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $boss = User::factory()->create();
         Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $foreign->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $boss->id]);
 
         Livewire::actingAs($this->agent)->test(NewConversation::class)
@@ -399,7 +399,7 @@ class NewConversationModalTest extends TestCase
         $user = User::factory()->create(['role' => $role]);
         $user->sectors()->attach($this->sector);
         $sector = $sameSector ? $this->sector : Sector::factory()->create(['name' => 'Financeiro']);
-        $colleague = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Carlos Dias']);
+        $colleague = User::factory()->create(['name' => 'Carlos Dias']);
         $colleague->sectors()->attach($sector);
         Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $sector->id, 'status' => $status, 'assigned_user_id' => $hasAssignee ? $colleague->id : null]);
 

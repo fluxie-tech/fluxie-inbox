@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -32,7 +31,7 @@ class RoutingPolicyTest extends TestCase
 
     private function attendant(?Sector $sector = null, bool $canTransfer = true): User
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => $canTransfer]);
+        $user = User::factory()->create(['can_transfer' => $canTransfer]);
 
         if ($sector !== null) {
             $user->sectors()->attach($sector);
@@ -93,7 +92,7 @@ class RoutingPolicyTest extends TestCase
     public function test_assumir_respeita_o_setor_do_atendente(): void
     {
         $me = $this->attendant($this->vendas);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
 
         $this->assertTrue($me->can('claim', $this->ticket(sector: $this->vendas)));
         $this->assertTrue($me->can('claim', $this->ticket()));
@@ -105,7 +104,7 @@ class RoutingPolicyTest extends TestCase
     {
         $owner = $this->attendant($this->vendas);
         $blocked = $this->attendant($this->vendas, canTransfer: false);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $other = $this->attendant($this->vendas);
 
         $own = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
@@ -123,7 +122,7 @@ class RoutingPolicyTest extends TestCase
 
     public function test_escolher_pessoa_exige_poder_transferir_e_ser_supervisor_ou_ter_a_chave(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $withKey = $this->attendant($this->vendas);
         $withoutKey = $this->attendant($this->vendas, canTransfer: false);
         $colleague = $this->attendant($this->vendas);
@@ -162,7 +161,7 @@ class RoutingPolicyTest extends TestCase
 
     public function test_supervisor_toma_de_qualquer_um(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->financeiro, $this->attendant($this->financeiro));
 
         $this->assertTrue($supervisor->can('takeover', $ticket));

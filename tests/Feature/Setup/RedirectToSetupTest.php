@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Setup;
 
-use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -22,7 +21,7 @@ class RedirectToSetupTest extends TestCase
     public function test_admin_logado_vai_para_primeiros_passos(): void
     {
         $this->startFreshInstall();
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get('/inbox')->assertRedirect('/primeiros-passos');
     }
@@ -30,7 +29,7 @@ class RedirectToSetupTest extends TestCase
     public function test_atendente_nao_e_redirecionado(): void
     {
         $this->startFreshInstall();
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        User::factory()->admin()->create();
         $atendente = User::factory()->create();
 
         $this->actingAs($atendente)->get('/inbox')->assertOk();

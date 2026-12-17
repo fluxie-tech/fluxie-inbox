@@ -4,7 +4,6 @@ namespace Tests\Feature\Update;
 
 use App\Enums\AuditAction;
 use App\Enums\UpdateStatus;
-use App\Enums\UserRole;
 use App\Jobs\ApplyUpdateJob;
 use App\Models\AuditLog;
 use App\Models\SystemUpdate;
@@ -272,7 +271,7 @@ class ApplyUpdateTest extends TestCase
 
     public function test_concluir_uma_atualizacao_ja_fechada_nao_audita_de_novo_nem_marca_o_aviso(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $notice = $admin->notifications()->create([
             'id' => (string) Str::uuid(),
             'type' => NewVersionAvailable::class,

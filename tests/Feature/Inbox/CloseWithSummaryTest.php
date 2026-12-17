@@ -5,7 +5,6 @@ namespace Tests\Feature\Inbox;
 use App\Actions\Inbox\CloseTicket;
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\CloseReason;
@@ -33,7 +32,7 @@ class CloseWithSummaryTest extends TestCase
     {
         parent::setUp();
 
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->connected()->create()->id,
             'contact_id' => Contact::factory()->create()->id,
@@ -158,7 +157,7 @@ class CloseWithSummaryTest extends TestCase
     {
         $component = $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $this->reason('Resolvido')->id)->set('closeSummary', 'Cotacao enviada');
 
-        (new CloseTicket)($this->ticket, User::factory()->create(['role' => UserRole::SUPERVISOR]), ClosedReason::MANUAL, $this->reason('Sem resposta'), 'Primeiro resumo');
+        (new CloseTicket)($this->ticket, User::factory()->supervisor()->create(), ClosedReason::MANUAL, $this->reason('Sem resposta'), 'Primeiro resumo');
 
         $component->call('close')
             ->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.')
@@ -177,7 +176,7 @@ class CloseWithSummaryTest extends TestCase
         DB::listen(function (QueryExecuted $query) use (&$closed): void {
             if (! $closed && str_contains($query->sql, 'close_reasons')) {
                 $closed = true;
-                (new CloseTicket)($this->ticket, User::factory()->create(['role' => UserRole::SUPERVISOR]), ClosedReason::MANUAL, $this->reason('Sem resposta'), 'Primeiro resumo');
+                (new CloseTicket)($this->ticket, User::factory()->supervisor()->create(), ClosedReason::MANUAL, $this->reason('Sem resposta'), 'Primeiro resumo');
             }
         });
 
@@ -226,7 +225,7 @@ class CloseWithSummaryTest extends TestCase
 
     public function test_quem_nao_ve_o_ticket_nao_abre_o_painel_de_encerramento(): void
     {
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
 
         $ticket = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'contact_id' => Contact::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => null]);
         $component = Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id);

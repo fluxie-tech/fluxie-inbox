@@ -21,18 +21,13 @@ class HolidaysTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     public function test_pagina_de_feriados_so_abre_para_admin(): void
     {
         foreach ([UserRole::ATENDENTE, UserRole::SUPERVISOR] as $role) {
             $this->actingAs(User::factory()->create(['role' => $role]))->get('/configuracoes/feriados')->assertForbidden();
         }
 
-        $this->actingAs($this->admin())->get('/configuracoes/feriados')->assertOk()->assertSeeLivewire(Holidays::class);
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/feriados')->assertOk()->assertSeeLivewire(Holidays::class);
     }
 
     public function test_lista_agrupa_os_feriados_por_ano_em_ordem(): void
@@ -41,7 +36,7 @@ class HolidaysTest extends TestCase
         Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
         Holiday::create(['date' => '2026-04-21', 'name' => 'Tiradentes', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
 
-        $component = Livewire::actingAs($this->admin())->test(Holidays::class);
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class);
 
         $this->assertSame([2026, 2027], $component->viewData('holidaysByYear')->keys()->all());
         $this->assertSame(['Tiradentes', 'Natal'], $component->viewData('holidaysByYear')[2026]->pluck('name')->all());
@@ -50,7 +45,7 @@ class HolidaysTest extends TestCase
 
     public function test_cadastra_e_remove_feriado_com_data_unica(): void
     {
-        $component = Livewire::actingAs($this->admin())->test(Holidays::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('holidayDate', '2026-12-25')
             ->set('holidayName', 'Natal')
             ->call('addHoliday')
@@ -69,7 +64,7 @@ class HolidaysTest extends TestCase
 
     public function test_erro_de_um_campo_some_quando_ele_muda_e_os_outros_ficam(): void
     {
-        Livewire::actingAs($this->admin())->test(Holidays::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->call('addHoliday')->assertHasErrors(['holidayDate', 'holidayName'])
             ->set('holidayName', 'Balanço')
             ->assertHasNoErrors('holidayName')
@@ -79,7 +74,7 @@ class HolidaysTest extends TestCase
     public function test_liga_e_desliga_a_empresa_fecha(): void
     {
         $holiday = Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
-        $component = Livewire::actingAs($this->admin())->test(Holidays::class);
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class);
 
         $component->call('setCloses', $holiday->id, false);
         $this->assertFalse($holiday->refresh()->closes);
@@ -90,7 +85,7 @@ class HolidaysTest extends TestCase
 
     public function test_cadastro_a_mao_grava_o_tipo_escolhido(): void
     {
-        Livewire::actingAs($this->admin())->test(Holidays::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('holidayDate', '2026-09-08')->set('holidayName', 'Padroeira')->set('holidayKind', 'municipal')
             ->call('addHoliday')->assertHasNoErrors();
 
@@ -101,7 +96,7 @@ class HolidaysTest extends TestCase
 
     public function test_facultativo_a_mao_entra_sem_fechar(): void
     {
-        Livewire::actingAs($this->admin())->test(Holidays::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('holidayDate', '2026-12-24')->set('holidayName', 'Véspera')->set('holidayKind', 'facultativo')
             ->call('addHoliday')->assertHasNoErrors();
 
@@ -112,7 +107,7 @@ class HolidaysTest extends TestCase
 
     public function test_tipo_invalido_e_recusado(): void
     {
-        Livewire::actingAs($this->admin())->test(Holidays::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('holidayDate', '2026-12-25')->set('holidayName', 'Natal')->set('holidayKind', 'feriadao')
             ->call('addHoliday')->assertHasErrors('holidayKind')
             ->set('holidayKind', '')->call('addHoliday')->assertHasErrors('holidayKind');
@@ -124,7 +119,7 @@ class HolidaysTest extends TestCase
     {
         $holiday = Holiday::create(['date' => '2026-12-24', 'name' => 'Véspera', 'kind' => HolidayKind::FACULTATIVO, 'closes' => false]);
 
-        Livewire::actingAs($this->admin())->test(Holidays::class)->call('setKind', $holiday->id, 'nacional');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)->call('setKind', $holiday->id, 'nacional');
 
         $holiday->refresh();
         $this->assertSame(HolidayKind::NACIONAL, $holiday->kind);
@@ -135,7 +130,7 @@ class HolidaysTest extends TestCase
     {
         $holiday = Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
 
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        $this->actingAs(User::factory()->supervisor()->create());
         try {
             (new Holidays)->setKind($holiday->id, 'municipal');
             $this->fail('A chamada forjada passou.');
@@ -143,18 +138,18 @@ class HolidaysTest extends TestCase
             $this->assertSame(HolidayKind::NACIONAL, $holiday->refresh()->kind);
         }
 
-        Livewire::actingAs($this->admin())->test(Holidays::class)->call('setKind', $holiday->id, 'xyz');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)->call('setKind', $holiday->id, 'xyz');
         $this->assertSame(HolidayKind::NACIONAL, $holiday->refresh()->kind);
     }
 
     public function test_supervisor_nao_monta_o_componente(): void
     {
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Holidays::class)->assertForbidden();
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(Holidays::class)->assertForbidden();
     }
 
     public function test_o_prompt_so_aparece_com_os_quatro_campos_preenchidos(): void
     {
-        $component = Livewire::actingAs($this->admin())->test(Holidays::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('promptCity', 'Ribeirão Preto')
             ->set('promptUf', 'sp')
             ->set('promptFrom', '2026-11-26')
@@ -181,7 +176,7 @@ class HolidaysTest extends TestCase
     {
         Holiday::create(['date' => '2026-11-20', 'name' => 'Consciência', 'kind' => HolidayKind::MANUAL, 'closes' => true]);
 
-        $component = Livewire::actingAs($this->admin())->test(Holidays::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('importFile', $this->arquivo());
 
         $this->assertSame(['new', 'new', 'exists', 'error'], array_column($component->get('preview'), 'state'));
@@ -192,7 +187,7 @@ class HolidaysTest extends TestCase
     {
         Holiday::create(['date' => '2026-11-20', 'name' => 'Consciência', 'kind' => HolidayKind::MANUAL, 'closes' => true]);
 
-        Livewire::actingAs($this->admin())->test(Holidays::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('importFile', $this->arquivo())
             ->call('import')
             ->assertSet('imported', 2)
@@ -205,7 +200,7 @@ class HolidaysTest extends TestCase
 
     public function test_arquivo_invalido_mostra_um_erro_e_nao_mostra_importar(): void
     {
-        Livewire::actingAs($this->admin())->test(Holidays::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('importFile', UploadedFile::fake()->createWithContent('f.json', 'isto não é json'))
             ->assertSet('importError', 'O arquivo não é uma lista JSON de feriados.')
             ->assertSet('preview', []);
@@ -213,7 +208,7 @@ class HolidaysTest extends TestCase
 
     public function test_arquivo_grande_ou_de_outro_tipo_e_recusado(): void
     {
-        $component = Livewire::actingAs($this->admin())->test(Holidays::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('importFile', UploadedFile::fake()->create('f.json', 101))
             ->assertHasErrors('importFile')
             ->assertSee('Envie um arquivo .json de até 100 KB.');
@@ -226,7 +221,7 @@ class HolidaysTest extends TestCase
         // Disco só deste teste (por processo, em paralelo): apagar o diretório não leva junto o envio de outro teste.
         Storage::fake(FileUploadConfiguration::disk());
 
-        $component = Livewire::actingAs($this->admin())->test(Holidays::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('importFile', $this->arquivo());
 
         // A limpeza do `livewire-tmp` apaga o diretório inteiro depois de 24 h.
@@ -241,7 +236,7 @@ class HolidaysTest extends TestCase
 
     public function test_o_prompt_limita_cidade_e_uf_no_servidor(): void
     {
-        $component = Livewire::actingAs($this->admin())->test(Holidays::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('promptCity', '  '.str_repeat('A', 100).'  ')
             ->set('promptUf', 's1p9x')
             ->set('promptFrom', '2026-11-26')
@@ -253,7 +248,7 @@ class HolidaysTest extends TestCase
 
     public function test_o_prompt_exige_datas_reais_e_periodo_em_ordem(): void
     {
-        $component = Livewire::actingAs($this->admin())->test(Holidays::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('promptCity', 'Ribeirão Preto')
             ->set('promptUf', 'SP')
             ->set('promptFrom', '2026-02-31')
@@ -266,7 +261,7 @@ class HolidaysTest extends TestCase
 
     public function test_updated_hooks_sao_so_do_admin(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        $this->actingAs(User::factory()->supervisor()->create());
 
         $this->expectException(AuthorizationException::class);
         (new Holidays)->updatedPromptUf();
@@ -274,7 +269,7 @@ class HolidaysTest extends TestCase
 
     public function test_importar_sem_arquivo_nao_grava_nem_avisa_e_tirar_o_arquivo_limpa_a_previa(): void
     {
-        $component = Livewire::actingAs($this->admin())->test(Holidays::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->call('import')
             ->assertSet('imported', null)
             ->assertSet('importError', null);
@@ -287,7 +282,7 @@ class HolidaysTest extends TestCase
 
     public function test_cancelar_limpa_a_previa(): void
     {
-        Livewire::actingAs($this->admin())->test(Holidays::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('importFile', $this->arquivo())
             ->assertCount('preview', 4)
             ->call('cancelImport')
@@ -297,7 +292,7 @@ class HolidaysTest extends TestCase
 
     public function test_importar_e_admin_somente(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        $this->actingAs(User::factory()->supervisor()->create());
         $forged = new Holidays;
 
         foreach ([
@@ -317,7 +312,7 @@ class HolidaysTest extends TestCase
     public function test_quem_nao_e_admin_nao_mexe_nem_forjando_a_chamada(): void
     {
         $holiday = Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        $this->actingAs(User::factory()->supervisor()->create());
         $forged = new Holidays;
         $forged->holidayDate = '2026-12-26';
         $forged->holidayName = 'Forjado';

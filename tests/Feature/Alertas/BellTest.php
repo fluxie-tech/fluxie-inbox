@@ -3,7 +3,6 @@
 namespace Tests\Feature\Alertas;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\AlertsRead;
 use App\Livewire\Alerts\Bell;
 use App\Models\Channel;
@@ -50,7 +49,7 @@ class BellTest extends TestCase
 
     public function test_versao_nova_mostra_o_numero_e_nao_o_alerta_generico(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $admin->notify(new NewVersionAvailable('0.2.0'));
 
         $this->actingAs($admin);
@@ -60,7 +59,7 @@ class BellTest extends TestCase
 
     public function test_fim_da_atualizacao_mostra_os_tres_estados(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         foreach (['concluida', 'revertida', 'falhou'] as $state) {
             $admin->notify(new UpdateFinished($state, '0.2.0', 1));
         }
@@ -284,7 +283,7 @@ class BellTest extends TestCase
 
     public function test_clicar_no_alerta_de_sla_marca_como_lido_e_abre_o_ticket(): void
     {
-        $eu = User::factory()->create(['role' => UserRole::ADMIN]);
+        $eu = User::factory()->admin()->create();
         $ticket = Ticket::factory()->create(['protocol' => '2026-000777']);
         $eu->notify(new SlaBreached($ticket));
         $id = $eu->notifications()->firstOrFail()->id;
@@ -309,7 +308,7 @@ class BellTest extends TestCase
 
     public function test_ticket_que_o_usuario_nao_ve_mais_nao_ganha_link(): void
     {
-        $atendente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $atendente = User::factory()->create();
         $ticket = Ticket::factory()->create(['sector_id' => Sector::factory()->create()->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
         $atendente->notify(new SlaBreached($ticket));
         $id = $atendente->notifications()->firstOrFail()->id;
@@ -323,7 +322,7 @@ class BellTest extends TestCase
     public function test_abrir_alerta_de_outro_usuario_nao_marca_nada(): void
     {
         $dono = User::factory()->create();
-        $outro = User::factory()->create(['role' => UserRole::ADMIN]);
+        $outro = User::factory()->admin()->create();
         $dono->notify(new SlaBreached(Ticket::factory()->create()));
         $id = $dono->notifications()->firstOrFail()->id;
 
@@ -342,7 +341,7 @@ class BellTest extends TestCase
 
     public function test_aviso_e_estouro_do_mesmo_ticket_viram_um_alerta_so(): void
     {
-        $eu = User::factory()->create(['role' => UserRole::ADMIN]);
+        $eu = User::factory()->admin()->create();
         $canal = Channel::factory()->create();
         $ticket = Ticket::factory()->create(['protocol' => '2026-000500', 'channel_id' => $canal->id]);
         $outro = Ticket::factory()->create(['protocol' => '2026-000501', 'channel_id' => $canal->id]);
@@ -361,7 +360,7 @@ class BellTest extends TestCase
 
     public function test_ciclos_repetidos_do_mesmo_ticket_mostram_so_o_mais_recente(): void
     {
-        $eu = User::factory()->create(['role' => UserRole::ADMIN]);
+        $eu = User::factory()->admin()->create();
         $ticket = Ticket::factory()->create();
         foreach ([3, 2, 1] as $days) {
             $this->notifyAt($eu, new SlaBreached($ticket), now()->subDays($days)->toDateTimeString());
@@ -377,7 +376,7 @@ class BellTest extends TestCase
 
     public function test_marcar_um_sla_como_lido_limpa_os_do_mesmo_ticket(): void
     {
-        $eu = User::factory()->create(['role' => UserRole::ADMIN]);
+        $eu = User::factory()->admin()->create();
         $ticket = Ticket::factory()->create();
         $this->notifyAt($eu, new SlaWarning($ticket), now()->subMinutes(10)->toDateTimeString());
         $this->notifyAt($eu, new SlaBreached($ticket), now()->subMinutes(5)->toDateTimeString());
@@ -403,7 +402,7 @@ class BellTest extends TestCase
 
     public function test_o_selo_conta_um_por_ticket_mesmo_com_o_alerta_antigo_fora_da_janela(): void
     {
-        $eu = User::factory()->create(['role' => UserRole::ADMIN]);
+        $eu = User::factory()->admin()->create();
         $ticket = Ticket::factory()->create();
         $this->notifyAt($eu, new SlaBreached($ticket), now()->subDays(10)->toDateTimeString());
         $this->notifyAt($eu, new SlaBreached($ticket), now()->subMinutes(5)->toDateTimeString());

@@ -8,7 +8,6 @@ use App\Enums\MessageOrigin;
 use App\Enums\NoteOrigin;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\TicketQueued;
 use App\Events\TicketUpdated;
 use App\Jobs\SendTicketMessageJob;
@@ -536,7 +535,7 @@ class LiveEffectsTest extends TestCase
     public function test_enter_queue_sem_setor_poe_na_fila_geral_zera_o_sla_e_avisa(): void
     {
         Event::fake([TicketQueued::class, TicketUpdated::class]);
-        User::factory()->create(['role' => UserRole::SUPERVISOR, 'active' => true]);
+        User::factory()->supervisor()->create(['active' => true]);
         $this->ticket->update(['sla_warn_at' => now()->addMinute(), 'sla_due_at' => now()->addMinutes(5), 'sla_warned_at' => now(), 'sla_breached_at' => now()]);
         // O modelo do bot está velho: o evento tem de sair com o ticket já na fila.
         $stale = Ticket::query()->findOrFail($this->ticket->id);

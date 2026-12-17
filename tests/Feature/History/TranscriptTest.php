@@ -5,7 +5,6 @@ namespace Tests\Feature\History;
 use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
-use App\Enums\UserRole;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
@@ -21,7 +20,7 @@ class TranscriptTest extends TestCase
 
     private function render(): string
     {
-        $user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $user = User::factory()->supervisor()->create();
         $this->actingAs($user);
 
         $ticket = Ticket::factory()->create();
@@ -50,7 +49,7 @@ class TranscriptTest extends TestCase
 
     public function test_modo_leitura_sem_mensagem_mostra_o_estado_vazio(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        $this->actingAs(User::factory()->supervisor()->create());
         $ticket = Ticket::factory()->create();
 
         $html = $this->renderTranscript($ticket->messages()->get(), $ticket->id);
@@ -61,7 +60,7 @@ class TranscriptTest extends TestCase
     public function test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio(): void
     {
         // O nome vai escapado para o HTML: o faker sorteia sobrenome com apóstrofo (D'Ávila) e a busca pelo texto cru falhava de vez em quando.
-        $user = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Ana Souza']);
+        $user = User::factory()->supervisor()->create(['name' => 'Ana Souza']);
         $this->actingAs($user);
         $ticket = Ticket::factory()->create();
         $evento = $this->ticketEvent($ticket, 'claimed', now(), $user)->load('actor');

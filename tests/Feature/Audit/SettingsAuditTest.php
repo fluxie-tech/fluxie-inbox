@@ -3,7 +3,6 @@
 namespace Tests\Feature\Audit;
 
 use App\Enums\GoogleConnectionStatus;
-use App\Enums\UserRole;
 use App\Livewire\Settings\BusinessHoursPage;
 use App\Livewire\Settings\ChannelCard;
 use App\Livewire\Settings\Channels;
@@ -29,11 +28,6 @@ class SettingsAuditTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     private function fakeGoogleUser(string $email = 'fluxie@gmail.com'): void
     {
         $user = (new SocialiteUser)->map(['email' => $email]);
@@ -50,7 +44,7 @@ class SettingsAuditTest extends TestCase
     public function test_conectar_o_google_grava_a_conta_e_nunca_o_token(): void
     {
         $this->fakeGoogleUser();
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get('/configuracoes/google/callback?code=abc')->assertRedirect('/configuracoes/google');
 
@@ -63,7 +57,7 @@ class SettingsAuditTest extends TestCase
 
     public function test_conexao_negada_pelo_google_nao_grava(): void
     {
-        $this->actingAs($this->admin())->get('/configuracoes/google/callback?error=access_denied')->assertRedirect('/configuracoes/google');
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?error=access_denied')->assertRedirect('/configuracoes/google');
 
         $this->assertSame(0, AuditLog::query()->count());
     }
@@ -72,7 +66,7 @@ class SettingsAuditTest extends TestCase
     {
         GoogleConnection::query()->create(['account_email' => 'fluxie@gmail.com', 'access_token' => 'a', 'refresh_token' => 'r', 'expires_at' => now()->addHour(), 'status' => GoogleConnectionStatus::CONNECTED, 'connected_at' => now()]);
 
-        Livewire::actingAs($this->admin())->test(GoogleContacts::class)->call('disconnect');
+        Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class)->call('disconnect');
 
         $log = AuditLog::query()->sole();
         $this->assertSame('google.disconnected', $log->action);
@@ -81,7 +75,7 @@ class SettingsAuditTest extends TestCase
 
     public function test_criar_canal_grava_e_sessao_duplicada_nao(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         $page = Livewire::actingAs($admin)->test(Channels::class)->set('sessionName', 'nova-sessao')->call('addChannel')->assertHasNoErrors();
 
         $page->set('sessionName', 'nova-sessao')->call('addChannel')->assertHasErrors('sessionName');
@@ -96,7 +90,7 @@ class SettingsAuditTest extends TestCase
     {
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
         Http::fake(['*/api/sessions/*' => Http::response([], 200)]);
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         $empty = Channel::factory()->create(['waha_session' => 'vazio', 'name' => 'Canal Vazio']);
         $used = Channel::factory()->create(['waha_session' => 'usado', 'name' => 'Canal Usado']);
         Ticket::factory()->create(['channel_id' => $used->id]);
@@ -113,7 +107,7 @@ class SettingsAuditTest extends TestCase
 
     public function test_salvar_o_sla_grava_minutos_e_meta(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
 
         Livewire::actingAs($admin)->test(BusinessHoursPage::class)->set('slaMinutes', 15)->set('slaTargetPercent', 85)->call('saveSla');
 
@@ -125,8 +119,8 @@ class SettingsAuditTest extends TestCase
 
     public function test_trocar_o_contato_para_acesso_grava_o_nome_e_so_quando_muda(): void
     {
-        $admin = $this->admin();
-        $escolhido = User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Marina Costa']);
+        $admin = User::factory()->admin()->create();
+        $escolhido = User::factory()->admin()->create(['name' => 'Marina Costa']);
 
         $page = Livewire::actingAs($admin)->test(Company::class);
         $page->call('save');
@@ -149,7 +143,7 @@ class SettingsAuditTest extends TestCase
     public function test_expurgo_manual_grava_o_pedido(): void
     {
         Queue::fake();
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
 
         Livewire::actingAs($admin)->test(Retention::class)->call('purgeNow');
 

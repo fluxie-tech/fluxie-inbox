@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -40,7 +39,7 @@ class SignatureTest extends TestCase
         RateLimiter::clear('send-message:1');
         CompanySettings::save(['name' => 'Fluxie Distribuidora', 'signatureEnabled' => true, 'signatureTemplate' => CompanySettings::DEFAULT_TEMPLATE, 'signaturePosition' => 'inicio', 'slaMinutes' => 10]);
 
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Jessé']);
+        $this->me = User::factory()->create(['name' => 'Jessé']);
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->connected()->create()->id,
             'contact_id' => Contact::factory()->create()->id,

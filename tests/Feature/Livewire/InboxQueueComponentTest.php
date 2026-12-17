@@ -5,7 +5,6 @@ namespace Tests\Feature\Livewire;
 use App\Actions\Inbox\MarkTicketSeenByAgent;
 use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -31,7 +30,7 @@ class InboxQueueComponentTest extends TestCase
     {
         parent::setUp();
 
-        $this->me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->me = User::factory()->admin()->create();
     }
 
     private function ticket(string $name, TicketStatus $status = TicketStatus::AGUARDANDO): Ticket

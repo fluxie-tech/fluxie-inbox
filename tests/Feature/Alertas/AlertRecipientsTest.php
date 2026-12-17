@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Alertas;
 
-use App\Enums\UserRole;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
@@ -27,7 +26,7 @@ class AlertRecipientsTest extends TestCase
 
     private function atendente(Sector $sector, bool $active = true): User
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => $active]);
+        $user = User::factory()->create(['active' => $active]);
         $user->sectors()->attach($sector);
 
         return $user;
@@ -44,7 +43,7 @@ class AlertRecipientsTest extends TestCase
         $doX = $this->atendente($this->x);
         $this->atendente($this->y);
         $this->atendente($this->x, active: false);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $ticket = Ticket::factory()->create(['sector_id' => $this->x->id]);
 
         $this->assertSame($this->ids([$doX, $supervisor]), $this->ids(app(AlertRecipients::class)->queue($ticket)));
@@ -54,9 +53,9 @@ class AlertRecipientsTest extends TestCase
     {
         $dono = $this->atendente($this->x);
         $this->atendente($this->x);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        User::factory()->create(['role' => UserRole::ADMIN, 'active' => false]);
+        $supervisor = User::factory()->supervisor()->create();
+        $admin = User::factory()->admin()->create();
+        User::factory()->admin()->create(['active' => false]);
         $ticket = Ticket::factory()->create(['sector_id' => $this->x->id, 'assigned_user_id' => $dono->id]);
 
         $this->assertSame($this->ids([$dono, $supervisor, $admin]), $this->ids(app(AlertRecipients::class)->sla($ticket)));
@@ -66,7 +65,7 @@ class AlertRecipientsTest extends TestCase
     {
         $doX = $this->atendente($this->x);
         $this->atendente($this->y);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $ticket = Ticket::factory()->create(['sector_id' => $this->x->id, 'assigned_user_id' => null]);
 
         $this->assertSame($this->ids([$doX, $supervisor]), $this->ids(app(AlertRecipients::class)->sla($ticket)));

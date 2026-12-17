@@ -5,7 +5,6 @@ namespace Tests\Feature\Livewire;
 use App\Enums\MessageDirection;
 use App\Enums\QueueDensity;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -57,7 +56,7 @@ class InboxQueueCardTest extends TestCase
 
     private function html(): string
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class)->html();
+        return Livewire::actingAs(User::factory()->admin()->create())->test(Queue::class)->html();
     }
 
     /** O único elemento do HTML que casa com o XPath. */
@@ -86,9 +85,9 @@ class InboxQueueCardTest extends TestCase
     #[DataProvider('responsaveis')]
     public function test_card_mostra_o_responsavel_na_linha_3(?string $name, bool $mine, ?string $expected): void
     {
-        $owner = $name === null ? null : User::factory()->create(['name' => $name, 'role' => UserRole::ADMIN]);
+        $owner = $name === null ? null : User::factory()->admin()->create(['name' => $name]);
         $this->ticket($owner === null ? [] : ['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $owner->id]);
-        $viewer = $mine ? $owner : User::factory()->create(['role' => UserRole::ADMIN]);
+        $viewer = $mine ? $owner : User::factory()->admin()->create();
 
         $page = Livewire::actingAs($viewer)->test(Queue::class);
 
@@ -124,13 +123,13 @@ class InboxQueueCardTest extends TestCase
             $this->ticket(['sector_id' => ($bySector[$name] ??= Sector::factory()->create(['name' => $name]))->id]);
         }
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class)->assertViewHas('showSector', $expected);
+        Livewire::actingAs(User::factory()->admin()->create())->test(Queue::class)->assertViewHas('showSector', $expected);
     }
 
     /** Na visão "Meus" o responsável é sempre quem está olhando: repetir o "Você" em todo card só polui. */
     public function test_na_visao_meus_o_responsavel_some_do_card_e_nas_outras_aparece_como_voce(): void
     {
-        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $me = User::factory()->admin()->create();
         $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
 
         $page = Livewire::actingAs($me)->test(Queue::class);
@@ -169,7 +168,7 @@ class InboxQueueCardTest extends TestCase
             $ticket->contact->tags()->attach(Tag::factory()->contato()->create(['name' => 'Revenda']));
         }
 
-        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Queue::class);
 
         $page->assertSeeInOrder($shown);
         if ($hidden === null) {
@@ -194,7 +193,7 @@ class InboxQueueCardTest extends TestCase
                 $pending->contact->tags()->attach(Tag::factory()->contato()->create());
                 $pending->tags()->attach(Tag::factory()->create());
             }
-            $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+            $admin = User::factory()->admin()->create();
             DB::flushQueryLog();
             DB::enableQueryLog();
             Livewire::actingAs($admin)->test(Queue::class)->html();
@@ -209,7 +208,7 @@ class InboxQueueCardTest extends TestCase
 
     private function compactUser(): User
     {
-        return User::factory()->create(['role' => UserRole::ADMIN, 'queue_density' => QueueDensity::COMPACTO]);
+        return User::factory()->admin()->create(['queue_density' => QueueDensity::COMPACTO]);
     }
 
     /** @return iterable<string, array{bool}> */
@@ -233,7 +232,7 @@ class InboxQueueCardTest extends TestCase
         ]);
         $this->conversationTags($ticket, 1);
         Message::factory()->for($ticket)->count(120)->create(['direction' => MessageDirection::IN, 'body' => 'Quero saber o preço', 'sent_at' => now()->subMinute()]);
-        $user = $compact ? $this->compactUser() : User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = $compact ? $this->compactUser() : User::factory()->admin()->create();
 
         $page = Livewire::actingAs($user)->test(Queue::class);
 
@@ -259,7 +258,7 @@ class InboxQueueCardTest extends TestCase
     {
         $this->ticket(['contact_id' => Contact::factory()->create(['name' => 'Cliente Marcado'])->id, 'auto_close_paused_at' => now(), 'waiting_since' => now()->subMinutes(30), 'sla_due_at' => now()->subMinutes(10), 'sla_alarm_muted_at' => now()]);
         $this->ticket(['contact_id' => Contact::factory()->create(['name' => 'Cliente Quieto'])->id]);
-        $user = $compact ? $this->compactUser() : User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = $compact ? $this->compactUser() : User::factory()->admin()->create();
 
         $html = Livewire::actingAs($user)->test(Queue::class)->html();
 

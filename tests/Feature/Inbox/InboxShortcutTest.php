@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -29,7 +28,7 @@ class InboxShortcutTest extends TestCase
         parent::setUp();
 
         $this->sector = Sector::factory()->create();
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->me->sectors()->attach($this->sector);
     }
 
@@ -68,7 +67,7 @@ class InboxShortcutTest extends TestCase
 
     public function test_a_em_conversa_de_outro_nao_muda_nada_nem_avisa(): void
     {
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
         $other->sectors()->attach($this->sector);
         $ticket = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $other->id]);
 
@@ -94,7 +93,7 @@ class InboxShortcutTest extends TestCase
     #[DataProvider('ignored')]
     public function test_pedido_que_a_politica_nega_ou_desconhecido_nao_faz_nada(string $case): void
     {
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
         $other->sectors()->attach($this->sector);
         $ticket = match ($case) {
             'other' => $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $other->id]),

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\ChannelStatus;
-use App\Enums\UserRole;
 use App\Jobs\RecoverMessagesJob;
 use App\Livewire\Settings\ChannelCard;
 use App\Models\Channel;
@@ -30,7 +29,7 @@ class RecoverMessagesCardTest extends TestCase
 
     private function card(Channel $channel): Testable
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(ChannelCard::class, ['channel' => $channel]);
+        return Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $channel]);
     }
 
     public function test_recuperar_despacha_o_job_com_aviso_sempre(): void

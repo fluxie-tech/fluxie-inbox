@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Contacts;
 
-use App\Enums\UserRole;
 use App\Livewire\Contacts\Index;
 use App\Models\Contact;
 use App\Models\Tag;
@@ -18,7 +17,7 @@ class ContactsLiveTest extends TestCase
 
     private function page()
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class);
+        return Livewire::actingAs(User::factory()->admin()->create())->test(Index::class);
     }
 
     public function test_contato_criado_depois_de_montar_aparece(): void
@@ -63,7 +62,7 @@ class ContactsLiveTest extends TestCase
         $id = $tag->id;
         $tag->delete();
 
-        Livewire::withQueryParams(['etiqueta' => $id])->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)
+        Livewire::withQueryParams(['etiqueta' => $id])->actingAs(User::factory()->admin()->create())->test(Index::class)
             ->assertSet('tagId', null)->assertSee('Zeca Novo');
     }
 

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\UserRole;
 use App\Livewire\Automation\Editor;
 use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\History\Index as HistoryIndex;
@@ -26,7 +25,7 @@ class AccessibleNamesTest extends TestCase
     {
         parent::setUp();
 
-        $this->admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->admin = User::factory()->admin()->create();
     }
 
     /** A tag `<input ...>` que traz o texto de espaço reservado pedido. */

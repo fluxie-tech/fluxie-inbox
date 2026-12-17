@@ -5,7 +5,6 @@ namespace Tests\Feature\Inbox;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\Ticket;
@@ -28,7 +27,7 @@ class MessagePolicyTest extends TestCase
         parent::setUp();
 
         $this->freezeSecond(); // `sent_at` é gravado em segundos: sem microssegundos no relógio, 900 s é exatamente a borda
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->create()->id,
             'status' => TicketStatus::EM_ATENDIMENTO,
@@ -90,7 +89,7 @@ class MessagePolicyTest extends TestCase
 
     public function test_mensagem_de_outro_atendente_nao_se_edita_nem_se_apaga(): void
     {
-        $other = User::factory()->create(['role' => UserRole::ADMIN]);
+        $other = User::factory()->admin()->create();
         $theirs = $this->message($this->mine(['author_user_id' => $other->id]));
         $mine = $this->message($this->mine());
 
@@ -154,7 +153,7 @@ class MessagePolicyTest extends TestCase
     {
         $message = $this->message($this->mine());
         $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
-        $stranger = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $stranger = User::factory()->create();
 
         foreach (['reply', 'react', 'edit', 'revoke'] as $ability) {
             $this->assertFalse($this->me->can($ability, $message->refresh()), 'encerrado: '.$ability);

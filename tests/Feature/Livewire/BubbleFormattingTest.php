@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Message;
@@ -21,7 +20,7 @@ class BubbleFormattingTest extends TestCase
         $ticket = Ticket::factory()->for(Channel::factory()->connected()->create())->create();
         Message::factory()->for($ticket)->create(['body' => '*Jessé @ Fluxie:* <b>oi</b>']);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)
             ->call('select', $ticket->id)
             ->assertSeeHtml('<strong>Jessé @ Fluxie:</strong>')
             ->assertSeeHtml('&lt;b&gt;oi&lt;/b&gt;')

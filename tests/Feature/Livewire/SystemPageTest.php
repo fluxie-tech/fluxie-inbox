@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\AuditAction;
 use App\Enums\UpdateStatus;
-use App\Enums\UserRole;
 use App\Jobs\ApplyUpdateJob;
 use App\Livewire\Settings\System;
 use App\Models\AuditLog;
@@ -33,21 +32,16 @@ class SystemPageTest extends TestCase
         $this->prepareUpdateSettings();
     }
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     public function test_so_admin_entra(): void
     {
         $this->get('/configuracoes/sistema')->assertRedirect('/login');
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/configuracoes/sistema')->assertForbidden();
-        $this->actingAs($this->admin())->get('/configuracoes/sistema')->assertOk()->assertSee('Sistema');
+        $this->actingAs(User::factory()->supervisor()->create())->get('/configuracoes/sistema')->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/sistema')->assertOk()->assertSee('Sistema');
     }
 
     public function test_mostra_a_versao_instalada_e_a_disponivel(): void
     {
-        Livewire::actingAs($this->admin())->test(System::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->assertSee('0.1.0')
             ->assertSee('0.2.0')
             ->assertSee('Ver novidades')
@@ -61,7 +55,7 @@ class SystemPageTest extends TestCase
         UpdateSettings::setLatest(['tag' => 'v0.1.0', 'published_at' => '2026-11-17T10:00:00Z', 'notes_url' => 'https://github.com/x', 'compose_url' => self::RELEASE_URL]);
         $consulta === null || UpdateSettings::recordCheck($consulta, $consulta ? null : 'sem rede');
 
-        Livewire::actingAs($this->admin())->test(System::class)->assertSee($diz)->assertDontSee($naoDiz);
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->assertSee($diz)->assertDontSee($naoDiz);
     }
 
     /** @return array<string, array{?bool, string, string}> */
@@ -78,14 +72,14 @@ class SystemPageTest extends TestCase
     {
         config(['fluxie.version' => null, 'fluxie.build' => 'sha-abcdef0123']);
 
-        Livewire::actingAs($this->admin())->test(System::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->assertSee('desenvolvimento')
             ->assertSee('abcdef0');
     }
 
     public function test_token_nunca_aparece_no_html_nem_no_snapshot(): void
     {
-        $component = Livewire::actingAs($this->admin())->test(System::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->set('panelUrl', 'https://outro.example')
             ->set('tokenInput', '9|token-novo-secreto')
             ->call('saveConnection')
@@ -102,14 +96,14 @@ class SystemPageTest extends TestCase
 
     public function test_remover_token(): void
     {
-        Livewire::actingAs($this->admin())->test(System::class)->call('removeToken');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->call('removeToken');
 
         $this->assertNull(UpdateSettings::token());
     }
 
     public function test_liga_desliga_a_consulta(): void
     {
-        Livewire::actingAs($this->admin())->test(System::class)->call('toggleCheck');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->call('toggleCheck');
 
         $this->assertFalse(UpdateSettings::checkEnabled());
     }
@@ -118,7 +112,7 @@ class SystemPageTest extends TestCase
     {
         $this->fakeWorld();
 
-        Livewire::actingAs($this->admin())->test(System::class)->call('testConnection')->assertSee('Conexão com o Coolify funcionando');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->call('testConnection')->assertSee('Conexão com o Coolify funcionando');
     }
 
     public function test_testar_conexao_mostra_a_falha_em_portugues(): void
@@ -126,14 +120,14 @@ class SystemPageTest extends TestCase
         $this->world['service_get'] = [200, ['uuid' => 'svc123']];
         $this->fakeWorld();
 
-        Livewire::actingAs($this->admin())->test(System::class)->call('testConnection')->assertSee('read:sensitive');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->call('testConnection')->assertSee('read:sensitive');
     }
 
     public function test_atualizar_sem_a_palavra_nao_dispara(): void
     {
         Queue::fake();
 
-        Livewire::actingAs($this->admin())->test(System::class)->set('confirm', 'atualizar')->call('update');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->set('confirm', 'atualizar')->call('update');
 
         $this->assertSame(0, SystemUpdate::query()->count());
         Queue::assertNothingPushed();
@@ -142,7 +136,7 @@ class SystemPageTest extends TestCase
     public function test_atualizar_com_a_palavra_cria_audita_e_despacha(): void
     {
         Queue::fake();
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
 
         Livewire::actingAs($admin)->test(System::class)->set('confirm', 'ATUALIZAR')->call('update');
 
@@ -158,7 +152,7 @@ class SystemPageTest extends TestCase
         Queue::fake();
         SystemUpdate::start(null, '0.1.0', '0.2.0');
 
-        Livewire::actingAs($this->admin())->test(System::class)->set('confirm', 'ATUALIZAR')->call('update');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->set('confirm', 'ATUALIZAR')->call('update');
 
         $this->assertSame(1, SystemUpdate::query()->count());
         Queue::assertNothingPushed();
@@ -169,13 +163,13 @@ class SystemPageTest extends TestCase
         Queue::fake();
         app(RestoreProgress::class)->begin('Restaurando o banco', ['inspect']);
 
-        Livewire::actingAs($this->admin())->test(System::class)->set('confirm', 'ATUALIZAR')->call('update')->assertSee('restauração em andamento');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->set('confirm', 'ATUALIZAR')->call('update')->assertSee('restauração em andamento');
         $this->assertSame(0, SystemUpdate::query()->count());
 
         app(RestoreProgress::class)->fail('x');
         (new ManualBackupState)->markStarted();
 
-        Livewire::actingAs($this->admin())->test(System::class)->set('confirm', 'ATUALIZAR')->call('update')->assertSee('backup em andamento');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->set('confirm', 'ATUALIZAR')->call('update')->assertSee('backup em andamento');
         $this->assertSame(0, SystemUpdate::query()->count());
         Queue::assertNothingPushed();
     }
@@ -188,14 +182,14 @@ class SystemPageTest extends TestCase
 '];
         $this->fakeWorld();
 
-        Livewire::actingAs($this->admin())->test(System::class)->call('askUpdate')->assertSet('composeEdited', true)->assertSee('editado');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->call('askUpdate')->assertSet('composeEdited', true)->assertSee('editado');
     }
 
     public function test_atualizacao_aberta_mostra_os_passos(): void
     {
         SystemUpdate::start(null, '0.1.0', '0.2.0')?->moveTo(UpdateStatus::Backup);
 
-        Livewire::actingAs($this->admin())->test(System::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->assertSee('Conferindo')
             ->assertSee('Fazendo backup')
             ->assertSee('Aplicando')
@@ -208,14 +202,14 @@ class SystemPageTest extends TestCase
         $update = SystemUpdate::start(null, '0.1.0', '0.2.0');
         $update?->forceFill(['started_at' => now()->subMinutes(31)])->save();
 
-        Livewire::actingAs($this->admin())->test(System::class)->assertSee('Sem confirmação há mais de 30 minutos')->assertSee('docs/deploy.md');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->assertSee('Sem confirmação há mais de 30 minutos')->assertSee('docs/deploy.md');
     }
 
     public function test_ultima_fechada_mostra_resultado_e_mensagem(): void
     {
         SystemUpdate::query()->create(['status' => UpdateStatus::Revertida, 'from_version' => '0.1.0', 'to_version' => '0.2.0', 'message' => 'O sistema não subiu.', 'started_at' => now()->subHour(), 'step_at' => now(), 'finished_at' => now()]);
 
-        Livewire::actingAs($this->admin())->test(System::class)->assertSee('Revertida')->assertSee('O sistema não subiu.');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->assertSee('Revertida')->assertSee('O sistema não subiu.');
     }
 
     /** @return array<string, array{\Closure(): void, string}> */
@@ -236,7 +230,7 @@ class SystemPageTest extends TestCase
         Http::fake();
         $arrange();
 
-        Livewire::actingAs($this->admin())->test(System::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->call('askUpdate')->assertSet('confirming', false)->assertSee($problem)
             ->set('confirm', 'ATUALIZAR')->call('update')->assertSee($problem);
 
@@ -258,14 +252,14 @@ class SystemPageTest extends TestCase
         Http::fake();
         $arrange();
 
-        Livewire::actingAs($this->admin())->test(System::class)->call('testConnection')->assertSet('connectionMessage', null)->assertSet('connectionErrors', []);
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->call('testConnection')->assertSet('connectionMessage', null)->assertSet('connectionErrors', []);
 
         Http::assertNothingSent();
     }
 
     public function test_token_digitado_some_do_snapshot_mesmo_com_erro_de_validacao(): void
     {
-        $component = Livewire::actingAs($this->admin())->test(System::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->set('panelUrl', 'sem-esquema')
             ->set('tokenInput', '9|token-digitado-secreto')
             ->call('saveConnection')
@@ -287,7 +281,7 @@ class SystemPageTest extends TestCase
     public function test_token_em_digitacao_nao_some_em_outra_acao(string $method): void
     {
         $this->fakeWorld();
-        $component = Livewire::actingAs($this->admin())->test(System::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->set('tokenInput', '9|token-em-digitacao')
             ->call($method)
             ->assertSet('tokenInput', '9|token-em-digitacao');
@@ -299,7 +293,7 @@ class SystemPageTest extends TestCase
 
     public function test_token_grande_demais_nao_e_salvo(): void
     {
-        Livewire::actingAs($this->admin())->test(System::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->set('tokenInput', str_repeat('a', 501))
             ->call('saveConnection')
             ->assertHasErrors('tokenInput')
@@ -312,14 +306,14 @@ class SystemPageTest extends TestCase
     {
         UpdateSettings::setLatest(['tag' => 'v0.2.0', 'published_at' => '2026-11-17T10:00:00Z', 'notes_url' => 'javascript:alert(1)', 'compose_url' => 'https://github.com/c']);
 
-        Livewire::actingAs($this->admin())->test(System::class)->assertSee('0.2.0')->assertDontSee('Ver novidades')->assertDontSeeHtml('javascript:');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->assertSee('0.2.0')->assertDontSee('Ver novidades')->assertDontSeeHtml('javascript:');
     }
 
     public function test_fechada_nao_mostra_os_passos_como_aguardando(): void
     {
         SystemUpdate::query()->create(['status' => UpdateStatus::Falhou, 'from_version' => '0.1.0', 'to_version' => '0.2.0', 'message' => 'Falhou no backup.', 'started_at' => now()->subHour(), 'step_at' => now(), 'finished_at' => now()]);
 
-        Livewire::actingAs($this->admin())->test(System::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->assertSee('Falhou no backup.')
             ->assertDontSee('aguardando');
     }
@@ -328,6 +322,6 @@ class SystemPageTest extends TestCase
     {
         Http::fake(['api.github.com/*' => Http::response(['tag_name' => 'v0.3.0', 'html_url' => 'https://github.com/x', 'published_at' => '2026-11-18T10:00:00Z', 'assets' => [['name' => 'docker-compose.yml', 'browser_download_url' => 'https://github.com/c']]])]);
 
-        Livewire::actingAs($this->admin())->test(System::class)->call('checkNow')->assertSee('0.3.0');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->call('checkNow')->assertSee('0.3.0');
     }
 }

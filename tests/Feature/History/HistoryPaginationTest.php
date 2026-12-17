@@ -3,7 +3,6 @@
 namespace Tests\Feature\History;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\History\Index;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -41,7 +40,7 @@ class HistoryPaginationTest extends TestCase
 
     private function page(): Testable
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+        return Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);
     }
 
     public function test_a_lista_nao_faz_count_do_total(): void
@@ -87,6 +86,6 @@ class HistoryPaginationTest extends TestCase
     {
         $this->closed('Cliente 01', 1);
 
-        $this->page()->assertDontSee('Próxima')->assertDontSee('Anterior');
+        $this->page()->assertDontSee('Próximo')->assertDontSee('Anterior');
     }
 }

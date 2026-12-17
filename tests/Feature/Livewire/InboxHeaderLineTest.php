@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -23,7 +22,7 @@ class InboxHeaderLineTest extends TestCase
 
     private function node(Ticket $ticket, string $testid): \DOMElement
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $html = Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->html();
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
@@ -79,7 +78,7 @@ class InboxHeaderLineTest extends TestCase
         $opened = CarbonImmutable::parse('2026-11-14 17:56:00', 'UTC');
         $ticket = Ticket::factory()->create(['opened_at' => $opened, 'status' => TicketStatus::AGUARDANDO]);
         $expected = 'Aberto em '.$opened->setTimezone(config()->string('app.display_timezone'))->format('d/m/Y H:i');
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
 
         Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->assertSee($expected);
     }

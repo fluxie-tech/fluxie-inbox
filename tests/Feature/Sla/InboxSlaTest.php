@@ -4,7 +4,6 @@ namespace Tests\Feature\Sla;
 
 use App\Enums\QueueSort;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
@@ -32,7 +31,7 @@ class InboxSlaTest extends TestCase
         parent::setUp();
 
         $this->channel = Channel::factory()->create();
-        $this->agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->agent = User::factory()->create();
     }
 
     /** Um horário de São Paulo (sexta 30/10/2026) como o instante em UTC. */
@@ -146,7 +145,7 @@ class InboxSlaTest extends TestCase
     public function test_atendente_nao_ve_selo_de_ticket_que_nao_pode_ver(): void
     {
         $this->travelTo($this->sp('2026-10-30 10:30'));
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
         $this->waiting('Do Colega', ['assigned_user_id' => $other->id, 'sector_id' => Sector::factory()->create()->id]);
 
         $this->queue()->assertDontSee('SLA estourado')->assertDontSee('Do Colega');

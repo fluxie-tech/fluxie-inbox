@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -30,7 +29,7 @@ class ReadableTicketTest extends TestCase
 
         Queue::fake();
 
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->connected()->create()->id,
             'contact_id' => Contact::factory()->create()->id,
@@ -52,7 +51,7 @@ class ReadableTicketTest extends TestCase
     {
         $inbox = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
 
-        $this->ticket->update(['assigned_user_id' => User::factory()->create(['role' => UserRole::ATENDENTE])->id]);
+        $this->ticket->update(['assigned_user_id' => User::factory()->create()->id]);
 
         $inbox->set('draft', 'oi')->call('send', null, false, 'k-1')
             ->assertSet('notice', 'Esta conversa não está mais disponível para você.');

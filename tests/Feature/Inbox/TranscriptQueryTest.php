@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Inbox;
 
-use App\Enums\UserRole;
 use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -28,7 +27,7 @@ class TranscriptQueryTest extends TestCase
     {
         parent::setUp();
 
-        $this->admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->admin = User::factory()->admin()->create();
         $this->ticket = Ticket::factory()->create();
     }
 
@@ -294,7 +293,7 @@ class TranscriptQueryTest extends TestCase
     {
         $this->mensagens(2);
         $this->ticketEvent($this->ticket, 'claimed', now());
-        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agente = User::factory()->create();
         $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
 
         $r = $this->consulta()->range($agente, $this->ticket->id, null, null);

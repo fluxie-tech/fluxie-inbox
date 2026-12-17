@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
@@ -37,7 +36,7 @@ class PresenceChannelsTest extends TestCase
 
     public function test_quem_ve_o_ticket_entra_no_canal_da_conversa(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $ticket = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO]);
 
         $response = $this->entrar($user, 'presence-ticket.'.$ticket->id)->assertOk();
@@ -47,7 +46,7 @@ class PresenceChannelsTest extends TestCase
 
     public function test_quem_nao_ve_o_ticket_nao_entra(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()]);
 
         $this->entrar($user, 'presence-ticket.'.$ticket->id)->assertForbidden();
@@ -64,7 +63,7 @@ class PresenceChannelsTest extends TestCase
 
     public function test_todo_ativo_entra_no_canal_da_equipe(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
 
         $response = $this->entrar($user, 'presence-team')->assertOk();
 
@@ -86,7 +85,7 @@ class PresenceChannelsTest extends TestCase
 
     public function test_supervisor_entra_em_ticket_de_outro_atendente(): void
     {
-        $sup = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $sup = User::factory()->supervisor()->create();
         $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()]);
 
         $this->entrar($sup, 'presence-ticket.'.$ticket->id)->assertOk();
@@ -95,9 +94,9 @@ class PresenceChannelsTest extends TestCase
     public function test_supervisor_de_outro_setor_e_admin_entram_em_ticket_de_outro_atendente(): void
     {
         $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory(), 'sector_id' => Sector::factory()]);
-        $sup = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $sup = User::factory()->supervisor()->create();
         $sup->sectors()->attach(Sector::factory()->create());
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
 
         $this->entrar($sup, 'presence-ticket.'.$ticket->id)->assertOk();
         $this->entrar($admin, 'presence-ticket.'.$ticket->id)->assertOk();
@@ -105,7 +104,7 @@ class PresenceChannelsTest extends TestCase
 
     public function test_canal_privado_do_ticket_autoriza_quem_ve_e_nega_quem_nao_ve(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $livre = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO]);
         $alheio = Ticket::factory()->create(['channel_id' => $livre->channel_id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()]);
 
@@ -118,7 +117,7 @@ class PresenceChannelsTest extends TestCase
 
     public function test_atendente_entra_em_ticket_atribuido_a_ele(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $user->id]);
 
         $this->entrar($user, 'presence-ticket.'.$ticket->id)->assertOk();

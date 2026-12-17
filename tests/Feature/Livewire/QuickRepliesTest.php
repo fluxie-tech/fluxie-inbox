@@ -42,8 +42,8 @@ class QuickRepliesTest extends TestCase
 
     public function test_so_supervisor_e_admin_configuram(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/configuracoes/respostas-rapidas')->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/configuracoes/respostas-rapidas')->assertOk();
+        $this->actingAs(User::factory()->create())->get('/configuracoes/respostas-rapidas')->assertForbidden();
+        $this->actingAs(User::factory()->supervisor()->create())->get('/configuracoes/respostas-rapidas')->assertOk();
     }
 
     public function test_cria_edita_e_apaga(): void
@@ -138,7 +138,7 @@ class QuickRepliesTest extends TestCase
     {
         $mine = Sector::factory()->create();
         $other = Sector::factory()->create();
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $user->sectors()->attach($mine);
         QuickReply::query()->create(['shortcut' => 'preco', 'body' => 'Tabela do meu setor', 'sector_id' => $mine->id]);
         QuickReply::query()->create(['shortcut' => 'prazo', 'body' => 'Prazo de todos']);
@@ -154,14 +154,14 @@ class QuickRepliesTest extends TestCase
         QuickReply::query()->create(['shortcut' => 'prem', 'body' => 'Do outro setor', 'sector_id' => Sector::factory()->create()->id]);
         QuickReply::query()->create(['shortcut' => 'prazo', 'body' => 'De todos']);
 
-        $this->sendBox(User::factory()->create(['role' => UserRole::SUPERVISOR]))->call('quickReplyList')
+        $this->sendBox(User::factory()->supervisor()->create())->call('quickReplyList')
             ->assertReturned(fn (array $list): bool => array_column($list, 'shortcut') === ['prazo', 'prem']);
     }
 
     public function test_enter_com_o_atalho_completo_troca_pelo_texto_sem_enviar(): void
     {
         QuickReply::query()->create(['shortcut' => 'ok', 'body' => 'Combinado, obrigado!']);
-        $screen = $this->sendBox(User::factory()->create(['role' => UserRole::ATENDENTE]));
+        $screen = $this->sendBox(User::factory()->create());
 
         $screen->set('draft', '/OK')->call('send')->assertSet('draft', 'Combinado, obrigado!');
         $this->assertSame(0, Message::query()->count(), 'o primeiro Enter só expande; quem confirma é o segundo');
@@ -174,7 +174,7 @@ class QuickRepliesTest extends TestCase
     {
         QuickReply::query()->create(['shortcut' => 'prem', 'body' => 'Segredo', 'sector_id' => Sector::factory()->create()->id]);
 
-        $this->sendBox(User::factory()->create(['role' => UserRole::ATENDENTE]))->set('draft', '/prem')->call('send');
+        $this->sendBox(User::factory()->create())->set('draft', '/prem')->call('send');
 
         $this->assertNotSame('Segredo', Message::query()->sole()->body, 'atalho que o usuário não enxerga não é expandido');
     }

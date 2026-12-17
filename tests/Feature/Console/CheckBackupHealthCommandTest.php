@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Console;
 
-use App\Enums\UserRole;
 use App\Models\User;
 use App\Notifications\BackupStale;
 use App\Services\Backup\BackupCatalog;
@@ -26,7 +25,7 @@ class CheckBackupHealthCommandTest extends TestCase
 
         Notification::fake();
         Storage::fake(config()->string('backup.disk'));
-        $this->admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->admin = User::factory()->admin()->create();
         $this->travelTo('2026-11-13 12:00:00');
     }
 

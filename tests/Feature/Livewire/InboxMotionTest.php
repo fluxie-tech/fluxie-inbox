@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\DeliveryStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue as QueueComponent;
 use App\Livewire\Inbox\Transcript;
@@ -40,7 +39,7 @@ class InboxMotionTest extends TestCase
 
         Queue::fake();
 
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->connected()->create()->id,
             'contact_id' => Contact::factory()->create()->id,

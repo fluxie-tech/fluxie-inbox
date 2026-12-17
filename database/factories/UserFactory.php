@@ -40,6 +40,16 @@ class UserFactory extends Factory
         ];
     }
 
+    public function admin(): static
+    {
+        return $this->state(['role' => UserRole::ADMIN]);
+    }
+
+    public function supervisor(): static
+    {
+        return $this->state(['role' => UserRole::SUPERVISOR]);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

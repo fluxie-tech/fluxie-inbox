@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\Ticket;
@@ -27,7 +26,7 @@ class MessageMediaDiskTest extends TestCase
         parent::setUp();
 
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->create(['waha_session' => 'main'])->id,
             'status' => TicketStatus::EM_ATENDIMENTO,
@@ -146,7 +145,7 @@ class MessageMediaDiskTest extends TestCase
     {
         $this->s3Disk();
         Http::fake();
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
 
         $this->actingAs($other)->get(route('midia', $this->media()))->assertForbidden();
 

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\Ticket;
@@ -32,7 +31,7 @@ class TranscriptSyncTest extends TestCase
     {
         parent::setUp();
 
-        $this->me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->me = User::factory()->admin()->create();
         $this->ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'assigned_user_id' => $this->me->id]);
 
         // Duas páginas: a selada (as 5 primeiras) e a viva (a 6ª em diante).
@@ -64,7 +63,7 @@ class TranscriptSyncTest extends TestCase
     {
         $state = $this->state();
 
-        $result = app(TranscriptSync::class)->run(User::factory()->create(['role' => UserRole::ATENDENTE]), null, $state, []);
+        $result = app(TranscriptSync::class)->run(User::factory()->create(), null, $state, []);
 
         $this->assertTrue($result['render']);
         $this->assertTrue($result['state']['empty']);
@@ -252,7 +251,7 @@ class TranscriptSyncTest extends TestCase
 
     public function test_abrir_ticket_ilegivel_devolve_estado_vazio(): void
     {
-        $opened = app(TranscriptSync::class)->open(User::factory()->create(['role' => UserRole::ATENDENTE]), null);
+        $opened = app(TranscriptSync::class)->open(User::factory()->create(), null);
 
         $this->assertSame([['id' => 1, 'from' => null, 'to' => null, 'notes' => '0:0', 'events' => '0:0']], $opened['state']['pages']);
         $this->assertSame(2, $opened['state']['nextPage']);

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\UserRole;
 use App\Jobs\ResetSystemJob;
 use App\Livewire\Settings\System;
 use App\Models\Setting;
@@ -33,7 +32,7 @@ class ResetSystemPageTest extends TestCase
 
     private function admin(): User
     {
-        return User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Ana', 'email' => 'ana@x.test', 'password' => 'secret-123']);
+        return User::factory()->admin()->create(['name' => 'Ana', 'email' => 'ana@x.test', 'password' => 'secret-123']);
     }
 
     /** @return MockInterface&ResetSystem */
@@ -147,7 +146,7 @@ class ResetSystemPageTest extends TestCase
     {
         $this->reset();
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(System::class)->assertForbidden();
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(System::class)->assertForbidden();
     }
 
     public function test_problema_aparece_e_nada_comeca(): void
@@ -185,7 +184,7 @@ class ResetSystemPageTest extends TestCase
 
     public function test_cancelar_e_admin_somente(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        $this->actingAs(User::factory()->supervisor()->create());
 
         $this->expectException(AuthorizationException::class);
         (new System)->cancelReset();

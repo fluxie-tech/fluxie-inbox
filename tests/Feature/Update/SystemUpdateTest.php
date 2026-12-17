@@ -4,7 +4,6 @@ namespace Tests\Feature\Update;
 
 use App\Enums\AuditAction;
 use App\Enums\UpdateStatus;
-use App\Enums\UserRole;
 use App\Livewire\Settings\Backups;
 use App\Models\AuditLog;
 use App\Models\SystemUpdate;
@@ -119,7 +118,7 @@ class SystemUpdateTest extends TestCase
         );
         $this->mock(AdminDatabase::class)->shouldReceive('stored')->andReturn([new StoredDatabase('fluxie_antes_202611131000', CarbonImmutable::now(), 1_000_000)]);
         SystemUpdate::start(null, '0.1.0', '0.2.0');
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $message = 'Há uma atualização do sistema em andamento; espere ela terminar.';
 
         $page = Livewire::actingAs($admin)->test(Backups::class);

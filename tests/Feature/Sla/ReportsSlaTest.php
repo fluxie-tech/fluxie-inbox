@@ -3,7 +3,6 @@
 namespace Tests\Feature\Sla;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Reports\Index;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -35,7 +34,7 @@ class ReportsSlaTest extends TestCase
         $this->travelTo($this->sp('2026-10-30 10:30'));
         $this->channel = Channel::factory()->create();
         $this->sector = Sector::factory()->create(['name' => 'Comercial']);
-        $this->agent = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Ana Atendente']);
+        $this->agent = User::factory()->create(['name' => 'Ana Atendente']);
     }
 
     /** Um horário de São Paulo como o instante em UTC (o Eloquent grava no fuso do objeto). */
@@ -60,7 +59,7 @@ class ReportsSlaTest extends TestCase
 
     private function supervisorPage(): Testable
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+        return Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);
     }
 
     /** @return array<string, mixed> */
@@ -237,7 +236,7 @@ class ReportsSlaTest extends TestCase
     public function test_so_supervisor_e_admin_veem(): void
     {
         Livewire::actingAs($this->agent)->test(Index::class)->assertForbidden();
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)->assertOk();
+        Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)->assertOk();
     }
 
     public function test_cliente_em_espera_leva_para_a_fila(): void

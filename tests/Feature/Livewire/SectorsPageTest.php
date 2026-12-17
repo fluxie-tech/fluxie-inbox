@@ -19,11 +19,6 @@ class SectorsPageTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     /** @return array<string, array{UserRole}> */
     public static function papeisSemAcesso(): array
     {
@@ -55,7 +50,7 @@ class SectorsPageTest extends TestCase
 
             \DB::flushQueryLog();
             \DB::enableQueryLog();
-            Livewire::actingAs($this->admin())->test(Sectors::class)
+            Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)
                 ->assertViewHas('sectors', fn ($lista) => $lista->every(fn (Sector $s) => $s->users_count === 2));
             $total = count(\DB::getQueryLog());
             \DB::disableQueryLog();
@@ -71,7 +66,7 @@ class SectorsPageTest extends TestCase
         Sector::factory()->create(['name' => 'Segundo', 'menu_order' => 2]);
         Sector::factory()->create(['name' => 'Primeiro', 'menu_order' => 1]);
 
-        $sectors = Livewire::actingAs($this->admin())->test(Sectors::class)->viewData('sectors');
+        $sectors = Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)->viewData('sectors');
 
         $this->assertSame(['Primeiro', 'Segundo'], $sectors->pluck('name')->all());
     }
@@ -80,7 +75,7 @@ class SectorsPageTest extends TestCase
     {
         $sector = Sector::factory()->create(['menu_order' => 1]);
 
-        Livewire::actingAs($this->admin())->test(Sectors::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)
             ->call('setStatus', $sector->id, 'fora_do_menu')
             ->assertHasNoErrors();
 
@@ -93,7 +88,7 @@ class SectorsPageTest extends TestCase
         $channel = Channel::factory()->create();
         $open = Ticket::factory()->create(['channel_id' => $channel->id, 'sector_id' => $sector->id, 'status' => TicketStatus::AGUARDANDO]);
 
-        $component = Livewire::actingAs($this->admin())->test(Sectors::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)
             ->call('setStatus', $sector->id, 'desativado')
             ->assertHasErrors('status.'.$sector->id);
 
@@ -110,7 +105,7 @@ class SectorsPageTest extends TestCase
         $sector = Sector::factory()->create(['menu_order' => 1]);
         Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'sector_id' => $sector->id, 'status' => TicketStatus::AGUARDANDO]);
 
-        Livewire::actingAs($this->admin())->test(Sectors::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)
             ->assertSet('refusals', 0)
             ->call('setStatus', $sector->id, 'desativado')
             ->assertSet('refusals', 1)
@@ -122,7 +117,7 @@ class SectorsPageTest extends TestCase
     {
         $sector = Sector::factory()->create(['menu_order' => 1, 'status' => SectorStatus::DESATIVADO]);
 
-        Livewire::actingAs($this->admin())->test(Sectors::class)->call('setStatus', $sector->id, 'ativo');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)->call('setStatus', $sector->id, 'ativo');
 
         $this->assertSame(SectorStatus::ATIVO, $sector->fresh()?->status);
     }
@@ -131,7 +126,7 @@ class SectorsPageTest extends TestCase
     {
         $sector = Sector::factory()->create(['menu_order' => 1]);
 
-        Livewire::actingAs($this->admin())->test(Sectors::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)
             ->call('setStatus', $sector->id, 'apagado')
             ->assertHasErrors('status.'.$sector->id);
 
@@ -144,7 +139,7 @@ class SectorsPageTest extends TestCase
         $b = Sector::factory()->create(['name' => 'B', 'menu_order' => 5]);
         $c = Sector::factory()->create(['name' => 'C', 'menu_order' => 9]);
 
-        Livewire::actingAs($this->admin())->test(Sectors::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)
             ->call('move', $c->id, 'up')
             ->call('move', $a->id, 'up');
 
@@ -158,7 +153,7 @@ class SectorsPageTest extends TestCase
         Sector::factory()->create(['name' => 'A', 'menu_order' => 1]);
         $last = Sector::factory()->create(['name' => 'B', 'menu_order' => 2]);
 
-        Livewire::actingAs($this->admin())->test(Sectors::class)->call('move', $last->id, 'down');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)->call('move', $last->id, 'down');
 
         $this->assertSame(['A', 'B'], Sector::query()->orderBy('menu_order')->pluck('name')->all());
     }
@@ -168,7 +163,7 @@ class SectorsPageTest extends TestCase
         $sector = Sector::factory()->create(['menu_order' => 1]);
         $ticket = Ticket::factory()->create(['sector_id' => $sector->id, 'status' => TicketStatus::AGUARDANDO]);
 
-        Livewire::actingAs($this->admin())->test(Sectors::class)->call('setStatus', $sector->id, 'fora_do_menu');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)->call('setStatus', $sector->id, 'fora_do_menu');
 
         $this->assertSame($sector->id, $ticket->fresh()?->sector_id);
         $this->assertSame(TicketStatus::AGUARDANDO, $ticket->fresh()?->status);

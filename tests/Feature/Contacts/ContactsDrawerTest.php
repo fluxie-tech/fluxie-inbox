@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Contacts;
 
-use App\Enums\UserRole;
 use App\Livewire\Contacts\Index;
 use App\Models\Contact;
 use App\Models\User;
@@ -18,7 +17,7 @@ class ContactsDrawerTest extends TestCase
 
     private function page(): Testable
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->test(Index::class);
+        return Livewire::actingAs(User::factory()->create())->test(Index::class);
     }
 
     public function test_sem_selecao_nao_ha_coluna_vazia_nem_ficha(): void

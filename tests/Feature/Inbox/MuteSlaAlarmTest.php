@@ -4,7 +4,6 @@ namespace Tests\Feature\Inbox;
 
 use App\Actions\Inbox\MuteSlaAlarm;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -30,8 +29,8 @@ class MuteSlaAlarmTest extends TestCase
     {
         parent::setUp();
 
-        $this->owner = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $this->supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $this->owner = User::factory()->create();
+        $this->supervisor = User::factory()->supervisor()->create();
     }
 
     private function breached(array $override = []): Ticket
@@ -114,7 +113,7 @@ class MuteSlaAlarmTest extends TestCase
     {
         $sector = Sector::factory()->create();
         $ticket = $this->breached(['sector_id' => $sector->id]);
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
         $other->sectors()->attach($sector);
 
         Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id)->call('toggleSlaAlarm', true)->assertForbidden();

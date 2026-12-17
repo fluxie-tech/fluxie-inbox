@@ -5,7 +5,6 @@ namespace Tests\Feature\Livewire;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -31,7 +30,7 @@ class InboxQueuePreviewTest extends TestCase
             ->create(['status' => TicketStatus::AGUARDANDO]);
         Message::factory()->for($ticket)->create(['body' => $body]);
 
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Inbox::class);
+        return Livewire::actingAs(User::factory()->supervisor()->create())->test(Inbox::class);
     }
 
     public function test_previa_da_fila_mostra_negrito_e_italico(): void
@@ -71,7 +70,7 @@ class InboxQueuePreviewTest extends TestCase
     #[DataProvider('ultimasMensagens')]
     public function test_previa_diz_voce_na_mensagem_de_saida(MessageDirection $direction, array $attributes, string $expected): void
     {
-        $user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $user = User::factory()->supervisor()->create();
         $ticket = Ticket::factory()->for(Contact::factory()->create())->for(Channel::factory()->connected()->create())
             ->create(['status' => TicketStatus::AGUARDANDO]);
         Message::factory()->for($ticket)->create(['direction' => $direction, ...$attributes]);
@@ -83,7 +82,7 @@ class InboxQueuePreviewTest extends TestCase
 
     public function test_previa_corta_em_200_caracteres(): void
     {
-        $user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $user = User::factory()->supervisor()->create();
         $body = str_repeat('ação ', 60);
         $channel = Channel::factory()->connected()->create();
         $make = fn (string $wa) => Ticket::factory()

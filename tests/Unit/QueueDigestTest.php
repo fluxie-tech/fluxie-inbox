@@ -6,7 +6,6 @@ use App\Enums\ChannelStatus;
 use App\Enums\MessageDirection;
 use App\Enums\TagScope;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -40,7 +39,7 @@ class QueueDigestTest extends TestCase
 
         Queue::fake();
         $this->freezeTime();
-        $this->me = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $this->me = User::factory()->supervisor()->create();
         $channel = Channel::factory()->create(['status' => ChannelStatus::WORKING]);
         $sector = Sector::factory()->create();
 

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\QueueDensity;
-use App\Enums\UserRole;
 use App\Livewire\Account\QueueDensity as QueueDensityComponent;
 use App\Livewire\Inbox\Queue;
 use App\Models\User;
@@ -83,7 +82,7 @@ class QueueDensityTest extends TestCase
 
     public function test_a_densidade_aparece_no_cabecalho_da_fila_e_na_pagina_de_aparencia_e_nao_no_perfil(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->admin()->create();
 
         Livewire::actingAs($user)->test(Queue::class)->assertSeeLivewire(QueueDensityComponent::class);
         $this->actingAs($user)->get(route('appearance.edit'))->assertSeeLivewire(QueueDensityComponent::class);

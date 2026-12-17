@@ -5,7 +5,6 @@ namespace Tests\Feature\Bot;
 use App\Enums\MessageOrigin;
 use App\Enums\NoteOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\TicketQueued;
 use App\Models\BotSession;
 use App\Models\BusinessHour;
@@ -181,7 +180,7 @@ class EngineBlocksTest extends TestCase
 
     private function attendant(bool $active = true, bool $inVendas = true): User
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => $active]);
+        $user = User::factory()->create(['active' => $active]);
 
         if ($inVendas) {
             $user->sectors()->attach(Sector::query()->where('name', 'Vendas')->firstOrFail());

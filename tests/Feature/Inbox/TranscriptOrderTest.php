@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\History\Index as HistoryIndex;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Transcript;
@@ -25,7 +24,7 @@ class TranscriptOrderTest extends TestCase
     {
         parent::setUp();
 
-        $this->admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->admin = User::factory()->admin()->create();
     }
 
     public function test_conversa_ordena_pelo_horario_de_envio_e_nao_pela_chegada(): void

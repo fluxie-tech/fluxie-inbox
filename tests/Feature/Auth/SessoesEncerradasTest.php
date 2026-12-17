@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Enums\UserRole;
 use App\Livewire\Settings\Users;
 use App\Models\User;
 use Closure;
@@ -51,8 +50,8 @@ class SessoesEncerradasTest extends TestCase
     #[DataProvider('casos')]
     public function test_o_outro_aparelho_volta_para_o_login(Closure $acao, Closure $outroAparelho): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        $alvo = User::factory()->create(['role' => UserRole::ATENDENTE, 'password' => Hash::make('senha-antiga'), 'remember_token' => 'token']);
+        $admin = User::factory()->admin()->create();
+        $alvo = User::factory()->create(['password' => Hash::make('senha-antiga'), 'remember_token' => 'token']);
         $hashAntigo = $alvo->password;
 
         $acao($admin, $alvo);
@@ -64,7 +63,7 @@ class SessoesEncerradasTest extends TestCase
 
     public function test_quem_nao_mudou_nada_continua_entrando(): void
     {
-        $alvo = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $alvo = User::factory()->create();
 
         $this->actingAs($alvo)->withSession(['password_hash_web' => $alvo->password])->get(route('inbox'))->assertOk();
     }

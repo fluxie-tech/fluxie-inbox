@@ -4,7 +4,6 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\NoteOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Ticket;
 use App\Models\TicketNote;
@@ -25,9 +24,9 @@ class TicketNoteTest extends TestCase
 
     public function test_so_o_autor_apaga_a_nota(): void
     {
-        $autor = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $outro = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $autor = User::factory()->create();
+        $outro = User::factory()->create();
+        $admin = User::factory()->admin()->create();
         $note = TicketNote::factory()->for($this->ticket(TicketStatus::EM_ATENDIMENTO, $autor))->create(['user_id' => $autor->id]);
 
         $this->assertTrue($autor->can('delete', $note));
@@ -37,7 +36,7 @@ class TicketNoteTest extends TestCase
 
     public function test_autor_desativado_nao_apaga_a_propria_nota(): void
     {
-        $autor = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => false]);
+        $autor = User::factory()->create(['active' => false]);
         $note = TicketNote::factory()->for($this->ticket(TicketStatus::EM_ATENDIMENTO, $autor))->create(['user_id' => $autor->id]);
 
         $this->assertSame(NoteOrigin::EQUIPE, $note->fresh()?->origin);
@@ -46,7 +45,7 @@ class TicketNoteTest extends TestCase
 
     public function test_nota_do_bot_nao_tem_autor_e_ninguem_apaga(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $note = TicketNote::factory()->for($this->ticket(TicketStatus::EM_ATENDIMENTO, $admin))->bot()->create();
 
         $this->assertSame(NoteOrigin::BOT, $note->fresh()?->origin);
@@ -56,8 +55,8 @@ class TicketNoteTest extends TestCase
 
     public function test_note_exige_ver_o_ticket_e_nao_encerrado(): void
     {
-        $dono = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $estranho = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $dono = User::factory()->create();
+        $estranho = User::factory()->create();
 
         $aberto = $this->ticket(TicketStatus::EM_ATENDIMENTO, $dono);
         $encerrado = $this->ticket(TicketStatus::ENCERRADO, $dono);

@@ -4,7 +4,6 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\NoteOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Jobs\SendTicketMessageJob;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Transcript;
@@ -39,7 +38,7 @@ class SaveNoteTest extends TestCase
     {
         Queue::fake();
         Http::fake();
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $ticket = $this->ticket($me);
 
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
@@ -58,7 +57,7 @@ class SaveNoteTest extends TestCase
     public function test_nota_acima_do_teto_de_envios_e_recusada_com_aviso(): void
     {
         config(['security.send_message_per_minute' => 1]);
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $ticket = $this->ticket($me);
         $screen = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
 
@@ -72,7 +71,7 @@ class SaveNoteTest extends TestCase
 
     public function test_nota_vazia_ou_longa_demais_e_recusada(): void
     {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $ticket = $this->ticket($me);
         $screen = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
 
@@ -84,8 +83,8 @@ class SaveNoteTest extends TestCase
 
     public function test_nota_em_ticket_encerrado_ou_de_outro_atendente_e_recusada(): void
     {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $outro = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
+        $outro = User::factory()->create();
 
         $encerrado = $this->ticket($me, TicketStatus::ENCERRADO);
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $encerrado->id)->set('draft', 'x')->call('saveNote')->assertForbidden();
@@ -101,8 +100,8 @@ class SaveNoteTest extends TestCase
 
     public function test_so_o_autor_apaga_pelo_transcript(): void
     {
-        $autor = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $autor = User::factory()->create();
+        $admin = User::factory()->admin()->create();
         $ticket = $this->ticket($autor);
         $note = TicketNote::factory()->for($ticket)->create(['user_id' => $autor->id]);
         $outraDoutroTicket = TicketNote::factory()->for($this->ticket($autor))->create(['user_id' => $autor->id]);
@@ -122,7 +121,7 @@ class SaveNoteTest extends TestCase
     /** @return array{0: User, 1: Ticket, 2: TicketNote} */
     private function noteOf(): array
     {
-        $autor = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $autor = User::factory()->create();
         $ticket = $this->ticket($autor);
         $note = TicketNote::factory()->for($ticket)->create(['user_id' => $autor->id, 'body' => 'Ligar amanhã', 'created_at' => now()->subHour()->startOfSecond()]);
 
@@ -184,7 +183,7 @@ class SaveNoteTest extends TestCase
         [$autor, $ticket, $note] = $this->noteOf();
         $screen = $this->transcriptPage($autor, $ticket)->call('deleteNote', $note->id);
         $token = $this->undoToken($screen);
-        $outro = User::factory()->create(['role' => UserRole::ADMIN]);
+        $outro = User::factory()->admin()->create();
 
         Livewire::actingAs($outro)->test(Transcript::class, ['ticketId' => $ticket->id])->call('restoreNote', $token);
         $casco = $this->casco($autor, $ticket);

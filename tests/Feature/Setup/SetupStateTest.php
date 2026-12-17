@@ -60,7 +60,7 @@ class SetupStateTest extends TestCase
     public function test_migracao_em_instalacao_ja_com_marcas_e_setores_nao_muda_nada(): void
     {
         $this->startFreshInstall();
-        User::factory()->create(['role' => 'atendente']);
+        User::factory()->create();
         $this->migracao()->up();
 
         $this->migracao()->up();
@@ -71,18 +71,18 @@ class SetupStateTest extends TestCase
 
     public function test_has_admin_ignora_atendente_e_supervisor(): void
     {
-        User::factory()->create(['role' => 'atendente']);
-        User::factory()->create(['role' => 'supervisor']);
+        User::factory()->create();
+        User::factory()->supervisor()->create();
         $this->assertFalse(SetupState::hasAdmin());
 
-        User::factory()->create(['role' => 'admin', 'active' => false]);
+        User::factory()->admin()->create(['active' => false]);
         $this->assertTrue(SetupState::hasAdmin());
     }
 
     public function test_migracao_marca_instalacao_com_usuario_e_instala_padroes_que_faltam(): void
     {
         $this->startFreshInstall();
-        User::factory()->create(['role' => 'atendente']);
+        User::factory()->create();
 
         $this->migracao()->up();
 

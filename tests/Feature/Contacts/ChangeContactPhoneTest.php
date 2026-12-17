@@ -6,7 +6,6 @@ use App\Actions\Contacts\ChangeContactPhone;
 use App\Enums\AuditAction;
 use App\Enums\GoogleConnectionStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Jobs\SyncContactToGoogleJob;
 use App\Models\AuditLog;
 use App\Models\Channel;
@@ -44,7 +43,7 @@ class ChangeContactPhoneTest extends TestCase
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
         $this->channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
         $this->contact = Contact::factory()->create(['wa_id' => '5516911111111@c.us', 'name' => 'Cliente']);
-        $this->admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->admin = User::factory()->admin()->create();
     }
 
     /** @param  array<string, mixed>  $body */
@@ -76,9 +75,9 @@ class ChangeContactPhoneTest extends TestCase
     public function test_policy_so_admin_e_supervisor_ativos(): void
     {
         $this->assertTrue($this->admin->can('updatePhone', $this->contact));
-        $this->assertTrue(User::factory()->create(['role' => UserRole::SUPERVISOR])->can('updatePhone', $this->contact));
-        $this->assertFalse(User::factory()->create(['role' => UserRole::ATENDENTE])->can('updatePhone', $this->contact));
-        $this->assertFalse(User::factory()->create(['role' => UserRole::ADMIN, 'active' => false])->can('updatePhone', $this->contact));
+        $this->assertTrue(User::factory()->supervisor()->create()->can('updatePhone', $this->contact));
+        $this->assertFalse(User::factory()->create()->can('updatePhone', $this->contact));
+        $this->assertFalse(User::factory()->admin()->create(['active' => false])->can('updatePhone', $this->contact));
     }
 
     public function test_atendente_nao_corrige_nem_chamando_a_acao_direto(): void
@@ -88,7 +87,7 @@ class ChangeContactPhoneTest extends TestCase
         $this->expectException(AuthorizationException::class);
 
         try {
-            $this->change('16 92222-2222', User::factory()->create(['role' => UserRole::ATENDENTE]));
+            $this->change('16 92222-2222', User::factory()->create());
         } finally {
             $this->assertSame('5516911111111@c.us', $this->contact->fresh()?->wa_id);
             Http::assertNothingSent();

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Security;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Jobs\SendTicketMessageJob;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
@@ -103,7 +102,7 @@ class RateLimitTest extends TestCase
         Queue::fake();
         config(['security.send_message_per_minute' => 2]);
 
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->create()->id,
             'status' => TicketStatus::EM_ATENDIMENTO,
@@ -126,7 +125,7 @@ class RateLimitTest extends TestCase
         config(['security.send_message_per_minute' => 1]);
 
         $channel = Channel::factory()->create();
-        $users = User::factory()->count(2)->create(['role' => UserRole::ATENDENTE]);
+        $users = User::factory()->count(2)->create();
 
         foreach ($users as $user) {
             $ticket = Ticket::factory()->create(['channel_id' => $channel->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $user->id]);

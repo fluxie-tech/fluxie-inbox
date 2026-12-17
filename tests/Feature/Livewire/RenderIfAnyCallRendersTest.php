@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Alerts\Banner;
 use App\Livewire\Hooks\RenderIfAnyCallRenders;
 use App\Livewire\Inbox\TicketTags;
@@ -40,7 +39,7 @@ class RenderIfAnyCallRendersTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->user = User::factory()->admin()->create();
         $channel = Channel::factory()->create(['status' => ChannelStatus::WORKING]);
         $this->ticket = Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => Contact::factory()->create()->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
         $this->other = Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => Contact::factory()->create()->id]);

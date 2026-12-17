@@ -157,7 +157,7 @@ class UsersPageTest extends TestCase
 
     public function test_editar_sem_senha_mantem_a_senha_e_troca_setores_e_nome(): void
     {
-        $target = User::factory()->create(['role' => UserRole::ATENDENTE, 'password' => 'senha-antiga-1']);
+        $target = User::factory()->create(['password' => 'senha-antiga-1']);
         $old = Sector::factory()->create();
         $new = Sector::factory()->create();
         $target->sectors()->attach($old);
@@ -213,7 +213,7 @@ class UsersPageTest extends TestCase
 
     public function test_supervisor_nao_altera_o_limite_nem_forjando_o_campo(): void
     {
-        $target = User::factory()->create(['role' => UserRole::ATENDENTE, 'max_tickets' => 4]);
+        $target = User::factory()->create(['max_tickets' => 4]);
 
         Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
             ->call('edit', $target->id)
@@ -228,7 +228,7 @@ class UsersPageTest extends TestCase
 
     public function test_mudar_setores_do_usuario_avisa_as_respostas_rapidas(): void
     {
-        $target = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $target = User::factory()->create();
         $sector = Sector::factory()->create();
         Event::fake([QuickRepliesChanged::class]);
 
@@ -243,7 +243,7 @@ class UsersPageTest extends TestCase
 
     public function test_mudar_o_papel_do_usuario_avisa_as_respostas_rapidas(): void
     {
-        $target = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $target = User::factory()->create();
         Event::fake([QuickRepliesChanged::class]);
 
         Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)
@@ -257,7 +257,7 @@ class UsersPageTest extends TestCase
 
     public function test_salvar_sem_mudar_setores_nem_papel_nao_avisa(): void
     {
-        $target = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $target = User::factory()->create();
         $sector = Sector::factory()->create();
         $target->sectors()->attach($sector);
         Event::fake([QuickRepliesChanged::class]);
@@ -302,7 +302,7 @@ class UsersPageTest extends TestCase
 
     public function test_reativar_nao_mexe_em_sessoes(): void
     {
-        $target = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => false]);
+        $target = User::factory()->create(['active' => false]);
 
         Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)->call('toggleActive', $target->id);
 
@@ -334,7 +334,7 @@ class UsersPageTest extends TestCase
 
     public function test_a_lista_mostra_quantos_tickets_abertos_cada_pessoa_tem(): void
     {
-        $target = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Carlos Ocupado']);
+        $target = User::factory()->create(['name' => 'Carlos Ocupado']);
         $channel = Channel::factory()->create();
         Ticket::factory()->count(2)->create(['channel_id' => $channel->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $target->id]);
 

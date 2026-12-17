@@ -5,7 +5,6 @@ namespace Tests\Feature\History;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Audit\Index as AuditIndex;
 use App\Livewire\History\Index;
 use App\Models\Channel;
@@ -37,7 +36,7 @@ class HistoryTimelineTest extends TestCase
 
         $this->channel = Channel::factory()->create();
         $this->sector = Sector::factory()->create(['name' => 'Comercial']);
-        $this->agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->agent = User::factory()->create();
         $this->agent->sectors()->attach($this->sector);
     }
 
@@ -73,7 +72,7 @@ class HistoryTimelineTest extends TestCase
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'message_in', 'payload' => ['message_id' => 55]]);
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'message_out', 'actor_user_id' => $this->agent->id, 'payload' => ['message_id' => 56]]);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(AuditIndex::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(AuditIndex::class)
             ->assertSee('recebeu uma mensagem')
             ->assertSee('enviou uma mensagem')
             ->assertDontSee('message_id');
@@ -97,7 +96,7 @@ class HistoryTimelineTest extends TestCase
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'algo_novo', 'payload' => ['coisa' => 1]]);
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_started', 'payload' => ['workflow_version_id' => 2]]);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(AuditIndex::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(AuditIndex::class)
             ->assertSee('algo_novo')
             ->assertSee('iniciou o atendimento')
             ->assertDontSee('coisa')

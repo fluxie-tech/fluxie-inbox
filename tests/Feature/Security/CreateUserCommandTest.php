@@ -39,7 +39,7 @@ class CreateUserCommandTest extends TestCase
 
     public function test_rodar_de_novo_atualiza_o_mesmo_usuario_e_reativa(): void
     {
-        User::factory()->create(['email' => 'ana@example.com', 'role' => UserRole::ATENDENTE, 'active' => false]);
+        User::factory()->create(['email' => 'ana@example.com', 'active' => false]);
 
         $this->artisan('app:create-user', ['email' => 'ana@example.com', 'name' => 'Ana Nova', '--role' => 'admin'])
             ->expectsQuestion('Senha', 'outra-senha-123')

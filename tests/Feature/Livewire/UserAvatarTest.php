@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Queue;
 use App\Livewire\Settings\Users;
 use App\Models\Channel;
@@ -44,7 +43,7 @@ class UserAvatarTest extends TestCase
 
     public function test_usuario_troca_a_propria_foto_pelo_perfil(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
 
         Livewire::actingAs($user)->test('pages::settings.profile')
             ->set('photo', $this->photo())
@@ -80,8 +79,8 @@ class UserAvatarTest extends TestCase
 
     public function test_admin_troca_e_remove_a_foto_de_outro_usuario(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        $target = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->create();
 
         $page = Livewire::actingAs($admin)->test(Users::class)->call('edit', $target->id)
             ->set('photo', $this->photo())
@@ -95,8 +94,8 @@ class UserAvatarTest extends TestCase
 
     public function test_supervisor_nao_mexe_na_foto_de_admin_nem_sem_escolher_ninguem(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $supervisor = User::factory()->supervisor()->create();
+        $admin = User::factory()->admin()->create();
 
         Livewire::actingAs($supervisor)->test(Users::class)
             ->set('editingId', $admin->id)
@@ -114,9 +113,9 @@ class UserAvatarTest extends TestCase
 
     public function test_lista_de_usuarios_mostra_a_foto_e_o_monograma(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        $withPhoto = $this->withPhoto(User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Ana Lima']));
-        $without = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Bruno Costa']);
+        $admin = User::factory()->admin()->create();
+        $withPhoto = $this->withPhoto(User::factory()->create(['name' => 'Ana Lima']));
+        $without = User::factory()->create(['name' => 'Bruno Costa']);
 
         Livewire::actingAs($admin)->test(Users::class)
             ->assertSee('/avatares/users/'.$withPhoto->id, false)
@@ -126,14 +125,14 @@ class UserAvatarTest extends TestCase
 
     public function test_card_da_fila_mostra_o_nome_do_responsavel_e_nao_a_foto(): void
     {
-        $owner = $this->withPhoto(User::factory()->create(['role' => UserRole::ATENDENTE]));
+        $owner = $this->withPhoto(User::factory()->create());
         Ticket::factory()->create([
             'channel_id' => Channel::factory()->create()->id,
             'status' => TicketStatus::EM_ATENDIMENTO,
             'assigned_user_id' => $owner->id,
         ]);
 
-        $viewer = User::factory()->create(['role' => UserRole::ADMIN]);
+        $viewer = User::factory()->admin()->create();
 
         Livewire::actingAs($viewer)->test(Queue::class)
             ->assertSee(explode(' ', $owner->name)[0])

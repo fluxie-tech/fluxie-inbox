@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -24,7 +23,7 @@ class AudioPlayerLayoutTest extends TestCase
         $ticket = Ticket::factory()->for(Contact::factory()->create())->for(Channel::factory()->create())->create(['status' => TicketStatus::EM_ATENDIMENTO]);
         Message::factory()->for($ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg']);
 
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->call('select', $ticket->id)->html();
+        return Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)->html();
     }
 
     /** Antes de o player preparar, o bind ainda não rodou: o valor estático evita um slider com texto vazio. */

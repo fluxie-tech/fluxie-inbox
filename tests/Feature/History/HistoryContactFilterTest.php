@@ -3,7 +3,6 @@
 namespace Tests\Feature\History;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\History\Index;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -42,7 +41,7 @@ class HistoryContactFilterTest extends TestCase
         $a = $this->closed('Ana Lima');
         $b = $this->closed('Bruno Reis');
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))
+        Livewire::actingAs(User::factory()->supervisor()->create())
             ->withQueryParams(['contactId' => $a->contact_id])
             ->test(Index::class)
             ->assertSee('Contato: Ana Lima')
@@ -54,7 +53,7 @@ class HistoryContactFilterTest extends TestCase
     {
         $a = $this->closed('Ana Lima', ['sector_id' => Sector::factory()->create()->id]);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))
+        Livewire::actingAs(User::factory()->create())
             ->withQueryParams(['contactId' => $a->contact_id])
             ->test(Index::class)
             ->assertDontSee($a->protocol);
@@ -65,7 +64,7 @@ class HistoryContactFilterTest extends TestCase
         $a = $this->closed('Ana Lima');
         $b = $this->closed('Bruno Reis');
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))
+        Livewire::actingAs(User::factory()->supervisor()->create())
             ->withQueryParams(['contactId' => $a->contact_id])
             ->test(Index::class)
             ->set('contactId', null)
@@ -79,7 +78,7 @@ class HistoryContactFilterTest extends TestCase
     {
         $old = $this->closed('Ana Lima', ['closed_at' => now()->subDays(90)]);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))
+        Livewire::actingAs(User::factory()->supervisor()->create())
             ->withQueryParams(['contactId' => $old->contact_id])
             ->test(Index::class)
             ->assertSet('from', '')

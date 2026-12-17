@@ -8,7 +8,6 @@ use App\Enums\ChannelStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Jobs\SendTicketMessageJob;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
@@ -59,7 +58,7 @@ class InboxVoiceTest extends TestCase
         Sleep::fake();
         Storage::fake('local');
 
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         RateLimiter::clear('presence:'.$this->me->id);
         $this->channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
         $this->ticket = Ticket::factory()->create([
@@ -326,7 +325,7 @@ class InboxVoiceTest extends TestCase
         $this->me->sectors()->attach($sector);
         $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $sector->id]);
         $component = $this->inbox()->set('voice', $this->ogg());
-        $maria = User::factory()->create(['name' => 'Maria Souza', 'role' => UserRole::ATENDENTE]);
+        $maria = User::factory()->create(['name' => 'Maria Souza']);
         // assert() some com zend.assertions=-1 (CI): a corrida precisa acontecer de fato.
         $this->assertTrue((new ClaimTicket)($this->ticket, $maria));
 

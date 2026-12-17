@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
@@ -40,7 +39,7 @@ class InboxRoutingTest extends TestCase
 
     private function attendant(Sector $sector, bool $canTransfer = true, string $name = 'Atendente'): User
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => $canTransfer, 'name' => $name]);
+        $user = User::factory()->create(['can_transfer' => $canTransfer, 'name' => $name]);
         $user->sectors()->attach($sector);
 
         return $user;
@@ -154,7 +153,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_supervisor_passa_para_pessoa_de_outro_setor_numa_acao(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $owner = $this->attendant($this->vendas, name: 'Dono');
         $person = $this->attendant($this->financeiro, name: 'Fina');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
@@ -173,7 +172,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_painel_lista_membros_do_setor_e_supervisao_com_a_carga(): void
     {
-        $carla = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Carla']);
+        $carla = User::factory()->supervisor()->create(['name' => 'Carla']);
         $owner = $this->attendant($this->vendas, name: 'Dono');
         $ana = $this->attendant($this->vendas, name: 'Ana');
         $this->attendant($this->financeiro, name: 'Fina');
@@ -206,7 +205,7 @@ class InboxRoutingTest extends TestCase
     #[DataProvider('usos')]
     public function test_a_lista_marca_ausente_quem_esta_sem_uso_ha_10_min(?int $minutes, bool $away): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $ana = $this->attendant($this->vendas, name: 'Ana');
         $dono = $this->attendant($this->vendas, name: 'Dono');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $dono);
@@ -224,7 +223,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_transferir_para_pessoa_ausente_funciona_e_entrega_a_ela(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $ana = $this->attendant($this->vendas, name: 'Ana');
         $dono = $this->attendant($this->vendas, name: 'Dono');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $dono);
@@ -244,7 +243,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_a_lista_do_transferir_nao_consulta_o_banco_por_pessoa_para_saber_quem_esta_ausente(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $dono = $this->attendant($this->vendas, name: 'Dono');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $dono);
         $queries = [];
@@ -271,7 +270,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_trocar_o_setor_zera_a_pessoa(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $ana = $this->attendant($this->vendas, name: 'Ana');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas));
 
@@ -333,7 +332,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_supervisor_ainda_se_ve_na_lista(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Super Visor']);
+        $supervisor = User::factory()->supervisor()->create(['name' => 'Super Visor']);
         $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
 
         Livewire::actingAs($supervisor)->test(Inbox::class)
@@ -344,7 +343,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_pessoa_de_fora_da_lista_da_erro_no_campo_e_nada_muda(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $outsider = $this->attendant($this->financeiro, name: 'Fina');
         $owner = $this->attendant($this->vendas, name: 'Dono');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
@@ -362,7 +361,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_pessoa_desativada_depois_de_abrir_da_erro_no_campo(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $person = $this->attendant($this->vendas, name: 'Ana');
         $owner = $this->attendant($this->vendas, name: 'Dono');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
@@ -399,7 +398,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_setor_desativado_depois_de_abrir_com_pessoa_da_erro_no_setor(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $person = $this->attendant($this->financeiro, name: 'Fina');
         $owner = $this->attendant($this->vendas, name: 'Dono');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
@@ -419,7 +418,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_pessoa_que_virou_a_responsavel_com_o_painel_aberto_vira_aviso(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $person = $this->attendant($this->vendas, name: 'Ana');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas, name: 'Dono'));
 
@@ -437,7 +436,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_transferir_para_o_setor_em_que_o_ticket_ja_esta_vira_aviso(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas, null);
 
         Livewire::actingAs($supervisor)->test(Inbox::class)
@@ -455,7 +454,7 @@ class InboxRoutingTest extends TestCase
     public function test_ticket_em_setor_desativado_vai_para_pessoa_mantendo_o_setor(): void
     {
         $old = Sector::factory()->create(['name' => 'Antigo', 'status' => SectorStatus::DESATIVADO]);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $person = $this->attendant($old, name: 'Ana');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $old, $this->attendant($old, name: 'Dono'));
 
@@ -475,7 +474,7 @@ class InboxRoutingTest extends TestCase
     public function test_setor_atual_desativado_sem_pessoa_da_erro_no_setor(): void
     {
         $old = Sector::factory()->create(['name' => 'Antigo', 'status' => SectorStatus::DESATIVADO]);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $old, $this->attendant($old, name: 'Dono'));
 
         Livewire::actingAs($supervisor)->test(Inbox::class)
@@ -488,7 +487,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_ticket_sem_setor_vai_para_pessoa_e_o_setor_continua_nulo(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $person = $this->attendant($this->vendas, name: 'Ana');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, null, $this->attendant($this->vendas, name: 'Dono'));
 
@@ -507,7 +506,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_ticket_sem_setor_e_sem_pessoa_da_erro_no_setor(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, null, $this->attendant($this->vendas, name: 'Dono'));
 
         $component = Livewire::actingAs($supervisor)->test(Inbox::class)
@@ -521,7 +520,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_supervisor_do_setor_aparece_so_na_supervisao(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Sara']);
+        $supervisor = User::factory()->supervisor()->create(['name' => 'Sara']);
         $supervisor->sectors()->attach($this->vendas);
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas, name: 'Dono'));
 
@@ -536,7 +535,7 @@ class InboxRoutingTest extends TestCase
 
     public function test_responsavel_aparece_ao_escolher_outro_setor_e_passar_para_ele_muda_so_o_setor(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $owner = $this->attendant($this->vendas, name: 'Dono');
         $owner->sectors()->attach($this->financeiro);
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);

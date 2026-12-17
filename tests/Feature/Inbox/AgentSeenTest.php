@@ -5,7 +5,6 @@ namespace Tests\Feature\Inbox;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\MessageCreated;
 use App\Events\TicketSeen;
 use App\Events\TicketUpdated;
@@ -37,7 +36,7 @@ class AgentSeenTest extends TestCase
         parent::setUp();
 
         Queue::fake();
-        $this->owner = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->owner = User::factory()->create();
         $this->ticket = Ticket::factory()
             ->for(Contact::factory()->create())
             ->for(Channel::factory()->connected()->create())
@@ -90,7 +89,7 @@ class AgentSeenTest extends TestCase
     {
         $this->inbound();
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Inbox::class)->call('select', $this->ticket->id);
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(Inbox::class)->call('select', $this->ticket->id);
 
         $this->assertNull($this->ticket->fresh()?->agent_seen_at);
         $this->assertSame(1, $this->unread());
@@ -139,7 +138,7 @@ class AgentSeenTest extends TestCase
     {
         $this->inbound();
         $this->inbound();
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $screen = Livewire::actingAs($supervisor)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
 
         $this->ticket->update(['assigned_user_id' => $supervisor->id]);
@@ -153,7 +152,7 @@ class AgentSeenTest extends TestCase
     {
         $this->inbound();
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Transcript::class, ['ticketId' => $this->ticket->id])
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(Transcript::class, ['ticketId' => $this->ticket->id])
             ->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
 
         $this->assertNull($this->ticket->fresh()?->agent_seen_at);
@@ -184,7 +183,7 @@ class AgentSeenTest extends TestCase
     public function test_voltar_a_aba_nao_zera_o_ticket_de_quem_nao_e_o_responsavel(): void
     {
         $this->inbound();
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
 
         Livewire::actingAs($other)->test(Transcript::class, ['ticketId' => $this->ticket->id])->call('seen');
 
@@ -206,7 +205,7 @@ class AgentSeenTest extends TestCase
         $this->inbound();
 
         app(OutgoingMessages::class)->create($this->ticket, null, 'Resposta automática', MessageOrigin::BOT);
-        app(OutgoingMessages::class)->create($this->ticket, User::factory()->create(['role' => UserRole::SUPERVISOR]), 'Posso ajudar?');
+        app(OutgoingMessages::class)->create($this->ticket, User::factory()->supervisor()->create(), 'Posso ajudar?');
 
         $this->assertNull($this->ticket->fresh()?->agent_seen_at);
     }

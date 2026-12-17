@@ -5,7 +5,6 @@ namespace Tests\Feature\Inbox;
 use App\Actions\Inbox\SendComposedMessage;
 use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -47,7 +46,7 @@ class SendOnceTest extends TestCase
         Storage::fake('local');
 
         $this->channel = Channel::factory()->connected()->create();
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->ticket = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
     }
 
@@ -193,7 +192,7 @@ class SendOnceTest extends TestCase
 
     public function test_mesmo_codigo_de_usuarios_diferentes_nao_se_bloqueia(): void
     {
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
         $ticket = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $other->id]);
 
         $this->inbox()->set('draft', 'oi')->call('send', null, false, 'k-1');

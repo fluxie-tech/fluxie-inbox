@@ -72,7 +72,7 @@ class PreviousTicketTest extends TestCase
 
     public function test_id_inexistente_diz_que_nao_esta_disponivel_sem_erro(): void
     {
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(PreviousTicket::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(PreviousTicket::class)
             ->dispatch('previous-ticket', id: 999999)
             ->assertOk()
             ->assertSee(self::UNAVAILABLE);
@@ -81,7 +81,7 @@ class PreviousTicketTest extends TestCase
     public function test_fechar_a_folha_solta_o_ticket_lido(): void
     {
         $sector = Sector::factory()->create();
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $user->sectors()->attach($sector);
         $past = $this->ticket(TicketStatus::ENCERRADO, $sector);
 
@@ -96,7 +96,7 @@ class PreviousTicketTest extends TestCase
     public function test_abrir_a_folha_nao_grava_visto_nem_evento_nem_mexe_no_ticket_aberto(): void
     {
         $sector = Sector::factory()->create();
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $user->sectors()->attach($sector);
         $past = $this->ticket(TicketStatus::ENCERRADO, $sector);
         $current = $this->ticket(TicketStatus::EM_ATENDIMENTO, $sector);

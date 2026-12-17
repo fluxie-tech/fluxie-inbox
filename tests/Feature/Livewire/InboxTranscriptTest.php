@@ -6,7 +6,6 @@ use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
@@ -63,7 +62,7 @@ class InboxTranscriptTest extends TestCase
     /** @return array{0: User, 1: Ticket} um admin e um ticket em atendimento com ele */
     private function mine(): array
     {
-        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $me = User::factory()->admin()->create();
         $ticket = $this->ticket();
         $ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
 
@@ -101,7 +100,7 @@ class InboxTranscriptTest extends TestCase
             $this->say($ticket, "msg-{$n};");
         }
 
-        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $t = Livewire::actingAs(User::factory()->admin()->create())->test(Transcript::class, ['ticketId' => $ticket->id]);
         $t->assertDontSee('msg-70;')->assertSee('msg-71;');
 
         $t->call('loadOlder')->assertSee('msg-21;')->assertDontSee('msg-20;');
@@ -116,7 +115,7 @@ class InboxTranscriptTest extends TestCase
             $this->say($ticket, "msg-{$n};");
         }
 
-        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $me = User::factory()->admin()->create();
         $t = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
         $t->call('loadOlder');
         $this->say($ticket, 'nova;');
@@ -136,7 +135,7 @@ class InboxTranscriptTest extends TestCase
             $this->say($ticket, "msg-{$n};");
         }
 
-        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $me = User::factory()->admin()->create();
         $t = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
         $abertura = $t->get('pages')[0]['from'];
 
@@ -170,7 +169,7 @@ class InboxTranscriptTest extends TestCase
 
         Message::query()->insert($rows);
 
-        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $me = User::factory()->admin()->create();
         $t = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
 
         foreach (range(1, 25) as $unused) {
@@ -189,7 +188,7 @@ class InboxTranscriptTest extends TestCase
     {
         $this->expectException(CannotUpdateLockedPropertyException::class);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
+        Livewire::actingAs(User::factory()->admin()->create())
             ->test(Transcript::class, ['ticketId' => $this->ticket()->id])
             ->set('pages', [['id' => 1, 'from' => ['sent_at' => '2000-01-01 00:00:00', 'id' => 1], 'to' => null, 'notes' => '0:0']]);
     }
@@ -199,7 +198,7 @@ class InboxTranscriptTest extends TestCase
         $ticket = $this->ticket(Sector::factory()->create());
         $this->say($ticket, 'segredo;');
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))
+        Livewire::actingAs(User::factory()->create())
             ->test(Transcript::class, ['ticketId' => $ticket->id])
             ->assertDontSee('segredo;');
     }
@@ -209,7 +208,7 @@ class InboxTranscriptTest extends TestCase
         // Eco do celular casando com a linha pendente e fusão de contatos mexem em mensagens e disparam só `ticket.updated`.
         $ticket = $this->ticket();
         $other = $this->ticket();
-        $screen = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
+        $screen = Livewire::actingAs(User::factory()->admin()->create())
             ->test(Transcript::class, ['ticketId' => $ticket->id]);
 
         $this->say($ticket, 'nova;');
@@ -220,7 +219,7 @@ class InboxTranscriptTest extends TestCase
 
     public function test_bloco_citado_aparece_escapado(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->admin()->create();
         $ticket = $this->ticket();
         Message::factory()->for($ticket)->create(['wa_message_id' => 'ORIG1', 'body' => 'preço?']);
         Message::factory()->for($ticket)->create([
@@ -242,7 +241,7 @@ class InboxTranscriptTest extends TestCase
     /** @param array<string, mixed> $snapshot */
     private function quotedReply(Ticket $ticket, array $snapshot): string
     {
-        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->admin()->create();
         Message::factory()->for($ticket)->create(['wa_message_id' => 'ORIGM', 'body' => 'resposta', 'quoted_wa_message_id' => 'ORIGM', 'quoted_snapshot' => $snapshot]);
 
         return Livewire::actingAs($user)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
@@ -251,7 +250,7 @@ class InboxTranscriptTest extends TestCase
     public function test_falha_com_texto_cru_do_waha_aparece_em_portugues(): void
     {
         $ticket = $this->ticket();
-        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->admin()->create();
         Message::factory()->for($ticket)->create([
             'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $user->id, 'wa_message_id' => null,
             'delivery_status' => DeliveryStatus::FAILED, 'failure_code' => SendFailure::REFUSED,

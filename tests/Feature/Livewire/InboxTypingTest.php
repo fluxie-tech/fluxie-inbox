@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Jobs\GoOfflineJob;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
@@ -45,7 +44,7 @@ class InboxTypingTest extends TestCase
         Queue::fake();
 
         $this->channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
-        $this->author = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->author = User::factory()->create();
         $this->ticket = Ticket::factory()
             ->for(Contact::factory()->create(['wa_id' => self::PEER]))
             ->for($this->channel)
@@ -104,7 +103,7 @@ class InboxTypingTest extends TestCase
 
     public function test_quem_nao_pode_responder_nao_manda_presenca(): void
     {
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
 
         try {
             Livewire::actingAs($other)->test(Inbox::class)->call('typing', true, $this->ticket->id);

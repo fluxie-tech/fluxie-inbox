@@ -13,7 +13,6 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Setting;
 use App\Models\Ticket;
-use App\Models\TicketEvent;
 use App\Models\WahaEvent;
 use App\Models\Workflow;
 use App\Services\Inbox\IngestMessage;
@@ -322,7 +321,7 @@ class AfterHoursReplyTest extends TestCase
     public function test_aviso_gravado_segundos_depois_da_mensagem_do_cliente_conta_como_mesmo_fechamento(): void
     {
         $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
-        TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'after_hours_reply', 'created_at' => now()->addSeconds(10)]);
+        $this->ticketEvent($ticket, 'after_hours_reply', now()->addSeconds(10));
 
         $this->ingest($this->inbound());
 

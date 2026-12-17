@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Layout;
 
-use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -13,7 +12,7 @@ class AppearanceTest extends TestCase
 
     private function page(): string
     {
-        return (string) $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get(route('inbox'))->assertOk()->getContent();
+        return (string) $this->actingAs(User::factory()->create())->get(route('inbox'))->assertOk()->getContent();
     }
 
     public function test_o_head_aplica_o_tema_antes_do_primeiro_paint(): void
@@ -29,7 +28,7 @@ class AppearanceTest extends TestCase
 
     public function test_o_menu_do_usuario_e_a_pagina_de_aparencia_oferecem_claro_escuro_e_sistema(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
 
         foreach ([route('inbox'), route('appearance.edit')] as $url) {
             $this->actingAs($user)->get($url)->assertOk()->assertSeeInOrder(['Claro', 'Escuro', 'Sistema']);

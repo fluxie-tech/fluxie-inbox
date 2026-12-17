@@ -8,7 +8,6 @@ use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Jobs\SendTicketMessageJob;
 use App\Models\BotSession;
 use App\Models\Channel;
@@ -58,7 +57,7 @@ class StartConversationTest extends TestCase
         $this->contact = Contact::factory()->create(['wa_id' => self::PEER]);
         $this->sector = Sector::factory()->create();
         CompanySettings::save(['signatureEnabled' => false]);
-        $this->agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->agent = User::factory()->create();
         $this->agent->sectors()->attach($this->sector);
     }
 
@@ -206,7 +205,7 @@ class StartConversationTest extends TestCase
     {
         CompanySettings::save(['signatureEnabled' => false]);
 
-        return User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        return User::factory()->supervisor()->create();
     }
 
     /** O modelo é carregado ainda recebendo; o teste muda o banco depois, como outra aba faria. */
@@ -299,7 +298,7 @@ class StartConversationTest extends TestCase
     public function test_supervisor_inicia_em_qualquer_setor_que_receba(): void
     {
         CompanySettings::save(['signatureEnabled' => false]);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $other = Sector::factory()->create();
 
         $result = $this->start(sector: $other, user: $supervisor);

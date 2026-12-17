@@ -127,7 +127,7 @@ class RestoreDatabaseTest extends TestCase
         $this->maintenance->shouldReceive('migrate')->andReturnUsing($note('migrate'))->byDefault();
         $this->maintenance->shouldReceive('restartWorkers')->andReturnUsing($note('restart'))->byDefault();
 
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        User::factory()->admin()->create();
     }
 
     private function request(string $mode = 'restore', string $source = 'bucket:dimetal-2026-11-12-1000-manual.dump'): RestoreRequest

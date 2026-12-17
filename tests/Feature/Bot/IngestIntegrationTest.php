@@ -5,7 +5,6 @@ namespace Tests\Feature\Bot;
 use App\Actions\Inbox\CloseTicket;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\TicketQueued;
 use App\Events\TicketUpdated;
 use App\Jobs\AdvanceBotSessionJob;
@@ -134,7 +133,7 @@ class IngestIntegrationTest extends TestCase
     public function test_canal_com_workflow_abre_pendente_e_so_entra_na_fila_ao_transferir(): void
     {
         Event::fake([TicketQueued::class]);
-        User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        User::factory()->supervisor()->create();
         $this->activate();
 
         $this->ingest('false_A1');

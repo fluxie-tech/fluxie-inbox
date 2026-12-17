@@ -5,7 +5,6 @@ namespace Tests\Feature\Bot;
 use App\Actions\Inbox\HandOverTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\BotSession;
 use App\Models\Channel;
 use App\Models\Message;
@@ -115,7 +114,7 @@ class ExpireSessionsTest extends TestCase
         $support = Sector::factory()->create(['name' => 'Suporte', 'menu_order' => 2]);
         $agent = User::factory()->create();
         $agent->sectors()->attach($support);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
 
         // `endBot: false` com ator humano só exercita a guarda do `exclusive()`; o painel encerra a sessão na hora.
         $reassigned = $this->botSession('-1 minute');

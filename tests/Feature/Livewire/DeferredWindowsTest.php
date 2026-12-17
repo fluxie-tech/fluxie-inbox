@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -14,7 +13,7 @@ class DeferredWindowsTest extends TestCase
 
     public function test_nova_conversa_e_busca_nao_renderizam_na_carga_da_pagina(): void
     {
-        $html = $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/inbox')->assertOk()->getContent();
+        $html = $this->actingAs(User::factory()->admin()->create())->get('/inbox')->assertOk()->getContent();
 
         $this->assertStringNotContainsString('O ticket nasce com a primeira mensagem', $html);
         $this->assertStringNotContainsString('id="palette-input"', $html);

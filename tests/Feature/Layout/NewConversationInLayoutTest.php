@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Layout;
 
-use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -27,7 +26,7 @@ class NewConversationInLayoutTest extends TestCase
     #[DataProvider('telas')]
     public function test_a_tela_monta_a_nova_conversa_pelo_layout(string $route): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get(route($route))->assertOk()->assertSeeLivewire('inbox.new-conversation');
     }

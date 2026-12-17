@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -32,7 +31,7 @@ class InboxHeaderTest extends TestCase
 
     public function test_responsavel_marca_e_desmarca_nao_fecha_sozinho(): void
     {
-        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agent = User::factory()->create();
         $ticket = $this->lockTicket($agent);
         $component = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
 
@@ -51,22 +50,22 @@ class InboxHeaderTest extends TestCase
 
         $this->expectException(CannotUpdateLockedPropertyException::class);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->call('select', $a->id)->set('ticketId', $b->id);
+        Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $a->id)->set('ticketId', $b->id);
     }
 
     public function test_voltar_para_a_lista_fecha_a_conversa(): void
     {
         $a = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'contact_id' => Contact::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO]);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->call('select', $a->id)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $a->id)
             ->call('deselect')->assertSet('ticketId', null);
     }
 
     public function test_quem_nao_e_o_responsavel_nao_marca_o_ticket(): void
     {
         $sector = Sector::factory()->create();
-        $ticket = $this->lockTicket(User::factory()->create(['role' => UserRole::ATENDENTE]), ['sector_id' => $sector->id]);
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->lockTicket(User::factory()->create(), ['sector_id' => $sector->id]);
+        $other = User::factory()->create();
         $other->sectors()->attach($sector);
 
         Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id)->call('toggleAutoClosePause', true)->assertForbidden();
@@ -76,7 +75,7 @@ class InboxHeaderTest extends TestCase
 
     public function test_tela_velha_pedindo_o_estado_que_ja_vale_nao_desfaz_a_marca_e_recebe_o_aviso(): void
     {
-        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agent = User::factory()->create();
         $ticket = $this->lockTicket($agent);
         $first = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
         $stale = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
@@ -90,7 +89,7 @@ class InboxHeaderTest extends TestCase
 
     public function test_ticket_encerrado_no_meio_mostra_o_aviso_de_encerrado_e_nao_o_403(): void
     {
-        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agent = User::factory()->create();
         $ticket = $this->lockTicket($agent);
         $component = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
         $ticket->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();

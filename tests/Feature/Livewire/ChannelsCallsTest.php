@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\UserRole;
 use App\Livewire\Settings\Channels;
 use App\Models\AuditLog;
 use App\Models\Channel;
@@ -24,7 +23,7 @@ class ChannelsCallsTest extends TestCase
         parent::setUp();
 
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'k']);
-        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
+        $this->actingAs(User::factory()->admin()->create());
     }
 
     public function test_mostra_a_chave_ligada_e_o_texto_padrao(): void
@@ -124,7 +123,7 @@ class ChannelsCallsTest extends TestCase
 
     public function test_nao_admin_recebe_403(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]));
+        $this->actingAs(User::factory()->create());
 
         Livewire::test(Channels::class)->call('saveCalls')->assertForbidden();
     }

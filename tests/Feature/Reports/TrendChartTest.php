@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Reports;
 
-use App\Enums\UserRole;
 use App\Livewire\Reports\Index;
 use App\Models\Channel;
 use App\Models\Ticket;
@@ -39,7 +38,7 @@ class TrendChartTest extends TestCase
 
     private function screen(string $period = '7'): Testable
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->set('period', $period);
+        return Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->set('period', $period);
     }
 
     /** @return array<string, float|null> percentual por dia da tendência */

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\Backup\Restore\RestoreProgress;
 use App\Settings\CompanySettings;
@@ -66,7 +65,7 @@ class ErrorPagesTest extends TestCase
 
     public function test_403_para_atendente_sem_permissao(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))
+        $this->actingAs(User::factory()->create())
             ->get('/auditoria/sistema')->assertForbidden()->assertSee('Você não tem acesso a esta tela');
     }
 

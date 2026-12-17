@@ -6,7 +6,6 @@ use App\Enums\ChannelStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Transcript;
 use App\Livewire\Inbox\TranscriptPage;
@@ -37,7 +36,7 @@ class InboxQueryCountTest extends TestCase
         parent::setUp();
 
         Queue::fake();
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $sector = Sector::factory()->create();
         $this->me->sectors()->attach($sector);
         $channel = Channel::factory()->create(['status' => ChannelStatus::WORKING]);

@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\GoogleConnectionStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Jobs\SyncContactToGoogleJob;
 use App\Livewire\Contacts\ContactCard;
 use App\Livewire\Inbox\Inbox;
@@ -36,7 +35,7 @@ class ContactCardTest extends TestCase
         parent::setUp();
 
         $this->contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us', 'name' => 'Push Name']);
-        $this->user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->user = User::factory()->create();
     }
 
     private function card(): Testable
@@ -106,7 +105,7 @@ class ContactCardTest extends TestCase
 
     public function test_o_inbox_mostra_a_ficha_do_contato_do_ticket(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $ticket = Ticket::factory()->for($this->contact)->for(Channel::factory()->connected()->create())->create();
 
         Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->assertSeeLivewire('contacts.contact-card');

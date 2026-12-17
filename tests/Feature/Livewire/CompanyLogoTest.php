@@ -117,7 +117,7 @@ class CompanyLogoTest extends TestCase
             ? Http::response(['value' => 'abc,def'], 200)
             : Http::response(['status' => 'SCAN_QR_CODE'], 200));
         $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::SCAN_QR_CODE]);
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
 
         $qrComponent = fn (): string => $this->qrAttribute(Livewire::actingAs($admin)->test(ChannelCard::class, ['channel' => $channel])->call('refreshStatus')->html());
 

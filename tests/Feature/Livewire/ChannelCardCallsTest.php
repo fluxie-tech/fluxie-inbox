@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\ChannelStatus;
-use App\Enums\UserRole;
 use App\Livewire\Settings\ChannelCard;
 use App\Models\Channel;
 use App\Models\User;
@@ -28,7 +27,7 @@ class ChannelCardCallsTest extends TestCase
     {
         $channel = Channel::factory()->create(['waha_session' => 'main']);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
+        Livewire::actingAs(User::factory()->admin()->create())
             ->test(ChannelCard::class, ['channel' => $channel])
             ->call('connect')
             ->assertSet('errorMessage', null);

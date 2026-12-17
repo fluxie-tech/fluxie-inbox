@@ -89,7 +89,7 @@ class UnreadTitleTest extends TestCase
 
     public function test_o_n_nao_custa_consulta_a_mais_por_evento(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->admin()->create();
         $this->ticket(1);
 
         DB::enableQueryLog();
@@ -100,7 +100,7 @@ class UnreadTitleTest extends TestCase
 
     public function test_o_menu_avisa_o_navegador_do_n_quando_ele_muda(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->admin()->create();
         $this->actingAs($user);
         $screen = Livewire::test(QueueItem::class)->assertDispatched('queue-unread', count: 0);
 
@@ -110,7 +110,7 @@ class UnreadTitleTest extends TestCase
 
     public function test_ler_a_conversa_redesenha_o_n_na_mesma_aba(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->admin()->create();
         $this->actingAs($user);
         $ticket = $this->ticket(2, ['assigned_user_id' => $user->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
         $screen = Livewire::test(QueueItem::class)->assertDispatched('queue-unread', count: 1);
@@ -121,7 +121,7 @@ class UnreadTitleTest extends TestCase
 
     public function test_a_pagina_traz_o_n_no_titulo_e_some_com_zero(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->admin()->create();
         $this->actingAs($user);
         $title = fn (): string => preg_match('/<title>\s*(.*?)\s*<\/title>/s', (string) $this->get('/inbox')->assertOk()->getContent(), $m) ? $m[1] : '';
 
@@ -135,7 +135,7 @@ class UnreadTitleTest extends TestCase
 
     public function test_a_tela_de_acesso_nao_traz_o_n_no_titulo_mesmo_com_sessao_ativa(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
+        $this->actingAs(User::factory()->admin()->create());
         $this->ticket(1);
         $this->ticket(1);
 

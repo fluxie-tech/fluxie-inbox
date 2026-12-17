@@ -5,7 +5,6 @@ namespace Tests\Feature\Inbox;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -243,7 +242,7 @@ class PurgeMediaTest extends TestCase
     {
         $this->attachment('outbound/2026/07/velho.pdf', 100);
         $this->artisan('app:purge-media')->assertSuccessful();
-        $viewer = User::factory()->create(['role' => UserRole::ADMIN]);
+        $viewer = User::factory()->admin()->create();
 
         Livewire::actingAs($viewer)->test(Inbox::class)
             ->call('select', $this->ticket->id)

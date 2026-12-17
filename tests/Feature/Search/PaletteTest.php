@@ -3,7 +3,6 @@
 namespace Tests\Feature\Search;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\Search\Palette;
 use App\Models\Channel;
@@ -56,7 +55,7 @@ class PaletteTest extends TestCase
 
     private function atendente(?Sector $sector = null): User
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $sector === null || $user->sectors()->attach($sector);
 
         return $user;
@@ -72,7 +71,7 @@ class PaletteTest extends TestCase
     {
         Contact::factory()->create(['name' => 'Tema Silva']);
         Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO, 'protocol' => 'TEMA-1']);
-        $results = $this->palette(User::factory()->create(['role' => UserRole::ADMIN]), 'tema')->instance()->results();
+        $results = $this->palette(User::factory()->admin()->create(), 'tema')->instance()->results();
 
         $this->assertSame(['tickets', 'contacts', 'actions'], array_keys($results));
         $this->assertNotSame([], $results['tickets']);
@@ -86,7 +85,7 @@ class PaletteTest extends TestCase
         $exact = Ticket::factory()->create(['channel_id' => $channel->id, 'status' => TicketStatus::AGUARDANDO, 'protocol' => 'PROT-1', 'opened_at' => now()->subDay()]);
         Ticket::factory()->create(['channel_id' => $channel->id, 'status' => TicketStatus::AGUARDANDO, 'protocol' => 'PROT-12', 'opened_at' => now()]);
 
-        $found = $this->palette(User::factory()->create(['role' => UserRole::ADMIN]), 'prot-1');
+        $found = $this->palette(User::factory()->admin()->create(), 'prot-1');
 
         $this->assertSame(['PROT-1', 'PROT-12'], $this->labels($found, 'tickets'));
         $this->assertSame(route('inbox', ['ticket' => $exact->id]), $found->instance()->results()['tickets'][0]['url']);
@@ -138,7 +137,7 @@ class PaletteTest extends TestCase
     public function test_usuario_inativo_nao_acha_nada(): void
     {
         Contact::factory()->create(['name' => 'Ana']);
-        $user = User::factory()->create(['role' => UserRole::ADMIN, 'active' => false]);
+        $user = User::factory()->admin()->create(['active' => false]);
 
         $results = $this->palette($user, 'ana')->instance()->results();
 
@@ -168,7 +167,7 @@ class PaletteTest extends TestCase
 
     public function test_o_markup_e_um_combobox_com_listbox_e_opcoes_com_id(): void
     {
-        $html = $this->palette(User::factory()->create(['role' => UserRole::ADMIN]), 'rel')->html();
+        $html = $this->palette(User::factory()->admin()->create(), 'rel')->html();
 
         $this->assertStringContainsString('role="combobox"', $html);
         $this->assertStringContainsString('aria-controls="palette-list"', $html);

@@ -49,15 +49,15 @@ class UserPolicyTest extends TestCase
 
     public function test_so_admin_e_supervisor_veem_a_lista(): void
     {
-        $this->assertTrue(User::factory()->create(['role' => UserRole::ADMIN])->can('viewAny', User::class));
-        $this->assertTrue(User::factory()->create(['role' => UserRole::SUPERVISOR])->can('viewAny', User::class));
-        $this->assertFalse(User::factory()->create(['role' => UserRole::ATENDENTE])->can('viewAny', User::class));
+        $this->assertTrue(User::factory()->admin()->create()->can('viewAny', User::class));
+        $this->assertTrue(User::factory()->supervisor()->create()->can('viewAny', User::class));
+        $this->assertFalse(User::factory()->create()->can('viewAny', User::class));
     }
 
     public function test_ninguem_desativa_a_si_mesmo(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
+        User::factory()->admin()->create();
 
         $this->assertTrue($admin->can('update', $admin));
         $this->assertFalse($admin->can('deactivate', $admin));
@@ -65,7 +65,7 @@ class UserPolicyTest extends TestCase
 
     public function test_usuario_inativo_nao_administra_ninguem(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN, 'active' => false]);
+        $admin = User::factory()->admin()->create(['active' => false]);
 
         $this->assertFalse($admin->can('viewAny', User::class));
         $this->assertFalse($admin->can('update', User::factory()->create()));
@@ -73,15 +73,15 @@ class UserPolicyTest extends TestCase
 
     public function test_reconhece_o_ultimo_admin_ativo(): void
     {
-        $only = User::factory()->create(['role' => UserRole::ADMIN]);
-        User::factory()->create(['role' => UserRole::ADMIN, 'active' => false]);
+        $only = User::factory()->admin()->create();
+        User::factory()->admin()->create(['active' => false]);
 
         $this->assertTrue($only->isLastActiveAdmin());
 
-        $other = User::factory()->create(['role' => UserRole::ADMIN]);
+        $other = User::factory()->admin()->create();
 
         $this->assertFalse($only->isLastActiveAdmin());
         $this->assertFalse($other->isLastActiveAdmin());
-        $this->assertFalse(User::factory()->create(['role' => UserRole::SUPERVISOR])->isLastActiveAdmin());
+        $this->assertFalse(User::factory()->supervisor()->create()->isLastActiveAdmin());
     }
 }

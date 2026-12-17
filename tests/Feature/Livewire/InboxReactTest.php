@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -42,7 +41,7 @@ class InboxReactTest extends TestCase
         // chegariam ao WAHA falso; no CI (fila Redis) eles só ficam na fila. Faz o teste valer igual nos dois.
         Queue::fake();
 
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         RateLimiter::clear('message-action:'.$this->me->id);
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->connected()->create(['waha_session' => 'main'])->id,

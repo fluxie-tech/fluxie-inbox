@@ -4,7 +4,6 @@ namespace Tests\Feature\Inbox;
 
 use App\Actions\Inbox\ResolveTypedContact;
 use App\Actions\Inbox\StartConversation;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\NewConversation;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -47,7 +46,7 @@ class NewConversationLidTest extends TestCase
         CompanySettings::save(['signatureEnabled' => false]);
         $this->channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
         $this->sector = Sector::factory()->create();
-        $this->agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->agent = User::factory()->create();
         $this->agent->sectors()->attach($this->sector);
     }
 

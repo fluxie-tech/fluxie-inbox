@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\TicketUpdated;
 use App\Livewire\History\Index;
 use App\Livewire\Inbox\Inbox;
@@ -35,7 +34,7 @@ class TicketTagsTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->user = User::factory()->admin()->create();
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->create()->id,
             'contact_id' => Contact::factory()->create()->id,
@@ -219,7 +218,7 @@ class TicketTagsTest extends TestCase
 
     public function test_quem_nao_ve_o_ticket_nao_le_nem_altera(): void
     {
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
         $other->sectors()->attach(Sector::factory()->create());
 
         $this->block(as: $other)->assertNotFound();
@@ -298,7 +297,7 @@ class TicketTagsTest extends TestCase
     public function test_atendente_que_ve_o_ticket_de_outro_responsavel_tambem_etiqueta(): void
     {
         $sector = Sector::factory()->create();
-        $mate = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $mate = User::factory()->create();
         $mate->sectors()->attach($sector);
         $this->ticket->forceFill(['sector_id' => $sector->id, 'assigned_user_id' => $this->user->id])->save();
         $tag = Tag::factory()->create();
