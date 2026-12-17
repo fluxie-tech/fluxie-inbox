@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -115,25 +116,45 @@ class CloseInactiveTicketsTest extends TestCase
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
-    public function test_nao_encerra_antes_de_24h(): void
+    /**
+     * Nenhum destes chamados é avisado nem encerrado: cada caso para em uma condição diferente (o pré-filtro do comando
+     * ou a decisão do relógio).
+     *
+     * @param  array<string, mixed>  $settings
+     * @param  list<array{string, int}>  $messages  direção ('in' ou 'out') e minutos atrás, na ordem de criação
+     */
+    #[DataProvider('chamadosQueNaoMudam')]
+    public function test_chamado_fora_das_condicoes_nao_recebe_aviso_nem_encerra(array $settings, TicketStatus $status, bool $paused, array $messages): void
     {
-        $ticket = $this->ticket();
-        $this->ours($ticket, 23 * 60);
-
-        $this->artisan('app:close-inactive-tickets')->assertSuccessful();
-
-        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
-    }
-
-    public function test_nunca_encerra_quando_a_ultima_mensagem_e_do_cliente_por_mais_velha_que_seja(): void
-    {
-        $ticket = $this->ticket();
-        $this->ours($ticket, 4 * 24 * 60);
-        $this->message($ticket, MessageDirection::IN, 3 * 24 * 60);
+        Queue::fake();
+        if ($settings !== []) {
+            AutoCloseSettings::save($settings);
+        }
+        $ticket = $this->ticket([
+            'status' => $status,
+            'assigned_user_id' => $status === TicketStatus::EM_ATENDIMENTO ? User::factory() : null,
+            'auto_close_paused_at' => $paused ? now() : null,
+        ]);
+        foreach ($messages as [$direction, $minutesAgo]) {
+            $this->message($ticket, MessageDirection::from($direction), $minutesAgo);
+        }
 
         $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
 
-        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
+        $this->assertSame($status, $ticket->fresh()?->status);
+        Queue::assertNotPushed(SendTicketMessageJob::class);
+    }
+
+    /** @return array<string, array{array<string, mixed>, TicketStatus, bool, list<array{string, int}>}> */
+    public static function chamadosQueNaoMudam(): array
+    {
+        return [
+            'antes de 24h' => [[], TicketStatus::EM_ATENDIMENTO, false, [['out', 23 * 60]]],
+            'última mensagem é do cliente, por mais velha que seja' => [[], TicketStatus::EM_ATENDIMENTO, false, [['out', 4 * 24 * 60], ['in', 3 * 24 * 60]]],
+            'desligado' => [['enabled' => false], TicketStatus::EM_ATENDIMENTO, false, [['out', 40 * 60]]],
+            'aguardando na fila nunca recebe aviso nem fecha' => [['warn_enabled' => true, 'idle_minutes' => 60], TicketStatus::AGUARDANDO, false, [['out', 10 * 24 * 60]]],
+            'marcado com aviso desligado' => [[], TicketStatus::EM_ATENDIMENTO, true, [['out', 30 * 60]]],
+        ];
     }
 
     public function test_chamado_aberto_pelo_celular_sem_mensagem_do_cliente_tambem_encerra(): void
@@ -144,17 +165,6 @@ class CloseInactiveTicketsTest extends TestCase
         $this->artisan('app:close-inactive-tickets')->assertSuccessful();
 
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()?->status);
-    }
-
-    public function test_desligado_nao_avisa_nem_encerra(): void
-    {
-        AutoCloseSettings::save(['enabled' => false]);
-        $ticket = $this->ticket();
-        $this->ours($ticket, 40 * 60);
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
-
-        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
     }
 
     public function test_aviso_ligado_manda_o_aviso_marca_e_encerra_depois_de_y_com_despedida(): void
@@ -203,19 +213,6 @@ class CloseInactiveTicketsTest extends TestCase
 
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
         $this->assertSame(1, $this->autoReplies($ticket));
-    }
-
-    public function test_aguardando_na_fila_nunca_recebe_aviso_nem_fecha(): void
-    {
-        Queue::fake();
-        AutoCloseSettings::save(['warn_enabled' => true, 'idle_minutes' => 60]);
-        $ticket = $this->ticket(['status' => TicketStatus::AGUARDANDO, 'assigned_user_id' => null]);
-        $this->ours($ticket, 10 * 24 * 60);
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
-
-        $this->assertSame(TicketStatus::AGUARDANDO, $ticket->fresh()?->status);
-        Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
     public function test_canal_parado_nao_manda_nada_e_encerra_em_x(): void
@@ -469,16 +466,6 @@ class CloseInactiveTicketsTest extends TestCase
         $this->assertNull($ticket->fresh()?->auto_close_warned_at);
         $this->assertSame(0, $ticket->events()->where('type', 'auto_close_warned')->count());
         Queue::assertNotPushed(SendTicketMessageJob::class);
-    }
-
-    public function test_marcado_com_aviso_desligado_continua_aberto(): void
-    {
-        $ticket = $this->ticket(['auto_close_paused_at' => now()]);
-        $this->ours($ticket, 30 * 60);
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
-
-        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
     }
 
     public function test_avisado_e_depois_marcado_continua_aberto_sem_despedida(): void

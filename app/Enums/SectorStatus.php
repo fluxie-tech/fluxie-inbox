@@ -27,11 +27,6 @@ enum SectorStatus: string
         };
     }
 
-    public function appearsInMenu(): bool
-    {
-        return $this === self::ATIVO;
-    }
-
     public function receivesTickets(): bool
     {
         return $this !== self::DESATIVADO;

@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Concerns\ReadsBladeViews;
 
 /**
  * Guarda das expressões de atributo Alpine/Livewire: o build CSP do Alpine (`livewire.csp.js`) não avalia strings e só aceita um
@@ -12,6 +13,8 @@ use PHPUnit\Framework\TestCase;
  */
 class AlpineCspSubsetTest extends TestCase
 {
+    use ReadsBladeViews;
+
     /**
      * Views ainda não convertidas. Vazia: o guarda cobre todas as views; uma exceção nova precisa de motivo no commit.
      *
@@ -93,23 +96,6 @@ class AlpineCspSubsetTest extends TestCase
             $this->assertArrayHasKey($relativo, $views, "{$relativo} não existe mais: tirar de PENDENTES");
             $this->assertNotSame([], self::violacoes($views[$relativo]), "{$relativo} já está limpa: tirar de PENDENTES");
         }
-    }
-
-    /** @return array<string, string> caminho relativo a resources/views => conteúdo */
-    private static function views(): array
-    {
-        $raiz = dirname(__DIR__, 2).'/resources/views';
-        $views = [];
-
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($raiz, \FilesystemIterator::SKIP_DOTS)) as $arquivo) {
-            if (str_ends_with($arquivo->getFilename(), '.blade.php')) {
-                $views[str_replace('\\', '/', substr($arquivo->getPathname(), strlen($raiz) + 1))] = (string) file_get_contents($arquivo->getPathname());
-            }
-        }
-
-        ksort($views);
-
-        return $views;
     }
 
     /** Regras do parser instalado (`vendor/livewire/livewire/dist/livewire.csp.js`): o que ele não tokeniza, não parseia ou proíbe. */

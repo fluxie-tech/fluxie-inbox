@@ -12,9 +12,12 @@ use App\Services\Backup\Restore\Maintenance;
 use App\Services\Backup\Restore\RestoreProgress;
 use App\Services\Backup\Restore\RestoreRejected;
 use App\Services\Backup\Restore\StoredDatabase;
+use App\Services\Reset\ResetGuard;
 use App\Services\Reset\ResetSystem;
 use App\Services\Reset\SessionPurger;
+use App\Services\Reset\WahaSessions;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Contracts\Foundation\MaintenanceMode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -28,6 +31,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 use Throwable;
@@ -82,7 +86,7 @@ class ResetSystemTest extends TestCase
     public function test_run_apaga_tudo_na_ordem(): void
     {
         Http::fake(['*' => Http::response([], 200)]);
-        Cache::forever(ResetSystem::SESSIONS, ['main', 'vendas']);
+        Cache::forever(WahaSessions::SESSIONS, ['main', 'vendas']);
         Cache::forever(ResetSystem::STARTED, true);
         foreach ([Message::mediaDisk(), Storage::disk('backups')] as $disk) {
             $disk->put('raiz.txt', 'x');
@@ -112,13 +116,13 @@ class ResetSystemTest extends TestCase
         $this->assertSame('done', $state['status']);
         $this->assertSame('reset', $state['kind']);
         $this->assertFalse(Cache::has(ResetSystem::STARTED));
-        $this->assertTrue(Cache::lock(ResetSystem::LOCK, 5)->get(), 'o lock foi solto');
+        $this->assertTrue(Cache::lock(ResetGuard::LOCK, 5)->get(), 'o lock foi solto');
     }
 
     public function test_sessao_ja_apagada_no_waha_nao_falha(): void
     {
         Http::fake(['*' => Http::response([], 404)]);
-        Cache::forever(ResetSystem::SESSIONS, ['main']);
+        Cache::forever(WahaSessions::SESSIONS, ['main']);
         $this->maintenance->shouldReceive('enter', 'clearQueues', 'fresh', 'restartWorkers', 'leave');
         $this->admin->shouldReceive('drop');
         $this->begun();
@@ -149,14 +153,14 @@ class ResetSystemTest extends TestCase
         $this->assertStringContainsString('app:reset-system --continue', $state['message']);
         $this->down();
         $this->assertTrue($this->service()->canContinue());
-        $this->assertTrue(Cache::lock(ResetSystem::LOCK, 5)->get(), 'o lock foi solto');
+        $this->assertTrue(Cache::lock(ResetGuard::LOCK, 5)->get(), 'o lock foi solto');
     }
 
     public function test_continuar_usa_as_sessoes_guardadas_mesmo_sem_canais_no_banco(): void
     {
         Http::fake(['*' => Http::response([], 200)]);
         $this->assertSame(0, Channel::query()->count());
-        Cache::forever(ResetSystem::SESSIONS, ['antiga']);
+        Cache::forever(WahaSessions::SESSIONS, ['antiga']);
         $this->maintenance->shouldReceive('enter', 'clearQueues', 'fresh', 'restartWorkers', 'leave');
         $this->admin->shouldReceive('drop');
         $this->begun();
@@ -169,7 +173,7 @@ class ResetSystemTest extends TestCase
 
     public function test_lock_ocupado_recusa_sem_tocar_em_nada(): void
     {
-        $lock = Cache::lock(ResetSystem::LOCK, 60);
+        $lock = Cache::lock(ResetGuard::LOCK, 60);
         $lock->get();
         $this->maintenance->shouldNotReceive('enter');
         $this->begun();
@@ -248,7 +252,7 @@ class ResetSystemTest extends TestCase
     public function test_logout_com_erro_que_nao_e_404_segue_para_apagar_a_sessao(): void
     {
         Http::fake(['*/logout' => Http::response([], 422), '*' => Http::response([], 200)]);
-        Cache::forever(ResetSystem::SESSIONS, ['main']);
+        Cache::forever(WahaSessions::SESSIONS, ['main']);
         $this->maintenance->shouldReceive('enter', 'clearQueues', 'fresh', 'restartWorkers', 'leave');
         $this->admin->shouldReceive('drop');
         $this->begun();
@@ -262,7 +266,7 @@ class ResetSystemTest extends TestCase
     public function test_o_log_final_traz_as_contagens(): void
     {
         Http::fake(['*' => Http::response([], 200)]);
-        Cache::forever(ResetSystem::SESSIONS, ['main', 'vendas']);
+        Cache::forever(WahaSessions::SESSIONS, ['main', 'vendas']);
         Message::mediaDisk()->put('a.txt', 'x');
         Message::mediaDisk()->put('p/b.txt', 'x');
         foreach (['a', 'b', 'p/c', 'p/d', 'q/e'] as $name) {
@@ -303,7 +307,7 @@ class ResetSystemTest extends TestCase
     {
         Http::fake(['*' => Http::response([], 200)]);
         Channel::factory()->create(['waha_session' => 'nova']);
-        Cache::forever(ResetSystem::SESSIONS, ['antiga']);
+        Cache::forever(WahaSessions::SESSIONS, ['antiga']);
         $this->maintenance->shouldReceive('enter', 'clearQueues', 'fresh', 'restartWorkers', 'leave');
         $this->admin->shouldReceive('drop');
         $this->begun();
@@ -319,7 +323,7 @@ class ResetSystemTest extends TestCase
     public function test_run_com_a_tabela_de_canais_inexistente_usa_so_as_guardadas(): void
     {
         Http::fake(['*' => Http::response([], 200)]);
-        Cache::forever(ResetSystem::SESSIONS, ['antiga']);
+        Cache::forever(WahaSessions::SESSIONS, ['antiga']);
         DB::statement('DROP TABLE channels CASCADE');
         $this->maintenance->shouldReceive('enter', 'clearQueues', 'fresh', 'restartWorkers', 'leave');
         $this->admin->shouldReceive('drop');
@@ -372,7 +376,7 @@ class ResetSystemTest extends TestCase
         }
 
         $this->assertStringContainsString('backup em andamento', app(RestoreProgress::class)->get()['message']);
-        $this->assertTrue(Cache::lock(ResetSystem::LOCK, 5)->get(), 'o lock da restauração foi solto');
+        $this->assertTrue(Cache::lock(ResetGuard::LOCK, 5)->get(), 'o lock da restauração foi solto');
     }
 
     public function test_o_lock_da_restauracao_dura_mais_que_o_job(): void
@@ -386,7 +390,7 @@ class ResetSystemTest extends TestCase
         } catch (Throwable) {
         }
 
-        Cache::shouldHaveReceived('lock')->with(ResetSystem::LOCK, 900)->once();
+        Cache::shouldHaveReceived('lock')->with(ResetGuard::LOCK, 900)->once();
     }
 
     public function test_wipe_local_files_esvazia_o_disco_local_e_a_pasta_tmp(): void
@@ -433,69 +437,47 @@ class ResetSystemTest extends TestCase
         Log::shouldHaveReceived('warning')->withArgs(fn (string $m) => str_contains($m, '1 arquivos locais'))->once();
     }
 
-    public function test_problem_variavel_desligada(): void
+    /**
+     * `$expected`: a frase de `problem()`, `null` quando está tudo pronto, ou `self::ANY_PROBLEM` quando só importa haver problema.
+     * `$ignoredWhenContinuing`: o problema some com `--continue` (o app já em manutenção ou a restauração do próprio zerar).
+     *
+     * @param  Closure(self): void  $prepare
+     */
+    #[DataProvider('problemas')]
+    public function test_problem(Closure $prepare, ?string $expected, bool $continuing = false, bool $ignoredWhenContinuing = false): void
     {
-        config(['fluxie.allow_reset' => false]);
+        $prepare($this);
 
-        $this->assertSame('O zerar está desligado nesta instalação.', $this->service()->problem());
+        $problem = $this->service()->problem(continuing: $continuing);
+
+        $expected === self::ANY_PROBLEM ? $this->assertNotNull($problem) : $this->assertSame($expected, $problem);
+        if ($ignoredWhenContinuing) {
+            $this->assertNull($this->service()->problem(continuing: true));
+        }
     }
 
-    public function test_problem_do_ambiente_vem_da_manutencao(): void
+    private const ANY_PROBLEM = '*';
+
+    /** @return array<string, array{Closure(self): void, ?string, 2?: bool, 3?: bool}> */
+    public static function problemas(): array
     {
-        $this->maintenance->shouldReceive('problem')->andReturn('Sem Redis.');
-
-        $this->assertSame('Sem Redis.', $this->service()->problem(continuing: true));
-    }
-
-    public function test_problem_continuando_ignora_so_o_ja_em_manutencao(): void
-    {
-        $this->maintenance->shouldReceive('problem')->andReturn(Maintenance::ALREADY_DOWN);
-
-        $this->assertNotNull($this->service()->problem());
-        $this->assertNull($this->service()->problem(continuing: true));
-    }
-
-    public function test_problem_restauracao_rodando(): void
-    {
-        app(RestoreProgress::class)->begin('Restaurando o banco', ['inspect']);
-
-        $this->assertNotNull($this->service()->problem());
-        $this->assertNull($this->service()->problem(continuing: true));
-    }
-
-    public function test_problem_atualizacao_aberta(): void
-    {
-        SystemUpdate::start(null, '0.1.0', '0.2.0');
-
-        $this->assertNotNull($this->service()->problem());
-    }
-
-    public function test_problem_backup_manual_rodando(): void
-    {
-        app(ManualBackupState::class)->markStarted();
-
-        $this->assertNotNull($this->service()->problem());
-    }
-
-    public function test_problem_waha_fora_do_ar(): void
-    {
-        Channel::factory()->create(['waha_session' => 'main']);
-        Http::fake(fn () => throw new ConnectionException('fora'));
-
-        $this->assertSame('O WAHA não respondeu. Confira se ele está no ar antes de zerar.', $this->service()->problem());
-    }
-
-    public function test_problem_sessao_que_nao_existe_no_waha_passa(): void
-    {
-        Channel::factory()->create(['waha_session' => 'main']);
-        Http::fake(['*' => Http::response([], 404)]);
-
-        $this->assertNull($this->service()->problem());
-    }
-
-    public function test_problem_tudo_pronto(): void
-    {
-        $this->assertNull($this->service()->problem());
+        return [
+            'variável desligada' => [fn () => config(['fluxie.allow_reset' => false]), 'O zerar está desligado nesta instalação.'],
+            'do ambiente vem da manutenção' => [fn (self $t) => $t->maintenance->shouldReceive('problem')->andReturn('Sem Redis.'), 'Sem Redis.', true],
+            'continuando ignora só o já em manutenção' => [fn (self $t) => $t->maintenance->shouldReceive('problem')->andReturn(Maintenance::ALREADY_DOWN), self::ANY_PROBLEM, false, true],
+            'restauração rodando' => [fn () => app(RestoreProgress::class)->begin('Restaurando o banco', ['inspect']), self::ANY_PROBLEM, false, true],
+            'atualização aberta' => [fn () => SystemUpdate::start(null, '0.1.0', '0.2.0'), self::ANY_PROBLEM],
+            'backup manual rodando' => [fn () => app(ManualBackupState::class)->markStarted(), self::ANY_PROBLEM],
+            'WAHA fora do ar' => [function (): void {
+                Channel::factory()->create(['waha_session' => 'main']);
+                Http::fake(fn () => throw new ConnectionException('fora'));
+            }, 'O WAHA não respondeu. Confira se ele está no ar antes de zerar.'],
+            'sessão que não existe no WAHA passa' => [function (): void {
+                Channel::factory()->create(['waha_session' => 'main']);
+                Http::fake(['*' => Http::response([], 404)]);
+            }, null],
+            'tudo pronto' => [fn () => null, null],
+        ];
     }
 
     public function test_start_guarda_sessoes_marca_inicio_e_despacha_o_job(): void
@@ -505,7 +487,7 @@ class ResetSystemTest extends TestCase
 
         $this->service()->start('Ana <ana@x.com>');
 
-        $this->assertSame(['main'], Cache::get(ResetSystem::SESSIONS));
+        $this->assertSame(['main'], Cache::get(WahaSessions::SESSIONS));
         $this->down();
         $this->assertTrue($this->service()->canContinue());
         $this->assertSame('reset', app(RestoreProgress::class)->get()['kind']);

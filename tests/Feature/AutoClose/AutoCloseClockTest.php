@@ -83,23 +83,28 @@ class AutoCloseClockTest extends TestCase
         $this->assertSame(AutoCloseStep::CLOSE, $this->step($ticket, $sent->addMinutes(1440)));
     }
 
-    public function test_desligado_nada(): void
+    /** @param  array<string, mixed>  $settings */
+    #[DataProvider('semPasso')]
+    public function test_nunca_ha_passo_vencido_ou_nao(array $settings, TicketStatus $status, bool $paused): void
     {
-        AutoCloseSettings::save(['enabled' => false]);
-        $ticket = $this->ticket();
+        if ($settings !== []) {
+            AutoCloseSettings::save($settings);
+        }
+        $ticket = $this->ticket(['status' => $status, 'auto_close_paused_at' => $paused ? $this->at('2026-11-27 11:00') : null]);
         $sent = $this->at('2026-11-27 10:00');
         $this->ours($ticket, $sent);
 
         $this->assertSame(AutoCloseStep::NONE, $this->step($ticket, $sent->addDays(10)));
     }
 
-    public function test_aguardando_nunca_entra(): void
+    /** @return array<string, array{array<string, mixed>, TicketStatus, bool}> */
+    public static function semPasso(): array
     {
-        $ticket = $this->ticket(['status' => TicketStatus::AGUARDANDO]);
-        $sent = $this->at('2026-11-27 10:00');
-        $this->ours($ticket, $sent);
-
-        $this->assertSame(AutoCloseStep::NONE, $this->step($ticket, $sent->addDays(10)));
+        return [
+            'desligado' => [['enabled' => false], TicketStatus::EM_ATENDIMENTO, false],
+            'aguardando nunca entra' => [[], TicketStatus::AGUARDANDO, false],
+            'marcado para não fechar sozinho, mesmo vencido' => [[], TicketStatus::EM_ATENDIMENTO, true],
+        ];
     }
 
     public function test_pendente_com_prazo_da_automacao_fica_de_fora_e_sem_prazo_entra(): void
@@ -305,14 +310,5 @@ class AutoCloseClockTest extends TestCase
 
         $this->assertSame(AutoCloseStep::NONE, $this->step($ticket, $warned->addMinutes(29)));
         $this->assertSame(AutoCloseStep::CLOSE, $this->step($ticket, $warned->addMinutes(30)));
-    }
-
-    public function test_ticket_marcado_para_nao_fechar_sozinho_e_none_mesmo_vencido(): void
-    {
-        $ticket = $this->ticket(['auto_close_paused_at' => $this->at('2026-11-27 11:00')]);
-        $sent = $this->at('2026-11-27 10:00');
-        $this->ours($ticket, $sent);
-
-        $this->assertSame(AutoCloseStep::NONE, $this->step($ticket, $sent->addDays(10)));
     }
 }

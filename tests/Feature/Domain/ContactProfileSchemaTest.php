@@ -49,11 +49,6 @@ class ContactProfileSchemaTest extends TestCase
         $this->assertNull($contact->urls);
     }
 
-    public function test_factory_edited_marca_a_edicao(): void
-    {
-        $this->assertNotNull(Contact::factory()->edited()->create()->edited_at);
-    }
-
     public function test_dois_contatos_nao_dividem_o_mesmo_contato_do_google(): void
     {
         Contact::factory()->create(['google_resource_name' => 'people/c1']);

@@ -40,9 +40,4 @@ enum ChannelStatus: string
     {
         return $this === self::SCAN_QR_CODE;
     }
-
-    public function isProblem(): bool
-    {
-        return $this === self::FAILED;
-    }
 }
