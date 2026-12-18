@@ -5,6 +5,7 @@ namespace Tests\Feature\Backup\Restore;
 use App\Services\Backup\Restore\AdminDatabase;
 use App\Services\Backup\Restore\Maintenance;
 use App\Services\Backup\Restore\RestoreGate;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
 use Mockery\MockInterface;
 use RuntimeException;
@@ -12,6 +13,9 @@ use Tests\TestCase;
 
 class RestoreGateTest extends TestCase
 {
+    // A guarda consulta `system_updates`: sem o trait, o paralelo não troca para o banco do processo e lê o banco base, que outra execução pode estar recriando.
+    use RefreshDatabase;
+
     public function test_banco_de_administracao_inacessivel_avisa_o_admin_e_registra_o_erro(): void
     {
         Exceptions::fake();
