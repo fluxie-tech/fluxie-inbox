@@ -6,6 +6,11 @@ use App\Support\WhatsAppText;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function chr;
+use function html_entity_decode;
+use function str_repeat;
+use function strip_tags;
+
 class WhatsAppTextTest extends TestCase
 {
     /** @return array<string, array{string, string}> */

@@ -16,6 +16,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
+use function str_replace;
+
 /** O formato da listagem `chats/all/messages` (capturado no beta) difere do webhook: enviada por nós vem com `to: null`. */
 class ListingShapeTest extends TestCase
 {

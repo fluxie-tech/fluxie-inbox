@@ -6,6 +6,9 @@ use App\Models\Setting;
 use Carbon\CarbonImmutable;
 use Throwable;
 
+use function is_array;
+use function is_string;
+
 /** O último resultado do backup do banco, em `settings`: quando deu certo, o último erro e quando o atraso foi avisado. */
 final class BackupStatus
 {

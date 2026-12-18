@@ -2,6 +2,14 @@
 
 namespace App\Support;
 
+use function number_format;
+use function pathinfo;
+use function preg_match;
+use function round;
+use function rtrim;
+use function str_starts_with;
+use function strtoupper;
+
 /** Como uma mídia aparece na tela: o tipo, a extensão, a etiqueta do ícone do documento e o tamanho legível. */
 final class MediaPresentation
 {

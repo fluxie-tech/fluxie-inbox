@@ -16,6 +16,8 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function preg_quote;
+
 /** O texto de instrução dos seletores (Nova conversa) é só placeholder: o navegador não deixa escolher. */
 class SelectPlaceholdersTest extends TestCase
 {

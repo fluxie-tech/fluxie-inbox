@@ -14,6 +14,8 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
+use function str_contains;
+
 class NumberExistsTest extends TestCase
 {
     use RefreshDatabase;

@@ -22,7 +22,12 @@ use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
+
+use function array_unique;
+use function array_values;
+use function str_ends_with;
 
 class AgentTypingTest extends TestCase
 {
@@ -103,11 +108,11 @@ class AgentTypingTest extends TestCase
 
     public function test_falha_no_aviso_ao_whatsapp_nao_segura_o_digitando_do_painel(): void
     {
-        $this->mock(PanelPresence::class)->shouldReceive('announce')->andThrow(new \RuntimeException('waha fora'));
+        $this->mock(PanelPresence::class)->shouldReceive('announce')->andThrow(new RuntimeException('waha fora'));
 
         try {
             $this->screen()->call('typing', true, $this->ticket->id);
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
             // o aviso ao cliente falhou; o que importa é o evento já ter saído
         }
 

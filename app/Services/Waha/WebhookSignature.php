@@ -5,6 +5,10 @@ namespace App\Services\Waha;
 use App\Settings\WahaSettings;
 use Illuminate\Http\Request;
 
+use function hash_equals;
+use function hash_hmac;
+use function strtolower;
+
 /** A assinatura HMAC SHA-512 que o WAHA põe em cada webhook. O controller e o limitador de requisições decidem a partir dela. */
 final class WebhookSignature
 {

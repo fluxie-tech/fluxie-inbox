@@ -10,7 +10,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
+
+use function array_map;
 
 class TicketProtocolTest extends TestCase
 {
@@ -56,9 +59,9 @@ class TicketProtocolTest extends TestCase
             DB::transaction(function () use ($at): void {
                 TicketProtocol::next($at);
 
-                throw new \RuntimeException('falhou ao gravar o ticket');
+                throw new RuntimeException('falhou ao gravar o ticket');
             });
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
             // esperado
         }
 

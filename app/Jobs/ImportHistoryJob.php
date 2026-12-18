@@ -7,6 +7,7 @@ use App\Notifications\MessagesRecovered;
 use App\Services\Alerts\AlertRecipients;
 use App\Services\Inbox\ImportHistory;
 use App\Services\Inbox\RecoveryResult;
+use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -14,6 +15,9 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
+
+use function array_map;
+use function is_numeric;
 
 /** A importação inicial do histórico de um canal: roda uma vez, na primeira conexão, na fila `history`. */
 class ImportHistoryJob implements ShouldBeUnique, ShouldQueue
@@ -39,7 +43,7 @@ class ImportHistoryJob implements ShouldBeUnique, ShouldQueue
     }
 
     /** A importação grande continua em várias rodadas (`release`); o limite é de tempo, não de tentativas. */
-    public function retryUntil(): \DateTimeInterface
+    public function retryUntil(): DateTimeInterface
     {
         return now()->addHours(3);
     }

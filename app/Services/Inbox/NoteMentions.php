@@ -11,6 +11,8 @@ use App\Notifications\NoteMention;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
+use function array_values;
+
 /**
  * Quem pode ser mencionado numa nota: ativo, não o autor e com `view` no ticket. A regra do `view` (TicketPolicy) vira uma
  * consulta só, em vez de uma por pessoa; NoteMentionTest confere que bate com `can('view')` em cada status e setor.

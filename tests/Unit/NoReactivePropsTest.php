@@ -2,14 +2,21 @@
 
 namespace Tests\Unit;
 
+use FilesystemIterator;
 use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+
+use function dirname;
+use function file_get_contents;
+use function str_contains;
 
 /** A conversa em páginas redesenha por evento nomeado; propriedade reativa ou modelável reintroduziria o redesenho em cascata. */
 class NoReactivePropsTest extends TestCase
 {
     public function test_nenhuma_propriedade_reativa_ou_modelavel(): void
     {
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2).'/app/Livewire', \FilesystemIterator::SKIP_DOTS));
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2).'/app/Livewire', FilesystemIterator::SKIP_DOTS));
         $achados = [];
 
         foreach ($files as $file) {

@@ -9,6 +9,14 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
+use function array_map;
+use function json_encode;
+use function mb_strlen;
+use function range;
+use function sha1;
+use function str_pad;
+use function str_repeat;
+
 class CspReportTest extends TestCase
 {
     use RefreshDatabase;

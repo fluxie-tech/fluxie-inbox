@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function imagecreatetruecolor;
+use function imagepng;
+use function ob_get_clean;
+use function ob_start;
+
 class AvatarComponentTest extends TestCase
 {
     use RefreshDatabase;

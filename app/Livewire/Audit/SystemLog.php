@@ -12,6 +12,11 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
+use function array_filter;
+use function array_key_exists;
+use function array_map;
+use function in_array;
+
 /** A auditoria do sistema (acesso, usuários, backup e restauração, configurações), só para o admin. A de tickets é `Audit\Index`. */
 #[Title('Auditoria do sistema')]
 class SystemLog extends Component

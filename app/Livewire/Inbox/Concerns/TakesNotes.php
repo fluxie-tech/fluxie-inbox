@@ -10,6 +10,11 @@ use App\Services\Inbox\NoteMentions;
 use Livewire\Attributes\Renderless;
 use Throwable;
 
+use function array_map;
+use function array_unique;
+use function array_values;
+use function trim;
+
 /**
  * Nota interna: usa o mesmo campo (`draft`) da resposta, mas grava em `ticket_notes` e não toca no fluxo de envio.
  * O componente que usa precisa de `ComposesMessages` (campo e freio de ritmo) e de `selected()`/`user()`.

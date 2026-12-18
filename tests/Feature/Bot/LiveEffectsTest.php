@@ -40,6 +40,12 @@ use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_column;
+use function fclose;
+use function is_resource;
+use function range;
+use function str_ends_with;
+
 class LiveEffectsTest extends TestCase
 {
     use RefreshDatabase;

@@ -16,8 +16,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\BroadcastNotificationCreated;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use ReflectionClass;
 use RuntimeException;
 use Tests\TestCase;
+
+use function basename;
+use function glob;
+use function str_replace;
 
 class AmbienteDeTesteSeederTest extends TestCase
 {
@@ -117,7 +122,7 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->app->detectEnvironment(fn () => 'production');
 
         foreach (glob(database_path('seeders/Cenarios/*.php')) as $arquivo) {
-            $classe = (new \ReflectionClass(UsuariosDeTeste::class))->getNamespaceName().'\\'.basename($arquivo, '.php');
+            $classe = (new ReflectionClass(UsuariosDeTeste::class))->getNamespaceName().'\\'.basename($arquivo, '.php');
             try {
                 $this->app->make($classe)->run();
                 $this->fail($classe.' deveria recusar em produção.');

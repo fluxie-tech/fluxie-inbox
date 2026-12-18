@@ -30,6 +30,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
+use function str_starts_with;
+
 /** Os blocos e validações da fatia 4a, pelo motor real. */
 class EngineBlocksTest extends TestCase
 {

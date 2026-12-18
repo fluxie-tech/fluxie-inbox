@@ -6,6 +6,12 @@ use App\Services\Inbox\Mp4Size;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function file_put_contents;
+use function pack;
+use function sys_get_temp_dir;
+use function tempnam;
+use function unlink;
+
 /** Com o Laravel no ar, o aviso do unpack() vira ErrorException: é assim que a produção o vê. */
 class Mp4SizeTest extends TestCase
 {

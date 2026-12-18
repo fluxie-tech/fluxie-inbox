@@ -3,7 +3,14 @@
 namespace App\Services\Waha;
 
 use Carbon\CarbonInterface;
+use Generator;
 use Illuminate\Support\Facades\Log;
+
+use function array_filter;
+use function array_map;
+use function array_values;
+use function count;
+use function max;
 
 /**
  * Lista as mensagens de um canal no WAHA por janela de horário (`chats/all/messages`), página a página. Fica fora do
@@ -24,9 +31,9 @@ class WahaMessages
      * Cada item tem o formato do `payload` do webhook. A mídia não é baixada aqui: `ResolveMessageMediaJob` cuida dela.
      * A janela vai em fatias de 24 h (cada uma com o seu teto de páginas), para um dia cheio não esconder os outros.
      *
-     * @return \Generator<int, array<string, mixed>>
+     * @return Generator<int, array<string, mixed>>
      */
-    public function between(CarbonInterface $from, CarbonInterface $to): \Generator
+    public function between(CarbonInterface $from, CarbonInterface $to): Generator
     {
         $first = $from->getTimestamp();
 
@@ -38,8 +45,8 @@ class WahaMessages
         }
     }
 
-    /** @return \Generator<int, array<string, mixed>> */
-    private function slice(int $from, int $to): \Generator
+    /** @return Generator<int, array<string, mixed>> */
+    private function slice(int $from, int $to): Generator
     {
         for ($page = 0; $page < self::MAX_PAGES; $page++) {
             $response = $this->client->http()->get('/api/'.$this->client->sessionName().'/chats/all/messages', [

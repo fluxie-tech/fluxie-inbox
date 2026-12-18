@@ -18,6 +18,10 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function mb_strlen;
+use function mb_substr;
+use function str_repeat;
+
 class InboxQueuePreviewTest extends TestCase
 {
     use RefreshDatabase;

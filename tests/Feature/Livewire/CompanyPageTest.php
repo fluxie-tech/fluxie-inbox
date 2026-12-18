@@ -15,6 +15,12 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_column;
+use function array_combine;
+use function array_map;
+use function str_repeat;
+use function strpos;
+
 class CompanyPageTest extends TestCase
 {
     use RefreshDatabase;

@@ -9,6 +9,15 @@ use App\Support\PhoneFormat;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
+use function array_filter;
+use function array_slice;
+use function in_array;
+use function is_string;
+use function mb_substr;
+use function sprintf;
+use function str_starts_with;
+use function trim;
+
 /**
  * Traz o cadastro do Google para a ficha. Automático (`$overwrite = false`): o nome só se o contato não foi editado, e os demais
  * campos só onde o app está vazio. Botão (`$overwrite = true`): todo valor não nulo do Google substitui. Valor inválido pelas

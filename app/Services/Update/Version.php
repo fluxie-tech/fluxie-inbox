@@ -2,6 +2,14 @@
 
 namespace App\Services\Update;
 
+use function ctype_digit;
+use function explode;
+use function implode;
+use function preg_match;
+use function strcmp;
+use function strlen;
+use function trim;
+
 /** SemVer 2.0 (precedência); metadado de build (`+…`) é ignorado. */
 final readonly class Version
 {

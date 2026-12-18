@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\Notification;
 use RuntimeException;
 use Throwable;
 
+use function is_array;
+use function is_string;
+
 /** Consulta as Releases do GitHub (sem autenticação, sem dado da instalação), guarda a mais nova e avisa os admins uma vez por versão. */
 final class ReleaseFeed
 {

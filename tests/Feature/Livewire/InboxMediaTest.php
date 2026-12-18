@@ -14,6 +14,8 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function array_merge;
+
 class InboxMediaTest extends TestCase
 {
     use RefreshDatabase;

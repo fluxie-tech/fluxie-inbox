@@ -8,6 +8,8 @@ use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Waha\WahaMessageActions;
 
+use function in_array;
+
 /**
  * Reagir a uma mensagem pelo painel: pede ao WAHA e grava o evento de auditoria. A reação em si entra no painel quando o
  * eco do WhatsApp chega (`ApplyMessageChange::reaction`), e é isso que prova que o cliente a viu.

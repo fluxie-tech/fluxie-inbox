@@ -20,6 +20,10 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_column;
+use function array_keys;
+use function str_repeat;
+
 class AutomationEditorTest extends TestCase
 {
     use RefreshDatabase;

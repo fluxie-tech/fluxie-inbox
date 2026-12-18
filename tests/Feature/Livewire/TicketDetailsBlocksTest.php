@@ -13,10 +13,17 @@ use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_keys;
+use function preg_replace;
+use function strpos;
+use function trim;
 
 class TicketDetailsBlocksTest extends TestCase
 {
@@ -46,10 +53,10 @@ class TicketDetailsBlocksTest extends TestCase
     /** @return array<string, string> rótulo => valor das linhas de um bloco do painel */
     private function panelRows(string $html, string $testid): array
     {
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
         $rows = [];
-        foreach ((new \DOMXPath($dom))->query('//details[@data-testid="'.$testid.'"]//dl/div') as $row) {
+        foreach ((new DOMXPath($dom))->query('//details[@data-testid="'.$testid.'"]//dl/div') as $row) {
             $rows[trim($row->getElementsByTagName('dt')->item(0)->textContent)] = trim(preg_replace('/\s+/', ' ', $row->getElementsByTagName('dd')->item(0)->textContent));
         }
 

@@ -10,6 +10,11 @@ use App\Settings\GoogleSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use function array_keys;
+use function array_replace;
+use function array_values;
+use function json_encode;
+
 class ContactToPersonTest extends TestCase
 {
     use RefreshDatabase;

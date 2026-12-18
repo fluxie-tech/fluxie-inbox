@@ -8,6 +8,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
+use function hash_hmac;
+use function json_encode;
+
 class SettingStoreTest extends TestCase
 {
     use RefreshDatabase;

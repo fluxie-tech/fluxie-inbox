@@ -8,6 +8,11 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
+use function array_filter;
+use function is_array;
+use function mb_substr;
+use function preg_replace;
+
 /**
  * Cliente HTTP do WAHA para uma sessão (canal).
  *
@@ -100,7 +105,7 @@ class WahaClient
 
         $code = $body['code'] ?? null;
 
-        if (! is_string($code) || $code === '') {
+        if (! \is_string($code) || $code === '') {
             throw new WahaRequestException($response->status(), 'O WAHA não devolveu um código de pareamento');
         }
 
@@ -216,7 +221,7 @@ class WahaClient
 
         $message = $response->json('message') ?? $response->json('exception.message');
 
-        if (is_string($message) && $message !== '') {
+        if (\is_string($message) && $message !== '') {
             $body = $message;
         }
 

@@ -9,11 +9,17 @@ use App\Models\Contact;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_map;
+use function array_slice;
+use function range;
 
 class ContactCardCompactTest extends TestCase
 {
@@ -346,12 +352,12 @@ class ContactCardCompactTest extends TestCase
         }
     }
 
-    private function dom(string $html): \DOMXPath
+    private function dom(string $html): DOMXPath
     {
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
 
-        return new \DOMXPath($dom);
+        return new DOMXPath($dom);
     }
 
     /** "Conversar" abre Nova conversa com o contato: em ticket ativo a conversa já está aberta (inútil); em encerrado serve para recomeçar. */

@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
+use function rawurlencode;
+
 class BackupDownloadTest extends TestCase
 {
     use RefreshDatabase;

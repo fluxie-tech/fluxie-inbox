@@ -4,6 +4,19 @@ namespace App\Services\Bot\Flow;
 
 use App\Services\Bot\Vars;
 
+use function array_fill_keys;
+use function array_filter;
+use function array_key_exists;
+use function array_keys;
+use function array_pop;
+use function array_push;
+use function count;
+use function in_array;
+use function is_string;
+use function mb_strlen;
+use function preg_match;
+use function trim;
+
 /**
  * Confere se um grafo pode ser publicado. Devolve as mensagens de erro (vazio = publicável), cada uma começando pelo id
  * do bloco, para o editor destacá-lo.

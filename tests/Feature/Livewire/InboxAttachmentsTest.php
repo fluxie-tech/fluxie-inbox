@@ -25,6 +25,10 @@ use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
 
+use function file_put_contents;
+use function range;
+use function str_repeat;
+
 class InboxAttachmentsTest extends TestCase
 {
     use RefreshDatabase;

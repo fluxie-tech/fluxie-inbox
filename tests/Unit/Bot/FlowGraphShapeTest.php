@@ -5,6 +5,13 @@ namespace Tests\Unit\Bot;
 use App\Services\Bot\FlowGraphShape;
 use PHPUnit\Framework\TestCase;
 
+use function array_fill;
+use function array_map;
+use function json_encode;
+use function range;
+use function str_repeat;
+use function strlen;
+
 class FlowGraphShapeTest extends TestCase
 {
     private const TOO_BIG = 'A automação passou do tamanho máximo.';

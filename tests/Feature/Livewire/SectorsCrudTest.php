@@ -21,6 +21,13 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_column;
+use function array_map;
+use function array_search;
+use function str_contains;
+use function str_repeat;
+use function strtolower;
+
 class SectorsCrudTest extends TestCase
 {
     use RefreshDatabase;

@@ -8,6 +8,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ZipArchive;
 
+use function file_put_contents;
+use function mb_strlen;
+use function str_repeat;
+use function sys_get_temp_dir;
+use function tempnam;
+use function unlink;
+
 class AttachmentRulesTest extends TestCase
 {
     /** @var list<string> */

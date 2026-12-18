@@ -19,6 +19,7 @@ use App\Services\Inbox\IngestMode;
 use App\Services\Inbox\RecoverMessages;
 use App\Services\Inbox\RecoveryResult;
 use App\Services\Inbox\ResolveLidPhone;
+use DateTimeInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -27,6 +28,11 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ArrangesImportChannel;
 use Tests\TestCase;
+
+use function array_filter;
+use function array_merge;
+use function array_values;
+use function str_contains;
 
 class ImportHistoryTest extends TestCase
 {
@@ -49,13 +55,13 @@ class ImportHistoryTest extends TestCase
     }
 
     /** @param  array<string, mixed>  $extra */
-    private function in(string $peer, string $id, \DateTimeInterface $at, array $extra = []): array
+    private function in(string $peer, string $id, DateTimeInterface $at, array $extra = []): array
     {
         return array_merge(['id' => 'false_'.$peer.'_'.$id, 'from' => $peer, 'fromMe' => false, 'body' => 'cliente '.$id, 'timestamp' => $at->getTimestamp(), 'hasMedia' => false, '_data' => ['Info' => ['PushName' => 'Maria '.$id]]], $extra);
     }
 
     /** @param  array<string, mixed>  $extra */
-    private function out(string $peer, string $id, \DateTimeInterface $at, array $extra = []): array
+    private function out(string $peer, string $id, DateTimeInterface $at, array $extra = []): array
     {
         return array_merge(['id' => 'true_'.$peer.'_'.$id, 'from' => '5516999990001@c.us', 'to' => $peer, 'fromMe' => true, 'body' => 'empresa '.$id, 'timestamp' => $at->getTimestamp(), 'hasMedia' => false], $extra);
     }

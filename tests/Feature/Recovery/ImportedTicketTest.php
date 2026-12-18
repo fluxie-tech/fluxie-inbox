@@ -10,6 +10,7 @@ use App\Services\Inbox\IngestMode;
 use App\Services\Inbox\LastInboundMark;
 use App\Services\Inbox\RecoverMessages;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -31,7 +32,7 @@ class ImportedTicketTest extends TestCase
     }
 
     /** @return array<string, mixed> */
-    private function in(string $id, \DateTimeInterface $at): array
+    private function in(string $id, DateTimeInterface $at): array
     {
         return ['id' => 'false_'.self::A.'_'.$id, 'from' => self::A, 'fromMe' => false, 'body' => 'm '.$id, 'timestamp' => $at->getTimestamp(), 'hasMedia' => false];
     }

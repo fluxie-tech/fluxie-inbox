@@ -14,6 +14,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
+use function array_merge;
+use function mb_strlen;
+use function str_repeat;
+
 /** A citação que o cliente manda: o id da mensagem citada e um trecho, no formato real do GOWS e no do WAHA. */
 class QuotedMessageTest extends TestCase
 {

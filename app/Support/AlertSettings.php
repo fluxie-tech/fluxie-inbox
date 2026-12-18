@@ -5,6 +5,13 @@ namespace App\Support;
 use Carbon\CarbonImmutable;
 use Throwable;
 
+use function is_array;
+use function is_bool;
+use function is_numeric;
+use function is_string;
+use function max;
+use function min;
+
 /** As preferências de alerta de um usuário: nunca lança; nulo, chave faltando ou lixo caem nos padrões. */
 final readonly class AlertSettings
 {

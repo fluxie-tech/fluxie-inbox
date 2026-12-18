@@ -10,6 +10,13 @@ use App\Services\Waha\WahaMessages;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 
+use function count;
+use function is_string;
+use function max;
+use function min;
+use function str_ends_with;
+use function usort;
+
 /**
  * Importação inicial: traz os últimos `backfill_days` dias (no máximo 30) como histórico. Cada chat vira um ticket
  * encerrado de importação, sem fila, SLA ou tempo real. O chat em que o cliente falou por último, sem resposta, nas

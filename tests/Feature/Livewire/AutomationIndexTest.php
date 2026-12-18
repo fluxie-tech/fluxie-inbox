@@ -16,6 +16,10 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_map;
+use function array_values;
+use function range;
+
 class AutomationIndexTest extends TestCase
 {
     use RefreshDatabase;

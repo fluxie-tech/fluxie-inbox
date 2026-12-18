@@ -26,6 +26,8 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
+use function json_encode;
+
 class DisparosTest extends TestCase
 {
     use RefreshDatabase;

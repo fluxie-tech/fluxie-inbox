@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\Event;
 use RuntimeException;
 use Tests\TestCase;
 
+use function range;
+
 class OutboxRecoveryTest extends TestCase
 {
     use RefreshDatabase;

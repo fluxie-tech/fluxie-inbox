@@ -9,22 +9,25 @@ use App\Services\Bot\Flow\NodeType;
  */
 final class NodeFactory
 {
+    // Mapa e não `match`: o `match` exaustivo deixa um ramo de "nenhum caso" que nada alcança, e o PHPStan acusa chave faltando igual.
+    private const NODES = [
+        'inicio' => InicioNode::class,
+        'mensagem' => MensagemNode::class,
+        'menu_setores' => MenuSetoresNode::class,
+        'menu' => MenuNode::class,
+        'transferir' => TransferirNode::class,
+        'encerrar' => EncerrarNode::class,
+        'pergunta' => PerguntaNode::class,
+        'condicao' => CondicaoNode::class,
+        'esperar' => EsperarNode::class,
+        'midia' => MidiaNode::class,
+        'salvar_contato' => SalvarContatoNode::class,
+        'etiquetar' => EtiquetarNode::class,
+        'nota' => NotaNode::class,
+    ];
+
     public static function make(NodeType $type): Node
     {
-        return match ($type) {
-            NodeType::Inicio => new InicioNode,
-            NodeType::Mensagem => new MensagemNode,
-            NodeType::MenuSetores => new MenuSetoresNode,
-            NodeType::Menu => new MenuNode,
-            NodeType::Transferir => new TransferirNode,
-            NodeType::Encerrar => new EncerrarNode,
-            NodeType::Pergunta => new PerguntaNode,
-            NodeType::Condicao => new CondicaoNode,
-            NodeType::Esperar => new EsperarNode,
-            NodeType::Midia => new MidiaNode,
-            NodeType::SalvarContato => new SalvarContatoNode,
-            NodeType::Etiquetar => new EtiquetarNode,
-            NodeType::Nota => new NotaNode,
-        };
+        return new (self::NODES[$type->value]);
     }
 }

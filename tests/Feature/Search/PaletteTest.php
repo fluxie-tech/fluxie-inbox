@@ -15,7 +15,16 @@ use Livewire\Attributes\Url;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionAttribute;
+use ReflectionProperty;
 use Tests\TestCase;
+
+use function array_column;
+use function array_keys;
+use function array_map;
+use function mb_strlen;
+use function preg_replace;
+use function str_repeat;
 
 /** A busca Ctrl+K: telas, contatos e protocolos, sempre pelo que o usuário já pode ver. */
 class PaletteTest extends TestCase
@@ -198,8 +207,8 @@ class PaletteTest extends TestCase
 
     public function test_o_parametro_contato_e_ligado_a_url(): void
     {
-        $property = new \ReflectionProperty(ContactsIndex::class, 'selectedId');
-        $attributes = array_map(fn (\ReflectionAttribute $a): string => $a->getName(), $property->getAttributes());
+        $property = new ReflectionProperty(ContactsIndex::class, 'selectedId');
+        $attributes = array_map(fn (ReflectionAttribute $a): string => $a->getName(), $property->getAttributes());
 
         $this->assertContains(Url::class, $attributes);
     }

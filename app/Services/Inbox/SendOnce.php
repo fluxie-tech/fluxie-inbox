@@ -5,6 +5,8 @@ namespace App\Services\Inbox;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 
+use function preg_match;
+
 /** Anota o código de cada envio do navegador para que o mesmo envio, repetido depois de uma falha, não saia duas vezes. */
 final class SendOnce
 {

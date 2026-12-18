@@ -20,6 +20,15 @@ use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
+use function array_filter;
+use function array_keys;
+use function array_values;
+use function getenv;
+use function implode;
+use function in_array;
+use function putenv;
+use function sys_get_temp_dir;
+
 abstract class TestCase extends BaseTestCase
 {
     protected function setUp(): void

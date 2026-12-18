@@ -16,10 +16,14 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
+
+use function mb_substr;
 
 /**
  * Sem os marcadores de morph, o Livewire pareia os irmãos por chave e, sem chave, pela posição: um bloco condicional antes de um
@@ -30,12 +34,12 @@ class MorphKeysTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function xpath(string $html): \DOMXPath
+    private function xpath(string $html): DOMXPath
     {
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
 
-        return new \DOMXPath($dom);
+        return new DOMXPath($dom);
     }
 
     /** @param  list<string>  $keys */

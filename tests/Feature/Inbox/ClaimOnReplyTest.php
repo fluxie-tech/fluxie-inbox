@@ -29,6 +29,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 use Tests\Unit\OggOpusTest;
 
+use function str_repeat;
+
 class ClaimOnReplyTest extends TestCase
 {
     use RefreshDatabase;

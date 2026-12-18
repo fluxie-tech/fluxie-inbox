@@ -15,6 +15,9 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+use function is_numeric;
+use function trim;
+
 /**
  * Os setores: criar, renomear, apagar (sem uso), estado e ordem no menu. O padrão (Vendas, Financeiro...) é instalado uma vez
  * por `DefaultSectors` e daí em diante é do admin.

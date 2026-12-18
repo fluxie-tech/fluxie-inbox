@@ -10,8 +10,25 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Symfony\Component\Uid\Ulid;
 use Tests\TestCase;
+
+use function fclose;
+use function file_get_contents;
+use function file_put_contents;
+use function fopen;
+use function fwrite;
+use function glob;
+use function is_resource;
+use function rewind;
+use function stream_wrapper_register;
+use function stream_wrapper_unregister;
+use function sys_get_temp_dir;
+use function tempnam;
+use function touch;
+use function trigger_error;
+use function unlink;
 
 /** Stream de teste: toda leitura dispara E_USER_WARNING, que o Laravel converte em ErrorException. */
 class ReadWarningStream
@@ -30,7 +47,7 @@ class ReadWarningStream
     public function stream_read(int $count): string|false
     {
         if (self::$throws) {
-            throw new \RuntimeException('leitura quebrada');
+            throw new RuntimeException('leitura quebrada');
         }
 
         trigger_error('leitura interrompida', E_USER_WARNING);
@@ -199,7 +216,7 @@ class RestoreSourceTest extends TestCase
         try {
             app(RestoreSource::class)->fetch(self::UPLOAD);
             $this->fail('devia lançar RuntimeException');
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             $this->assertSame('leitura quebrada', $e->getMessage());
         } finally {
             ReadWarningStream::$throws = false;

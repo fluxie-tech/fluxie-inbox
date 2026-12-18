@@ -10,8 +10,13 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\Filesystem as Flysystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
+use LogicException;
 use Mockery;
 use Tests\TestCase;
+
+use function array_map;
+use function range;
+use function uniqid;
 
 class BackupCatalogTest extends TestCase
 {
@@ -68,7 +73,7 @@ class BackupCatalogTest extends TestCase
         {
             public function listContents(string $path, bool $deep): iterable
             {
-                $deep && throw new \LogicException('a listagem desce nas pastas do bucket');
+                $deep && throw new LogicException('a listagem desce nas pastas do bucket');
 
                 return parent::listContents($path, $deep);
             }
@@ -77,7 +82,7 @@ class BackupCatalogTest extends TestCase
         {
             public function size($path): int
             {
-                throw new \LogicException('size() por arquivo não deveria ser chamado');
+                throw new LogicException('size() por arquivo não deveria ser chamado');
             }
         };
         Storage::set('backups', $disk);

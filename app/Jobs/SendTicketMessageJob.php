@@ -8,6 +8,7 @@ use App\Services\Inbox\SendTicketMessage;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class SendTicketMessageJob implements ShouldQueue
 {
@@ -35,7 +36,7 @@ class SendTicketMessageJob implements ShouldQueue
      * para sempre. Pode ter saído antes da morte, então é falha "sem resposta" (confirmar antes de reenviar). Se a mensagem
      * já tem id ou estado, o envio aconteceu e nada muda.
      */
-    public function failed(\Throwable $e): void
+    public function failed(Throwable $e): void
     {
         Log::warning('Envio morreu antes de confirmar', ['message' => $this->messageId, 'erro' => $e->getMessage()]);
 

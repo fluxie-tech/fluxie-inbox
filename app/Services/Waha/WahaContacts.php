@@ -2,6 +2,12 @@
 
 namespace App\Services\Waha;
 
+use function explode;
+use function is_string;
+use function preg_replace;
+use function rawurlencode;
+use function trim;
+
 /** Consultas do WAHA sobre contatos do WhatsApp (separadas do `WahaClient`, que já tem métodos demais). */
 class WahaContacts
 {

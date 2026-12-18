@@ -6,6 +6,11 @@ use App\Enums\UpdateStatus;
 use App\Models\SystemUpdate;
 use App\Settings\UpdateSettings;
 
+use function array_map;
+use function array_search;
+use function preg_replace;
+use function substr;
+
 class UpdateOverview
 {
     /** Minutos abertos sem fechar: depois disso a tela deixa de prometer e manda para a recuperação. */

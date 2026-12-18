@@ -7,6 +7,9 @@ use App\Settings\WahaSettings;
 use Illuminate\Http\Request;
 use Tests\TestCase;
 
+use function hash_hmac;
+use function strtoupper;
+
 class WebhookSignatureTest extends TestCase
 {
     private const BODY = '{"id":"evt_01","event":"session.status"}';

@@ -4,6 +4,8 @@ namespace App\Services\Bot;
 
 use App\Services\Bot\Flow\FlowGraph;
 
+use function trim;
+
 /**
  * Os textos que o bot diz sozinho, editáveis por workflow (`settings.mensagens` do grafo). Ausente ou em branco vale o padrão
  * (o texto de antes de existir a edição); só o rodapé do `#sair` pode ficar vazio de propósito, e então some.

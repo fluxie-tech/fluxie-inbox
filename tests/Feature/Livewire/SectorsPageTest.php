@@ -10,10 +10,13 @@ use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function count;
 
 class SectorsPageTest extends TestCase
 {
@@ -43,12 +46,12 @@ class SectorsPageTest extends TestCase
             $pessoas = User::factory()->count(2)->create();
             Sector::factory()->count($sectors)->create()->each(fn (Sector $s) => $s->users()->attach($pessoas));
 
-            \DB::flushQueryLog();
-            \DB::enableQueryLog();
+            DB::flushQueryLog();
+            DB::enableQueryLog();
             Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)
                 ->assertViewHas('sectors', fn ($lista) => $lista->every(fn (Sector $s) => $s->users_count === 2));
-            $total = count(\DB::getQueryLog());
-            \DB::disableQueryLog();
+            $total = count(DB::getQueryLog());
+            DB::disableQueryLog();
 
             return $total;
         };

@@ -5,6 +5,8 @@ namespace App\Services\Waha;
 use App\Models\Channel;
 use App\Settings\CallSettings;
 
+use function is_array;
+
 /**
  * Aplica a recusa de ligações em cada sessão pelo app `calls` do WAHA. Gravar (POST/PUT) reinicia a sessão por alguns
  * segundos, então só se grava quando o app existente difere do desejado; e o WAHA cria app até para sessão que não existe,

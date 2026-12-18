@@ -13,6 +13,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_map;
+
 /** `queue()` devolve a lista da aba; com o botão "Na automação" ligado (só em Todos e Aguardando) a lista são só os tickets da Automação. */
 class TicketQueueQueryListTest extends TestCase
 {

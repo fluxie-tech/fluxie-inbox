@@ -16,6 +16,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function array_column;
+use function array_map;
+use function preg_match_all;
+use function range;
+
 class HeatmapTest extends TestCase
 {
     use RefreshDatabase;

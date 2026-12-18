@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
+use function mb_strlen;
+use function str_repeat;
+
 class AuditorTest extends TestCase
 {
     use RefreshDatabase;

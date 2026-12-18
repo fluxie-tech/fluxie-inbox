@@ -21,7 +21,16 @@ use Closure;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionClass;
 use Tests\TestCase;
+
+use function array_keys;
+use function array_map;
+use function array_values;
+use function basename;
+use function glob;
+use function is_subclass_of;
+use function preg_quote;
 
 /**
  * @phpstan-type Evento AgentTyping|AlertsRead|ChannelStatusChanged|ClientPresenceChanged|ContactUpdated|MessageCreated|MessageStatusChanged|QuickRepliesChanged|TagsChanged|TicketQueued|TicketSeen|TicketUpdated
@@ -113,7 +122,7 @@ class BroadcastContractTest extends TestCase
         foreach (glob(app_path('Events/*.php')) ?: [] as $path) {
             $class = 'App\\Events\\'.basename($path, '.php');
 
-            if (is_subclass_of($class, ShouldBroadcast::class) && ! (new \ReflectionClass($class))->isAbstract()) {
+            if (is_subclass_of($class, ShouldBroadcast::class) && ! (new ReflectionClass($class))->isAbstract()) {
                 $declarados[] = basename($path, '.php');
             }
         }

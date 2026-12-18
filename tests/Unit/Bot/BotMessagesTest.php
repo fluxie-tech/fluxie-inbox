@@ -6,6 +6,8 @@ use App\Services\Bot\BotMessages;
 use App\Services\Bot\Flow\FlowGraph;
 use PHPUnit\Framework\TestCase;
 
+use function array_keys;
+
 class BotMessagesTest extends TestCase
 {
     /** @param  array<string, mixed>  $messages */

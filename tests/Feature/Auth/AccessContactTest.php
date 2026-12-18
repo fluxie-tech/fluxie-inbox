@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\AccessContact;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -36,7 +37,7 @@ class AccessContactTest extends TestCase
         $this->assertSame($escolhido->id, AccessContact::user()?->id);
     }
 
-    /** @return array<string, array{\Closure(User): void}> */
+    /** @return array<string, array{Closure(User): void}> */
     public static function escolhidoQueDeixouDeServir(): array
     {
         return [
@@ -45,9 +46,9 @@ class AccessContactTest extends TestCase
         ];
     }
 
-    /** @param  \Closure(User): void  $desqualifica */
+    /** @param  Closure(User): void  $desqualifica */
     #[DataProvider('escolhidoQueDeixouDeServir')]
-    public function test_escolhido_que_deixou_de_servir_cai_no_admin_ativo_mais_antigo(\Closure $desqualifica): void
+    public function test_escolhido_que_deixou_de_servir_cai_no_admin_ativo_mais_antigo(Closure $desqualifica): void
     {
         $antigo = $this->admin('Antigo Admin');
         $escolhido = $this->admin('Novo Admin', '2026-06-01 10:00:00');

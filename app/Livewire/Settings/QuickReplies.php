@@ -10,6 +10,10 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+use function ltrim;
+use function strtolower;
+use function trim;
+
 #[Title('Respostas rápidas')]
 class QuickReplies extends Component
 {

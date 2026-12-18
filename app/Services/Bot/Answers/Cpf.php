@@ -2,6 +2,14 @@
 
 namespace App\Services\Bot\Answers;
 
+use function array_unique;
+use function count;
+use function preg_replace;
+use function sprintf;
+use function str_split;
+use function strlen;
+use function substr;
+
 final class Cpf implements Answer
 {
     public function parse(string $text): ?string

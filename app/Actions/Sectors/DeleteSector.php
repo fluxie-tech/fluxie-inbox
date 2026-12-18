@@ -10,6 +10,10 @@ use App\Services\Bot\Flow\FlowGraph;
 use App\Services\Bot\Flow\NodeType;
 use Illuminate\Support\Facades\DB;
 
+use function array_filter;
+use function array_values;
+use function implode;
+
 /**
  * Apaga um setor sem uso (ele fica na tabela, com `deleted_at`, para os tickets antigos manterem o nome). Recusa quando há ticket
  * aberto, bloco "Transferir" de um fluxo da Automação (rascunho ou última versão publicada) ou resposta rápida do setor.

@@ -10,6 +10,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
+use function str_contains;
+
 class RecoverMessagesCommandTest extends TestCase
 {
     use RefreshDatabase;

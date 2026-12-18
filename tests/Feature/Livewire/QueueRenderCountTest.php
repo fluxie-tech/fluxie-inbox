@@ -22,6 +22,8 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function strpos;
+
 /** O que a Fila mostra depois dos eventos em tempo real: visibilidade por setor, selo de não lidas, espera, ordem e etiquetas. */
 class QueueRenderCountTest extends TestCase
 {

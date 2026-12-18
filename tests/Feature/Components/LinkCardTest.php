@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Components;
 
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -20,11 +23,11 @@ class LinkCardTest extends TestCase
     #[DataProvider('destinos')]
     public function test_o_cartao_vira_link_botao_ou_bloco_conforme_o_destino(string $blade, string $tag, ?string $href): void
     {
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->blade($blade)->__toString(), LIBXML_NOERROR | LIBXML_NOWARNING);
-        $root = (new \DOMXPath($dom))->query('//body/*')->item(0);
+        $root = (new DOMXPath($dom))->query('//body/*')->item(0);
 
-        $this->assertInstanceOf(\DOMElement::class, $root);
+        $this->assertInstanceOf(DOMElement::class, $root);
         $this->assertSame($tag, $root->tagName);
         $this->assertSame($href ?? '', $root->getAttribute('href'));
         $this->assertStringContainsString('2026-000142', $root->textContent);

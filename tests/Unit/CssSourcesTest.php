@@ -2,7 +2,17 @@
 
 namespace Tests\Unit;
 
+use FilesystemIterator;
 use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+
+use function dirname;
+use function file_get_contents;
+use function preg_match;
+use function str_contains;
+use function str_ends_with;
+use function str_replace;
 
 class CssSourcesTest extends TestCase
 {
@@ -13,7 +23,7 @@ class CssSourcesTest extends TestCase
         $hits = [];
 
         foreach (['resources/views', 'vendor/livewire/flux/stubs/resources/views/flux'] as $dir) {
-            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root.'/'.$dir, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/'.$dir, FilesystemIterator::SKIP_DOTS)) as $file) {
                 $path = str_replace('\\', '/', $file->getPathname());
                 if (! str_ends_with($path, '.blade.php') || str_contains($path, '/flux/card/')) {
                     continue;

@@ -21,6 +21,8 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function preg_match;
+
 /** O "(N)" do título da aba: as conversas com selo de não lidas que a pessoa vê na Fila (decisão 6, opção A). */
 class UnreadTitleTest extends TestCase
 {

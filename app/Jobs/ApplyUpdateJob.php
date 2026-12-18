@@ -10,6 +10,8 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
+use function in_array;
+
 /** Atualiza o sistema na fila `history` (o backup do começo passa de 10 minutos). Uma tentativa só: repetir não refaria nada. */
 class ApplyUpdateJob implements ShouldQueue
 {

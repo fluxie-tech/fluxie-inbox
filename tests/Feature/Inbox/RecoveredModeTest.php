@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
+use function array_merge;
+
 /** A mensagem recuperada de uma queda entra pelo mesmo caminho da ao vivo, sem os efeitos de "mensagem nova". */
 class RecoveredModeTest extends TestCase
 {

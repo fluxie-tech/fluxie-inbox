@@ -8,6 +8,10 @@ use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 
+use function in_array;
+use function is_int;
+use function is_string;
+
 /** Estado do primeiro acesso: sem admin, em configuração (admin e sem marca) ou concluída. */
 final class SetupState
 {

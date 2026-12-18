@@ -6,6 +6,18 @@ use App\Support\BoundedInt;
 use RuntimeException;
 use Throwable;
 
+use function file_get_contents;
+use function getimagesize;
+use function in_array;
+use function is_array;
+use function is_scalar;
+use function min;
+use function ord;
+use function str_starts_with;
+use function strlen;
+use function substr;
+use function ucfirst;
+
 /** O que o proto cru do GOWS (`_data.Message`) diz sobre uma mídia quando o evento normalizado do WAHA não diz. */
 final class ProtoMedia
 {

@@ -8,6 +8,9 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Str;
 
+use function is_string;
+use function trim;
+
 /**
  * Recado da janela "Nova conversa" para o Inbox quando o contato já tinha conversa aberta: o aviso de quem é o ticket e, se o
  * usuário pode responder, o texto que ele digitou (que vai ao campo de resposta, sem ser enviado). Viaja na sessão (um redirect).

@@ -19,6 +19,11 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_key_exists;
+use function array_slice;
+use function str_contains;
+use function strtolower;
+
 class RoutingActionsTest extends TestCase
 {
     use RefreshDatabase;

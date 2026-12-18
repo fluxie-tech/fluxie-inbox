@@ -16,6 +16,15 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
+use function array_filter;
+use function array_map;
+use function array_values;
+use function file_get_contents;
+use function preg_replace;
+use function str_contains;
+use function str_ends_with;
+use function urldecode;
+
 class PreflightTest extends TestCase
 {
     use FakesUpdateWorld;

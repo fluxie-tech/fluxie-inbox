@@ -8,6 +8,10 @@ use Livewire\ComponentHook;
 use Livewire\Features\SupportEvents\SupportEvents;
 use Livewire\Mechanisms\DataStore;
 
+use function array_filter;
+use function is_array;
+use function is_int;
+
 /**
  * O `skipRender()` de uma chamada vale para a requisição inteira no Livewire, e com vários eventos agrupados o que o componente
  * ignora apagaria o redesenho do que ele trata. Aqui a requisição só pula o render se todas as chamadas pediram (a regra do `#[Renderless]`).
@@ -89,7 +93,7 @@ class RenderIfAnyCallRenders extends ComponentHook
 
         $event = $params[0] ?? null;
 
-        if ($method === '__dispatch' && is_string($event)) {
+        if ($method === '__dispatch' && \is_string($event)) {
             $method = $this->listeners($component)[$event] ?? $method;
         }
 
@@ -115,7 +119,7 @@ class RenderIfAnyCallRenders extends ComponentHook
                 $name = is_int($event) ? $method : $event;
 
                 // O primeiro que casa vale, como no `SupportEvents::getListenerMethodName`.
-                if (is_string($method) && is_string($name) && ! isset($map[$name])) {
+                if (\is_string($method) && \is_string($name) && ! isset($map[$name])) {
                     $map[$name] = $method;
                 }
             }

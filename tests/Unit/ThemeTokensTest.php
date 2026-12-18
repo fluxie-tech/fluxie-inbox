@@ -4,8 +4,37 @@ namespace Tests\Unit;
 
 use App\Enums\AccentPalette;
 use App\Enums\TagColor;
+use FilesystemIterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+
+use function array_column;
+use function array_combine;
+use function array_intersect_key;
+use function array_keys;
+use function array_map;
+use function basename;
+use function dirname;
+use function file;
+use function file_get_contents;
+use function hexdec;
+use function implode;
+use function ltrim;
+use function max;
+use function min;
+use function preg_match;
+use function preg_match_all;
+use function preg_quote;
+use function round;
+use function sort;
+use function sprintf;
+use function str_contains;
+use function str_ends_with;
+use function str_replace;
+use function str_split;
+use function strtolower;
 
 class ThemeTokensTest extends TestCase
 {
@@ -259,7 +288,7 @@ class ThemeTokensTest extends TestCase
         $offenders = [];
 
         foreach (['app', 'resources/views', 'resources/js'] as $dir) {
-            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root.'/'.$dir, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/'.$dir, FilesystemIterator::SKIP_DOTS)) as $file) {
                 // A logo da página de erro é um desenho em `currentColor`, não texto.
                 if ($file->isFile() && ! str_ends_with($file->getPathname(), 'errors'.DIRECTORY_SEPARATOR.'layout.blade.php')
                     && preg_match('/(?<![\w-])text-accent(?![\w-])/', (string) file_get_contents($file->getPathname())) === 1) {
@@ -380,7 +409,7 @@ class ThemeTokensTest extends TestCase
     public function test_nenhuma_view_usa_texto_branco_fixo_sobre_fundo_de_token(): void
     {
         $offenders = [];
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2).'/resources/views')) as $file) {
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2).'/resources/views')) as $file) {
             if (! str_ends_with((string) $file, '.blade.php')) {
                 continue;
             }

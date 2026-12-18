@@ -6,6 +6,8 @@ use App\Services\Backup\ManualBackupState;
 use App\Services\Backup\Restore\RestoreProgress;
 use App\Settings\UpdateSettings;
 
+use function is_string;
+
 class UpdateGate
 {
     /** O que o admin digita para confirmar, como a restauração do banco. */

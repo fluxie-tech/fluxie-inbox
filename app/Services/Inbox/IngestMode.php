@@ -4,6 +4,8 @@ namespace App\Services\Inbox;
 
 use App\Models\WahaEvent;
 
+use function is_string;
+
 /** De onde a mensagem veio: do webhook (ao vivo), de uma recuperação após queda ou da importação inicial. */
 enum IngestMode: string
 {

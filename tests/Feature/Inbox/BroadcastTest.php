@@ -23,6 +23,10 @@ use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
+use function array_values;
+use function parse_url;
+use function uniqid;
+
 class BroadcastTest extends TestCase
 {
     use RefreshDatabase;

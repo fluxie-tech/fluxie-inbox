@@ -11,6 +11,9 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function count;
+use function is_array;
+
 /** O editor só tira o aviso de "alterações não salvas" quando o servidor de fato gravou o rascunho (`saved`). */
 class AutomationEditorSaveTest extends TestCase
 {

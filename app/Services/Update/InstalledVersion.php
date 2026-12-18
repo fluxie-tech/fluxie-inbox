@@ -2,6 +2,8 @@
 
 namespace App\Services\Update;
 
+use function is_string;
+
 final class InstalledVersion
 {
     public function current(): string

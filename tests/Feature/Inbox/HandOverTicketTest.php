@@ -21,6 +21,11 @@ use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_map;
+use function array_slice;
+use function str_contains;
+use function strtolower;
+
 class HandOverTicketTest extends TestCase
 {
     use RefreshDatabase;

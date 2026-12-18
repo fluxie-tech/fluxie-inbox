@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
 
+use function implode;
+
 /** O que a restauração conta no fim: o registro e o aviso aos admins, a mensagem pública e o log com a auditoria. */
 class RestoreReport
 {

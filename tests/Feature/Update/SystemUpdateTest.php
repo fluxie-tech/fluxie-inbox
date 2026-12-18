@@ -25,7 +25,11 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
+
+use function in_array;
+use function str_contains;
 
 class SystemUpdateTest extends TestCase
 {
@@ -78,7 +82,7 @@ class SystemUpdateTest extends TestCase
 
     public function test_mover_so_vale_se_o_estado_ainda_e_o_esperado(): void
     {
-        $update = SystemUpdate::start(null, '0.1.0', '0.2.0') ?? throw new \RuntimeException('trava');
+        $update = SystemUpdate::start(null, '0.1.0', '0.2.0') ?? throw new RuntimeException('trava');
         SystemUpdate::query()->whereKey($update->id)->update(['status' => UpdateStatus::Falhou->value]);
 
         $this->assertFalse($update->moveTo(UpdateStatus::Backup));

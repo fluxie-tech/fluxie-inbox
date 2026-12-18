@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
+use function array_map;
+use function str_ends_with;
+
 /** `presence.update` do cliente vira estado em Redis (TTL) e evento no Reverb; nunca vai ao banco. */
 class ClientPresenceTest extends TestCase
 {

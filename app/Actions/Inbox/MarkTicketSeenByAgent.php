@@ -9,6 +9,8 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\Presence;
 
+use function is_numeric;
+
 /**
  * O atendente viu a conversa: zera as não lidas da Fila. Só vale para o responsável do ticket (ou para quem abre um ticket sem
  * responsável); quem só espia (supervisor, admin) não zera o contador de quem atende. O cliente não recebe "visto" aqui: ele sai só

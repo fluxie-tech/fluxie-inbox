@@ -4,6 +4,8 @@ namespace App\Notifications;
 
 use App\Models\Channel;
 
+use function array_filter;
+
 /** Resumo, no sino e sem som, do que uma recuperação (`recovered`) ou importação (`imported`) trouxe. */
 final class MessagesRecovered extends AlertNotification
 {

@@ -14,6 +14,8 @@ use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyExceptio
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function array_replace;
+
 /** Ações do cabeçalho da conversa: marcar "Não fecha sozinho", trava do ticket aberto e corridas. */
 class InboxHeaderTest extends TestCase
 {

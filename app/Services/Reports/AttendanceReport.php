@@ -14,6 +14,22 @@ use Carbon\CarbonInterval;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
+use function array_any;
+use function array_column;
+use function array_filter;
+use function array_sum;
+use function array_values;
+use function count;
+use function intdiv;
+use function is_numeric;
+use function is_string;
+use function max;
+use function range;
+use function round;
+use function sort;
+use function sprintf;
+use function substr;
+
 /**
  * Números de atendimento e SLA de primeira resposta sobre os tickets abertos no período (a espera da 1ª resposta conta só o
  * expediente), e a lista de quem espera resposta agora (perto de estourar ou estourado).

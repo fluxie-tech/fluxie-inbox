@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 
+use function is_scalar;
+use function json_decode;
+use function json_encode;
+
 /**
  * @property int $id
  * @property string $key

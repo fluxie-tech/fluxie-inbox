@@ -15,6 +15,10 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
+use function in_array;
+use function number_format;
+use function sprintf;
+
 class BackupDatabaseCommand extends Command
 {
     protected $signature = 'app:backup-database {--manual : Backup manual (guarda os 3 últimos, à parte dos diários)}';

@@ -34,6 +34,15 @@ use RuntimeException;
 use Tests\TestCase;
 use Tests\Unit\OggOpusTest;
 
+use function base64_encode;
+use function file_put_contents;
+use function range;
+use function str_ends_with;
+use function str_repeat;
+use function sys_get_temp_dir;
+use function tempnam;
+use function unlink;
+
 class InboxVoiceTest extends TestCase
 {
     use RefreshDatabase;

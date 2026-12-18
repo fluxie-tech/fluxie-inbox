@@ -5,6 +5,11 @@ namespace Tests\Unit;
 use PHPUnit\Framework\TestCase;
 use Tests\Concerns\ReadsBladeViews;
 
+use function implode;
+use function preg_match;
+use function preg_match_all;
+use function substr_count;
+
 /**
  * Guarda do `flux:switch`: o `ui-switch` do Flux só dispara `change` e `input` quando o interruptor é ligado pelo teclado (Espaço e
  * Enter chamam `press()` sem `click`). Um `wire:click` no interruptor muda a tela e não chega ao servidor, então o correto é

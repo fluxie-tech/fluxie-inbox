@@ -13,6 +13,12 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_keys;
+use function file_get_contents;
+use function in_array;
+use function json_decode;
+use function json_encode;
+
 /** A regra de senha padrão (usuários, Minha conta, redefinição) nunca consulta serviço de terceiros. */
 class PasswordDefaultsTest extends TestCase
 {

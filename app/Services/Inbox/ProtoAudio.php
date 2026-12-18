@@ -4,6 +4,15 @@ namespace App\Services\Inbox;
 
 use App\Support\BoundedInt;
 
+use function array_map;
+use function array_unique;
+use function base64_decode;
+use function count;
+use function is_string;
+use function max;
+use function str_split;
+use function strlen;
+
 /** O que o proto cru do GOWS (`_data.Message`) diz sobre um áudio: a onda e a duração. */
 final class ProtoAudio
 {

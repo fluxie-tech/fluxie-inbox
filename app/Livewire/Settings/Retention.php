@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Artisan;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+use function is_numeric;
+
 #[Title('Anexos e retenção')]
 class Retention extends Component
 {

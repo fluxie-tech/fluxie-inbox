@@ -8,6 +8,13 @@ use App\Support\Navigation;
 use App\Support\PhoneFormat;
 use Illuminate\Support\Str;
 
+use function array_filter;
+use function array_values;
+use function preg_match;
+use function preg_match_all;
+use function str_contains;
+use function trim;
+
 /** As ações do grupo "Ações" da paleta Ctrl+K: o que o usuário pode fazer agora, conferido pela política e pelo papel. */
 final class PaletteActions
 {

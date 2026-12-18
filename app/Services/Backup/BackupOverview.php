@@ -7,6 +7,9 @@ use App\Services\Backup\Restore\RestoreProgress;
 use App\Settings\BackupStatus;
 use Throwable;
 
+use function array_map;
+use function array_sum;
+
 /** O que a tela de backup mostra: os arquivos do bucket, o último resultado, o andamento e os limites da restauração. */
 class BackupOverview
 {

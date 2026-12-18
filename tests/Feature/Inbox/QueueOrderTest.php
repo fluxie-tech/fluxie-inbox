@@ -15,6 +15,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function array_replace;
+
 /** Ordem da Fila por pessoa: Mais urgente (quem espera primeiro) e Mais recente (última mensagem do cliente). */
 class QueueOrderTest extends TestCase
 {

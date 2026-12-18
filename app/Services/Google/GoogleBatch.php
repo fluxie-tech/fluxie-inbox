@@ -2,6 +2,12 @@
 
 namespace App\Services\Google;
 
+use function array_filter;
+use function in_array;
+use function is_array;
+use function is_int;
+use function is_string;
+
 /**
  * A resposta do `people:batchGet` como mapa nome pedido => pessoa. `null` é item que não vai melhorar (não existe mais, erro
  * permanente ou pessoa ilegível); item com erro passageiro (código gRPC em `TRANSIENT`) fica fora, para tentar de novo depois.

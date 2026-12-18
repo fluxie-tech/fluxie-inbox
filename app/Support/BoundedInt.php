@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use function is_numeric;
+
 /** Inteiro vindo de fora: `(int)` de número fora da faixa do int vira exceção no PHP 8.5, então compara antes de converter. */
 final class BoundedInt
 {

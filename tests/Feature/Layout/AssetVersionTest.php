@@ -9,6 +9,11 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
+use function json_encode;
+use function str_ends_with;
+use function sys_get_temp_dir;
+use function uniqid;
+
 class AssetVersionTest extends TestCase
 {
     use RefreshDatabase;

@@ -4,8 +4,12 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use App\Settings\CompanySettings;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+
+use function substr_count;
 
 class LoginScreenTest extends TestCase
 {
@@ -60,9 +64,9 @@ class LoginScreenTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML($html);
-        $xpath = new \DOMXPath($dom);
+        $xpath = new DOMXPath($dom);
 
         $this->assertStringContainsString(__('auth.failed'), $xpath->query('//*[@role="alert"]')->item(0)?->textContent ?? '');
         $this->assertSame(1, substr_count($html, __('auth.failed')), 'a mensagem aparece uma vez só, no topo');

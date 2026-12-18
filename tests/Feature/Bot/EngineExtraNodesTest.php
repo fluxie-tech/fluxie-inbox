@@ -25,6 +25,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
+use function count;
+use function str_ends_with;
+
 class EngineExtraNodesTest extends TestCase
 {
     use BuildsBotFlows;

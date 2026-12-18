@@ -17,6 +17,13 @@ use Database\Seeders\AmbienteDeTesteSeeder;
 use Database\Seeders\SoRodaEmAmbienteDeTeste;
 use Illuminate\Database\Seeder;
 
+use function array_values;
+use function count;
+use function intdiv;
+use function mt_rand;
+use function mt_srand;
+use function round;
+
 /**
  * Dia cheio na Fila para conferir rolagem e densidade: 40 conversas abertas, com espera crescente, SLA a vencer e estourado, etiquetas
  * e textos de distribuidora. Determinístico (semente fixa).

@@ -12,6 +12,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_column;
+use function array_filter;
+use function array_map;
+use function array_values;
+use function count;
+use function str_starts_with;
+
 /** Os modelos por segmento, percorridos pelo simulador (o motor de verdade, sem gravar nem enviar nada). */
 class SegmentTemplatesTest extends TestCase
 {

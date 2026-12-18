@@ -34,6 +34,19 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
+use function array_map;
+use function array_push;
+use function count;
+use function explode;
+use function in_array;
+use function intdiv;
+use function is_string;
+use function json_encode;
+use function min;
+use function round;
+use function sprintf;
+use function usort;
+
 /**
  * Instalação fictícia para as capturas do README e do site: "Casa Norte Distribuidora", com fila, atendimentos, Automação, 30 dias de
  * relatórios e auditoria. Roda em banco zerado (migrate:fresh --seed --seeder=ApresentacaoSeeder). Determinístico: listas fixas, sem

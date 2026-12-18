@@ -23,6 +23,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
+use function array_filter;
+use function array_map;
+use function array_values;
+use function count;
+use function range;
+use function str_replace;
+use function str_starts_with;
+
 class BotSimulatorTest extends TestCase
 {
     use BuildsBotFlows;

@@ -5,6 +5,11 @@ namespace Tests\Feature\Security;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+use function base64_encode;
+use function hash;
+use function preg_match;
+use function preg_match_all;
+
 class SecurityHeadersTest extends TestCase
 {
     use RefreshDatabase;

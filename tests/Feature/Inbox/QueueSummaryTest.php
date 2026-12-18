@@ -14,6 +14,8 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function array_replace;
+
 /** A Fila sem ticket aberto: resumo do dia no lugar do "Selecione um ticket." e sem a faixa vazia de detalhes. */
 class QueueSummaryTest extends TestCase
 {

@@ -19,6 +19,14 @@ use Illuminate\Support\Collection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_filter;
+use function array_slice;
+use function array_values;
+use function bin2hex;
+use function explode;
+use function random_bytes;
+use function strtoupper;
+
 /** O que a bolha precisa para se desenhar, calculado fora do Blade. */
 class MessageViewTest extends TestCase
 {

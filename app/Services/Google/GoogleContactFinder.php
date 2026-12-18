@@ -5,6 +5,15 @@ namespace App\Services\Google;
 use App\Models\Contact;
 use App\Support\PhoneFormat;
 
+use function array_filter;
+use function array_map;
+use function in_array;
+use function preg_replace;
+use function str_ends_with;
+use function str_starts_with;
+use function substr;
+use function trim;
+
 /** Acha no Google o contato que já existe para um cliente do app, pelo telefone ou pelo e-mail. */
 class GoogleContactFinder
 {
@@ -22,7 +31,7 @@ class GoogleContactFinder
             }
         }
 
-        $email = strtolower(trim((string) $contact->email));
+        $email = \strtolower(trim((string) $contact->email));
 
         if ($email === '') {
             return null;

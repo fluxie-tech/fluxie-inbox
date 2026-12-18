@@ -8,6 +8,10 @@ use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
+use function microtime;
+use function trim;
+use function usleep;
+
 /** Dois processos reais: o segundo `start()` espera a trava do primeiro e, ao entrar, enxerga a atualização dele. */
 class SystemUpdateConcurrencyTest extends TestCase
 {

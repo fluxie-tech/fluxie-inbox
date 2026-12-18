@@ -28,6 +28,9 @@ use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function str_contains;
+use function uniqid;
+
 class GoogleSyncTriggersTest extends TestCase
 {
     use RefreshDatabase;

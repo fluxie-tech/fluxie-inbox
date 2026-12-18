@@ -2,6 +2,10 @@
 
 namespace App\Enums;
 
+use function array_filter;
+use function array_values;
+use function in_array;
+
 /** Onde uma atualização do sistema está. Aberta = ainda ocupa a trava com backup e restauração. */
 enum UpdateStatus: string
 {

@@ -7,6 +7,15 @@ use App\Support\PhoneFormat;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+use function array_map;
+use function array_unique;
+use function in_array;
+use function mb_substr;
+use function preg_match;
+use function sort;
+use function str_ends_with;
+use function trim;
+
 /**
  * Acha ou cria o contato de um remetente do WhatsApp.
  *

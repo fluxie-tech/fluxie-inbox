@@ -11,6 +11,8 @@ use App\Notifications\ChannelNumberChanged;
 use App\Notifications\ChannelUp;
 use Illuminate\Support\Facades\Notification;
 
+use function in_array;
+
 /** O único lugar que transforma um fato do canal (caiu, voltou, mudou de número) em alertas, usando {@see AlertRecipients}. */
 final class ChannelAlerts
 {

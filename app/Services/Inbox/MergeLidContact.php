@@ -15,6 +15,13 @@ use App\Models\TicketEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
+use function array_combine;
+use function array_fill_keys;
+use function array_filter;
+use function array_map;
+use function max;
+use function usort;
+
 /**
  * Funde o registro que só tem o lid no registro do telefone, quando o WhatsApp revela os dois do mesmo cliente.
  * Roda dentro da transação e do lock de `ResolveContact`. Nenhuma mensagem se perde: tickets e mensagens do lid passam para

@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Http;
 use Tests\Concerns\ArrangesImportChannel;
 use Tests\TestCase;
 
+use function str_contains;
+
 class ImportLidTest extends TestCase
 {
     use ArrangesImportChannel;

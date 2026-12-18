@@ -6,6 +6,8 @@ use App\Services\Bot\BotRun;
 use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Step;
 
+use function is_scalar;
+
 /** Menu com opções escritas à mão (`opcoes`); cada uma tem a própria porta `opt:N`. */
 final class MenuNode extends ChoiceNode
 {

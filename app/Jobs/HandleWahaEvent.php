@@ -16,6 +16,9 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
+use function is_int;
+use function is_string;
+
 class HandleWahaEvent implements ShouldQueue
 {
     use InteractsWithQueue;

@@ -22,6 +22,9 @@ use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
 
+use function array_keys;
+use function substr_count;
+
 class NoteMentionTest extends TestCase
 {
     use RefreshDatabase;

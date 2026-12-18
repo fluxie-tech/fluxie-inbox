@@ -12,6 +12,9 @@ use App\Services\Reports\AttendanceReport;
 use Carbon\CarbonInterval;
 use Closure;
 
+use function basename;
+use function trim;
+
 /**
  * O bot do simulador: não grava nem envia nada, só registra o que faria na conversa de teste.
  */

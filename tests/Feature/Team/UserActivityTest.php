@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_keys;
+
 class UserActivityTest extends TestCase
 {
     use RefreshDatabase;

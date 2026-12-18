@@ -7,6 +7,9 @@ use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Step;
 use App\Services\Bot\Vars;
 
+use function preg_replace;
+use function trim;
+
 /** Registra uma nota interna (só a equipe vê) com o que o bot coletou; variável que não existe vira vazio. */
 final class NotaNode extends Node
 {

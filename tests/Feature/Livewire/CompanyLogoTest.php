@@ -10,6 +10,8 @@ use App\Models\Channel;
 use App\Models\User;
 use App\Services\Media\AvatarImage;
 use App\Settings\CompanySettings;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -17,6 +19,13 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
+
+use function getimagesizefromstring;
+use function imagecreatetruecolor;
+use function imagepng;
+use function ob_get_clean;
+use function ob_start;
+use function str_contains;
 
 class CompanyLogoTest extends TestCase
 {
@@ -45,9 +54,9 @@ class CompanyLogoTest extends TestCase
     /** O `x-data` do QR do canal: é onde a logo da empresa chega ao desenho. */
     private function qrAttribute(string $html): string
     {
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $node = (new \DOMXPath($dom))->query('//*[@data-testid="channel-qr"]')->item(0);
+        $node = (new DOMXPath($dom))->query('//*[@data-testid="channel-qr"]')->item(0);
         $this->assertNotNull($node);
 
         return $node->getAttribute('x-data');

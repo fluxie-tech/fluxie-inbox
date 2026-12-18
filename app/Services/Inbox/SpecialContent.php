@@ -6,6 +6,27 @@ use App\Models\Contact;
 use App\Support\PhoneFormat;
 use Illuminate\Support\Str;
 
+use function abs;
+use function array_filter;
+use function array_intersect;
+use function array_keys;
+use function array_map;
+use function array_push;
+use function array_slice;
+use function array_unique;
+use function array_values;
+use function explode;
+use function implode;
+use function is_array;
+use function is_numeric;
+use function is_string;
+use function mb_strtoupper;
+use function preg_match;
+use function preg_match_all;
+use function preg_split;
+use function round;
+use function trim;
+
 /**
  * Conteúdos de mensagem do WAHA que não são texto nem arquivo: visualização única e cartão de contato (vCard).
  */

@@ -16,6 +16,18 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
+use function array_filter;
+use function array_key_exists;
+use function array_values;
+use function assert;
+use function count;
+use function date;
+use function filter_var;
+use function implode;
+use function is_array;
+use function is_string;
+use function strtotime;
+
 /** Ficha editável do contato: vive no painel do inbox e na tela Contatos. */
 class ContactCard extends Component
 {

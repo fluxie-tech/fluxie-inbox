@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
+use function mb_strtolower;
+
 /**
  * @property int $id
  * @property string $name

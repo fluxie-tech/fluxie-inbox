@@ -6,6 +6,12 @@ use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
+use function array_map;
+use function explode;
+use function in_array;
+use function is_string;
+use function trim;
+
 /**
  * Cria a extensão `pg_stat_statements` no banco `postgres` (nunca no da aplicação, para os dumps continuarem aceitos),
  * mas só se o servidor a carrega no `shared_preload_libraries`. Nunca lança: o boot do container não pode cair por isto.

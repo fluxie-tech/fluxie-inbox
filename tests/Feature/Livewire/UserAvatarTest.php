@@ -15,6 +15,13 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function explode;
+use function getimagesizefromstring;
+use function imagecreatetruecolor;
+use function imagepng;
+use function ob_get_clean;
+use function ob_start;
+
 class UserAvatarTest extends TestCase
 {
     use RefreshDatabase;

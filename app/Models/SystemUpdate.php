@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
+use function array_column;
+
 /**
  * Uma atualização do sistema pelo app. `previous_compose` é o compose do Coolify antes da troca (pode ter segredos: fica
  * criptografado); `previous_version` nulo = a variável `FLUXIE_VERSION` não existia.

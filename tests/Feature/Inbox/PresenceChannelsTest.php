@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Broadcast;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function json_decode;
+
 class PresenceChannelsTest extends TestCase
 {
     use RefreshDatabase;

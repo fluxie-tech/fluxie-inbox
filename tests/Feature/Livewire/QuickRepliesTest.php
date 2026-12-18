@@ -22,6 +22,9 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_column;
+use function str_repeat;
+
 class QuickRepliesTest extends TestCase
 {
     use RefreshDatabase;

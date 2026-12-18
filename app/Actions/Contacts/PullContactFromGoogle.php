@@ -10,6 +10,8 @@ use App\Services\Google\GoogleToContact;
 use App\Services\Google\PeopleClient;
 use Illuminate\Support\Facades\Log;
 
+use function in_array;
+
 /** O botão "Atualizar do Google": `preview` mostra o que mudaria; `confirm` relê o Google e aplica por cima do cadastro. */
 class PullContactFromGoogle
 {

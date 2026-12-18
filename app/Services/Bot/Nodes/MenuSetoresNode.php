@@ -7,6 +7,8 @@ use App\Services\Bot\BotRun;
 use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Step;
 
+use function array_values;
+
 /** Menu com os setores ativos no menu, na ordem do menu. A escolha fica em `setor_id` e `setor`. */
 final class MenuSetoresNode extends ChoiceNode
 {

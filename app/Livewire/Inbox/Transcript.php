@@ -15,6 +15,10 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Renderless;
 use Livewire\Component;
 
+use function array_unshift;
+use function assert;
+use function is_numeric;
+
 /**
  * O casco da conversa do ticket aberto: guarda a lista de páginas (cada uma, um `TranscriptPage` com o seu intervalo) e só se redesenha
  * quando a lista muda. Vive fora do `Inbox` para que digitar, abrir painéis e eventos da lista não o toquem; o evento de mensagem (ou o

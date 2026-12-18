@@ -19,6 +19,8 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+use function implode;
+
 #[Title('Empresa')]
 class Company extends Component
 {

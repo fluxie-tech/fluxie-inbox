@@ -12,6 +12,9 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
+use function count;
+use function is_string;
+
 /**
  * Busca no WAHA as mensagens de uma janela e as entrega ao `IngestMessage` como eventos sintéticos do modo `recovered`.
  * Pode rodar quantas vezes for preciso: o id sintético e o `wa_message_id` do canal impedem a duplicata.

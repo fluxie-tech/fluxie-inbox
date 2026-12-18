@@ -4,6 +4,14 @@ namespace App\Support;
 
 use Illuminate\Support\HtmlString;
 
+use function preg_quote;
+use function preg_replace;
+use function preg_split;
+use function str_ends_with;
+use function str_starts_with;
+use function strlen;
+use function substr;
+
 /**
  * Texto do WhatsApp para HTML: `*negrito*`, `_itálico_`, `~tachado~` e ```monoespaçado```. O texto é escapado antes de qualquer
  * marcação, então o que o cliente digita nunca vira HTML.

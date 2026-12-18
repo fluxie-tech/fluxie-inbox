@@ -15,10 +15,18 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use InvalidArgumentException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_unique;
+use function array_values;
+use function range;
+use function str_contains;
+use function str_ends_with;
+use function str_starts_with;
 
 class ChannelsScreenTest extends TestCase
 {
@@ -158,7 +166,7 @@ class ChannelsScreenTest extends TestCase
 
     public function test_erro_desconhecido_nao_mostra_o_texto_tecnico(): void
     {
-        Http::fake(fn () => throw new \InvalidArgumentException('URI must include a scheme and host'));
+        Http::fake(fn () => throw new InvalidArgumentException('URI must include a scheme and host'));
 
         $this->connectComFalha()
             ->assertSet('errorMessage', 'Não foi possível falar com o WAHA. Tente de novo; se continuar, avise o administrador.');

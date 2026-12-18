@@ -6,6 +6,16 @@ use App\Models\Channel;
 use App\Services\Inbox\OggOpus;
 use Illuminate\Http\Client\Response;
 
+use function array_filter;
+use function base64_decode;
+use function basename;
+use function is_array;
+use function parse_url;
+use function rawurldecode;
+use function rawurlencode;
+use function str_contains;
+use function substr;
+
 /**
  * Mídia no WAHA: pedir o download de uma mensagem, achar o arquivo guardado e lê-lo em stream.
  */
@@ -100,8 +110,8 @@ class WahaMedia
         $mimetype = $media['mimetype'] ?? null;
 
         return [
-            'filename' => is_string($filename) && $filename !== '' ? $filename : null,
-            'mimetype' => is_string($mimetype) ? $mimetype : null,
+            'filename' => \is_string($filename) && $filename !== '' ? $filename : null,
+            'mimetype' => \is_string($mimetype) ? $mimetype : null,
         ];
     }
 
@@ -131,9 +141,9 @@ class WahaMedia
      */
     private function filenameFromUrl(mixed $url): ?string
     {
-        $path = is_string($url) ? parse_url($url, PHP_URL_PATH) : null;
+        $path = \is_string($url) ? parse_url($url, PHP_URL_PATH) : null;
 
-        return is_string($path) && str_contains($path, '/api/files/') ? rawurldecode(basename($path)) : null;
+        return \is_string($path) && str_contains($path, '/api/files/') ? rawurldecode(basename($path)) : null;
     }
 
     /**

@@ -3,9 +3,14 @@
 namespace Tests\Feature\Backup\Restore;
 
 use App\Services\Backup\Restore\RestoreProgress;
+use DateTimeInterface;
 use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_column;
+use function array_diff_key;
+use function round;
 
 class RestoreProgressTest extends TestCase
 {
@@ -74,7 +79,7 @@ class RestoreProgressTest extends TestCase
         $done = $progress->get();
 
         $ttls = [];
-        Cache::shouldReceive('put')->twice()->andReturnUsing(function (string $key, mixed $value, \DateTimeInterface $ttl) use (&$ttls): bool {
+        Cache::shouldReceive('put')->twice()->andReturnUsing(function (string $key, mixed $value, DateTimeInterface $ttl) use (&$ttls): bool {
             $ttls[] = (int) round(now()->diffInMinutes($ttl, true));
 
             return true;
@@ -140,10 +145,10 @@ class RestoreProgressTest extends TestCase
         $progress->begin('Restaurando o banco', ['inspect']);
         $progress->finish('Restauração concluída.');
 
-        Cache::shouldHaveReceived('put')->withArgs(fn (string $key, array $state, \DateTimeInterface $until): bool => $key === 'restore:state'
+        Cache::shouldHaveReceived('put')->withArgs(fn (string $key, array $state, DateTimeInterface $until): bool => $key === 'restore:state'
             && $state['status'] === 'running'
             && $until >= now()->addMinutes(59) && $until <= now()->addMinutes(61))->once();
-        Cache::shouldHaveReceived('put')->withArgs(fn (string $key, array $state, \DateTimeInterface $until): bool => $key === 'restore:state'
+        Cache::shouldHaveReceived('put')->withArgs(fn (string $key, array $state, DateTimeInterface $until): bool => $key === 'restore:state'
             && $state['status'] === 'done'
             && $until >= now()->addHours(23) && $until <= now()->addHours(25))->once();
     }
@@ -156,7 +161,7 @@ class RestoreProgressTest extends TestCase
 
         $progress->fail('Deu ruim.');
 
-        Cache::shouldHaveReceived('put')->withArgs(fn (string $key, array $state, \DateTimeInterface $until): bool => $state['status'] === 'failed'
+        Cache::shouldHaveReceived('put')->withArgs(fn (string $key, array $state, DateTimeInterface $until): bool => $state['status'] === 'failed'
             && $until >= now()->addHours(23) && $until <= now()->addHours(25))->once();
     }
 

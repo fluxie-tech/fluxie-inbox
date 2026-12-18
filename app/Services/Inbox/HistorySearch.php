@@ -11,6 +11,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
+use function addcslashes;
+use function mb_strlen;
+use function trim;
+
 /**
  * A consulta do histórico: tickets encerrados que o usuário pode ver, filtrados. O texto das mensagens só entra na busca
  * com {@see self::MIN_TEXT} caracteres ou mais (termo curto casa com tudo e o índice de trigramas não o atende).

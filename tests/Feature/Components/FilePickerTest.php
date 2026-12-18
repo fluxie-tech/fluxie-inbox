@@ -4,6 +4,8 @@ namespace Tests\Feature\Components;
 
 use Tests\TestCase;
 
+use function preg_match;
+
 class FilePickerTest extends TestCase
 {
     public function test_file_picker_renderiza_rotulo_em_portugues_e_repassa_os_atributos_do_input(): void

@@ -15,6 +15,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function array_replace;
+use function strip_tags;
+use function substr_count;
+
 /** O selo único `x-status-badge` nos pontos onde o estado aparece (Inbox, Histórico, cartão do contato, Relatórios). */
 class StatusBadgeScreensTest extends TestCase
 {

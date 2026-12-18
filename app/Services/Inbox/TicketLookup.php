@@ -6,6 +6,11 @@ use App\Enums\TicketStatus;
 use App\Models\Ticket;
 use App\Models\User;
 
+use function array_filter;
+use function array_slice;
+use function array_values;
+use function is_int;
+
 /** As leituras de ticket "só se o usuário pode vê-lo" da tela de atendimento. */
 final class TicketLookup
 {

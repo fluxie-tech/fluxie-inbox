@@ -8,6 +8,8 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
+use function array_filter;
+
 /**
  * Aviso de que algo mudou na inbox. Carrega só ids e tipo: o texto nunca viaja pelo websocket,
  * a tela busca no banco já filtrando pelo que o usuário pode ver.

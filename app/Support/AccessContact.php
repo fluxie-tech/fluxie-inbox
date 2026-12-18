@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Database\Eloquent\Builder;
 
+use function preg_split;
+
 /** Quem o login cita em "Fale com …": o admin escolhido na Empresa ou, na falta dele, o admin ativo mais antigo. */
 final class AccessContact
 {

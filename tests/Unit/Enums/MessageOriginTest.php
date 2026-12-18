@@ -6,6 +6,9 @@ use App\Enums\MessageOrigin;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function array_combine;
+use function array_map;
+
 class MessageOriginTest extends TestCase
 {
     /** Mapa explícito: uma origem nova sem entrada aqui derruba o teste e obriga a decidir se é trabalho humano. */

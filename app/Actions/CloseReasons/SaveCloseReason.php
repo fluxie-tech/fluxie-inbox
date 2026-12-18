@@ -9,6 +9,10 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
+use function in_array;
+use function mb_strtolower;
+use function trim;
+
 /** Regras dos motivos de encerramento: nome válido e único, sempre um motivo ativo e apagar só o que nunca foi usado. */
 class SaveCloseReason
 {

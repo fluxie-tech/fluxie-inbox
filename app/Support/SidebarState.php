@@ -7,6 +7,8 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
+use function is_int;
+
 /** O que o menu lateral mostra além dos links: pendências do usuário. */
 class SidebarState
 {

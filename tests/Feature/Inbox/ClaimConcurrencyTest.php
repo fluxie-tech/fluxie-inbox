@@ -9,6 +9,12 @@ use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
+use function array_map;
+use function microtime;
+use function str_starts_with;
+use function strtok;
+use function trim;
+
 /**
  * Corrida real: dois processos PHP, duas conexões ao Postgres, assumindo o mesmo ticket no mesmo instante.
  * Não usa RefreshDatabase porque a transação do teste esconderia os dados dos outros processos.

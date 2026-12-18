@@ -9,6 +9,16 @@ use App\Models\TicketEvent;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
+use function array_filter;
+use function array_key_exists;
+use function implode;
+use function in_array;
+use function is_int;
+use function is_string;
+use function mb_strtolower;
+use function str_starts_with;
+use function trim;
+
 /**
  * Os eventos de um ticket em frases ("Ana transferiu de Comercial para Financeiro"). Os nomes de setor e de pessoa vêm de uma
  * consulta por tipo para a lista toda, não uma por evento.

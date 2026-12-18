@@ -19,6 +19,15 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
+use function array_filter;
+use function array_unique;
+use function array_values;
+use function assert;
+use function count;
+use function ctype_digit;
+use function filter_var;
+use function in_array;
+
 /**
  * Busca e leitura dos tickets encerrados que o usuário pode ver. Só leitura: nada aqui altera ticket.
  */

@@ -24,6 +24,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
+use function is_array;
+use function parse_str;
+use function parse_url;
+
 class GoogleConnectionTest extends TestCase
 {
     use RefreshDatabase;

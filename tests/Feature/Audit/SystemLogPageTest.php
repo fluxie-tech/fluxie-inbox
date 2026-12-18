@@ -8,11 +8,16 @@ use App\Livewire\Audit\SystemLog;
 use App\Models\User;
 use App\Support\Navigation;
 use Carbon\CarbonInterface;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
+
+use function json_encode;
+use function range;
 
 class SystemLogPageTest extends TestCase
 {
@@ -115,9 +120,9 @@ class SystemLogPageTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         foreach (['/auditoria', '/auditoria/sistema'] as $url) {
-            $dom = new \DOMDocument;
+            $dom = new DOMDocument;
             @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->actingAs($admin)->get($url)->assertOk()->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
-            $xpath = new \DOMXPath($dom);
+            $xpath = new DOMXPath($dom);
 
             $this->assertSame(1, $xpath->query('//*[@data-page-header]//nav[@aria-label="Tipo de auditoria"]')->length, $url);
             $this->assertSame(1, $xpath->query('//nav[@aria-label="Tipo de auditoria"]')->length, $url);

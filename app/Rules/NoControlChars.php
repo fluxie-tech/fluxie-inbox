@@ -5,6 +5,9 @@ namespace App\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
+use function is_string;
+use function preg_match;
+
 /** Recusa caracteres de controle e de direção de texto (bidi): não têm lugar num cadastro e o Google não os aceita. */
 class NoControlChars implements ValidationRule
 {

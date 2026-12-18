@@ -8,6 +8,11 @@ use Flux\Flux;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 
+use function array_diff;
+use function array_slice;
+use function array_values;
+use function in_array;
+
 /**
  * O "Desfazer" do aviso de transferir e encerrar. Usa `user()`, `lookup()`, `open()` e `$ticketId` do componente.
  */

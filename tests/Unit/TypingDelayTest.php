@@ -5,6 +5,11 @@ namespace Tests\Unit;
 use App\Services\Inbox\TypingDelay;
 use PHPUnit\Framework\TestCase;
 
+use function array_map;
+use function array_sum;
+use function range;
+use function str_repeat;
+
 class TypingDelayTest extends TestCase
 {
     public function test_o_atraso_fica_entre_1_e_6_segundos(): void

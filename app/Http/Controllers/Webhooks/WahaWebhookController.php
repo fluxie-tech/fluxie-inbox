@@ -10,6 +10,11 @@ use App\Services\Waha\WebhookSignature;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+use function is_array;
+use function is_int;
+use function is_string;
+use function json_decode;
+
 class WahaWebhookController
 {
     public function __invoke(Request $request): JsonResponse

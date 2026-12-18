@@ -2,6 +2,12 @@
 
 namespace App\Support;
 
+use function implode;
+use function is_array;
+use function is_int;
+use function number_format;
+use function sprintf;
+
 /** A frase do sino para um import ou recuperação de mensagens: quantas mensagens e conversas, quantas aguardam e o que ficou de fora. */
 final class RecoverySummary
 {

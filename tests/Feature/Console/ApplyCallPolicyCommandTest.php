@@ -8,6 +8,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
+use function str_contains;
+
 class ApplyCallPolicyCommandTest extends TestCase
 {
     use RefreshDatabase;

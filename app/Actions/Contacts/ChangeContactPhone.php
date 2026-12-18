@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
+use function str_ends_with;
+
 /** Corrige o número de WhatsApp de um contato: confere no WhatsApp, recusa número alheio e deixa o rastro (auditoria e linha do tempo). */
 final class ChangeContactPhone
 {

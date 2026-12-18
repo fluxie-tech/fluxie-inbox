@@ -24,7 +24,13 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
+use RuntimeException;
 use Tests\TestCase;
+
+use function preg_match;
+use function str_contains;
+use function str_ends_with;
+use function strtotime;
 
 class SendTicketMessageTest extends TestCase
 {
@@ -171,7 +177,7 @@ class SendTicketMessageTest extends TestCase
     {
         $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'oi');
 
-        (new SendTicketMessageJob($message->id))->failed(new \RuntimeException('worker morto'));
+        (new SendTicketMessageJob($message->id))->failed(new RuntimeException('worker morto'));
 
         // Pode ter saído antes de o worker morrer: falha "sem resposta", que pede conferir no celular antes de reenviar.
         $fresh = $message->fresh();
@@ -185,7 +191,7 @@ class SendTicketMessageTest extends TestCase
         $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'oi');
         $message->update(['wa_message_id' => 'ABC', 'delivery_status' => DeliveryStatus::SENT]);
 
-        (new SendTicketMessageJob($message->id))->failed(new \RuntimeException('tarde demais'));
+        (new SendTicketMessageJob($message->id))->failed(new RuntimeException('tarde demais'));
 
         $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
     }

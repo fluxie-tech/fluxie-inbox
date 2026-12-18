@@ -28,7 +28,12 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
+use RuntimeException;
 use Tests\TestCase;
+
+use function array_merge;
+use function range;
+use function uniqid;
 
 class IngestIntegrationTest extends TestCase
 {
@@ -192,7 +197,7 @@ class IngestIntegrationTest extends TestCase
         $this->activate();
         $this->ingest('false_A1');
         $job = Queue::pushed(AdvanceBotSessionJob::class)->firstOrFail();
-        $this->mock(BotEntry::class)->shouldReceive('advance')->andThrow(new \RuntimeException('falhou'));
+        $this->mock(BotEntry::class)->shouldReceive('advance')->andThrow(new RuntimeException('falhou'));
 
         $queue = Queue::getFacadeRoot()->queue;
         Queue::swap($queue);

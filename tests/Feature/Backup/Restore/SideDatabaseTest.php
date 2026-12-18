@@ -14,12 +14,23 @@ use Illuminate\Process\ProcessResult;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use InvalidArgumentException;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyTimeout;
 use Symfony\Component\Process\Process as SymfonyProcess;
 use Tests\Concerns\UsesOwnActiveDatabase;
 use Tests\TestCase;
+
+use function array_map;
+use function basename;
+use function end;
+use function glob;
+use function implode;
+use function in_array;
+use function microtime;
+use function str_contains;
+use function usleep;
 
 class SideDatabaseTest extends TestCase
 {
@@ -200,7 +211,7 @@ class SideDatabaseTest extends TestCase
     {
         Process::fake();
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
 
         $this->side->restore('a; drop database x', '/tmp/arquivo.dump');
     }
@@ -311,7 +322,7 @@ class SideDatabaseTest extends TestCase
 
     public function test_verify_recusa_nome_de_banco_invalido(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
 
         $this->side->verify('a; drop database x');
     }

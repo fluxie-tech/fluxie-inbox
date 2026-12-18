@@ -7,6 +7,11 @@ use Illuminate\Http\UploadedFile;
 use Intervention\Image\Laravel\Facades\Image;
 use Throwable;
 
+use function getimagesizefromstring;
+use function in_array;
+use function round;
+use function strlen;
+
 /**
  * Transforma qualquer imagem aceita em um WebP quadrado: recorte central cobrindo o quadrado e redução. Serve a foto do usuário
  * e o logo da empresa (o enquadramento fino é feito no navegador; aqui fica a revalidação e a rede de segurança).

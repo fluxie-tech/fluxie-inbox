@@ -11,6 +11,10 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+use function filter_var;
+use function intdiv;
+use function trim;
+
 /** O painel do encerramento automático: liga, tempos (em horas e minutos), aviso, despedida e horário de atendimento. */
 #[Title('Encerramento automático')]
 class AutoClose extends Component

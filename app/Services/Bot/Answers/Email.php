@@ -2,6 +2,8 @@
 
 namespace App\Services\Bot\Answers;
 
+use function filter_var;
+
 final class Email implements Answer
 {
     public function parse(string $text): ?string

@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\Log;
 use Mockery;
 use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
+use Throwable;
 
 /** A conexão ao banco `postgres` é um dublê: o DDL não se observa no servidor de teste (sem preload). A prova real vem do contêiner descartável e da fumaça. */
 class PgStatStatementsTest extends TestCase
@@ -40,17 +42,17 @@ class PgStatStatementsTest extends TestCase
         Log::shouldNotHaveReceived('warning');
     }
 
-    /** @return array<string, array{string, \Throwable, bool}> */
+    /** @return array<string, array{string, Throwable, bool}> */
     public static function falhas(): array
     {
         return [
             'sem permissão no create' => ['pg_stat_statements', new QueryException('pgsql', 'create extension', [], new PDOException('permission denied', 42501)), true],
-            'falha ao ler o preload' => ['', new \RuntimeException('sem conexão'), false],
+            'falha ao ler o preload' => ['', new RuntimeException('sem conexão'), false],
         ];
     }
 
     #[DataProvider('falhas')]
-    public function test_falha_nao_lanca_e_registra_aviso(string $failsAt, \Throwable $error, bool $failsOnCreate): void
+    public function test_falha_nao_lanca_e_registra_aviso(string $failsAt, Throwable $error, bool $failsOnCreate): void
     {
         $db = Mockery::mock(ConnectionInterface::class);
         if ($failsOnCreate) {

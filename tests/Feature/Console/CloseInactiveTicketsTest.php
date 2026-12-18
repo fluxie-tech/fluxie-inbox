@@ -34,6 +34,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
+use function count;
+use function implode;
+use function range;
+use function str_contains;
+
 class CloseInactiveTicketsTest extends TestCase
 {
     use RefreshDatabase;

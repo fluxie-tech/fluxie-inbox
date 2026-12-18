@@ -13,6 +13,8 @@ use App\Models\Contact;
 use App\Models\GoogleConnection;
 use App\Models\Ticket;
 use App\Models\User;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -21,6 +23,11 @@ use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyExceptio
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
+
+use function json_encode;
+use function range;
+use function sprintf;
+use function str_contains;
 
 class ContactCardTest extends TestCase
 {
@@ -217,12 +224,12 @@ class ContactCardTest extends TestCase
         $this->card()->assertSee('2026-000500')->assertSee('Em atendimento')->assertDontSee('Nenhum atendimento ainda');
     }
 
-    private function xpath(string $html): \DOMXPath
+    private function xpath(string $html): DOMXPath
     {
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
 
-        return new \DOMXPath($dom);
+        return new DOMXPath($dom);
     }
 
     public function test_gaveta_abre_na_ficha_de_leitura(): void

@@ -2,6 +2,11 @@
 
 namespace App\Services\Inbox;
 
+use function ord;
+use function str_starts_with;
+use function strlen;
+use function substr;
+
 /**
  * Reconhece um arquivo OGG/Opus mono pela assinatura (a mesma que o gerador de onda do WAHA usa): `OggS` no byte 0, `OpusHead` no
  * byte 28 e um canal no byte 37. É o formato que o WhatsApp aceita como mensagem de voz, então o WAHA não precisa convertê-lo.

@@ -13,6 +13,9 @@ use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
 
+use function is_string;
+use function str_starts_with;
+
 /**
  * Envia um anexo do painel: confere o arquivo, guarda a cópia local (a espera pela reconexão e o reenvio precisam dela),
  * grava a linha e entrega à fila de saída. Cada arquivo é uma mensagem; a ordem entre eles é a da fila.

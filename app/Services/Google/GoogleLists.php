@@ -2,6 +2,14 @@
 
 namespace App\Services\Google;
 
+use function array_map;
+use function count;
+use function in_array;
+use function is_array;
+use function is_string;
+use function strtolower;
+use function trim;
+
 /** Campos de vários valores do contato (e-mails, endereços, sites): os do app são somados aos do Google, nunca os substituem. */
 final class GoogleLists
 {

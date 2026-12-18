@@ -15,6 +15,9 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
+use function assert;
+use function max;
+
 /**
  * Uma página da conversa: consulta só o seu intervalo `[from, to)` e só é redesenhada pelo evento com o seu nome. A viva (`to === null`)
  * anima a bolha nova e leva a âncora do envio; a selada nunca anima. Os valores padrão são seguros: uma aba aberta antes do deploy pode

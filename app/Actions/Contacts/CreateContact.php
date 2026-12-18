@@ -7,6 +7,8 @@ use App\Models\Contact;
 use App\Support\PhoneFormat;
 use Illuminate\Validation\ValidationException;
 
+use function trim;
+
 /** Cadastro manual: telefone vira o `wa_id`, para a próxima mensagem do cliente cair no mesmo registro. */
 class CreateContact
 {
