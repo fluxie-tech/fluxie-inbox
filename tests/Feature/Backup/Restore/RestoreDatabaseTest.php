@@ -32,6 +32,7 @@ use App\Services\Backup\Restore\SwapFailed;
 use App\Services\Backup\RunBackup;
 use App\Settings\BackupStatus;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;
@@ -42,6 +43,15 @@ use Mockery;
 use Mockery\MockInterface;
 use RuntimeException;
 use Tests\TestCase;
+
+use function array_column;
+use function array_filter;
+use function array_keys;
+use function array_values;
+use function count;
+use function json_encode;
+use function str_repeat;
+use function str_starts_with;
 
 /** O orquestrador com os colaboradores trocados por mocks que anotam a ordem das chamadas. */
 class RestoreDatabaseTest extends TestCase
@@ -78,7 +88,7 @@ class RestoreDatabaseTest extends TestCase
         Queue::fake();
         Notification::fake();
 
-        $note = function (string $call, mixed $return = null): \Closure {
+        $note = function (string $call, mixed $return = null): Closure {
             return function () use ($call, $return) {
                 $this->calls[] = $call;
 

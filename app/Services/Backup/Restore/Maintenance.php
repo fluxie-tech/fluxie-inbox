@@ -7,6 +7,8 @@ use Illuminate\Database\Console\WipeCommand;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
+use function is_string;
+
 /**
  * O que a troca do banco precisa do sistema em volta: modo de manutenção compartilhado (driver `cache` no Redis: app, worker e
  * scheduler enxergam o mesmo estado; as filas não processam e a agenda não roda), `migrate` no banco novo e o aviso aos workers.

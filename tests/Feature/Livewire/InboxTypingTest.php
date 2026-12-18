@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\RateLimiter as Limiter;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
+use Throwable;
+
+use function str_ends_with;
 
 class InboxTypingTest extends TestCase
 {
@@ -107,7 +110,7 @@ class InboxTypingTest extends TestCase
 
         try {
             Livewire::actingAs($other)->test(Inbox::class)->call('typing', true, $this->ticket->id);
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // 403/404: o que importa é nada ter saído para o WhatsApp.
         }
 

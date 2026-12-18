@@ -9,6 +9,9 @@ use App\Models\Message;
 use App\Support\MediaPresentation;
 use Illuminate\Support\Str;
 
+use function is_array;
+use function is_string;
+
 /** A mensagem citada numa resposta: quem escreveu, o tipo e um trecho de até 200 caracteres. */
 final class Quote
 {

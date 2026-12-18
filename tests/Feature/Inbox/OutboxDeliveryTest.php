@@ -16,6 +16,10 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\ArrangesOutbox;
 use Tests\TestCase;
+use Throwable;
+
+use function str_ends_with;
+use function uniqid;
 
 class OutboxDeliveryTest extends TestCase
 {
@@ -118,7 +122,7 @@ class OutboxDeliveryTest extends TestCase
         try {
             $this->deliver($message);
             $this->fail('Deveria relançar');
-        } catch (\Throwable) {
+        } catch (Throwable) {
             $this->assertSame(SendFailure::RATE_LIMIT, $message->fresh()?->failure_code);
         }
     }

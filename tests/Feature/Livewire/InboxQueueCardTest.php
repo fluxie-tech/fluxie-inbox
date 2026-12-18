@@ -13,12 +13,26 @@ use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_map;
+use function array_replace;
+use function array_slice;
+use function count;
+use function explode;
+use function range;
+use function str_replace;
+use function strip_tags;
+use function substr_count;
+use function trim;
 
 class InboxQueueCardTest extends TestCase
 {
@@ -60,11 +74,11 @@ class InboxQueueCardTest extends TestCase
     }
 
     /** O único elemento do HTML que casa com o XPath. */
-    private function node(string $html, string $xpath): \DOMElement
+    private function node(string $html, string $xpath): DOMElement
     {
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
-        $nodes = (new \DOMXPath($dom))->query($xpath);
+        $nodes = (new DOMXPath($dom))->query($xpath);
 
         $this->assertSame(1, $nodes->length, "{$xpath} deveria casar um elemento");
 

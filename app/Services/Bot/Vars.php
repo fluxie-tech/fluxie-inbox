@@ -4,6 +4,10 @@ namespace App\Services\Bot;
 
 use Closure;
 
+use function array_key_exists;
+use function preg_replace_callback;
+use function strtolower;
+
 /** Troca `{{chave}}` pelo valor conhecido; chave desconhecida fica como está. Uma passada só: o valor inserido não é reinterpretado. */
 final class Vars
 {

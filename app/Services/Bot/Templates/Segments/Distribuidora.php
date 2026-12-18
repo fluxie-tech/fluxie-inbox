@@ -5,6 +5,8 @@ namespace App\Services\Bot\Templates\Segments;
 use App\Services\Bot\Templates\FlowBuilder;
 use App\Services\Bot\Templates\Template;
 
+use function array_map;
+
 /** Distribuidora: cada opção pede o CNPJ e o que o setor precisa, deixa tudo numa nota para a equipe e entrega ao setor certo. */
 final class Distribuidora implements Template
 {

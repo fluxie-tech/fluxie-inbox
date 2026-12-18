@@ -2,6 +2,9 @@
 
 namespace App\Services\Google;
 
+use function is_array;
+use function is_string;
+
 /** O que o app precisa saber de um contato do Google: identidade, `etag` da fonte CONTACT e os telefones/e-mails dele. */
 final readonly class GooglePerson
 {

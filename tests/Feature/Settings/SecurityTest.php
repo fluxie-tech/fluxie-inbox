@@ -4,6 +4,7 @@ namespace Tests\Feature\Settings;
 
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Fortify\Features;
@@ -11,6 +12,10 @@ use Laravel\Passkeys\Passkey;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_column;
+use function json_encode;
+use function time;
 
 class SecurityTest extends TestCase
 {
@@ -201,7 +206,7 @@ class SecurityTest extends TestCase
             ->assertSet('twoFactorEnabled', true);
     }
 
-    /** @return array<string, array{0: \Closure(): CarbonInterface, 1: string}> */
+    /** @return array<string, array{0: Closure(): CarbonInterface, 1: string}> */
     public static function criacaoDaChave(): array
     {
         return [
@@ -212,7 +217,7 @@ class SecurityTest extends TestCase
     }
 
     #[DataProvider('criacaoDaChave')]
-    public function test_chave_de_acesso_mostra_quando_foi_criada(\Closure $criadaEm, string $texto): void
+    public function test_chave_de_acesso_mostra_quando_foi_criada(Closure $criadaEm, string $texto): void
     {
         $user = User::factory()->create();
         $passkey = $this->passkeyDe($user, 'Notebook');

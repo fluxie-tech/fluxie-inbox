@@ -7,6 +7,20 @@ use App\Rules\NoControlChars;
 use App\Settings\GoogleSettings;
 use App\Support\PhoneFormat;
 
+use function array_filter;
+use function array_is_list;
+use function array_keys;
+use function array_values;
+use function hash;
+use function in_array;
+use function is_array;
+use function json_encode;
+use function ksort;
+use function parse_url;
+use function preg_replace;
+use function str_ends_with;
+use function trim;
+
 /**
  * Contato do sistema -> `Person` do People API. Só entra o que o app tem e o Google aceita: texto com caractere de
  * controle é descartado e as marcas de direção (bidi) são removidas, URL só http(s) sem usuário e senha, e `names`, `birthdays` e `biographies`

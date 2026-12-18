@@ -12,6 +12,14 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
+use function abs;
+use function array_key_exists;
+use function intdiv;
+use function is_numeric;
+use function round;
+use function str_starts_with;
+use function substr;
+
 #[Title('Relatórios')]
 class Index extends Component
 {

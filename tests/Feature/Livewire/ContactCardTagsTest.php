@@ -20,6 +20,10 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function json_encode;
+use function str_contains;
+use function substr_count;
+
 class ContactCardTagsTest extends TestCase
 {
     use RefreshDatabase;

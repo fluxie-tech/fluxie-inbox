@@ -20,6 +20,9 @@ use Livewire\Livewire;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
+use function array_column;
+use function array_map;
+
 /**
  * O Reverb não reenvia o que se perdeu: depois de uma queda do websocket (notebook que dormiu, rede, deploy) as telas
  * pedem nova leitura do banco (`realtime-reconnected`), e o estado do canal chega por evento, não só pelo polling.

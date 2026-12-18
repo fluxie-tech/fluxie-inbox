@@ -11,6 +11,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function range;
+
 class InboxDraftCleanupTest extends TestCase
 {
     use RefreshDatabase;

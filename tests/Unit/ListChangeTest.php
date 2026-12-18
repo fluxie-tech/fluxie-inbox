@@ -6,6 +6,8 @@ use App\Support\ListChange;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function range;
+
 class ListChangeTest extends TestCase
 {
     /** @return array<string, array{list<int>, list<int>, int}> */

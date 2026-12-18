@@ -2,7 +2,19 @@
 
 namespace Tests\Unit;
 
+use FilesystemIterator;
 use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+
+use function array_diff_key;
+use function array_keys;
+use function dirname;
+use function file_get_contents;
+use function json_decode;
+use function preg_match_all;
+use function rtrim;
+use function str_starts_with;
 
 /** A imagem roda `composer install --no-dev`: classe importada em `app/` não pode vir só de pacote de desenvolvimento. */
 class ProductionDependenciesTest extends TestCase
@@ -16,7 +28,7 @@ class ProductionDependenciesTest extends TestCase
         $own = json_decode((string) file_get_contents($root.'/composer.json'), true, flags: JSON_THROW_ON_ERROR);
         $devOnly = array_diff_key($this->prefixes($lock['packages-dev']), $prod, $this->prefixes([$own]));
 
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root.'/app', \FilesystemIterator::SKIP_DOTS));
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/app', FilesystemIterator::SKIP_DOTS));
         $missing = [];
 
         foreach ($files as $file) {

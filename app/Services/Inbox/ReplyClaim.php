@@ -8,6 +8,8 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Str;
 
+use function trim;
+
 /**
  * Responder uma conversa sem dono assume-a: o campo de resposta aparece para quem pode assumir (nenhum colega nela) e o envio
  * assume e só então envia. Aqui ficam a autorização do campo e o assumir do envio.

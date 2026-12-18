@@ -14,6 +14,13 @@ use App\Services\Inbox\Signature;
 use InvalidArgumentException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
+use function array_key_first;
+use function array_map;
+use function count;
+use function in_array;
+use function is_array;
+use function mb_strlen;
+
 /**
  * Envia o que o atendente compôs: o texto e/ou os arquivos da bandeja. Cada arquivo é uma mensagem; o texto vira a legenda
  * do primeiro, exceto quando o primeiro é áudio (voz não tem legenda) ou a legenda passa de 1024 caracteres: nesses casos

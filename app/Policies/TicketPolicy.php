@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Settings\AutoCloseSettings;
 use Illuminate\Database\Eloquent\Builder;
 
+use function in_array;
+
 class TicketPolicy
 {
     public function view(User $user, Ticket $ticket): bool

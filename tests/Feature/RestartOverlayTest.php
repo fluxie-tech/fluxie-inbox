@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -26,9 +28,9 @@ class RestartOverlayTest extends TestCase
     {
         $this->actingAs(User::factory()->admin()->create());
 
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->get(route('inbox'))->assertOk()->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new \DOMXPath($dom);
+        $xpath = new DOMXPath($dom);
 
         $this->assertGreaterThanOrEqual(1, $xpath->query('//*[@role="status"][@aria-live="polite"][not(@hidden)][normalize-space(.)=""]')->length, 'região de leitura vazia e sem hidden, para o texto ser anunciado');
         $this->assertSame(0, $xpath->query('//*[@role="status"][contains(., "Reiniciando")]')->length);

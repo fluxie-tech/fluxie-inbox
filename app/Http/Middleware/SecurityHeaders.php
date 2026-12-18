@@ -7,6 +7,11 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+use function array_filter;
+use function implode;
+use function is_string;
+use function parse_url;
+
 /**
  * Cabeçalhos de segurança que o servidor web não envia. HSTS, `X-Frame-Options` e `nosniff` já vêm do nginx da imagem.
  */

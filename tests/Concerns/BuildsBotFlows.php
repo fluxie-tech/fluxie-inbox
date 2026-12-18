@@ -6,6 +6,8 @@ use App\Enums\MessageOrigin;
 use App\Models\Message;
 use App\Models\WorkflowVersion;
 
+use function array_map;
+
 /** Monta grafos de fluxo do bot a partir de listas curtas e lê o que o bot respondeu. */
 trait BuildsBotFlows
 {

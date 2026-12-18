@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use function in_array;
+
 enum MessageOrigin: string
 {
     case CONTATO = 'contato';

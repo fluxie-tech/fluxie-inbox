@@ -20,6 +20,8 @@ use Livewire\Livewire;
 use Tests\TestCase;
 use Tests\Unit\OggOpusTest;
 
+use function str_repeat;
+
 class InboxConcurrentReplyTest extends TestCase
 {
     use RefreshDatabase;

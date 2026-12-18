@@ -13,6 +13,9 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
+use function array_key_exists;
+use function array_map;
+
 #[Title('Auditoria')]
 class Index extends Component
 {

@@ -17,6 +17,8 @@ use Mockery\MockInterface;
 use Tests\Feature\Update\FakesUpdateWorld;
 use Tests\TestCase;
 
+use function range;
+
 class ResetSystemPageTest extends TestCase
 {
     use FakesUpdateWorld;

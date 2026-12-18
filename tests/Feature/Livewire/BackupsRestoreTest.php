@@ -29,6 +29,9 @@ use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_keys;
+use function array_map;
+
 class BackupsRestoreTest extends TestCase
 {
     use RefreshDatabase;

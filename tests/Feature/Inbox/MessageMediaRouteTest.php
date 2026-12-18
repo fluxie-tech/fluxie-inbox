@@ -11,6 +11,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
+use function array_merge;
+use function json_encode;
+
 class MessageMediaRouteTest extends TestCase
 {
     use RefreshDatabase;

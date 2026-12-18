@@ -5,6 +5,10 @@ namespace Tests\Unit\Bot;
 use App\Services\Bot\DefaultWorkflow;
 use PHPUnit\Framework\TestCase;
 
+use function array_filter;
+use function array_map;
+use function array_values;
+
 class DefaultWorkflowTest extends TestCase
 {
     /** O layout entregue ao cliente: o editor abre o fluxo padrão com os blocos exatamente nestas posições. */

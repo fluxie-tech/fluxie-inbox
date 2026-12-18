@@ -8,9 +8,14 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\CompanySettings;
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
+
+use function trim;
 
 class ReportsMarkupTest extends TestCase
 {
@@ -23,14 +28,14 @@ class ReportsMarkupTest extends TestCase
         Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)->assertViewHas('target', 85);
     }
 
-    private function page(): \DOMXPath
+    private function page(): DOMXPath
     {
         $html = Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)->html();
 
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
 
-        return new \DOMXPath($dom);
+        return new DOMXPath($dom);
     }
 
     private function panel(string $title): string
@@ -56,7 +61,7 @@ class ReportsMarkupTest extends TestCase
 
         foreach (['Aguardando resposta além do SLA', 'Desempenho por atendente'] as $title) {
             $table = $xpath->query($this->panel($title).'//table')->item(0);
-            $this->assertInstanceOf(\DOMElement::class, $table, "tabela {$title}");
+            $this->assertInstanceOf(DOMElement::class, $table, "tabela {$title}");
             // O nome da tabela vem do <caption> ou, na que vira card no celular (`.table-cards`), do aria-label.
             $this->assertSame($title, $table->getAttribute('aria-label') ?: trim($xpath->query('./caption', $table)->item(0)?->textContent ?? ''));
         }

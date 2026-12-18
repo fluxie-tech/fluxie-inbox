@@ -2,6 +2,12 @@
 
 namespace App\Enums;
 
+use function array_map;
+use function array_sum;
+use function hexdec;
+use function preg_match;
+use function substr;
+
 /**
  * Paleta fixa das etiquetas (sem cor livre). Nenhum tom é verde, âmbar ou vermelho: essas são as cores de estado do app.
  * Os estilos de cada tom ficam em `resources/css/app.css` (`.tag-<tom>`, claro e escuro) e são medidos em `ThemeTokensTest`.

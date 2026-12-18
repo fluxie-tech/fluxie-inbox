@@ -7,6 +7,16 @@ use ErrorException;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
+use function fclose;
+use function filemtime;
+use function fopen;
+use function glob;
+use function is_resource;
+use function preg_match;
+use function str_starts_with;
+use function stream_copy_to_stream;
+use function substr;
+
 /**
  * De onde vem o arquivo a restaurar: um backup da lista (`bucket:<nome>`) ou um arquivo enviado (`upload:<ulid>`, guardado no
  * bucket em `restauracao/`). Entrega uma cópia temporária local para o `pg_restore` e apaga tudo no fim.

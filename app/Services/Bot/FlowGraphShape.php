@@ -4,6 +4,15 @@ namespace App\Services\Bot;
 
 use App\Services\Bot\Flow\NodeType;
 
+use function array_filter;
+use function count;
+use function in_array;
+use function is_array;
+use function is_string;
+use function json_encode;
+use function mb_strlen;
+use function strlen;
+
 /**
  * A forma do grafo que chega do navegador: tamanho, tipos conhecidos e ids simples. O conteúdo dos blocos é conferido
  * ao publicar e, na execução, o motor ignora o que não reconhece.

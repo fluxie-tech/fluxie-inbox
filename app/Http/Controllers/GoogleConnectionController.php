@@ -15,6 +15,8 @@ use RuntimeException;
 use Symfony\Component\HttpFoundation\RedirectResponse as SymfonyRedirect;
 use Throwable;
 
+use function in_array;
+
 /** OAuth com o Google: autoriza o acesso aos contatos da conta da empresa (só administrador; o middleware `can:admin` das rotas protege). */
 class GoogleConnectionController extends Controller
 {

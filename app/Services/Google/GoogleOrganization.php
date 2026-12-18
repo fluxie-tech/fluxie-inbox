@@ -2,6 +2,13 @@
 
 namespace App\Services\Google;
 
+use function array_filter;
+use function array_intersect_key;
+use function array_replace;
+use function in_array;
+use function is_array;
+use function is_string;
+
 /** A organização (empresa e cargo): vai a entrada do Google intacta, só com os subcampos que o app tem sobrepostos; o vazio no app preserva o de lá. */
 final class GoogleOrganization
 {

@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use function is_numeric;
+
 enum DeliveryStatus: string
 {
     /** Aguardando a conexão do WhatsApp: nada saiu ainda, e a caixa de saída envia quando a sessão voltar. */

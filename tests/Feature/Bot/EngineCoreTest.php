@@ -22,6 +22,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
+use function array_slice;
+use function count;
+use function end;
+
 class EngineCoreTest extends TestCase
 {
     use BuildsBotFlows;

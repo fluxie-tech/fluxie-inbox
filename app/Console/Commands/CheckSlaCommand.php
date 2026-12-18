@@ -6,6 +6,8 @@ use App\Services\Inbox\SlaClock;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 
+use function sprintf;
+
 class CheckSlaCommand extends Command
 {
     /** A batida da rotina: a tela de Relatórios avisa quando ela para de aparecer. */

@@ -12,6 +12,9 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
+use function intdiv;
+use function round;
+
 /**
  * O relógio de SLA: a rotina `app:check-sla` chama isto a cada minuto. Quatro passos, cada um limitado a {@see self::BATCH}
  * tickets por rodada (o resto sai na seguinte), todos sobre tickets abertos e lidos pelos índices parciais:

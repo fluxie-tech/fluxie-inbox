@@ -12,6 +12,9 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function array_column;
+use function array_filter;
+
 class TrendChartTest extends TestCase
 {
     use RefreshDatabase;

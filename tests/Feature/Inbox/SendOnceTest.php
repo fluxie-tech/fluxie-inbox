@@ -24,6 +24,8 @@ use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
 
+use function str_repeat;
+
 class SendOnceTest extends TestCase
 {
     use RefreshDatabase;

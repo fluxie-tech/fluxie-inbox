@@ -17,6 +17,12 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_map;
+use function array_slice;
+use function array_unique;
+use function array_values;
+use function range;
+
 /** O pré-filtro em SQL sozinho (o relógio e o comando só o veem depois dele). */
 class AutoCloseCandidatesTest extends TestCase
 {

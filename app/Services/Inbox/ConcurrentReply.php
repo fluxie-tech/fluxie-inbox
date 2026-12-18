@@ -10,6 +10,8 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
+use function trim;
+
 /**
  * Alguém respondeu ao cliente enquanto o atendente escrevia? A tela manda a âncora (o maior id de mensagem que ela mostrava ao
  * começar a escrever); o que chegou depois dela, de outro atendente do painel ou do celular, vira a pergunta "Enviar mesmo assim?".

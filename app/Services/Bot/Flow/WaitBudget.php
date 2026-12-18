@@ -4,6 +4,9 @@ namespace App\Services\Bot\Flow;
 
 use App\Services\Bot\Nodes\EsperarNode;
 
+use function array_map;
+use function max;
+
 /** As esperas de uma execução do bot (da resposta do cliente até a próxima pergunta) dormem num job só, de 120 s de timeout. */
 final class WaitBudget
 {

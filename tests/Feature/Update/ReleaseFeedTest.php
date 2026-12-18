@@ -14,7 +14,13 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
+
+use function array_merge;
+use function file_get_contents;
+use function json_decode;
+use function str_contains;
 
 class ReleaseFeedTest extends TestCase
 {
@@ -173,7 +179,7 @@ class ReleaseFeedTest extends TestCase
     {
         User::factory()->admin()->create();
         Http::fake([self::LATEST => Http::response($this->release('v0.2.0'))]);
-        Notification::shouldReceive('send')->once()->andThrow(new \RuntimeException('broadcast fora do ar'));
+        Notification::shouldReceive('send')->once()->andThrow(new RuntimeException('broadcast fora do ar'));
 
         $this->artisan('app:check-releases')->assertSuccessful();
 

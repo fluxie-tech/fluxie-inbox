@@ -18,6 +18,21 @@ use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_filter;
+use function array_intersect;
+use function array_keys;
+use function array_map;
+use function array_merge;
+use function array_replace;
+use function array_shift;
+use function array_values;
+use function explode;
+use function is_array;
+use function parse_str;
+use function parse_url;
+use function str_contains;
+use function strlen;
+
 class SyncContactToGoogleTest extends TestCase
 {
     use RefreshDatabase;

@@ -31,6 +31,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
 use Tests\TestCase;
 
+use function str_contains;
+use function str_repeat;
+use function strtolower;
+
 class StartConversationTest extends TestCase
 {
     use RefreshDatabase;

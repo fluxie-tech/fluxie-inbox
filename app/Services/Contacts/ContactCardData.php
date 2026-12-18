@@ -11,6 +11,8 @@ use App\Services\Google\ContactSyncStatus;
 use App\Services\Google\GoogleAccount;
 use Illuminate\Database\Eloquent\Collection;
 
+use function in_array;
+
 /** O que a ficha do contato mostra além do formulário: etiquetas, sincronização com o Google e atendimentos anteriores. */
 class ContactCardData
 {

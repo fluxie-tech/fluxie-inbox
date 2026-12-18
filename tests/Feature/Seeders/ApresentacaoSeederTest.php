@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 use Tests\TestCase;
 
+use function is_int;
+use function str_contains;
+
 class ApresentacaoSeederTest extends TestCase
 {
     use RefreshDatabase;

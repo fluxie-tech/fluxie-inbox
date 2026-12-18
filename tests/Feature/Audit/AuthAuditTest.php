@@ -9,6 +9,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
+use function bin2hex;
+use function json_encode;
+use function mb_strlen;
+use function random_bytes;
+use function str_repeat;
+
 class AuthAuditTest extends TestCase
 {
     use RefreshDatabase;

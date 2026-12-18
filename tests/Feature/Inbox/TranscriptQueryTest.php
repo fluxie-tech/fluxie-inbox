@@ -14,6 +14,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_keys;
+use function count;
+use function range;
+
 /** A página da conversa: as últimas mensagens, o aviso de que há mais antigas e as notas do intervalo carregado. */
 class TranscriptQueryTest extends TestCase
 {

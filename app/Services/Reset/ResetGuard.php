@@ -10,6 +10,8 @@ use App\Services\Backup\Restore\RestoreRejected;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Support\Facades\Cache;
 
+use function array_map;
+
 /** O que impede de zerar (bloqueios) e os dois locks que o zerar segura do começo ao fim. */
 class ResetGuard
 {

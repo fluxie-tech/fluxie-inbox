@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function uniqid;
+
 class CallReplyEchoTest extends TestCase
 {
     use RefreshDatabase;

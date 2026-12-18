@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
+use function range;
+
 class PurgeWahaEventsCommandTest extends TestCase
 {
     use RefreshDatabase;

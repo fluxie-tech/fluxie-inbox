@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Backup\ManualBackupState;
 use App\Services\Backup\Restore\RestoreProgress;
 use App\Settings\UpdateSettings;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -19,6 +20,12 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Update\FakesUpdateWorld;
 use Tests\TestCase;
+
+use function array_flip;
+use function array_intersect_key;
+use function array_map;
+use function json_encode;
+use function str_repeat;
 
 class SystemPageTest extends TestCase
 {
@@ -212,7 +219,7 @@ class SystemPageTest extends TestCase
         Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->assertSee('Revertida')->assertSee('O sistema não subiu.');
     }
 
-    /** @return array<string, array{\Closure(): void, string}> */
+    /** @return array<string, array{Closure(): void, string}> */
     public static function semCondicaoParaAtualizar(): array
     {
         return [
@@ -224,7 +231,7 @@ class SystemPageTest extends TestCase
     }
 
     #[DataProvider('semCondicaoParaAtualizar')]
-    public function test_acoes_de_atualizar_chamadas_direto_recusam_sem_condicao(\Closure $arrange, string $problem): void
+    public function test_acoes_de_atualizar_chamadas_direto_recusam_sem_condicao(Closure $arrange, string $problem): void
     {
         Queue::fake();
         Http::fake();
@@ -239,7 +246,7 @@ class SystemPageTest extends TestCase
         Http::assertNothingSent();
     }
 
-    /** @return array<string, array{\Closure}> */
+    /** @return array<string, array{Closure}> */
     public static function semServicoOuVersao(): array
     {
         return array_map(fn (array $caso): array => [$caso[0]], array_intersect_key(self::semCondicaoParaAtualizar(), array_flip(['sem uuid do Coolify', 'versão de desenvolvimento'])));
@@ -247,7 +254,7 @@ class SystemPageTest extends TestCase
 
     /** O pré-voo grava no Coolify: sem Service ou com versão de desenvolvimento, testar a conexão não chama nada. */
     #[DataProvider('semServicoOuVersao')]
-    public function test_testar_conexao_nao_chama_o_coolify_sem_service_ou_em_desenvolvimento(\Closure $arrange): void
+    public function test_testar_conexao_nao_chama_o_coolify_sem_service_ou_em_desenvolvimento(Closure $arrange): void
     {
         Http::fake();
         $arrange();

@@ -11,6 +11,9 @@ use App\Services\Google\ContactToPerson;
 use App\Settings\GoogleSettings;
 use Carbon\CarbonInterface;
 
+use function in_array;
+use function str_ends_with;
+
 /**
  * Transforma um evento `message`/`message.any` do WAHA em contato + ticket + mensagem.
  *

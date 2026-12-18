@@ -11,6 +11,7 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -71,7 +72,7 @@ class InboxUndoTest extends TestCase
         return TicketEvent::query()->where('ticket_id', ($ticket ?? $this->ticket)->id)->latest('id')->firstOrFail()->id;
     }
 
-    private function undoToast(int $eventId): \Closure
+    private function undoToast(int $eventId): Closure
     {
         return fn (string $event, array $params): bool => ($params['action']['event'] ?? null) === 'ticket-undo'
             && ($params['action']['params']['eventId'] ?? null) === $eventId

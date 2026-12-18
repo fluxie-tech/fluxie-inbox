@@ -18,6 +18,7 @@ use App\Services\Backup\RunBackup;
 use App\Services\Update\ApplyUpdate;
 use App\Settings\UpdateSettings;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -28,6 +29,17 @@ use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
+
+use function array_column;
+use function array_filter;
+use function array_map;
+use function array_values;
+use function base64_decode;
+use function base64_encode;
+use function end;
+use function json_encode;
+use function str_contains;
+use function str_ends_with;
 
 class ApplyUpdateTest extends TestCase
 {
@@ -193,7 +205,7 @@ class ApplyUpdateTest extends TestCase
         $this->assertNothingChangedBehaviourInCoolify();
     }
 
-    /** @return array<string, array{\Closure, string}> */
+    /** @return array<string, array{Closure, string}> */
     public static function ocupadoDuranteOBackup(): array
     {
         return [
@@ -204,7 +216,7 @@ class ApplyUpdateTest extends TestCase
 
     /** A restauração ou o backup manual que começa depois do pré-voo (durante o backup da atualização) ainda barra a troca. */
     #[DataProvider('ocupadoDuranteOBackup')]
-    public function test_restauracao_ou_backup_que_comeca_durante_o_backup_falha_sem_trocar_nada(\Closure $start, string $contains): void
+    public function test_restauracao_ou_backup_que_comeca_durante_o_backup_falha_sem_trocar_nada(Closure $start, string $contains): void
     {
         $this->mock(RunBackup::class, fn (MockInterface $m) => $m->shouldReceive('__invoke')->once()->andReturnUsing(function () use ($start): BackupFile {
             $start();

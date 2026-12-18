@@ -24,6 +24,8 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function str_contains;
+
 /** A regra global: a requisição redesenha se qualquer chamada não pediu `skipRender()` (a mesma do `#[Renderless]`). */
 class RenderIfAnyCallRendersTest extends TestCase
 {

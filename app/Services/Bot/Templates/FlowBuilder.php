@@ -5,6 +5,8 @@ namespace App\Services\Bot\Templates;
 use App\Services\Bot\DefaultWorkflow;
 use InvalidArgumentException;
 
+use function array_values;
+
 /**
  * Monta o grafo de um modelo sem escrever coordenadas (o editor organiza o desenho na primeira abertura). Id repetido é erro de
  * quem escreve o modelo, por isso estoura na hora.

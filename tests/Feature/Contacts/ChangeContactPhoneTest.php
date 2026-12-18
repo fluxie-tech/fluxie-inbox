@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
+use function explode;
+
 class ChangeContactPhoneTest extends TestCase
 {
     use RefreshDatabase;

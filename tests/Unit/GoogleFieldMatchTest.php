@@ -6,6 +6,8 @@ use App\Services\Google\GoogleFieldMatch;
 use App\Services\Google\GooglePerson;
 use PHPUnit\Framework\TestCase;
 
+use function str_repeat;
+
 class GoogleFieldMatchTest extends TestCase
 {
     private function google(string $name): GooglePerson

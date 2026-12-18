@@ -10,6 +10,10 @@ use App\Settings\AutoCloseSnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 
+use function array_slice;
+use function count;
+use function end;
+
 /**
  * Os chamados que a rotina do encerramento automático olha numa rodada. É um pré-filtro em SQL que nunca deixa de fora um
  * chamado vencido; quem decide de verdade é o `AutoCloseClock`.

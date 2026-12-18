@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
+use function str_ends_with;
+
 class PresenceAnnounceTest extends TestCase
 {
     use RefreshDatabase;

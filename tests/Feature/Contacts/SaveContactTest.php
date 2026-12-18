@@ -13,6 +13,12 @@ use Livewire\Component;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_fill;
+use function array_replace;
+use function array_values;
+use function str_contains;
+use function str_repeat;
+
 class SaveContactTest extends TestCase
 {
     use RefreshDatabase;

@@ -16,6 +16,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
+use function array_replace;
+
 class HistorySearchTest extends TestCase
 {
     use RefreshDatabase;

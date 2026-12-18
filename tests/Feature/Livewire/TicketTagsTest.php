@@ -15,12 +15,16 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Support\TicketTimeline;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function json_encode;
+use function str_contains;
 
 class TicketTagsTest extends TestCase
 {
@@ -48,7 +52,7 @@ class TicketTagsTest extends TestCase
         return Livewire::actingAs($as ?? $this->user)->test(TicketTags::class, ['ticketId' => $this->ticket->id, ...$props]);
     }
 
-    /** @return array<string, array{\Closure(int): array{string, list<mixed>}}> */
+    /** @return array<string, array{Closure(int): array{string, list<mixed>}}> */
     public static function eventosQueReleemAsEtiquetas(): array
     {
         $canal = fn (int $id): string => 'echo-private:ticket.'.$id.',.ticket.updated';
@@ -61,9 +65,9 @@ class TicketTagsTest extends TestCase
         ];
     }
 
-    /** @param  \Closure(int): array{string, list<mixed>}  $evento */
+    /** @param  Closure(int): array{string, list<mixed>}  $evento */
     #[DataProvider('eventosQueReleemAsEtiquetas')]
-    public function test_evento_que_pode_ter_mudado_as_etiquetas_redesenha(\Closure $evento): void
+    public function test_evento_que_pode_ter_mudado_as_etiquetas_redesenha(Closure $evento): void
     {
         $screen = $this->block();
         $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chegou agora']));

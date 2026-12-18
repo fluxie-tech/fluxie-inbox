@@ -11,6 +11,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
+use function is_array;
+use function is_string;
+
 /** Apagar uma nota interna e desfazer: a nota fica guardada no cache do usuário sob um token aleatório. */
 final class TicketNoteTrash
 {

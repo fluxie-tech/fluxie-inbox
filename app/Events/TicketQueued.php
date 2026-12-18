@@ -7,6 +7,8 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
+use function array_map;
+
 /** Ticket novo na fila: toca o som "fila" só de quem vê aquela fila. Não é guardado no sino (o volume lotaria a lista). */
 class TicketQueued implements ShouldBroadcast, ShouldDispatchAfterCommit
 {

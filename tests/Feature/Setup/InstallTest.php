@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function html_entity_decode;
+use function preg_match;
+use function substr_count;
+
 class InstallTest extends TestCase
 {
     use RefreshDatabase;

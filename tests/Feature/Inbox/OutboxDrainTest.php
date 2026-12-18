@@ -15,6 +15,7 @@ use App\Services\Inbox\DrainOutbox;
 use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\SendFailure;
 use Carbon\Carbon;
+use DateTimeInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
@@ -22,6 +23,11 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ArrangesOutbox;
 use Tests\TestCase;
+
+use function abs;
+use function range;
+use function str_ends_with;
+use function uniqid;
 
 class OutboxDrainTest extends TestCase
 {
@@ -70,7 +76,7 @@ class OutboxDrainTest extends TestCase
         (new DrainOutboxJob($this->channel->id))->handle(app(DrainOutbox::class));
 
         Queue::assertPushed(DrainOutboxJob::class, fn (DrainOutboxJob $job) => $job->channelId === $this->channel->id
-            && $job->delay instanceof \DateTimeInterface
+            && $job->delay instanceof DateTimeInterface
             && abs(now()->diffInSeconds($job->delay, false) - DrainOutboxJob::RETRY_SECONDS) <= 1);
     }
 

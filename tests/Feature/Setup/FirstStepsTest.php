@@ -17,7 +17,11 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
+
+use function str_repeat;
+use function substr_count;
 
 class FirstStepsTest extends TestCase
 {
@@ -111,13 +115,13 @@ class FirstStepsTest extends TestCase
     public function test_se_gravar_a_marca_do_canal_falha_o_canal_nao_fica(): void
     {
         SetupState::setStep('canal');
-        Setting::saving(fn (Setting $s) => $s->key === 'setup.canal' ? throw new \RuntimeException('falha') : null);
+        Setting::saving(fn (Setting $s) => $s->key === 'setup.canal' ? throw new RuntimeException('falha') : null);
 
         $message = null;
 
         try {
             Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->call('createChannel');
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             $message = $e->getMessage();
         }
 

@@ -9,12 +9,18 @@ use App\Models\WorkflowVersion;
 use App\Services\Bot\WorkflowCards;
 use App\Services\Bot\WorkflowPublisher;
 use App\Services\Bot\WorkflowTemplates;
+use Closure;
 use DomainException;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+
+use function array_column;
+use function assert;
+use function implode;
+use function trim;
 
 #[Title('Automação')]
 class Index extends Component
@@ -106,7 +112,7 @@ class Index extends Component
         $publisher->restore($workflow, WorkflowVersion::query()->where('workflow_id', $workflow->id)->findOrFail($versionId), $this->user());
     }
 
-    private function attempt(\Closure $action): void
+    private function attempt(Closure $action): void
     {
         try {
             $action();

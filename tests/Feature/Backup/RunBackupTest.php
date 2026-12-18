@@ -21,6 +21,13 @@ use Mockery;
 use RuntimeException;
 use Tests\TestCase;
 
+use function array_map;
+use function array_search;
+use function file_put_contents;
+use function is_resource;
+use function range;
+use function str_contains;
+
 class RunBackupTest extends TestCase
 {
     use FakesPgDump, RefreshDatabase;

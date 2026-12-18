@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
+use function array_merge;
+use function str_contains;
+
 class MessageMediaDiskTest extends TestCase
 {
     use RefreshDatabase;

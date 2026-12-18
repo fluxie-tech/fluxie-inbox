@@ -20,6 +20,10 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_column;
+use function array_fill;
+use function array_values;
+
 class AttendanceReportTest extends TestCase
 {
     use RefreshDatabase;

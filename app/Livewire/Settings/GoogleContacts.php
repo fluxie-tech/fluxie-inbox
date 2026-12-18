@@ -11,6 +11,8 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+use function is_numeric;
+
 #[Title('Google Contatos')]
 class GoogleContacts extends Component
 {

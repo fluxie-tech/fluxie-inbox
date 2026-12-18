@@ -7,6 +7,7 @@ use App\Notifications\MessagesRecovered;
 use App\Services\Alerts\AlertRecipients;
 use App\Services\Inbox\RecoverMessages;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -57,7 +58,7 @@ class RecoverMessagesJob implements ShouldBeUnique, ShouldQueue
     }
 
     /** Reenfileira por até 1 h se o canal estiver fora de WORKING naquele instante (oscilação); o limite é de tempo. */
-    public function retryUntil(): \DateTimeInterface
+    public function retryUntil(): DateTimeInterface
     {
         return now()->addHour();
     }

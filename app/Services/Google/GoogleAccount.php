@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
+use function is_int;
+use function is_string;
+
 /** A conta Google conectada: guarda os tokens e entrega um token de acesso válido, renovando quando preciso. */
 class GoogleAccount
 {

@@ -12,11 +12,16 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Team\UserActivity;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_count_values;
+use function strpos;
+use function substr_count;
 
 class InboxRoutingTest extends TestCase
 {
@@ -79,7 +84,7 @@ class InboxRoutingTest extends TestCase
     }
 
     /** O toast que o Flux dispara: texto exato e 6 s. */
-    private function toast(string $text): \Closure
+    private function toast(string $text): Closure
     {
         return fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === $text && ($params['duration'] ?? null) === 6000;
     }

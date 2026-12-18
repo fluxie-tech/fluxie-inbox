@@ -5,6 +5,10 @@ namespace Tests\Unit\Bot;
 use App\Services\Bot\Flow\NodeData;
 use PHPUnit\Framework\TestCase;
 
+use function restore_error_handler;
+use function set_error_handler;
+use function var_export;
+
 class NodeDataTest extends TestCase
 {
     public function test_bool_so_aceita_true_um_e_texto_um(): void

@@ -31,7 +31,15 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Livewire\Livewire;
+use RuntimeException;
 use Tests\TestCase;
+
+use function count;
+use function preg_match;
+use function preg_quote;
+use function str_contains;
+use function str_ends_with;
+use function str_repeat;
 
 class PresenceSendTest extends TestCase
 {
@@ -219,8 +227,8 @@ class PresenceSendTest extends TestCase
 
     public function test_cache_fora_do_ar_nao_derruba_a_gravacao_da_mensagem_do_cliente(): void
     {
-        Cache::shouldReceive('get')->andThrow(new \RuntimeException('redis fora'));
-        Cache::shouldReceive('put')->andThrow(new \RuntimeException('redis fora'));
+        Cache::shouldReceive('get')->andThrow(new RuntimeException('redis fora'));
+        Cache::shouldReceive('put')->andThrow(new RuntimeException('redis fora'));
 
         $message = $this->clientSays('IN1');
 

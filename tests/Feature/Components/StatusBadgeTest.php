@@ -4,7 +4,13 @@ namespace Tests\Feature\Components;
 
 use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
+use DOMDocument;
+use DOMXPath;
+use InvalidArgumentException;
 use Tests\TestCase;
+use Throwable;
+
+use function trim;
 
 class StatusBadgeTest extends TestCase
 {
@@ -13,13 +19,13 @@ class StatusBadgeTest extends TestCase
     {
         try {
             $this->blade($blade)->__toString();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $original = $e;
             while ($original->getPrevious() !== null) {
                 $original = $original->getPrevious();
             }
 
-            $this->assertInstanceOf(\InvalidArgumentException::class, $original);
+            $this->assertInstanceOf(InvalidArgumentException::class, $original);
             $this->assertStringContainsString($mensagem, $original->getMessage());
 
             return;
@@ -55,9 +61,9 @@ class StatusBadgeTest extends TestCase
     public function test_ponto_e_decorativo_e_o_texto_sempre_existe(): void
     {
         $html = (string) $this->blade('<x-status-badge :status="$status" />', ['status' => TicketStatus::ENCERRADO]);
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new \DOMXPath($dom);
+        $xpath = new DOMXPath($dom);
 
         $this->assertSame(1, $xpath->query('//*[@aria-hidden="true"]')->length);
         $this->assertNotSame('', trim($dom->textContent));

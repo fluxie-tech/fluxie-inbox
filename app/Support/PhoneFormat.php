@@ -2,6 +2,17 @@
 
 namespace App\Support;
 
+use function explode;
+use function in_array;
+use function ltrim;
+use function preg_match;
+use function preg_replace;
+use function sprintf;
+use function str_starts_with;
+use function strlen;
+use function substr;
+use function trim;
+
 /**
  * Telefone do WhatsApp para leitura humana e de volta para o id do chat.
  *

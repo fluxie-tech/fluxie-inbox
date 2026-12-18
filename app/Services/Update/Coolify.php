@@ -7,6 +7,12 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
+use function base64_encode;
+use function filter_var;
+use function is_array;
+use function is_string;
+use function rtrim;
+
 /** Cliente mínimo da API v1 do Coolify para atualizar o Service desta instalação. Nada é apagado: não há DELETE aqui. */
 final class Coolify
 {

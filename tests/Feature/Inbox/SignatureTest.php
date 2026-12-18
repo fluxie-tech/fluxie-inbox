@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function array_replace;
+use function str_repeat;
+
 class SignatureTest extends TestCase
 {
     use RefreshDatabase;

@@ -19,6 +19,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function file_get_contents;
+use function max;
+use function preg_match;
+
 /** Cada fila tem um consumidor em `docker/worker.sh`; job numa fila que ninguém lê é perda silenciosa. */
 class QueueRoutingTest extends TestCase
 {

@@ -23,6 +23,13 @@ use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function array_filter;
+use function str_contains;
+use function str_repeat;
+use function str_starts_with;
+use function uniqid;
+use function var_export;
+
 /** Reação, edição e apagamento de uma mensagem que já existe: formatos conferidos nos DTOs do WAHA. */
 class MessageChangesTest extends TestCase
 {

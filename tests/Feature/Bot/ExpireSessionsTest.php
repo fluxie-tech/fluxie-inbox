@@ -18,6 +18,7 @@ use App\Services\Bot\LiveSessions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
+use RuntimeException;
 use Tests\TestCase;
 
 class ExpireSessionsTest extends TestCase
@@ -83,7 +84,7 @@ class ExpireSessionsTest extends TestCase
         $primeira = $this->botSession('-2 minutes');
         $segunda = $this->botSession('-1 minute');
         $this->mock(BotEngine::class, function ($mock) use ($primeira, $segunda): void {
-            $mock->shouldReceive('handoff')->once()->withArgs(fn (BotSession $s): bool => $s->id === $primeira->id)->andThrow(new \RuntimeException('falhou'));
+            $mock->shouldReceive('handoff')->once()->withArgs(fn (BotSession $s): bool => $s->id === $primeira->id)->andThrow(new RuntimeException('falhou'));
             $mock->shouldReceive('handoff')->once()->withArgs(fn (BotSession $s): bool => $s->id === $segunda->id);
         });
 

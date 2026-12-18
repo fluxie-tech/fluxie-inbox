@@ -8,6 +8,8 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Support\Facades\Storage;
 
+use function is_string;
+
 /**
  * Garante que os buckets dos discos de mídia e de backup existem (o RustFS não os cria sozinho). Idempotente: roda a cada
  * deploy. O nome "media" ficou porque o pós-deploy do Coolify já chama este comando.

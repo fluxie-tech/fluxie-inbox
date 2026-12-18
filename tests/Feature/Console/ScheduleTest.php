@@ -5,6 +5,8 @@ namespace Tests\Feature\Console;
 use Illuminate\Console\Scheduling\Schedule;
 use Tests\TestCase;
 
+use function str_contains;
+
 class ScheduleTest extends TestCase
 {
     public function test_nenhuma_tarefa_agendada_segura_o_bloqueio_por_mais_de_60_minutos(): void

@@ -33,6 +33,18 @@ use Mockery;
 use RuntimeException;
 use Tests\TestCase;
 
+use function base64_encode;
+use function basename;
+use function file_put_contents;
+use function preg_match;
+use function str_contains;
+use function str_ends_with;
+use function str_repeat;
+use function strlen;
+use function sys_get_temp_dir;
+use function tempnam;
+use function unlink;
+
 class SendMediaTest extends TestCase
 {
     use RefreshDatabase;

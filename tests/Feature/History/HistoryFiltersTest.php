@@ -18,6 +18,9 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_keys;
+use function in_array;
+
 /** Os filtros do Histórico ficam numa linha visível e aplicam na hora: o padrão não conta como ativo, "Limpar filtros" volta ao padrão. */
 class HistoryFiltersTest extends TestCase
 {

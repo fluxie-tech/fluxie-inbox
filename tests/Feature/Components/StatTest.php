@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Components;
 
+use InvalidArgumentException;
 use Tests\TestCase;
+use Throwable;
 
 class StatTest extends TestCase
 {
@@ -20,12 +22,12 @@ class StatTest extends TestCase
     {
         try {
             $this->blade('<x-stat label="Vencidos" :value="3" tone="warn" />')->__toString();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // O Blade embrulha a exceção do componente em `ViewException`: a original está no fim da cadeia.
             while ($e->getPrevious() !== null) {
                 $e = $e->getPrevious();
             }
-            $this->assertInstanceOf(\InvalidArgumentException::class, $e);
+            $this->assertInstanceOf(InvalidArgumentException::class, $e);
             $this->assertStringContainsString('warn', $e->getMessage());
 
             return;

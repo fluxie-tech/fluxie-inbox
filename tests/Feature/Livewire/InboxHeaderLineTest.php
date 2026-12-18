@@ -11,24 +11,30 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use Carbon\CarbonImmutable;
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
+
+use function preg_replace;
+use function trim;
 
 /** A linha de baixo do cabeçalho da conversa: protocolo, telefone, canal, setor e responsável. */
 class InboxHeaderLineTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function node(Ticket $ticket, string $testid): \DOMElement
+    private function node(Ticket $ticket, string $testid): DOMElement
     {
         $admin = User::factory()->admin()->create();
         $html = Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->html();
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $node = (new \DOMXPath($dom))->query('//*[@data-testid="'.$testid.'"]')->item(0);
+        $node = (new DOMXPath($dom))->query('//*[@data-testid="'.$testid.'"]')->item(0);
 
-        $this->assertInstanceOf(\DOMElement::class, $node, "{$testid} ausente");
+        $this->assertInstanceOf(DOMElement::class, $node, "{$testid} ausente");
 
         return $node;
     }

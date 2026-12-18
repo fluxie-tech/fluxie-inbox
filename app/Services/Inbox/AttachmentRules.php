@@ -5,6 +5,21 @@ namespace App\Services\Inbox;
 use finfo;
 use Illuminate\Http\UploadedFile;
 
+use function basename;
+use function explode;
+use function file_get_contents;
+use function in_array;
+use function is_file;
+use function is_string;
+use function mb_substr;
+use function pathinfo;
+use function preg_replace;
+use function str_replace;
+use function str_starts_with;
+use function strtolower;
+use function substr;
+use function trim;
+
 /**
  * O que um atendente pode anexar. O tipo vem do CONTEÚDO do arquivo (libmagic), nunca da extensão nem do tipo que o
  * navegador declarou, e a extensão ainda precisa combinar com o conteúdo: um executável renomeado para `.pdf` e um PDF

@@ -8,6 +8,8 @@ use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 
+use function rawurlencode;
+
 /**
  * Reagir, editar e apagar uma mensagem no WhatsApp. O id é o completo (`{fromMe}_{chat}_{id}`); o chat e o id vão
  * codificados na rota. Qualquer recusa vira `MessageActionFailed` com o motivo para a tela.

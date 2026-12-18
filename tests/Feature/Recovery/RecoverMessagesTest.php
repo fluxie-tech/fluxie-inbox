@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Queue;
 use RuntimeException;
 use Tests\TestCase;
 
+use function str_ends_with;
+
 class RecoverMessagesTest extends TestCase
 {
     use RefreshDatabase;

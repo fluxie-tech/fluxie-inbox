@@ -23,7 +23,20 @@ use League\Flysystem\FileAttributes;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\UnableToWriteFile;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
+
+use function count;
+use function fseek;
+use function in_array;
+use function mb_strlen;
+use function parse_url;
+use function rawurldecode;
+use function rawurlencode;
+use function str_contains;
+use function str_repeat;
+use function stream_get_contents;
 
 class ResolveMessageMediaJobTest extends TestCase
 {
@@ -130,7 +143,7 @@ class ResolveMessageMediaJobTest extends TestCase
         try {
             (new ResolveMessageMediaJob($this->message->id))->handle();
             $this->fail('Deveria pedir nova tentativa');
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
             $this->assertNull($this->message->fresh()?->media_ref);
         }
     }
@@ -152,7 +165,7 @@ class ResolveMessageMediaJobTest extends TestCase
         try {
             (new ResolveMessageMediaJob($this->message->id))->handle();
             $this->fail('Deveria pedir nova tentativa');
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
             $this->assertNull($this->message->fresh()?->media_ref);
             Log::shouldHaveReceived('warning')->once();
         }
@@ -162,7 +175,7 @@ class ResolveMessageMediaJobTest extends TestCase
     {
         $this->fakeWaha(null);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
 
         (new ResolveMessageMediaJob($this->message->id))->handle();
     }
@@ -181,7 +194,7 @@ class ResolveMessageMediaJobTest extends TestCase
     {
         Http::fake(['*' => Http::response('boom', 500)]);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
 
         (new ResolveMessageMediaJob($this->message->id))->handle();
     }
@@ -232,7 +245,7 @@ class ResolveMessageMediaJobTest extends TestCase
 
         try {
             (new ResolveMessageMediaJob($this->message->id))->handle();
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
             $retried = true;
         }
 
@@ -272,7 +285,7 @@ class ResolveMessageMediaJobTest extends TestCase
         try {
             (new ResolveMessageMediaJob($this->message->id))->handle();
             $this->fail('devia pedir nova tentativa');
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             $this->assertSame('O WAHA não entregou o arquivo da mensagem '.$this->message->id, $e->getMessage());
         }
 
@@ -283,14 +296,14 @@ class ResolveMessageMediaJobTest extends TestCase
     public function test_disco_que_recusa_a_gravacao_relanca_com_o_motivo_do_disco(): void
     {
         $this->fakeWaha(['filename' => 'IMG1.jpeg', 'mimetype' => 'image/jpeg'], ['/api/files/main/IMG1.jpeg']);
-        $adapter = \Mockery::mock(FilesystemAdapter::class);
+        $adapter = Mockery::mock(FilesystemAdapter::class);
         $adapter->shouldReceive('writeStream')->once()->andThrow(UnableToWriteFile::atLocation('inbound/x.jpeg', 'bucket cheio'));
         Storage::set('media', new \Illuminate\Filesystem\FilesystemAdapter(new Filesystem($adapter), $adapter, ['throw' => false]));
 
         try {
             (new ResolveMessageMediaJob($this->message->id))->handle();
             $this->fail('devia pedir nova tentativa');
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             $this->assertStringContainsString('Não foi possível guardar a mídia da mensagem '.$this->message->id.' no disco', $e->getMessage());
             $this->assertStringContainsString('bucket cheio', $e->getMessage());
         }
@@ -315,7 +328,7 @@ class ResolveMessageMediaJobTest extends TestCase
             return Create::promiseFor(new Response(200, [], new NoSeekStream(Utils::streamFor('CONTEUDO'))));
         });
         $received = null;
-        $adapter = \Mockery::mock(FilesystemAdapter::class);
+        $adapter = Mockery::mock(FilesystemAdapter::class);
         $adapter->shouldReceive('writeStream')->once()->andReturnUsing(function (string $path, $contents) use (&$received): void {
             if (@fseek($contents, 0) !== 0) {
                 throw UnableToWriteFile::atLocation($path, 'Stream is not seekable');

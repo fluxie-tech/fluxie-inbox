@@ -21,6 +21,9 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function str_contains;
+use function str_repeat;
+
 class CloseWithSummaryTest extends TestCase
 {
     use RefreshDatabase;

@@ -19,6 +19,22 @@ use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function chr;
+use function file_put_contents;
+use function imagecreatetruecolor;
+use function imagejpeg;
+use function imagepng;
+use function ob_get_clean;
+use function ob_start;
+use function pack;
+use function str_repeat;
+use function strlen;
+use function substr;
+use function sys_get_temp_dir;
+use function tempnam;
+use function uniqid;
+use function unlink;
+
 class MediaDimensionsTest extends TestCase
 {
     use RefreshDatabase;

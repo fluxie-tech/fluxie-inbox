@@ -11,6 +11,12 @@ use App\Policies\MessagePolicy;
 use App\Support\PhoneFormat;
 use Carbon\CarbonInterface;
 
+use function array_flip;
+use function array_intersect_key;
+use function array_map;
+use function in_array;
+use function str_starts_with;
+
 /**
  * O que a bolha precisa para se desenhar, calculado uma vez por mensagem fora do Blade. Propriedades não promovidas: o
  * construtor promovido passaria de 10 parâmetros (PHPMD). `$replies` é "o leitor pode responder ao ticket", calculado uma vez

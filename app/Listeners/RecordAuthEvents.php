@@ -10,6 +10,10 @@ use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 
+use function filter_var;
+use function is_string;
+use function trim;
+
 /** Login, falha de login e saída na auditoria do sistema. O Laravel descobre os métodos `handle*` pelo tipo do evento. */
 class RecordAuthEvents
 {

@@ -13,6 +13,8 @@ use App\Models\TicketEvent;
 use App\Models\WorkflowVersion;
 use Carbon\CarbonInterface;
 
+use function abs;
+
 /**
  * A porta de entrada do pré-atendimento: decide se uma mensagem do cliente pertence ao bot e entrega ao motor. É o único
  * ponto que sabe qual condutor fala com o cliente (hoje o workflow; um LLM pode entrar aqui no futuro).

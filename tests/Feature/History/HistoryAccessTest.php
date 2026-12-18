@@ -13,6 +13,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
+use function array_replace;
+
 class HistoryAccessTest extends TestCase
 {
     use RefreshDatabase;

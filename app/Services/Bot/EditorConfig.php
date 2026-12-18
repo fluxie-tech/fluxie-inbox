@@ -8,6 +8,11 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowVersion;
 
+use function array_keys;
+use function array_map;
+use function array_values;
+use function mb_strtolower;
+
 /** O que o editor visual recebe do servidor além do grafo: setores, etiquetas, usuários, versões, mensagens e variáveis. */
 final class EditorConfig
 {

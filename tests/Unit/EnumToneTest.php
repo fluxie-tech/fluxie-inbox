@@ -7,6 +7,7 @@ use App\Enums\GoogleConnectionStatus;
 use App\Enums\HolidayKind;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
+use BackedEnum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -15,7 +16,7 @@ class EnumToneTest extends TestCase
 {
     private const TONES = ['neutral', 'bot', 'ok', 'warn', 'danger', 'accent'];
 
-    /** @return array<string, array{0: \BackedEnum, 1: string}> */
+    /** @return array<string, array{0: BackedEnum, 1: string}> */
     public static function tabela(): array
     {
         return [
@@ -42,7 +43,7 @@ class EnumToneTest extends TestCase
     }
 
     #[DataProvider('tabela')]
-    public function test_tom_de_cada_estado(\BackedEnum $case, string $tone): void
+    public function test_tom_de_cada_estado(BackedEnum $case, string $tone): void
     {
         $this->assertSame($tone, $case->tone());
     }

@@ -11,6 +11,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
+use function uniqid;
+
 class HdMediaTest extends TestCase
 {
     use RefreshDatabase;

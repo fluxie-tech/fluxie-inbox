@@ -11,6 +11,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
+use function array_diff;
+use function str_contains;
+use function str_ends_with;
+
 class WahaClientTest extends TestCase
 {
     use RefreshDatabase;

@@ -5,6 +5,9 @@ namespace Tests\Concerns;
 use App\Services\Backup\Restore\AdminDatabase;
 use Illuminate\Support\Facades\DB;
 
+use function getenv;
+use function is_string;
+
 /**
  * Testes que criam, apagam e trocam bancos `<ativo>_*` sem `RefreshDatabase`: o ativo seria o mesmo banco em todas as threads do
  * Infection, que rodam a mesma classe ao mesmo tempo, e uma esbarraria nos bancos da outra (ou um mutante que apaga o ativo

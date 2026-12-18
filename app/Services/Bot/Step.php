@@ -2,6 +2,8 @@
 
 namespace App\Services\Bot;
 
+use function max;
+
 /** O que um bloco decidiu: seguir por uma porta, esperar o cliente, sair para a fila ou parar (o próprio bloco já encerrou a sessão). */
 final class Step
 {

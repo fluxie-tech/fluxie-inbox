@@ -9,6 +9,12 @@ use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\FileAttributes;
 
+use function assert;
+use function is_array;
+use function is_int;
+use function preg_match;
+use function usort;
+
 /** O que há no bucket de backup: nomes, listagem e rotação. Só arquivos com o nome do padrão existem para o catálogo. */
 class BackupCatalog
 {

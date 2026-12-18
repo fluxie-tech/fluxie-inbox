@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
 
+use function fclose;
+use function filesize;
+use function fopen;
+use function is_resource;
+
 /** Um backup completo: dump, envio ao bucket, cópia semanal (domingo), rotação, estado e alerta de falha. */
 class RunBackup
 {

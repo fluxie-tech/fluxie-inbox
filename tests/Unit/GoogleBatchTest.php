@@ -6,6 +6,9 @@ use App\Services\Google\GoogleBatch;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function array_combine;
+use function array_map;
+
 class GoogleBatchTest extends TestCase
 {
     /** @return array<string, array{int}> */

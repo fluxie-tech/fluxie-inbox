@@ -5,6 +5,11 @@ namespace App\Support;
 use Flux\AssetManager;
 use RuntimeException;
 
+use function base64_encode;
+use function hash;
+use function is_string;
+use function preg_match;
+
 /**
  * Hash (CSP) do script inline que o `@fluxAppearance` imprime no `<head>`. Calculado da diretiva do Flux (o que a página imprime), nunca do HTML
  * da resposta: hashear o que a página já traz liberaria qualquer script injetado. Se uma atualização do Flux mudar o script, o

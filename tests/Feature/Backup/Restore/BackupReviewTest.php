@@ -16,6 +16,10 @@ use Mockery\MockInterface;
 use RuntimeException;
 use Tests\TestCase;
 
+use function file_get_contents;
+use function glob;
+use function sys_get_temp_dir;
+
 class BackupReviewTest extends TestCase
 {
     private const ID = '01arz3ndektsv4rrffq69g5fav';

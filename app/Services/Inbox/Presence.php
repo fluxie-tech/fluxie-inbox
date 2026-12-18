@@ -7,10 +7,14 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Services\Waha\WahaClient;
+use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Throwable;
+
+use function is_numeric;
+use function max;
 
 /**
  * Presença humana ao responder: visto, digitando e, depois de um tempo sem envios, offline.
@@ -194,7 +198,7 @@ class Presence
         }
     }
 
-    private function attempt(string $step, \Closure $action): void
+    private function attempt(string $step, Closure $action): void
     {
         try {
             $action();

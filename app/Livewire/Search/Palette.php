@@ -10,6 +10,17 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\HtmlString;
 use Livewire\Component;
 
+use function addcslashes;
+use function array_keys;
+use function array_map;
+use function array_values;
+use function assert;
+use function implode;
+use function mb_substr;
+use function preg_quote;
+use function preg_split;
+use function trim;
+
 /** A busca Ctrl+K: protocolos de ticket, contatos e ações (ir para uma tela, assumir, encerrar, nova conversa), sempre pelo que o usuário já pode ver (nada aqui amplia acesso). */
 class Palette extends Component
 {

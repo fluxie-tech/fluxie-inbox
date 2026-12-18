@@ -11,6 +11,9 @@ use App\Models\TicketEvent;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
+use function in_array;
+use function is_string;
+
 /** As transições de status da mensagem que sai: enviada, aguardando conexão, arquivo perdido e falha. */
 class OutboundStatus
 {

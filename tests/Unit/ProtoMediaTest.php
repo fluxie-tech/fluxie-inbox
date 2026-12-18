@@ -5,6 +5,9 @@ namespace Tests\Unit;
 use App\Services\Inbox\ProtoMedia;
 use PHPUnit\Framework\TestCase;
 
+use function sys_get_temp_dir;
+use function uniqid;
+
 class ProtoMediaTest extends TestCase
 {
     public function test_dimensions_le_camel_e_pascal_case_e_descarta_lado_invalido(): void

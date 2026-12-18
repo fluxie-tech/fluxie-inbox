@@ -10,10 +10,21 @@ use App\Models\Channel;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\CompanySettings;
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_map;
+use function iterator_to_array;
+use function mb_strtolower;
+use function mb_strtoupper;
+use function mb_substr;
+use function preg_replace;
+use function trim;
 
 class SidebarTest extends TestCase
 {
@@ -24,23 +35,23 @@ class SidebarTest extends TestCase
         return (string) $this->actingAs(User::factory()->create(['role' => $role]))->get($url)->assertOk()->getContent();
     }
 
-    private function xpath(string $html): \DOMXPath
+    private function xpath(string $html): DOMXPath
     {
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
 
-        return new \DOMXPath($dom);
+        return new DOMXPath($dom);
     }
 
-    private function entry(string $html): ?\DOMElement
+    private function entry(string $html): ?DOMElement
     {
         $node = $this->xpath($html)->query('//a[@data-test="settings-entry"]')?->item(0);
 
-        return $node instanceof \DOMElement ? $node : null;
+        return $node instanceof DOMElement ? $node : null;
     }
 
     /** A Fila do menu é `lazy`: o que ela mostra (selos, ponto, nome) sai do componente carregado, não do HTML inicial da página. */
-    private function queue(): \DOMXPath
+    private function queue(): DOMXPath
     {
         $this->actingAs(User::factory()->admin()->create());
 
@@ -173,7 +184,7 @@ class SidebarTest extends TestCase
         $html = $this->page(UserRole::SUPERVISOR, '/automacao');
         $link = $this->xpath($html)->query('//a[@href="'.route('automacao').'"]')->item(0);
 
-        $this->assertInstanceOf(\DOMElement::class, $link);
+        $this->assertInstanceOf(DOMElement::class, $link);
         $this->assertSame('page', $link->getAttribute('aria-current'));
         $this->assertNotSame('page', $this->entry($html)?->getAttribute('aria-current'));
     }

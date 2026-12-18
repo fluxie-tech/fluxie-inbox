@@ -8,6 +8,20 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 
+use function array_column;
+use function array_diff;
+use function array_map;
+use function array_slice;
+use function basename;
+use function glob;
+use function implode;
+use function intdiv;
+use function is_numeric;
+use function is_scalar;
+use function sprintf;
+use function str_replace;
+use function trim;
+
 /**
  * O banco novo ao lado do ativo: recebe o `pg_restore` e é conferido antes de qualquer troca. Nada aqui toca o banco em uso;
  * quem chama apaga o banco novo se algo falhar.

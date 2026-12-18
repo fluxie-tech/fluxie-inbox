@@ -18,6 +18,11 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_keys;
+use function count;
+use function in_array;
+use function range;
+
 class TeamPageTest extends TestCase
 {
     use RefreshDatabase;

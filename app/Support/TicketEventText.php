@@ -6,6 +6,8 @@ use App\Models\TicketEvent;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
 
+use function is_string;
+
 /** Como um evento do ticket aparece em texto: o rótulo do tipo e o detalhe. Usado na auditoria e no histórico. */
 final class TicketEventText
 {

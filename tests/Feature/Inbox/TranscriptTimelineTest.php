@@ -20,6 +20,10 @@ use Illuminate\Support\Collection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_filter;
+use function array_map;
+use function array_values;
+
 class TranscriptTimelineTest extends TestCase
 {
     use RefreshDatabase;

@@ -17,12 +17,20 @@ use App\Notifications\NewVersionAvailable;
 use App\Notifications\SlaBreached;
 use App\Notifications\SlaWarning;
 use App\Notifications\UpdateFinished;
+use Closure;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_column;
+use function count;
+use function range;
+use function trim;
 
 class BellTest extends TestCase
 {
@@ -32,9 +40,9 @@ class BellTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         $screen = Livewire::test(Bell::class)->assertSee('Som desligado neste navegador');
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$screen->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new \DOMXPath($dom);
+        $xpath = new DOMXPath($dom);
 
         $status = $xpath->query('//*[@id="alerts-audio-status"]')->item(0);
         $this->assertNotNull($status);
@@ -48,7 +56,7 @@ class BellTest extends TestCase
         $this->assertSame(0, $xpath->query('ancestor::button', $status)->length);
     }
 
-    /** @return array<string, array{bool, \Closure(User): void, list<string>}> */
+    /** @return array<string, array{bool, Closure(User): void, list<string>}> */
     public static function textosDosAlertas(): array
     {
         return [
@@ -70,11 +78,11 @@ class BellTest extends TestCase
     }
 
     /**
-     * @param  \Closure(User): void  $notify
+     * @param  Closure(User): void  $notify
      * @param  list<string>  $textos
      */
     #[DataProvider('textosDosAlertas')]
-    public function test_o_sino_mostra_o_texto_de_cada_alerta(bool $admin, \Closure $notify, array $textos): void
+    public function test_o_sino_mostra_o_texto_de_cada_alerta(bool $admin, Closure $notify, array $textos): void
     {
         $eu = $admin ? User::factory()->admin()->create() : User::factory()->create();
         $notify($eu);

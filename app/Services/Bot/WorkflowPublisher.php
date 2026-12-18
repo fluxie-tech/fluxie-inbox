@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
+use function array_values;
+use function is_numeric;
+use function mb_strlen;
+
 /** Tudo que muda um workflow: rascunho, publicação (versão imutável), restauração, ativação por canal, cópia e exclusão. */
 class WorkflowPublisher
 {

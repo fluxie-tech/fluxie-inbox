@@ -16,6 +16,15 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
+use function imagecolorallocate;
+use function imagecreatetruecolor;
+use function imagefill;
+use function imagejpeg;
+use function imagepng;
+use function ob_get_clean;
+use function ob_start;
+use function str_repeat;
+
 class AvatarDeliveryTest extends TestCase
 {
     use RefreshDatabase;

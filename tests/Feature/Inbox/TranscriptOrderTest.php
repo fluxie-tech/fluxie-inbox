@@ -13,6 +13,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function range;
+
 /** A conversa segue o horário de envio: mensagem reentregue depois de uma queda não pode aparecer fora de ordem. */
 class TranscriptOrderTest extends TestCase
 {

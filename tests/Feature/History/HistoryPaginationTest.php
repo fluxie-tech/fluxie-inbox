@@ -14,6 +14,13 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function array_filter;
+use function array_values;
+use function range;
+use function sprintf;
+use function str_contains;
+use function strtolower;
+
 class HistoryPaginationTest extends TestCase
 {
     use RefreshDatabase;

@@ -11,6 +11,8 @@ use App\Settings\AutoCloseSnapshot;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
+use function in_array;
+
 /**
  * O relógio do encerramento automático: dado um chamado e um instante, decide avisar, encerrar ou nada. Só decide; quem
  * envia o aviso, grava a marca e encerra é a rotina que o chama.

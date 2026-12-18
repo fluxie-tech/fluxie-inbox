@@ -12,6 +12,18 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
+use function array_column;
+use function array_fill;
+use function array_fill_keys;
+use function array_flip;
+use function array_intersect_key;
+use function array_map;
+use function array_values;
+use function count;
+use function implode;
+use function json_encode;
+use function min;
+
 /**
  * O que a conversa do ticket mostra: as últimas mensagens (ou tudo desde o cursor), as notas internas e os eventos de sistema do mesmo
  * período (sem teto: nota e evento novos não somem). O cursor é a dupla `(sent_at, id)` da mensagem mais antiga mostrada: `sent_at` tem precisão de segundo e uma mensagem

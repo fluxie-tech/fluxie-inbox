@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
+use function range;
+use function str_contains;
+
 class WahaCallsTest extends TestCase
 {
     use RefreshDatabase;

@@ -5,6 +5,8 @@ namespace App\Services\Waha;
 use App\Models\Channel;
 use Throwable;
 
+use function is_string;
+
 /**
  * A sessão do canal no WAHA, para a tela de Canais: iniciar, parar, apagar, parear e mandar o texto de teste.
  * As exceções do WAHA sobem; quem chama decide como mostrá-las.

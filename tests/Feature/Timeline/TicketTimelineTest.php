@@ -10,10 +10,14 @@ use App\Models\TicketEvent;
 use App\Models\User;
 use App\Support\TicketEventText;
 use App\Support\TicketTimeline;
+use DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_map;
+use function range;
 
 class TicketTimelineTest extends TestCase
 {
@@ -267,7 +271,7 @@ class TicketTimelineTest extends TestCase
         $events = TicketEvent::query()->with('actor')->get()->all();
 
         $queries = 0;
-        \DB::listen(function () use (&$queries): void {
+        DB::listen(function () use (&$queries): void {
             $queries++;
         });
         $timeline = $this->timeline($events);

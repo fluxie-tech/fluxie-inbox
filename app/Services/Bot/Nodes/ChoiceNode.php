@@ -8,6 +8,13 @@ use App\Services\Bot\ChoiceReply;
 use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Step;
 
+use function array_column;
+use function implode;
+use function is_array;
+use function is_int;
+use function is_string;
+use function trim;
+
 /**
  * Menu numerado: mostra as opções, espera um número e repete o aviso até duas vezes antes de mandar o cliente à fila.
  * As opções mostradas ficam na sessão (`_choices`), para o número valer para a lista que o cliente viu.

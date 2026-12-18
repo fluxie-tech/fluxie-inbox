@@ -18,6 +18,9 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Inbox\SendFailure;
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
@@ -25,6 +28,10 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_replace;
+use function count;
+use function range;
 
 class HistoryPageTest extends TestCase
 {
@@ -109,13 +116,13 @@ class HistoryPageTest extends TestCase
     }
 
     /** O elemento com esse `data-testid` na página renderizada, ou null. */
-    private function node(string $html, string $testid): ?\DOMElement
+    private function node(string $html, string $testid): ?DOMElement
     {
-        $dom = new \DOMDocument;
+        $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $node = (new \DOMXPath($dom))->query("//*[@data-testid=\"{$testid}\"]")->item(0);
+        $node = (new DOMXPath($dom))->query("//*[@data-testid=\"{$testid}\"]")->item(0);
 
-        return $node instanceof \DOMElement ? $node : null;
+        return $node instanceof DOMElement ? $node : null;
     }
 
     private function headerHtml(Ticket $ticket, ?User $user = null): string

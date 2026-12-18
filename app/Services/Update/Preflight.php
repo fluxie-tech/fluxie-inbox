@@ -9,6 +9,17 @@ use RuntimeException;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
+use function array_filter;
+use function array_is_list;
+use function array_map;
+use function array_values;
+use function is_array;
+use function is_bool;
+use function is_scalar;
+use function is_string;
+use function ksort;
+use function str_starts_with;
+
 /**
  * As conferências antes de atualizar. Cada método devolve erros em português (lista vazia = ok) e nunca lança por falha do Coolify,
  * do GHCR ou do GitHub. Nada que muda o comportamento do Service é gravado aqui: só a variável `FLUXIE_VERSION` com a versão que já roda.

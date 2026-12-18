@@ -17,6 +17,10 @@ use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function array_column;
+use function json_encode;
+use function str_repeat;
+
 class HolidaysTest extends TestCase
 {
     use RefreshDatabase;

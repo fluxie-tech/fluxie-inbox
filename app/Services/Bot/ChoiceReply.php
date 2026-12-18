@@ -2,6 +2,13 @@
 
 namespace App\Services\Bot;
 
+use function array_key_first;
+use function array_map;
+use function count;
+use function mb_strtolower;
+use function preg_match;
+use function preg_split;
+
 /**
  * Lê a resposta do cliente a um menu: o número escolhido e o pedido de falar com um atendente. Quem escreve por um sistema que
  * acrescenta assinatura ("*#Jessé:*" e o texto na linha de baixo) continua entendido: o que vale é a linha que é só o número.

@@ -5,6 +5,9 @@ namespace Tests\Unit;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function dirname;
+use function file_get_contents;
+
 /** Esc fecha só o que estava aberto: quem escuta na `window` roda na captura e passa o evento a `consumeEscape` (resources/js/escape-consumer.js). */
 class EscapeSoDoAbertoTest extends TestCase
 {

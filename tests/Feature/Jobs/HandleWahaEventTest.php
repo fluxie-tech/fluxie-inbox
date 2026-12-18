@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
+use function str_ends_with;
+
 class HandleWahaEventTest extends TestCase
 {
     use RefreshDatabase;

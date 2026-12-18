@@ -18,6 +18,10 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+use function array_filter;
+use function array_values;
+use function assert;
+
 #[Title('Usuários')]
 class Users extends Component
 {

@@ -18,6 +18,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+use function mb_strtolower;
+use function rtrim;
+use function trim;
+
 #[Title('Sistema')]
 class System extends Component
 {

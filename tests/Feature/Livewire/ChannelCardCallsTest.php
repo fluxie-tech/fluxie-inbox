@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function str_contains;
+use function str_ends_with;
+
 class ChannelCardCallsTest extends TestCase
 {
     use RefreshDatabase;

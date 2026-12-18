@@ -16,6 +16,11 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function count;
+use function range;
+use function sprintf;
+use function substr_count;
+
 class ContactsIndexTest extends TestCase
 {
     use RefreshDatabase;
