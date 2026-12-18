@@ -14,9 +14,9 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 **Execução:** `build auto`, parando nos checkpoints, em dúvida da spec ou em mudança de risco.
 
 ## Fase 0: régua e ferramenta (branch `ci/qualidade-fase-0`)
-- [ ] 0.1 `merge-coverage.php` grava `ramos-descobertos.txt`
-- [ ] 0.2 Filtro `arquivos` no `workflow_dispatch` do `qualidade-semanal`
-- [ ] 0.3 `CONSTRAINTS.md` "Medido" com 93,51 % e 97,89 % (run 50136614454)
+- [x] 0.1 `merge-coverage.php` grava `ramos-descobertos.txt`
+- [x] 0.2 Filtro `arquivos` no `workflow_dispatch` do `qualidade-semanal`
+- [x] 0.3 `CONSTRAINTS.md` "Medido" com 93,51 % e 97,89 % (run 50136614454)
 - [ ] Checkpoint 0: rodada filtrada em minutos; artefatos com as listas; `check:task` verde; PR mesclada · **parar e mostrar ao dono**
 
 ## Fase 1: ramos fantasmas
