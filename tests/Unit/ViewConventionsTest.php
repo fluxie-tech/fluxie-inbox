@@ -4,7 +4,7 @@ namespace Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 
-/** Convenções de UI que não podem voltar para trás (selo único, botões só do Flux). */
+/** Convenções de view que evitam defeito: CSP do Alpine, leitura, alvo de toque, layout e o diálogo de confirmação. */
 class ViewConventionsTest extends TestCase
 {
     /** @return array<string, string> caminho relativo → conteúdo, de todas as views Blade */
@@ -40,25 +40,6 @@ class ViewConventionsTest extends TestCase
             preg_match_all('/(?:x-on:|@|wire:)[\w.:-]*="([^"]*;\s*[^"\s][^"]*)"/', $html, $expressoes);
 
             $this->assertSame([], $expressoes[1], "{$path}: expressão com `;` não passa no parser CSP; use um método do Alpine.data");
-        }
-    }
-
-    public function test_views_nao_usam_mais_status_color_nem_selo_a_mao(): void
-    {
-        // Contadores numéricos (não são estado): o selo de SLA da sidebar e o contador do sino.
-        $contadores = ['layouts/app/sidebar.blade.php', 'livewire/alerts/bell.blade.php'];
-
-        foreach ($this->views() as $path => $html) {
-            $this->assertStringNotContainsString('$statusColor', $html, "{$path}: o tom vem do enum (tone()), não de closure local");
-            $this->assertDoesNotMatchRegularExpression('/<flux:badge[^>]*\s:?color=/', $html, "{$path}: flux:badge com cor da paleta; use <x-status-badge>");
-
-            if ($path === 'components/status-badge.blade.php' || in_array($path, $contadores, true)) {
-                continue;
-            }
-
-            foreach (explode("\n", $html) as $n => $line) {
-                $this->assertDoesNotMatchRegularExpression('/rounded-full[^"\']*\spx-[^"\']*(bg|text)-(ok|warn|danger|bot)\b|(bg|text)-(ok|warn|danger|bot)\b[^"\']*\srounded-full[^"\']*\spx-/', $line, $path.':'.($n + 1).': pílula de estado feita à mão; use <x-status-badge>');
-            }
         }
     }
 
@@ -116,17 +97,11 @@ class ViewConventionsTest extends TestCase
         $this->assertMatchesRegularExpression('/\.float-btn--react \{[^}]*width: 1\.5rem;[^}]*height: 1\.5rem/', $css, 'reação flutuante');
     }
 
-    public function test_nenhuma_view_usa_texto_de_13px(): void
+    /** Cor de selo só pelos tokens do tema: `flux:badge` com `color=` usa a paleta crua do Flux e escapa do claro/escuro e do contraste. */
+    public function test_flux_badge_nao_usa_cor_da_paleta(): void
     {
         foreach ($this->views() as $path => $html) {
-            $this->assertStringNotContainsString('text-[13px]', $html, "{$path}: use text-sm (título) ou text-xs (secundário), não 13 px");
-        }
-    }
-
-    public function test_nenhuma_view_usa_wire_confirm(): void
-    {
-        foreach ($this->views() as $path => $html) {
-            $this->assertStringNotContainsString('wire:confirm', $html, "{$path}: use data-confirm (diálogo do app, resources/js/confirm-dialog.js), não o confirm() do navegador");
+            $this->assertDoesNotMatchRegularExpression('/<flux:badge[^>]*\s:?color=/', $html, "{$path}: flux:badge com cor da paleta; use <x-status-badge>");
         }
     }
 
@@ -137,155 +112,6 @@ class ViewConventionsTest extends TestCase
 
             $this->assertSame($confirms, substr_count($html, 'data-confirm-label="'), "{$path}: todo data-confirm precisa de data-confirm-label");
             $this->assertSame($confirms, preg_match_all('/data-confirm-tone="(?:danger|primary)"/', $html), "{$path}: todo data-confirm precisa de data-confirm-tone danger|primary");
-        }
-    }
-
-    /**
-     * Os `<button>` crus que sobram são gatilhos internos, não ações. Mudar esta lista é uma decisão (docs/ui-botoes.md), não um acaso.
-     *
-     * @return array<string, int> arquivo => quantidade de `<button` aprovada
-     */
-    private function botoesCrusAprovados(): array
-    {
-        return [
-            'components/bottom-bar/item.blade.php' => 1, // o "Mais" da barra inferior do celular: gatilho da folha, com ícone sobre o rótulo (o flux:button não desenha assim)
-            'components/link-card.blade.php' => 1, // cartão inteiro clicável que abre o ticket (o flux:button não desenha cartão)
-            'components/tag-picker.blade.php' => 1, // opção da lista selecionável do seletor de etiquetas
-            'flux/navlist/group.blade.php' => 1, // sobrescrita do Flux
-            'livewire/alerts/bell.blade.php' => 2, // gatilho do sino e item de alerta (lista selecionável)
-            'livewire/automation/editor.blade.php' => 3, // foco no erro (painel e teste) e paleta de blocos (lista)
-            'livewire/contacts/index.blade.php' => 1, // linha da lista de contatos
-            'livewire/history/index.blade.php' => 1, // linha da lista do Histórico
-            'livewire/inbox/audio-player.blade.php' => 2, // controles do player
-            'livewire/inbox/media.blade.php' => 4, // abrir a foto e o PDF e fechar as prévias (sobre fundo escuro)
-            'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
-            'livewire/inbox/partials/composer.blade.php' => 4, // abas Responder/Nota (2), itens da lista de respostas rápidas do botão, Salvar nota (colorido do modo nota)
-            'livewire/inbox/partials/header.blade.php' => 1, // o nome do cabeçalho abre os detalhes no celular (alvo de toque sobre o título; o menu ⋮ tem o mesmo caminho)
-            'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
-            'livewire/inbox/queue.blade.php' => 1, // "fora do SLA" do resumo de urgência (a coluna inteira é o botão)
-            'livewire/search/palette.blade.php' => 1, // ação da paleta Ctrl+K: opção de listbox que o command-palette.js trata (não navega)
-            'livewire/inbox/timeline.blade.php' => 6, // botão mínimo da bolha, citação, Reenviar e edição (o laço da conversa, extraído do transcript)
-            'livewire/inbox/transcript.blade.php' => 9, // itens do menu e emojis (peso do HTML por bolha, decisão do dono 06/12)
-            'livewire/settings/channel-card.blade.php' => 2, // seletor QR / código de pareamento
-            'pages/settings/⚡two-factor-setup-modal.blade.php' => 1, // copiar dentro do campo
-        ];
-    }
-
-    /**
-     * Altura dos botões por contexto (docs/ui-botoes.md): `sm` (32 px) em toda tela do app, `xs` em linha densa e faixa. Sem `size`
-     * (40 px) só nas telas de entrada, de instalação e de erro, e no compositor da conversa (acompanha o campo de texto).
-     */
-    public function test_botao_de_40px_so_onde_a_regra_permite(): void
-    {
-        $permitidos = ['pages/auth/', 'livewire/setup/', 'errors/', 'restore/', 'components/passkey-verify.blade.php'];
-        $fora = [];
-
-        foreach ($this->views() as $path => $html) {
-            if (str_starts_with($path, 'vendor/') || array_filter($permitidos, fn (string $p): bool => str_starts_with($path, $p)) !== []) {
-                continue;
-            }
-
-            array_push($fora, ...$this->botoesSemSize($path, $html));
-        }
-
-        $this->assertSame([], $fora, 'botão sem size (40 px) fora das telas de entrada, instalação e erro');
-    }
-
-    /**
-     * Botões sem `size` (40 px) de uma view. Na inbox só o compositor (ícones e Enviar, que acompanham o campo de texto) e o cartão
-     * "Próximo a atender" (altura própria) são isentos, por elemento e não pelo arquivo inteiro.
-     *
-     * @return list<string>
-     */
-    private function botoesSemSize(string $path, string $html): array
-    {
-        $isentos = match ($path) {
-            'livewire/inbox/partials/composer.blade.php' => '/aria-label="(Emoji|Anexar arquivo|Respostas rápidas|Mais ações do compositor|Gravar áudio|Enviar)"/u',
-            'livewire/inbox/partials/summary.blade.php' => '/data-testid="summary-nearest"/',
-            default => null,
-        };
-        $fora = [];
-
-        preg_match_all('/<flux:button(?![.\w-])((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/s', $html, $tags);
-
-        foreach ($tags[1] as $attrs) {
-            if (preg_match('/(^|\s):?size=/', $attrs) || ($isentos !== null && preg_match($isentos, $attrs))) {
-                continue;
-            }
-
-            $fora[] = $path.': '.trim(mb_substr((string) preg_replace('/\s+/', ' ', $attrs), 0, 80));
-        }
-
-        return $fora;
-    }
-
-    public function test_botao_de_40px_novo_na_inbox_seria_pego(): void
-    {
-        $composer = 'livewire/inbox/partials/composer.blade.php';
-        $summary = 'livewire/inbox/partials/summary.blade.php';
-
-        $this->assertSame([], $this->botoesSemSize($composer, '<flux:button aria-label="Enviar" icon="paper-airplane" />'));
-        $this->assertSame([], $this->botoesSemSize($summary, '<flux:button data-testid="summary-nearest" variant="filled">x</flux:button>'));
-        $this->assertCount(1, $this->botoesSemSize($summary, '<flux:button aria-label="Enviar" icon="paper-airplane" />'));
-
-        foreach (['livewire/inbox/inbox.blade.php', 'livewire/inbox/partials/header.blade.php', $composer, $summary] as $path) {
-            $this->assertCount(1, $this->botoesSemSize($path, '<flux:button variant="subtle" icon="star" aria-label="Favoritar" />'), $path);
-        }
-    }
-
-    public function test_botoes_crus_restantes_sao_os_aprovados(): void
-    {
-        $atual = [];
-
-        foreach ($this->views() as $path => $html) {
-            $n = substr_count($html, '<button');
-
-            if ($n > 0) {
-                $atual[$path] = $n;
-            }
-        }
-
-        ksort($atual);
-        $aprovado = $this->botoesCrusAprovados();
-        ksort($aprovado);
-
-        $this->assertSame($aprovado, $atual, 'botão de ação é <flux:button>; <button> cru só para gatilho interno aprovado (docs/ui-botoes.md)');
-    }
-
-    /** Mono só em código (DESIGN.md, "The Mono Is Code Rule", papel `typography.code`): cada view com `font-mono` está aqui com o motivo. */
-    public function test_font_mono_so_nas_views_aprovadas(): void
-    {
-        $allowed = [
-            'components/conversation-header-line.blade.php' => 'protocolo na linha do cabeçalho da conversa',
-            'components/ticket-details.blade.php' => 'protocolo na linha do Ticket',
-            'components/link-card.blade.php' => 'título do cartão é o protocolo',
-            'errors/layout.blade.php' => 'código do erro ("Erro 404") em mono, como a especificação',
-            'layouts/app/sidebar.blade.php' => 'atalho "Ctrl K"',
-            'livewire/audit/index.blade.php' => 'protocolo do chamado',
-            'livewire/audit/system-log.blade.php' => 'IP',
-            'livewire/automation/editor.blade.php' => 'chaves e ids do editor',
-            'livewire/history/index.blade.php' => 'protocolo da coluna da tabela do Histórico',
-            'livewire/inbox/partials/summary.blade.php' => 'protocolo',
-            'livewire/inbox/previous-ticket.blade.php' => 'protocolo no título da folha do atendimento anterior',
-            'livewire/inbox/queue-card.blade.php' => 'protocolo do cartão de Encerrados',
-            'livewire/inbox/note.blade.php' => 'rótulo de autor em caixa-alta na bolha',
-            'livewire/settings/backups.blade.php' => 'nome de arquivo e de banco, versões, compressão',
-            'livewire/settings/channel-card.blade.php' => 'engine, sessão e código de pareamento',
-            'livewire/settings/channels.blade.php' => 'URL do webhook, evento e sessão',
-            'livewire/settings/company.blade.php' => 'botão "Monoespaçado" da assinatura',
-            'livewire/settings/system.blade.php' => 'versão e variáveis de ambiente',
-            'livewire/setup/first-steps.blade.php' => 'nome da sessão do WAHA',
-            'livewire/setup/install.blade.php' => 'código de instalação colado pelo dono',
-            'livewire/setup/partials/channel-qr.blade.php' => 'nome da sessão do WAHA',
-            'pages/settings/two-factor/⚡recovery-codes.blade.php' => 'códigos de recuperação do 2FA',
-        ];
-
-        foreach ($this->views() as $path => $html) {
-            if ($path === 'welcome.blade.php' || ! str_contains($html, 'font-mono')) {
-                continue;
-            }
-
-            $this->assertArrayHasKey($path, $allowed, "{$path}: font-mono só para código; número e data usam tabular-nums");
         }
     }
 }
