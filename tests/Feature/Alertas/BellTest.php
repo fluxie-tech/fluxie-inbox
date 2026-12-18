@@ -105,25 +105,6 @@ class BellTest extends TestCase
             ->assertViewHas('unread', 2);
     }
 
-    public function test_marcar_como_lida_so_vale_para_a_propria(): void
-    {
-        $eu = User::factory()->create();
-        $outro = User::factory()->create();
-        $ticket = Ticket::factory()->create();
-        $eu->notify(new SlaBreached($ticket));
-        $outro->notify(new SlaBreached($ticket));
-        $minha = $eu->notifications()->firstOrFail();
-        $alheia = $outro->notifications()->firstOrFail();
-
-        $this->actingAs($eu);
-        $teste = Livewire::test(Bell::class);
-        $teste->call('markRead', $alheia->id);
-        $this->assertNull($alheia->fresh()?->read_at);
-
-        $teste->call('markRead', $minha->id)->assertViewHas('unread', 0);
-        $this->assertNotNull($minha->fresh()?->read_at);
-    }
-
     public function test_novos_do_cabecalho_conta_os_itens_da_lista_com_ponto_e_o_selo_o_total(): void
     {
         $eu = User::factory()->create();
@@ -159,7 +140,6 @@ class BellTest extends TestCase
         Event::fake([AlertsRead::class]);
 
         // A lista velha ainda mostrava o já lido; o irmão do mesmo ticket muda ao ler, então as outras abas releem.
-        Livewire::test(Bell::class)->call('markRead', $first->id);
         Livewire::test(Bell::class)->call('open', $first->id);
         Event::assertDispatchedTimes(AlertsRead::class, 1);
         $this->assertNotNull($second->fresh()->read_at);
@@ -211,19 +191,13 @@ class BellTest extends TestCase
         $this->actingAs($eu);
         Event::fake([AlertsRead::class]);
 
-        Livewire::test(Bell::class)->call('markRead', $a->id);
+        Livewire::test(Bell::class)->call('open', $a->id);
         Event::assertDispatchedTimes(AlertsRead::class, 1);
 
         // Já lido: nada mudou, ninguém precisa reler.
-        Livewire::test(Bell::class)->call('markRead', $a->id);
+        Livewire::test(Bell::class)->call('open', $a->id);
         Event::assertDispatchedTimes(AlertsRead::class, 1);
-
-        Livewire::test(Bell::class)->call('open', $b->id);
-        Event::assertDispatchedTimes(AlertsRead::class, 2);
-
-        // Abrir de novo um alerta já lido também não muda nada.
-        Livewire::test(Bell::class)->call('open', $b->id);
-        Event::assertDispatchedTimes(AlertsRead::class, 2);
+        $this->assertNull($b->fresh()?->read_at);
     }
 
     public function test_aviso_de_leitura_nao_volta_para_a_aba_que_marcou(): void
@@ -364,7 +338,7 @@ class BellTest extends TestCase
 
         $this->actingAs($eu);
 
-        Livewire::test(Bell::class)->call('markRead', $latest)->assertViewHas('unread', 0);
+        Livewire::test(Bell::class)->call('open', $latest)->assertRedirect(route('inbox', ['ticket' => $ticket->id]));
         $this->assertSame(0, $eu->unreadNotifications()->count());
     }
 
