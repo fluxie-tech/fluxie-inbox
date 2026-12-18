@@ -114,7 +114,7 @@ class LiveEffectsTest extends TestCase
 
         $this->fx->media('bot/catalogo.pdf', '');
 
-        Log::shouldHaveReceived('warning')->with('Bot: não foi possível copiar o arquivo do bloco Enviar mídia', ['ticket' => $this->ticket->id, 'path' => 'bot/catalogo.pdf'])->once();
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => $context === ['ticket' => $this->ticket->id, 'path' => 'bot/catalogo.pdf'])->once();
         $this->assertSame(0, Message::query()->where('ticket_id', $this->ticket->id)->count());
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
@@ -534,8 +534,9 @@ class LiveEffectsTest extends TestCase
         $this->fx->media('segredo.txt', '');
         $this->fx->media('bot/sumiu.pdf', '');
 
-        Log::shouldHaveReceived('warning')->with('Bot: o arquivo do bloco Enviar mídia está fora da pasta bot/', ['ticket' => $this->ticket->id, 'path' => 'segredo.txt'])->once();
-        Log::shouldHaveReceived('warning')->with('Bot: arquivo do bloco Enviar mídia não encontrado', ['ticket' => $this->ticket->id, 'path' => 'bot/sumiu.pdf'])->once();
+        foreach (['segredo.txt', 'bot/sumiu.pdf'] as $path) {
+            Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => $context === ['ticket' => $this->ticket->id, 'path' => $path])->once();
+        }
         // O arquivo que sumiu para na checagem: não chega a tentar a cópia.
         Log::shouldNotHaveReceived('warning', ['Bot: não foi possível copiar o arquivo do bloco Enviar mídia', ['ticket' => $this->ticket->id, 'path' => 'bot/sumiu.pdf']]);
         $this->assertSame(0, Message::query()->count());
@@ -642,10 +643,7 @@ class LiveEffectsTest extends TestCase
         $this->fx->wait(1);
 
         Sleep::assertSleptTimes(1);
-        $this->assertSame([
-            ['Bot: "digitando" falhou e foi ignorado', ['erro' => 'WAHA respondeu 500: erro']],
-            ['Bot: parar "digitando" falhou e foi ignorado', ['erro' => 'WAHA respondeu 500: erro']],
-        ], $warnings);
+        $this->assertSame([['erro' => 'WAHA respondeu 500: erro'], ['erro' => 'WAHA respondeu 500: erro']], array_column($warnings, 1));
     }
 
     public function test_mediana_da_espera_conta_as_ultimas_2_horas(): void

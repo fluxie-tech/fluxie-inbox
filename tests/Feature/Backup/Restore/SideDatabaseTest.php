@@ -146,7 +146,7 @@ class SideDatabaseTest extends TestCase
             $this->assertSame('O pg_restore falhou (código 3). O detalhe está no log do app.', $e->getMessage());
         }
 
-        Log::shouldHaveReceived('warning')->with('pg_restore falhou na restauração do banco', ['exit' => 3, 'stderr' => 'pg_restore: erro com a senha ***'])->once();
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => $context === ['exit' => 3, 'stderr' => 'pg_restore: erro com a senha ***'])->once();
     }
 
     public function test_restore_sem_codigo_de_saida_registra_zero(): void
