@@ -8,6 +8,14 @@ require __DIR__.'/../../vendor/autoload.php';
 use Infection\Metrics\Calculator;
 
 [, $dir, $expected, $out] = $argv;
+
+// Caminho a partir de app/ do projeto (a última pasta app/, não um "meu-app/" no meio do caminho do checkout).
+function relativeToApp(string $path): string
+{
+    $at = strrpos($path, '/app/');
+
+    return $at === false ? $path : substr($path, $at + 1);
+}
 $files = glob($dir.'/*/infection.json') ?: [];
 
 if (count($files) !== (int) $expected) {
@@ -50,7 +58,7 @@ $missing = [];
 foreach (['escaped' => 'escapou', 'uncovered' => 'sem cobertura'] as $key => $label) {
     foreach ($merged[$key] ?? [] as $mutant) {
         $m = $mutant['mutator'];
-        $missing[] = sprintf('%s:%d %s (%s)', strstr($m['originalFilePath'], 'app/') ?: $m['originalFilePath'], $m['originalStartLine'], $m['mutatorName'], $label);
+        $missing[] = sprintf('%s:%d %s (%s)', relativeToApp($m['originalFilePath']), $m['originalStartLine'], $m['mutatorName'], $label);
     }
 }
 sort($missing);

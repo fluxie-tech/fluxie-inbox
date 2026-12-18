@@ -63,8 +63,10 @@ jobs:
           ARQUIVOS: ${{ inputs.arquivos }}
           TESTES: ${{ inputs.testes }}
         run: |
-          origem=$(bash .github/scripts/alvos.sh origem | wc -l)
-          testes=$(bash .github/scripts/alvos.sh testes | wc -l)
+          bash .github/scripts/alvos.sh origem > origem.txt
+          bash .github/scripts/alvos.sh testes > testes.txt
+          origem=$(wc -l < origem.txt)
+          testes=$(wc -l < testes.txt)
           if [ "$origem" -eq 0 ] || [ "$testes" -eq 0 ]; then echo "Nada a medir: $origem arquivos, $testes testes." >&2; exit 1; fi
           m=$(( origem < 12 ? origem : 12 ))
           r=$(( testes < 24 ? testes : 24 ))
@@ -159,6 +161,8 @@ jobs:
           ARQUIVOS: ${{ inputs.arquivos }}
         run: |
           mapfile -t files < <(bash .github/scripts/alvos.sh origem | bash .github/scripts/fatia.sh "$TOTAL" "$SHARD")
+          # Sem arquivo, o Infection mediria o app inteiro (arquivo de 0 byte não pesa no fatia.sh e pode deixar fatia vazia).
+          [ "${#files[@]}" -gt 0 ] || { echo "Fatia $SHARD vazia." >&2; exit 1; }
           echo "Fatia $SHARD: ${#files[@]} arquivos"
           php -d memory_limit=2G vendor/bin/infection --threads=4 --no-interaction --no-progress --show-mutations=0 "${files[@]}"
 
@@ -177,7 +181,7 @@ jobs:
 
   mutacao-relatorio:
     needs: [fatias, mutacao]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.fatias.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
 
@@ -323,6 +327,8 @@ jobs:
           src=$(bash .github/scripts/alvos.sh origem | sed 's#.*#<file>&</file>#' | tr -d '\n')
           sed "s#<directory>app</directory>#$src#" phpunit.xml > phpunit.ramos.xml
           mapfile -t files < <(bash .github/scripts/alvos.sh testes | bash .github/scripts/fatia.sh "$TOTAL" "$SHARD")
+          # Sem arquivo, o PHPUnit rodaria a suíte inteira.
+          [ "${#files[@]}" -gt 0 ] || { echo "Fatia $SHARD vazia." >&2; exit 1; }
           echo "Fatia $SHARD: ${#files[@]} arquivos"
           mkdir -p storage/logs/ramos-tempo
           php -d memory_limit=2G vendor/bin/phpunit -c phpunit.ramos.xml --bootstrap tests/xdebug-filtro.php --path-coverage \
@@ -350,7 +356,7 @@ jobs:
 
   ramos-relatorio:
     needs: [fatias, ramos]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.fatias.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
 

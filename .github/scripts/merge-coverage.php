@@ -10,6 +10,14 @@ use SebastianBergmann\CodeCoverage\Report\Text;
 use SebastianBergmann\CodeCoverage\Report\Thresholds;
 
 [, $dir, $expected, $out] = $argv;
+
+// Caminho a partir de app/ do projeto (a última pasta app/, não um "meu-app/" no meio do caminho do checkout).
+function relativeToApp(string $path): string
+{
+    $at = strrpos($path, '/app/');
+
+    return $at === false ? $path : substr($path, $at + 1);
+}
 $files = glob($dir.'/*.cov') ?: [];
 
 if (count($files) !== (int) $expected) {
@@ -34,7 +42,7 @@ foreach ($total->getData(true)->functionCoverage() as $path => $functions) {
     foreach ($functions as $function => $data) {
         foreach ($data->branches as $branch) {
             if ($branch->hit === []) {
-                $missing[] = sprintf('%s:%d-%d %s', strstr($path, 'app/') ?: $path, $branch->line_start, $branch->line_end, preg_replace('#\{closure:.*?(app/[^}]*)\}#', '{closure:$1}', $function));
+                $missing[] = sprintf('%s:%d-%d %s', relativeToApp($path), $branch->line_start, $branch->line_end, preg_replace('#\{closure:.*?(app/[^}]*)\}#', '{closure:$1}', $function));
             }
         }
     }
