@@ -7,22 +7,24 @@ use PHPUnit\Framework\TestCase;
 
 class DefaultWorkflowTest extends TestCase
 {
-    /** Os blocos do fluxo padrão, na ordem, e nenhum por cima do outro no editor (o bloco tem 230 px de largura no CSS do `.flow-node`). */
-    public function test_o_fluxo_padrao_tem_os_blocos_sem_um_cobrir_o_outro(): void
+    /** O layout entregue ao cliente: o editor abre o fluxo padrão com os blocos exatamente nestas posições. */
+    public function test_o_fluxo_padrao_chega_com_o_layout_de_cada_bloco(): void
     {
-        $nodes = DefaultWorkflow::graph()['nodes'];
+        $layout = array_map(
+            fn (array $node): array => [$node['id'], $node['type'], $node['x'], $node['y']],
+            DefaultWorkflow::graph()['nodes'],
+        );
 
         $this->assertSame([
-            ['inicio', 'inicio'], ['horario', 'condicao'], ['saudacao', 'mensagem'], ['menu', 'menu_setores'],
-            ['encaminhamento', 'mensagem'], ['transferir', 'transferir'], ['fora', 'mensagem'], ['transferir_fora', 'transferir'],
-        ], array_map(fn (array $node): array => [$node['id'], $node['type']], $nodes));
-
-        // shortcut: a altura do bloco depende do texto; 240 px é o espaço entre as linhas do próprio fluxo padrão. Se um bloco crescer além disso, medir no navegador.
-        foreach ($nodes as $i => $a) {
-            foreach (array_slice($nodes, $i + 1) as $b) {
-                $this->assertTrue(abs($a['x'] - $b['x']) >= 230 || abs($a['y'] - $b['y']) >= 240, "{$a['id']} cobre {$b['id']}");
-            }
-        }
+            ['inicio', 'inicio', 0, 0],
+            ['horario', 'condicao', 260, 0],
+            ['saudacao', 'mensagem', 520, 0],
+            ['menu', 'menu_setores', 780, 0],
+            ['encaminhamento', 'mensagem', 1040, 0],
+            ['transferir', 'transferir', 1300, 0],
+            ['fora', 'mensagem', 520, 240],
+            ['transferir_fora', 'transferir', 780, 240],
+        ], $layout);
     }
 
     /** O menu espera 5 minutos pela resposta do cliente antes de o fluxo seguir sem ela. */
