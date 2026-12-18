@@ -52,15 +52,6 @@ class Bell extends Component
         }
     }
 
-    public function markRead(string $id): void
-    {
-        $notification = Auth::user()?->unreadNotifications()->whereKey($id)->first();
-
-        if ($notification !== null) {
-            $this->read($notification);
-        }
-    }
-
     /** Marca como lido e, no SLA, também os outros do mesmo ticket (a lista mostra só o mais recente por ticket). */
     private function read(DatabaseNotification $notification): void
     {
