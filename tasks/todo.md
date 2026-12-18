@@ -17,11 +17,11 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [x] 0.1 `merge-coverage.php` grava `ramos-descobertos.txt`
 - [x] 0.2 Filtro `arquivos` no `workflow_dispatch` do `qualidade-semanal`
 - [x] 0.3 `CONSTRAINTS.md` "Medido" com 93,51 % e 97,89 % (run 50136614454)
-- [ ] Checkpoint 0: rodada filtrada em minutos; artefatos com as listas; `check:task` verde; PR mesclada · **parar e mostrar ao dono**
+- [x] Checkpoint 0: rodada filtrada em minutos; artefatos com as listas; `check:task` verde; PR mesclada · **parar e mostrar ao dono**
 
 ## Fase 1: ramos fantasmas
-- [ ] 1.1 `use function` no `app/` inteiro (Pint), sem `JMP_FRAMELESS` no dump de opcodes
-- [ ] 1.2 `match` exaustivo sobre enum sem o ramo do `UnhandledMatchError` (`BackupKind`, `NodeFactory`)
+- [x] 1.1 `use function` no `app/` inteiro (Pint), sem `JMP_FRAMELESS` no dump de opcodes
+- [x] 1.2 `match` exaustivo sobre enum sem o ramo do `UnhandledMatchError` (`BackupKind`, `NodeFactory`)
 - [ ] 1.3 Nova base (rodada semanal completa) e fase 2 reescrita por arquivo
 - [ ] Checkpoint 1 · **parar e mostrar ao dono**
 
@@ -42,6 +42,7 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [ ] Checkpoint 3 · **parar e mostrar ao dono**
 
 ## Fase 4: `app/` inteiro
+- [ ] 4.0 `match` exaustivo nos enums fora dos protegidos (27 funções com `MATCH_ERROR` em `app/Enums`, `AuditLogText`, `UpdateWatchCommand`): mesmo padrão do 1.2
 - [ ] 4.1 Medir (`arquivos=app`)
 - [ ] 4.2 Plano próprio, revisado pelo dono
 - [ ] 4.3 Gate estendido

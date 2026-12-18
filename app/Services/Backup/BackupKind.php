@@ -10,13 +10,16 @@ enum BackupKind: string
     /** Backup de segurança que a restauração faz do estado atual antes de trocar o banco. */
     case Antes = 'antes';
 
+    // Mapa e não `match`: o `match` exaustivo deixa um ramo de "nenhum caso" que nada alcança, e o PHPStan acusa chave faltando igual.
+    private const LABELS = [
+        'diario' => 'Diário',
+        'semanal' => 'Semanal',
+        'manual' => 'Manual',
+        'antes' => 'Antes de restaurar',
+    ];
+
     public function label(): string
     {
-        return match ($this) {
-            self::Diario => 'Diário',
-            self::Semanal => 'Semanal',
-            self::Manual => 'Manual',
-            self::Antes => 'Antes de restaurar',
-        };
+        return self::LABELS[$this->value];
     }
 }
