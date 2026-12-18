@@ -1,6 +1,6 @@
 # Spec delta: ramos e mutação a 100 % — V1
 
-Status: proposta em 18/12/2026, aguardando aprovação do dono. Nenhuma fatia começa antes.
+Status: aprovada em 18/12/2026. O plano fica em `ramos-e-mutacao-100-plano.md`.
 Origem: `docs/specs/cobertura-100.md` (linhas a 100 %, implementada). Herda dela os comandos, a estrutura, o estilo, a ordem
 "apagar/reescrever → teste de comportamento → fake do Laravel" e a lista **Nunca**. Aqui só o que muda.
 
@@ -100,8 +100,8 @@ O `CONSTRAINTS.md` ainda mostra o MSI de 85,55 % e os ramos "a gravar". A fase 0
 
 | Fase | O que entrega | Depende de |
 |---|---|---|
-| 0. Régua e ferramenta | o `merge-coverage.php` grava a lista de ramos descobertos (arquivo:linha) no artefato; o `CONSTRAINTS.md` passa a mostrar 93,51 % e 97,89 %; filtro de arquivos no `workflow_dispatch` (se aprovado) | — |
-| 1. Ramos fantasmas | regra do Pint aplicada ao `app/` inteiro numa PR mecânica; `match` exaustivo reescrito; nova medição | 0 |
+| 0. Régua e ferramenta | o `merge-coverage.php` grava a lista de ramos descobertos (arquivo:linha) no artefato; o `CONSTRAINTS.md` passa a mostrar 93,51 % e 97,89 %; filtro de arquivos no `workflow_dispatch` | — |
+| 1. Ramos fantasmas | regra `global_namespace_import` do Pint aplicada ao `app/` inteiro numa PR mecânica; `match` exaustivo reescrito; nova medição | 0 |
 | 2. Protegidos | uma PR por módulo (Bot/Answers e Nodes → Bot/Flow → núcleo do Bot e Effects → Backup → Restore → Inbox → Policies): ramos reais testados pelo comportamento, mutantes reescritos e testes do arquivo revisados | 1 |
 | 3. Gate semanal | scripts das fatias falham abaixo de 100; `CONSTRAINTS.md` | 2 |
 | 4. `app/` inteiro | medir primeiro (o tamanho e o custo de CI ainda não são conhecidos); depois área por área, com o mesmo método; gate estendido | 3 |
@@ -117,9 +117,7 @@ A fase 4 ganha um plano próprio depois da medição: hoje não se sabe quantos 
   - Teste em banco e worktree próprios quando houver outra execução rodando.
   - A prova de cada equivalente reescrito vai no corpo da PR.
 - **Perguntar antes:**
-  - `declare(strict_types=1)` em arquivo de produção: muda a conversão de tipos em tempo de execução.
   - Mudança de workflow além do filtro e do gate desta spec.
-  - Rótulo `regua-aprovada`.
   - Dependência nova.
   - Xdebug na máquina local.
   - Apagar código com comportamento.
@@ -134,16 +132,13 @@ A fase 4 ganha um plano próprio depois da medição: hoje não se sabe quantos 
 - **Testes JS e cobertura de `resources/`, `routes/`, `config/` e `database/`.**
 - **Gate de ramos ou mutação na PR:** o dono escolheu o semanal.
 
-## Perguntas em aberto
+## Decisões do dono sobre as perguntas (18/12/2026)
 
-1. **PR #280 contra a mutação a 100 %.** A PR troca as posições exatas do `DefaultWorkflow` por "sem sobrepor", o que deve deixar
-   escapar dezenas de mutantes de coordenada no Bot. Antes de mesclar, a #280 volta as posições exatas e fica só com os asserts de log?
-2. **Como importar as funções nativas:** `use function` no topo (`global_namespace_import`) ou `\trim()` na chamada
-   (`native_function_invocation`)? Recomendação: `use function`, porque segue o padrão de imports da casa e deixa a chamada como está.
-3. **`declare(strict_types=1)` nos módulos protegidos:** pode ser usado como reescrita dos casts? Ele pega erro de tipo que hoje passa
-   calado, mas pode quebrar uma conversão que a produção usa sem saber. A suíte a 100 % de linhas reduz esse risco, sem zerar.
-4. **Filtro de arquivos no `workflow_dispatch` do `qualidade-semanal`:** pode? Sem ele, cada fatia espera uma rodada inteira.
-5. **Rótulo `regua-aprovada`:** as PRs da fase 0 e da fase 3 mexem no `CONSTRAINTS.md`, e só o dono põe esse rótulo.
+1. **PR #280:** volta a conferir as posições exatas do `DefaultWorkflow` e fica só com os textos de log.
+2. **Funções nativas:** `use function` (regra `global_namespace_import` do Pint), aplicada ao `app/` inteiro numa PR mecânica.
+3. **`declare(strict_types=1)`:** liberado, ligado arquivo por arquivo, na fatia que trata o arquivo e com a suíte inteira rodando.
+4. **Filtro de arquivos no `workflow_dispatch` do `qualidade-semanal`:** liberado.
+5. **Rótulos:** Claude põe o `testes-aprovados` e o `regua-aprovada` quando a PR deste trabalho precisar.
 
 ## Riscos
 
