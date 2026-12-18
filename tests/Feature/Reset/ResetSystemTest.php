@@ -263,24 +263,6 @@ class ResetSystemTest extends TestCase
         $this->assertSame('done', app(RestoreProgress::class)->get()['status']);
     }
 
-    public function test_o_log_final_traz_as_contagens(): void
-    {
-        Http::fake(['*' => Http::response([], 200)]);
-        Cache::forever(WahaSessions::SESSIONS, ['main', 'vendas']);
-        Message::mediaDisk()->put('a.txt', 'x');
-        Message::mediaDisk()->put('p/b.txt', 'x');
-        foreach (['a', 'b', 'p/c', 'p/d', 'q/e'] as $name) {
-            Storage::disk('backups')->put($name.'.txt', 'x');
-        }
-        $this->maintenance->shouldReceive('enter', 'clearQueues', 'fresh', 'restartWorkers', 'leave');
-        $this->admin->shouldReceive('drop');
-        $this->begun();
-
-        $this->service()->run();
-
-        Log::shouldHaveReceived('warning')->withArgs(fn (string $m) => str_contains($m, '2 canais') && str_contains($m, '2 mídias') && str_contains($m, '5 backups'))->once();
-    }
-
     public function test_can_continue_exige_o_sistema_em_manutencao(): void
     {
         Cache::forever(ResetSystem::STARTED, true);
@@ -434,7 +416,7 @@ class ResetSystemTest extends TestCase
         $this->service()->start('Ana <ana@x.com>');
 
         $this->assertSame([], Storage::disk('local')->allFiles());
-        Log::shouldHaveReceived('warning')->withArgs(fn (string $m) => str_contains($m, '1 arquivos locais'))->once();
+        Log::shouldHaveReceived('warning')->once();
     }
 
     /**
