@@ -97,6 +97,14 @@ class ViewConventionsTest extends TestCase
         $this->assertMatchesRegularExpression('/\.float-btn--react \{[^}]*width: 1\.5rem;[^}]*height: 1\.5rem/', $css, 'reação flutuante');
     }
 
+    /** Cor de selo só pelos tokens do tema: `flux:badge` com `color=` usa a paleta crua do Flux e escapa do claro/escuro e do contraste. */
+    public function test_flux_badge_nao_usa_cor_da_paleta(): void
+    {
+        foreach ($this->views() as $path => $html) {
+            $this->assertDoesNotMatchRegularExpression('/<flux:badge[^>]*\s:?color=/', $html, "{$path}: flux:badge com cor da paleta; use <x-status-badge>");
+        }
+    }
+
     public function test_todo_data_confirm_tem_rotulo_e_tom_conhecidos(): void
     {
         foreach ($this->views() as $path => $html) {

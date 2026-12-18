@@ -296,7 +296,7 @@ build e o app os serve de `public/build`, então o navegador não consulta servi
 ### Named Rules
 
 - **The Mono Is Code Rule.** JetBrains Mono é só para código: protocolo, sessão, URL de webhook, versão, IP e nome de
-  arquivo. A lista de views com `font-mono` é fechada e cada uma tem o motivo em `tests/Unit/ViewConventionsTest.php`.
+  arquivo. Conferido na revisão (nenhum teste trava desde 18/12/2026).
   Hora, data, telefone e contador usam Onest com `tabular-nums`. A exceção é o rótulo da nota privada (`note.blade.php`),
   em mono, caixa-alta e 12 px. Nunca para texto corrido.
 - **The Twelve Floor Rule.** O piso é 12 px (`text-xs`). `ViewConventionsTest` recusa `text-[10px]`, `text-[11px]` e afins.
@@ -465,7 +465,7 @@ componente próprio quando o Flux grátis não tem; o próprio é estilizado por
 
 ### Buttons
 
-Só `flux:button` (`docs/ui-botoes.md`; `ViewConventionsTest` recusa `<button>` cru fora da lista aprovada).
+Só `flux:button` (`docs/ui-botoes.md`; `<button>` cru só para gatilho interno, conferido na revisão).
 
 - Tamanho `sm` (32 px) em toda tela do app. `xs` (24 px) só em linha densa. Sem `size` (40 px) em entrada, instalação,
   erro e no compositor.
@@ -629,5 +629,5 @@ marcado sobe para `surface` com `shadow-1`.
 - Fonte, ícone ou serviço de terceiros em tempo de execução.
 - Confirmação em ação que se desfaz (ideia 1: desfazer em vez de perguntar).
 - Script inline, `unsafe-eval` ou expressão do Alpine fora do subconjunto do build CSP.
-- `font-mono` fora da lista de `ViewConventionsTest`, ou texto abaixo de 12 px.
+- `font-mono` fora de código, ou texto abaixo de 12 px.
 - `<button>` cru onde cabe `flux:button`.
