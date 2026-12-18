@@ -1,6 +1,6 @@
 # Botões da interface
 
-Só `flux:button` (Flux grátis; o botão do Pro é o mesmo). O `x-ui.button` próprio foi removido; um teste (`tests/Unit/ViewConventionsTest.php`) impede a volta.
+Só `flux:button` (Flux grátis; o botão do Pro é o mesmo). O `x-ui.button` próprio foi removido. Estas regras são conferidas na revisão: desde 18/12/2026 nenhum teste as trava.
 
 ## Quando usar cada variante
 
@@ -19,7 +19,7 @@ Vermelho é só para SLA estourado e erro: `danger` não serve de "destaque".
 - **`sm` (32 px) em toda tela do app**, inclusive a ação principal ("Novo contato", "Salvar alterações", "Nova conversa").
 - **`xs` (24 px)** só em ação de linha de lista densa (subir, descer, renomear, apagar) e em faixas de aviso.
 - **Sem `size` (40 px)** só nas telas de entrada (`pages/auth`), de instalação (`livewire/setup`), de erro e no compositor da
-  conversa, onde o botão acompanha o campo de texto. `ViewConventionsTest::test_botao_de_40px_so_onde_a_regra_permite` trava isso.
+  conversa, onde o botão acompanha o campo de texto.
 
 ## Alvo de toque (44 px)
 
@@ -68,7 +68,7 @@ Campo e select que dividem a linha com um botão usam `size="sm"` (32 px, `radiu
 - **Carregamento**: `flux:button` com `wire:click` ou `type="submit"` já mostra o spinner e bloqueia o clique; não repetir com `wire:loading` à mão, só `wire:loading.attr="disabled"` quando o botão faz uma chamada longa e há outras ações na tela. Exceção: o Reenviar e os Cancelar/Salvar da edição na bolha são `<button>` crus (`.bubble-action`), pelo peso do HTML por bolha (decisão do dono, 06/12); o Reenviar perde o spinner, e o toque em dobro é barrado no servidor pela trava por `updated_at` de `ResendTicketMessage`.
 - **Destrutivo** pede confirmação (`wire:confirm`) e usa o texto do que será perdido.
 - Mantém `wire:click`, `wire:confirm`, `x-on:click`, `data-testid`/`data-test` ao trocar o componente.
-- `<button>` cru só para **gatilho interno** (abas `role="tab"`, itens de menu e de lista selecionável, controles do Alpine). Os que sobram estão listados em `ViewConventionsTest` com o motivo; mudar a lista é uma decisão, não um acaso. O nome do cabeçalho da conversa é outro (`<button>` sobre o título, só abaixo de `lg`, que abre os detalhes; o menu ⋮ tem o mesmo caminho). A bolha da conversa é a outra exceção aprovada (botão mínimo do menu, Reenviar e edição), contada em `ViewConventionsTest`.
+- `<button>` cru só para **gatilho interno** (abas `role="tab"`, itens de menu e de lista selecionável, controles do Alpine). O nome do cabeçalho da conversa é outro (`<button>` sobre o título, só abaixo de `lg`, que abre os detalhes; o menu ⋮ tem o mesmo caminho). A bolha da conversa é a outra exceção aprovada (botão mínimo do menu, Reenviar e edição).
 - Cru que precisa parecer Flux copia as proporções do componente grátis equivalente (ex.: "Responder | Nota privada" usa o desenho do
   `flux:radio.group variant="segmented"`: trilho `h-8 rounded-lg bg-muted p-[3px]`, opção `rounded-md px-3 text-sm font-medium`,
   escolhida em `bg-surface shadow-xs`). Os componentes Pro (fluxui.dev) servem só de referência visual; nunca copiar o código deles.
