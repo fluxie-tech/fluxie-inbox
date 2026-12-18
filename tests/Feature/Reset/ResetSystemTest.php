@@ -263,6 +263,25 @@ class ResetSystemTest extends TestCase
         $this->assertSame('done', app(RestoreProgress::class)->get()['status']);
     }
 
+    public function test_o_log_final_traz_as_contagens(): void
+    {
+        Http::fake(['*' => Http::response([], 200)]);
+        Cache::forever(WahaSessions::SESSIONS, ['main', 'vendas']);
+        Message::mediaDisk()->put('a.txt', 'x');
+        Message::mediaDisk()->put('p/b.txt', 'x');
+        foreach (['a', 'b', 'p/c', 'p/d', 'q/e'] as $name) {
+            Storage::disk('backups')->put($name.'.txt', 'x');
+        }
+        $this->maintenance->shouldReceive('enter', 'clearQueues', 'fresh', 'restartWorkers', 'leave');
+        $this->admin->shouldReceive('drop');
+        $this->begun();
+
+        $this->service()->run();
+
+        // Só os números, na ordem canais, mídias, backups: a frase pode mudar.
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $m): bool => preg_match('/\b2\b.*\b2\b.*\b5\b/su', $m) === 1)->once();
+    }
+
     public function test_can_continue_exige_o_sistema_em_manutencao(): void
     {
         Cache::forever(ResetSystem::STARTED, true);

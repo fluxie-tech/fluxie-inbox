@@ -7,20 +7,20 @@ use PHPUnit\Framework\TestCase;
 
 class DefaultWorkflowTest extends TestCase
 {
-    /** O editor abre o fluxo padrão sem um bloco por cima do outro (o bloco tem 230 px de largura no CSS do `.flow-node`). */
-    public function test_nenhum_bloco_do_fluxo_padrao_cobre_outro(): void
+    /** Os blocos do fluxo padrão, na ordem, e nenhum por cima do outro no editor (o bloco tem 230 px de largura no CSS do `.flow-node`). */
+    public function test_o_fluxo_padrao_tem_os_blocos_sem_um_cobrir_o_outro(): void
     {
-        // shortcut: 200 px é a altura estimada do bloco (ela depende do texto); se o editor ganhar blocos mais altos, subir aqui.
         $nodes = DefaultWorkflow::graph()['nodes'];
 
-        $this->assertCount(8, $nodes);
+        $this->assertSame([
+            ['inicio', 'inicio'], ['horario', 'condicao'], ['saudacao', 'mensagem'], ['menu', 'menu_setores'],
+            ['encaminhamento', 'mensagem'], ['transferir', 'transferir'], ['fora', 'mensagem'], ['transferir_fora', 'transferir'],
+        ], array_map(fn (array $node): array => [$node['id'], $node['type']], $nodes));
 
+        // shortcut: a altura do bloco depende do texto; 240 px é o espaço entre as linhas do próprio fluxo padrão. Se um bloco crescer além disso, medir no navegador.
         foreach ($nodes as $i => $a) {
             foreach (array_slice($nodes, $i + 1) as $b) {
-                $this->assertTrue(
-                    abs($a['x'] - $b['x']) >= 230 || abs($a['y'] - $b['y']) >= 200,
-                    "{$a['id']} cobre {$b['id']}",
-                );
+                $this->assertTrue(abs($a['x'] - $b['x']) >= 230 || abs($a['y'] - $b['y']) >= 240, "{$a['id']} cobre {$b['id']}");
             }
         }
     }
