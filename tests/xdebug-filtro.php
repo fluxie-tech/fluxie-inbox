@@ -16,3 +16,10 @@ xdebug_set_filter(XDEBUG_FILTER_CODE_COVERAGE, XDEBUG_PATH_INCLUDE, [
     ...array_map(fn (FilterDirectory $dir): string => $dir->path(), $source->includeDirectories()->asArray()),
     ...array_map(fn ($file): string => $file->path(), $source->includeFiles()->asArray()),
 ]);
+
+// Carrega as classes medidas sempre na mesma ordem. O PHP troca a constante de outra classe pelo valor quando essa classe já está
+// carregada, e os opcodes mudam de número; com a ordem de cada fatia, o merge somava dois formatos da mesma função e dava como
+// descobertos ramos que rodaram (29 dos 55 da rodada 50379904062).
+foreach ($source->includeFiles()->asArray() as $file) {
+    require_once $file->path();
+}
