@@ -128,10 +128,8 @@ class Editor extends Component
         $this->simContinue($graph, fn (SimulationState $state): SimulationState => $simulator->silence($graph, $state));
     }
 
-    public function simReset(): void
+    private function simReset(): void
     {
-        $this->authorize('supervisor');
-
         $this->reset('sim', 'simErrors', 'simText');
         $this->resetErrorBag('simText');
     }

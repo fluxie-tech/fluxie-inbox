@@ -95,7 +95,10 @@ class AutomationSimulatorTest extends TestCase
         $component->call('simStart', $this->graph(), 'real');
         $this->assertSame('fila', $component->call('simSilence', $this->graph())->get('sim')['outcome']);
 
-        $this->assertSame([], $component->call('simReset')->get('sim'));
+        // Recomeçar zera o teste anterior antes de conferir o grafo: recusado, fica vazio.
+        $invalid = $this->graph();
+        $invalid['nodes'][] = ['id' => 'x', 'type' => 'nao_existe', 'x' => 0, 'y' => 0, 'data' => []];
+        $this->assertSame([], $component->call('simStart', $invalid, 'real')->get('sim'));
     }
 
     public function test_responder_sem_teste_iniciado_ou_com_grafo_recusado_nao_muda_o_teste(): void
