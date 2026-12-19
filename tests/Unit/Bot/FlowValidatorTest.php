@@ -255,6 +255,9 @@ class FlowValidatorTest extends TestCase
 
         $this->assertHasError((new FlowValidator)->validate($graph, tagIds: [5]), 'c: a etiqueta 99 não existe');
         $this->assertSame([], (new FlowValidator)->validate($graph, tagIds: [99]));
+
+        unset($graph['nodes'][1]['data']['tag_id']);
+        $this->assertHasError((new FlowValidator)->validate($graph, tagIds: [5]), 'c: a etiqueta ? não existe');
     }
 
     public function test_campos_obrigatorios_dos_blocos(): void
@@ -420,9 +423,9 @@ class FlowValidatorTest extends TestCase
         );
     }
 
-    public function test_soma_das_esperas_memoriza_bifurcacoes_que_reconvergem(): void
+    public function test_soma_das_esperas_nao_percorre_cada_caminho_das_bifurcacoes_que_reconvergem(): void
     {
-        // 26 esperas de 3 s, cada uma com duas saídas para a seguinte: sem memória seriam 2^26 caminhos percorridos.
+        // 26 esperas de 3 s, cada uma com duas saídas para a seguinte: caminho por caminho seriam 2^26.
         $nodes = [['i', 'inicio', []]];
         $edges = [['i', 'out', 'e0']];
 
@@ -443,14 +446,14 @@ class FlowValidatorTest extends TestCase
         $this->assertSame(['Os blocos Esperar somam 78 s sem uma pergunta ao cliente no meio; o máximo é 60 s.'], $errors);
     }
 
-    public function test_espera_conta_a_partir_de_qualquer_bloco_da_lista(): void
+    public function test_esperas_contam_de_novo_depois_da_pergunta_ao_cliente(): void
     {
-        $flow = FlowGraph::fromArray($this->graph(
-            [['i', 'inicio', []], ['a', 'esperar', ['segundos' => 30]], ['b', 'esperar', ['segundos' => 30]], ['c', 'esperar', ['segundos' => 30]], ['t', 'transferir', []]],
-            [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 'c'], ['c', 'out', 't']],
+        $validate = fn (int $b, int $c): array => (new FlowValidator)->validate($this->graph(
+            [['i', 'inicio', []], ['a', 'esperar', ['segundos' => 30]], ['m', 'menu', ['texto' => 'Escolha', 'opcoes' => ['A']]], ['b', 'esperar', ['segundos' => $b]], ['c', 'esperar', ['segundos' => $c]], ['d', 'esperar', ['segundos' => 30]], ['t', 'transferir', []]],
+            [['i', 'out', 'a'], ['a', 'out', 'm'], ['m', 'opt:1', 'b'], ['b', 'out', 'c'], ['c', 'out', 'd'], ['d', 'out', 't']],
         ));
 
-        $this->assertSame([], WaitBudget::check($flow, []));
-        $this->assertCount(1, WaitBudget::check($flow, ['t', 'a']));
+        $this->assertSame([], $validate(15, 15), 'a espera antes do menu não entra na soma');
+        $this->assertSame(['Os blocos Esperar somam 61 s sem uma pergunta ao cliente no meio; o máximo é 60 s.'], $validate(15, 16));
     }
 }
