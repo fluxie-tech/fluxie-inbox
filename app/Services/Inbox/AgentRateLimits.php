@@ -17,7 +17,7 @@ final class AgentRateLimits
     /** Freio contra conta comprometida ou laço no navegador: reserva `$count` envios, ou nenhum se não cabem. */
     public function reserveSends(User $user, int $count): bool
     {
-        $key = 'send-message:'.$user->id;
+        $key = "send-message:{$user->id}";
         $max = config()->integer('security.send_message_per_minute');
 
         if (RateLimiter::remaining($key, $max) < $count) {
@@ -34,16 +34,16 @@ final class AgentRateLimits
     /** Só confere (sem gastar) se `$count` envios cabem: para recusar antes de uma ação que não se desfaz. */
     public function canSend(User $user, int $count): bool
     {
-        return RateLimiter::remaining('send-message:'.$user->id, config()->integer('security.send_message_per_minute')) >= $count;
+        return RateLimiter::remaining("send-message:{$user->id}", config()->integer('security.send_message_per_minute')) >= $count;
     }
 
     public function allowPresence(User $user): bool
     {
-        return RateLimiter::attempt('presence:'.$user->id, self::PRESENCE_PER_MINUTE, fn (): bool => true, 60) === true;
+        return RateLimiter::attempt("presence:{$user->id}", self::PRESENCE_PER_MINUTE, fn (): bool => true, 60) === true;
     }
 
     public function allowPresenceOff(User $user): bool
     {
-        return RateLimiter::attempt('presence-off:'.$user->id, self::PRESENCE_OFF_PER_MINUTE, fn (): bool => true, 60) === true;
+        return RateLimiter::attempt("presence-off:{$user->id}", self::PRESENCE_OFF_PER_MINUTE, fn (): bool => true, 60) === true;
     }
 }

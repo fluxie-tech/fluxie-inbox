@@ -73,7 +73,8 @@ class AvatarDeliveryTest extends TestCase
         $webp = $this->webp();
         CompanySettings::setLogo($webp);
 
-        $this->get(route('logo'))->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $response = $this->get(route('logo'))->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->assertStringContainsString('public', (string) $response->headers->get('Cache-Control'));
 
         $this->assertSame($webp, $this->get(route('logo'))->streamedContent());
     }

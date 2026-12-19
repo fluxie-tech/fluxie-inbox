@@ -12,7 +12,6 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\Fortify;
 
 use function is_string;
-use function trim;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -40,19 +39,15 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureAuthentication(): void
     {
         Fortify::authenticateUsing(function (Request $request): ?User {
-            // Campo que não é texto (um array forjado) não derruba o login com 500: conta como credencial inválida.
-            $typedEmail = $request->input(Fortify::username());
-            $typedPassword = $request->input('password');
-            $email = is_string($typedEmail) ? $typedEmail : '';
-
+            // O LoginRequest do Fortify já recusou campo vazio ou que não é texto.
             /** @var User|null $user */
-            $user = User::query()->where(Fortify::username(), $email)->first();
+            $user = User::query()->where(Fortify::username(), $request->string(Fortify::username())->toString())->first();
 
             if ($user === null || ! $user->active) {
                 return null;
             }
 
-            return Hash::check(is_string($typedPassword) ? $typedPassword : '', $user->password) ? $user : null;
+            return Hash::check($request->string('password')->toString(), $user->password) ? $user : null;
         });
     }
 
@@ -77,15 +72,15 @@ class FortifyServiceProvider extends ServiceProvider
 
         RateLimiter::for('login', function (Request $request) {
             $typed = $request->input(Fortify::username());
-            $email = is_string($typed) ? Str::transliterate(trim(Str::lower($typed))) : '';
+            $email = is_string($typed) ? Str::transliterate(Str::lower($typed)) : '';
 
-            $limits = [Limit::perMinute(5)->by($email.'|'.$request->ip())];
+            $limits = [Limit::perMinute(5)->by("{$email}|{$request->ip()}")];
 
             // Por e-mail, de qualquer IP: sem isto, 100 IPs diferentes testam senhas de uma conta sem freio. Custo: quem sabe o e-mail
             // de alguém consegue travar o login dele por até 1 hora errando senhas. Sem e-mail não há conta a proteger (e todos os
             // pedidos sem e-mail dividiriam a mesma chave).
             if ($email !== '') {
-                $limits[] = Limit::perHour(config()->integer('security.login_per_hour_per_email'))->by('login-email:'.$email);
+                $limits[] = Limit::perHour(config()->integer('security.login_per_hour_per_email'))->by("login-email:{$email}");
             }
 
             return $limits;

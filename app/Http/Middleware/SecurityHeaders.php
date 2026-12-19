@@ -56,7 +56,7 @@ class SecurityHeaders
             // Sem `media-src` valeria o `default-src` e o áudio por `blob:` (player e prévia da gravação) ficaria mudo.
             "media-src 'self' blob:",
             "font-src 'self' data:",
-            'connect-src '.implode(' ', ["'self'", ...$this->websocketOrigins($request)]),
+            "connect-src 'self' {$this->websocketOrigin($request)}",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
@@ -69,10 +69,8 @@ class SecurityHeaders
 
     /**
      * O websocket do Reverb: o mesmo domínio do app (sai por `/app` no proxy) ou o endereço de desenvolvimento.
-     *
-     * @return list<string>
      */
-    private function websocketOrigins(Request $request): array
+    private function websocketOrigin(Request $request): string
     {
         $public = config('broadcasting.connections.reverb.public_url');
         $url = is_string($public) && $public !== '' ? $public : $request->getSchemeAndHttpHost();
@@ -82,6 +80,6 @@ class SecurityHeaders
         $port = isset($parts['port']) ? ':'.$parts['port'] : '';
         $scheme = ($parts['scheme'] ?? $request->getScheme()) === 'https' ? 'wss' : 'ws';
 
-        return ["{$scheme}://{$host}{$port}"];
+        return "{$scheme}://{$host}{$port}";
     }
 }
