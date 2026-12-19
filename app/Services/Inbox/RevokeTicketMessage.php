@@ -17,11 +17,13 @@ class RevokeTicketMessage
     /** @throws MessageActionFailed sem permissão ou recusa do WAHA */
     public function __invoke(Message $message, User $actor): void
     {
-        if (! $actor->can('revoke', $message)) {
+        $id = $message->fullWaId();
+
+        if ($id === null || ! $actor->can('revoke', $message)) {
             throw new MessageActionFailed('Só a sua própria mensagem, já enviada, pode ser apagada para todos.');
         }
 
-        WahaMessageActions::for($message)->revoke((string) $message->chatId(), (string) $message->fullWaId());
+        WahaMessageActions::for($message)->revoke($id);
 
         TicketEvent::create([
             'ticket_id' => $message->ticket_id,

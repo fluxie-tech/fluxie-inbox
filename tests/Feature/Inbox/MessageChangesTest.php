@@ -281,6 +281,9 @@ class MessageChangesTest extends TestCase
         $this->assertTrue($apply->reaction($this->event('message.reaction', ['from' => self::PEER, 'reaction' => ['messageId' => 'true_'.self::PEER.'_TARGET1']])));
         $this->assertTrue($apply->edited($this->event('message.edited', ['editedMessageId' => 'TARGET1'])));
         $this->assertTrue($apply->revoked($this->event('message.revoked', ['from' => self::PEER])));
+        $empty = $this->event('message.revoked', []);
+        $empty->update(['payload' => ['event' => 'message.revoked']]);
+        $this->assertTrue($apply->revoked($empty));
 
         $this->target->refresh();
         $this->assertSame(0, MessageReaction::query()->count());
@@ -289,14 +292,17 @@ class MessageChangesTest extends TestCase
         $this->assertNull($this->target->revoked_at);
     }
 
-    public function test_edicao_de_evento_sem_canal_pede_nova_tentativa_e_nao_edita(): void
+    public function test_evento_sem_canal_pede_nova_tentativa_e_nao_edita_nem_apaga(): void
     {
-        $event = $this->event('message.edited', ['editedMessageId' => 'TARGET1', 'body' => 'Novo']);
-        $event->update(['channel_id' => null]);
+        $edited = $this->event('message.edited', ['editedMessageId' => 'TARGET1', 'body' => 'Novo']);
+        $revoked = $this->event('message.revoked', ['revokedMessageId' => 'TARGET1']);
+        WahaEvent::query()->update(['channel_id' => null]);
 
-        $this->assertFalse(app(ApplyMessageChange::class)->edited($event));
+        $this->assertFalse(app(ApplyMessageChange::class)->edited($edited->refresh()));
+        $this->assertFalse(app(ApplyMessageChange::class)->revoked($revoked->refresh()));
 
         $this->assertSame('Texto original', $this->target->fresh()?->body);
+        $this->assertNull($this->target->fresh()->revoked_at);
         $this->assertSame(0, MessageEdit::query()->count());
     }
 

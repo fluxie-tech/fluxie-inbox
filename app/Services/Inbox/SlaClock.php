@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 use function intdiv;
-use function round;
 
 /**
  * O relógio de SLA: a rotina `app:check-sla` chama isto a cada minuto. Quatro passos, cada um limitado a {@see self::BATCH}
@@ -32,14 +31,14 @@ final class SlaClock
 {
     public const BATCH = 200;
 
-    public const WARN_RATIO = 0.8;
+    public const WARN_PERCENT = 80;
 
     public function __construct(private readonly BusinessHours $hours, private readonly TicketAlerts $alerts) {}
 
     /** Segundos de expediente até o aviso (âmbar) de um prazo em minutos; a tela de Horário e SLA mostra o mesmo número. */
     public static function warnSeconds(int $minutes): int
     {
-        return (int) round($minutes * 60 * self::WARN_RATIO);
+        return intdiv($minutes * 60 * self::WARN_PERCENT, 100);
     }
 
     /**
@@ -52,8 +51,8 @@ final class SlaClock
         return [
             'adopted' => $this->adopt(),
             'scheduled' => $this->schedule(),
-            'warned' => $this->mark($this->due('sla_warn_at', 'sla_warned_at', $now), 'sla_warned_at', $now, false),
-            'breached' => $this->mark($this->due('sla_due_at', 'sla_breached_at', $now), 'sla_breached_at', $now, true),
+            'warned' => $this->mark('sla_warn_at', 'sla_warned_at', $now, false),
+            'breached' => $this->mark('sla_due_at', 'sla_breached_at', $now, true),
         ];
     }
 
@@ -141,17 +140,16 @@ final class SlaClock
     }
 
     /**
-     * Grava a marca de cada ticket que a seleção devolve, de forma atômica, e avisa a tela. O estouro também cria o evento.
-     *
-     * @param  Builder<Ticket>  $selection  o predicado, aplicado de novo no UPDATE de cada ticket
+     * Grava a marca de cada ticket com o prazo vencido, de forma atômica (o predicado se repete no UPDATE), e avisa a tela. O estouro
+     * também cria o evento.
      */
-    private function mark(Builder $selection, string $stamp, CarbonInterface $now, bool $event): int
+    private function mark(string $deadline, string $stamp, CarbonInterface $now, bool $event): int
     {
         $marked = 0;
 
-        foreach ((clone $selection)->orderBy('id')->limit(self::BATCH)->get() as $ticket) {
-            $won = DB::transaction(function () use ($selection, $ticket, $stamp, $now, $event): bool {
-                if ((clone $selection)->whereKey($ticket->id)->update([$stamp => $now]) !== 1) {
+        foreach ($this->due($deadline, $stamp, $now)->orderBy('id')->limit(self::BATCH)->get() as $ticket) {
+            $won = DB::transaction(function () use ($deadline, $ticket, $stamp, $now, $event): bool {
+                if ($this->due($deadline, $stamp, $now)->whereKey($ticket->id)->update([$stamp => $now]) !== 1) {
                     return false;
                 }
 
@@ -159,10 +157,9 @@ final class SlaClock
                     TicketEvent::create([
                         'ticket_id' => $ticket->id,
                         'type' => 'sla_breached',
-                        'payload' => [
-                            'waiting_since' => $ticket->waiting_since?->utc()->toIso8601String(),
-                            'due_at' => $ticket->sla_due_at?->utc()->toIso8601String(),
-                        ],
+                        // A seleção só traz as duas datas preenchidas; `filter()` estreita o tipo.
+                        'payload' => collect(['waiting_since' => $ticket->waiting_since, 'due_at' => $ticket->sla_due_at])->filter()
+                            ->map(fn (CarbonInterface $at): string => $at->utc()->toIso8601String())->all(),
                     ]);
                 }
 
