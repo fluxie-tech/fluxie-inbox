@@ -27,41 +27,46 @@ enum TagColor: string
     case ARDOSIA = 'ardosia';
     case PEDRA = 'pedra';
 
+    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
+    private const LABELS = [
+        'azul' => 'Azul',
+        'ceu' => 'Céu',
+        'anil' => 'Anil',
+        'violeta' => 'Violeta',
+        'lilas' => 'Lilás',
+        'fucsia' => 'Fúcsia',
+        'rosa' => 'Rosa',
+        'turquesa' => 'Turquesa',
+        'ciano' => 'Ciano',
+        'oliva' => 'Oliva',
+        'ardosia' => 'Ardósia',
+        'pedra' => 'Pedra',
+    ];
+
+    private const SWATCHES = [
+        'azul' => '#6395d1',
+        'ceu' => '#4d9bc3',
+        'anil' => '#848fd3',
+        'violeta' => '#9a88cc',
+        'lilas' => '#ae83c2',
+        'fucsia' => '#bd7eb0',
+        'rosa' => '#c97a95',
+        'turquesa' => '#45a297',
+        'ciano' => '#439fb1',
+        'oliva' => '#8f984f',
+        'ardosia' => '#87929e',
+        'pedra' => '#9c9185',
+    ];
+
     public function label(): string
     {
-        return match ($this) {
-            self::AZUL => 'Azul',
-            self::CEU => 'Céu',
-            self::ANIL => 'Anil',
-            self::VIOLETA => 'Violeta',
-            self::LILAS => 'Lilás',
-            self::FUCSIA => 'Fúcsia',
-            self::ROSA => 'Rosa',
-            self::TURQUESA => 'Turquesa',
-            self::CIANO => 'Ciano',
-            self::OLIVA => 'Oliva',
-            self::ARDOSIA => 'Ardósia',
-            self::PEDRA => 'Pedra',
-        };
+        return self::LABELS[$this->value];
     }
 
     /** O tom como bolinha do seletor: o mesmo `--tag-line` do tema claro. */
     public function swatch(): string
     {
-        return match ($this) {
-            self::AZUL => '#6395d1',
-            self::CEU => '#4d9bc3',
-            self::ANIL => '#848fd3',
-            self::VIOLETA => '#9a88cc',
-            self::LILAS => '#ae83c2',
-            self::FUCSIA => '#bd7eb0',
-            self::ROSA => '#c97a95',
-            self::TURQUESA => '#45a297',
-            self::CIANO => '#439fb1',
-            self::OLIVA => '#8f984f',
-            self::ARDOSIA => '#87929e',
-            self::PEDRA => '#9c9185',
-        };
+        return self::SWATCHES[$this->value];
     }
 
     public static function default(): self

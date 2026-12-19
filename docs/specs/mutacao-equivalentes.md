@@ -10,7 +10,8 @@ O Infection conta o estouro de tempo como morte. Nenhum deles dá o mesmo result
 - `FlowValidator::reachable` (`||` vira `&&`): com um ciclo no grafo, o bloco já visto volta para a pilha para sempre.
 - `PrepareRestore::freeArchiveName` (condição do `for` negada): com o nome livre, o laço não para.
 - `AdminDatabase::rename` sem derrubar as sessões: o Postgres recusa renomear banco em uso, e as tentativas se esgotam.
-- `AdminDatabase::rename` com a concatenação trocada: o SQL fica inválido e a troca nunca acontece.
+- `AdminDatabase::rename` com a concatenação trocada ou sem um pedaço: o SQL fica inválido e a troca nunca acontece (em rodada mais
+  rápida, o mesmo mutante morre pelo erro do teste, antes do limite).
 
 ## B1
 

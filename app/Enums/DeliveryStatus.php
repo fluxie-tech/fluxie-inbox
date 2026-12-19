@@ -13,6 +13,15 @@ enum DeliveryStatus: string
     case READ = 'read';
     case FAILED = 'failed';
 
+    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
+    private const RANKS = [
+        'queued' => 0,
+        'sent' => 1,
+        'delivered' => 2,
+        'read' => 3,
+        'failed' => 0,
+    ];
+
     /** O código `ack` do WAHA: -1 falhou, 1 enviado, 2 entregue, 3 lido, 4 reproduzido; 0 e demais não dizem nada. */
     public static function fromAck(mixed $code): ?self
     {
@@ -28,11 +37,6 @@ enum DeliveryStatus: string
     /** Posição na progressão de entrega; falha fica fora dela. */
     public function rank(): int
     {
-        return match ($this) {
-            self::SENT => 1,
-            self::DELIVERED => 2,
-            self::READ => 3,
-            self::QUEUED, self::FAILED => 0,
-        };
+        return self::RANKS[$this->value];
     }
 }

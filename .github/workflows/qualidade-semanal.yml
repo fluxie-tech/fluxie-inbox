@@ -41,8 +41,8 @@ env:
   APP_ENV: testing
 
 jobs:
-  # Quantas fatias cada job usa: 12 (mutação) e 24 (ramos), ou menos quando a rodada avulsa pede poucos arquivos. Os caminhos do
-  # input passam por alvos.sh, que recusa o que fica fora de app/ ou tests/.
+  # Quantas fatias cada job usa: 12 (mutação) e 24 (ramos), menos quando a rodada avulsa pede poucos arquivos e mais (40 e 48)
+  # quando pede o app/ inteiro. Os caminhos do input passam por alvos.sh, que recusa o que fica fora de app/ ou tests/.
   fatias:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -68,8 +68,10 @@ jobs:
           origem=$(wc -l < origem.txt)
           testes=$(wc -l < testes.txt)
           if [ "$origem" -eq 0 ] || [ "$testes" -eq 0 ]; then echo "Nada a medir: $origem arquivos, $testes testes." >&2; exit 1; fi
-          m=$(( origem < 12 ? origem : 12 ))
-          r=$(( testes < 24 ? testes : 24 ))
+          maxm=12 maxr=24
+          if [ "$origem" -gt 200 ]; then maxm=40 maxr=48; fi
+          m=$(( origem < maxm ? origem : maxm ))
+          r=$(( testes < maxr ? testes : maxr ))
           echo "Mutação: $m fatias ($origem arquivos). Ramos: $r fatias ($testes testes)."
           {
             echo "mutacao=$(jq -cn --argjson n "$m" '[range($n)]')"
@@ -84,7 +86,8 @@ jobs:
   mutacao:
     needs: fatias
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    # Os módulos protegidos levam ~15 min; a folga é para o app/ inteiro.
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -242,8 +245,9 @@ jobs:
   ramos:
     needs: fatias
     runs-on: ubuntu-26.04
-    # 16 fatias de 45 min estouraram (16/12): com Xdebug a suíte inteira leva 5–6 s por teste de tela. 24 fatias, folga 2x.
-    timeout-minutes: 90
+    # 16 fatias de 45 min estouraram (16/12): com Xdebug a suíte inteira leva 5–6 s por teste de tela. Os módulos protegidos levam
+    # ~40 min em 24 fatias; a folga é para o app/ inteiro.
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -314,7 +318,7 @@ jobs:
       # arquivos do job mutacao, o que também corta o custo do Xdebug nos arquivos fora da medição.
       - name: Branch and path coverage da fatia
         # Abaixo do limite do job: se a fatia passar do tempo, o log de eventos ainda sobe e mostra o teste lento.
-        timeout-minutes: 80
+        timeout-minutes: 170
         env:
           XDEBUG_MODE: coverage
           SHARD: ${{ matrix.shard }}
