@@ -31,7 +31,7 @@ final class ContactFieldRules
             'notes' => ['nullable', 'string', 'max:4000', new NoControlChars(allowNewlines: true)],
             'birthday' => ['nullable', 'date_format:Y-m-d'],
             'urls' => ['array', 'max:'.self::MAX_URLS],
-            'urls.*' => ['nullable', 'string', 'max:2048', new NoControlChars, self::plainWebAddress(...)],
+            'urls.*' => ['nullable', 'string', 'max:2048', new NoControlChars, fn (string $attribute, mixed $value, Closure $fail) => self::plainWebAddress($attribute, $value, $fail)],
         ];
     }
 
