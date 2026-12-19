@@ -30,9 +30,11 @@ class PrepareRestore
         $run->archive = $this->freeArchiveName($run->active, $now, $run->incoming);
         $this->assertNames($run);
 
-        $this->progress->step('inspect', function () use ($run): void {
+        $path = '';
+
+        $this->progress->step('inspect', function () use ($run, &$path): void {
             $fetched = $this->sources->fetch($run->request->source);
-            $run->path = $fetched['path'];
+            $run->path = $path = $fetched['path'];
             $info = $this->inspector->inspect($fetched['path'], $fetched['name']);
             $run->label = $info->name;
             $run->from = $info->createdAt;
@@ -44,10 +46,10 @@ class PrepareRestore
             }
         });
 
-        $this->progress->step('restore', function () use ($run): void {
+        $this->progress->step('restore', function () use ($run, &$path): void {
             $run->staging = $run->incoming;
             $this->admin->create($run->incoming);
-            $this->side->restore($run->incoming, (string) $run->path);
+            $this->side->restore($run->incoming, $path);
         });
 
         $this->progress->step('verify', fn () => $this->side->verify($run->incoming, BackupCatalog::versionIn($run->label)));

@@ -67,9 +67,10 @@ class DatabaseDumperTest extends TestCase
                 && in_array('fluxie', $command, true)
                 && in_array($path, $command, true)
                 && ! str_contains(implode(' ', $command), self::PASSWORD)
-                && ($process->environment['PGPASSWORD'] ?? null) === self::PASSWORD;
+                && ($process->environment['PGPASSWORD'] ?? null) === self::PASSWORD
+                && $process->timeout === 600;
         });
-        Process::assertRan(fn (PendingProcess $process): bool => ((array) $process->command)[0] === 'pg_restore' && in_array('--list', (array) $process->command, true));
+        Process::assertRan(fn (PendingProcess $process): bool => ((array) $process->command)[0] === 'pg_restore' && in_array('--list', (array) $process->command, true) && $process->timeout === 120);
 
         unlink($path);
     }

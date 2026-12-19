@@ -2,21 +2,18 @@
 
 namespace App\Services\Backup\Restore;
 
+use App\Services\Backup\ConnectionSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
-use Illuminate\Database\QueryException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Sleep;
 use InvalidArgumentException;
 use Throwable;
 
 use function get_object_vars;
-use function is_array;
-use function is_scalar;
 use function is_string;
 use function preg_match;
 use function str_contains;
-use function str_replace;
 use function str_starts_with;
 use function usort;
 
@@ -47,11 +44,7 @@ class AdminDatabase
             return $this->connections[$alias];
         }
 
-        $config = DB::connection()->getConfig();
-        $config = is_array($config) ? $config : [];
-        $config['database'] = $database;
-        $config['url'] = null;
-        config(['database.connections.'.$alias => $config]);
+        config(['database.connections.'.$alias => [...Arr::wrap(DB::connection()->getConfig()), 'database' => $database, 'url' => null]]);
         DB::purge($alias);
 
         return $this->connections[$alias] = DB::connection($alias);
@@ -67,15 +60,11 @@ class AdminDatabase
     /**
      * As credenciais da conexão ativa para os processos `pg_*` (a senha vai só no ambiente do processo).
      *
-     * @return array{host: string, port: string, username: string, password: string, sslmode: string}
+     * @return array{host: string, port: string, database: string, username: string, password: string, sslmode: string}
      */
     public function settings(): array
     {
-        $raw = DB::connection()->getConfig();
-        $raw = is_array($raw) ? $raw : [];
-        $value = fn (string $key): string => is_scalar($raw[$key] ?? null) ? (string) $raw[$key] : '';
-
-        return ['host' => $value('host'), 'port' => $value('port'), 'username' => $value('username'), 'password' => $value('password'), 'sslmode' => $value('sslmode')];
+        return ConnectionSettings::of(DB::connection());
     }
 
     /** O nome do banco que o app está usando agora. */
@@ -188,7 +177,7 @@ class AdminDatabase
         $zone = config()->string('app.display_timezone');
         $found = [];
 
-        foreach ($this->rows('select datname, pg_database_size(datname) as bytes from pg_database where datname like ?', [str_replace('_', '\\_', $active).'\\_'.$kind.'\\_%']) as $row) {
+        foreach ($this->rows('select datname, pg_database_size(datname) as bytes from pg_database where starts_with(datname, ?)', [$active.'_'.$kind.'_']) as $row) {
             $database = StoredDatabase::fromRow($row, $active, $kind, $zone);
 
             if ($database !== null) {
@@ -221,7 +210,7 @@ class AdminDatabase
 
     /**
      * @param  array<int, mixed>  $bindings
-     * @return list<array<string, mixed>>
+     * @return list<array<mixed>>
      */
     private function rows(string $sql, array $bindings = []): array
     {
@@ -232,20 +221,14 @@ class AdminDatabase
      * Linhas como arrays tipados (a API do Laravel devolve `mixed`).
      *
      * @param  array<int, mixed>  $bindings
-     * @return list<array<string, mixed>>
+     * @return list<array<mixed>>
      */
     public function query(Connection $db, string $sql, array $bindings = []): array
     {
         $rows = [];
 
         foreach ($db->select($sql, $bindings) as $row) {
-            $values = [];
-
-            foreach (get_object_vars((object) $row) as $column => $value) {
-                $values[(string) $column] = $value;
-            }
-
-            $rows[] = $values;
+            $rows[] = get_object_vars((object) $row);
         }
 
         return $rows;
@@ -253,7 +236,7 @@ class AdminDatabase
 
     /**
      * @param  array<int, mixed>  $bindings
-     * @return array<string, mixed>|null
+     * @return array<mixed>|null
      */
     private function first(string $sql, array $bindings = []): ?array
     {
@@ -263,21 +246,10 @@ class AdminDatabase
     /** Renomeia, repetindo se o Postgres ainda achar uma sessão no banco (por exemplo uma tarefa do autovacuum). */
     private function rename(string $from, string $to): void
     {
-        for ($attempt = 1; ; $attempt++) {
+        retry(self::RENAME_ATTEMPTS, function () use ($from, $to): void {
             $this->connection()->select('select pg_terminate_backend(pid) from pg_stat_activity where datname = ? and pid <> pg_backend_pid()', [$from]);
-
-            try {
-                $this->connection()->statement('ALTER DATABASE "'.$from.'" RENAME TO "'.$to.'"');
-
-                return;
-            } catch (QueryException $e) {
-                if ($attempt >= self::RENAME_ATTEMPTS || ! str_contains($e->getMessage(), 'being accessed by other users')) {
-                    throw $e;
-                }
-
-                Sleep::usleep(500_000);
-            }
-        }
+            $this->connection()->statement('ALTER DATABASE "'.$from.'" RENAME TO "'.$to.'"');
+        }, 500, fn (Throwable $e): bool => str_contains($e->getMessage(), 'being accessed by other users'));
     }
 
     /** Desfaz a troca pela ordem inversa; cada passo é tentado mesmo se o anterior falhar. */

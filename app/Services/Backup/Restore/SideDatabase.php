@@ -9,15 +9,11 @@ use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 
 use function array_column;
-use function array_diff;
 use function array_map;
-use function array_slice;
 use function basename;
 use function glob;
-use function implode;
+use function in_array;
 use function intdiv;
-use function is_numeric;
-use function is_scalar;
 use function sprintf;
 use function str_replace;
 use function trim;
@@ -54,8 +50,7 @@ class SideDatabase
         }
 
         if ($result->failed()) {
-            $error = trim($result->errorOutput());
-            $error = $settings['password'] === '' ? $error : str_replace($settings['password'], '***', $error);
+            $error = str_replace($settings['password'], '***', trim($result->errorOutput())); // senha vazia não troca nada
 
             // O stderr do pg_restore pode trazer linhas das tabelas (CONTEXT: COPY ...) e a página de andamento é pública: o detalhe
             // fica só no log, a mensagem mostrada leva o código.
@@ -93,8 +88,8 @@ class SideDatabase
      */
     private function assertOnlyOurObjects(Connection $db): void
     {
-        $row = $this->admin->query($db, <<<'SQL'
-            select (
+        $found = $this->admin->query($db, <<<'SQL'
+            select 1 as found where (
                 (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                   where n.nspname not in ('pg_catalog', 'information_schema')
                     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e'))
@@ -104,11 +99,10 @@ class SideDatabase
               + (select count(*) from pg_event_trigger)
               + (select count(*) from pg_language where lanispl and lanname <> 'plpgsql')
               + (select count(*) from pg_extension where extname not in ('plpgsql', 'pg_trgm'))
-            ) as total
-            SQL)[0]['total'] ?? 0;
-        $found = is_numeric($row) ? (int) $row : 0;
+            ) > 0
+            SQL);
 
-        if ($found > 0) {
+        if ($found !== []) {
             throw new RestoreRejected('O banco restaurado contém objetos que este sistema não usa (funções, gatilhos, visões ou extensões).');
         }
     }
@@ -119,17 +113,15 @@ class SideDatabase
         $db = $this->admin->connectionTo($database, 'pgsql_side');
 
         $tables = array_column($this->admin->query($db, "select table_name from information_schema.tables where table_schema = 'public'"), 'table_name');
-        $missing = array_diff(self::REQUIRED_TABLES, array_map(fn (mixed $name): string => is_scalar($name) ? (string) $name : '', $tables));
+        $missing = collect(self::REQUIRED_TABLES)->reject(fn (string $table): bool => in_array($table, $tables, true));
 
-        if ($missing !== []) {
-            throw new RestoreRejected('O banco restaurado não tem as tabelas esperadas: '.implode(', ', $missing).'.');
+        if ($missing->isNotEmpty()) {
+            throw new RestoreRejected('O banco restaurado não tem as tabelas esperadas: '.$missing->implode(', ').'.');
         }
 
         $this->assertOnlyOurObjects($db);
 
-        $admins = $this->admin->query($db, "select count(*) as total from users where role = 'admin' and active = true")[0]['total'] ?? 0;
-
-        if (! is_numeric($admins) || (int) $admins < 1) {
+        if ($this->admin->query($db, "select 1 as found from users where role = 'admin' and active = true limit 1") === []) {
             throw new RestoreRejected('O backup não tem nenhum administrador ativo: depois de restaurar ninguém conseguiria entrar.');
         }
 
@@ -141,14 +133,14 @@ class SideDatabase
     {
         $known = array_map(fn (string $file): string => basename($file, '.php'), glob(database_path('migrations/*.php')) ?: []);
         $stored = array_column($this->admin->query($db, 'select migration from migrations order by migration'), 'migration');
-        $unknown = array_diff(array_map(fn (mixed $name): string => is_scalar($name) ? (string) $name : '', $stored), $known);
+        $unknown = collect($stored)->diff($known);
 
-        if ($unknown !== [] && $version !== null) {
+        if ($unknown->isNotEmpty() && $version !== null) {
             throw new RestoreRejected("Este backup foi feito numa versão mais nova ($version). Atualize o sistema para essa versão antes de restaurar.");
         }
 
-        if ($unknown !== []) {
-            throw new RestoreRejected('O backup é de uma versão mais nova do sistema (migrações desconhecidas: '.implode(', ', array_slice($unknown, 0, 3)).').');
+        if ($unknown->isNotEmpty()) {
+            throw new RestoreRejected('O backup é de uma versão mais nova do sistema (migrações desconhecidas: '.$unknown->take(3)->implode(', ').').');
         }
     }
 }

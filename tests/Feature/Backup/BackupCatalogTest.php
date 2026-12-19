@@ -113,9 +113,9 @@ class BackupCatalogTest extends TestCase
     {
         config(['backup.keep' => ['diario' => 1]]);
         $daily = $this->stored(BackupKind::Diario, 0);
-        $manual = $this->stored(BackupKind::Manual, 0);
+        $manual = [$this->stored(BackupKind::Manual, 0), $this->stored(BackupKind::Manual, 1)];
 
-        $this->assertSame(1, $this->catalog()->prune());
+        $this->assertSame(2, $this->catalog()->prune());
         Storage::disk('backups')->assertExists($daily);
         Storage::disk('backups')->assertMissing($manual);
     }
