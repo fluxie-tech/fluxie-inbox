@@ -29,6 +29,28 @@ class WaitLabelTest extends TestCase
         $this->assertSame($text, WaitLabel::narrow($now->subSeconds($seconds), $now));
     }
 
+    /** @return array<string, array{int, string}> microssegundos de espera */
+    public static function fracionados(): array
+    {
+        return [
+            '59,4 s arredonda para baixo' => [59_400_000, 'agora'],
+            '59,6 s arredonda para cima' => [59_600_000, '1 min'],
+            '59 min 59,6 s' => [3_599_600_000, '1 h'],
+            '23 h 59 min 59,6 s' => [86_399_600_000, '1 d'],
+            'último segundo antes de 2 h' => [7_199_000_000, '1 h'],
+            'último segundo antes de 2 d' => [172_799_000_000, '1 d'],
+            'espera no futuro' => [-30_000_000, 'agora'],
+        ];
+    }
+
+    #[DataProvider('fracionados')]
+    public function test_arredonda_ao_segundo_mais_proximo_e_corta_nas_fronteiras(int $microssegundos, string $texto): void
+    {
+        $now = CarbonImmutable::parse('2026-11-07 12:00:00');
+
+        $this->assertSame($texto, WaitLabel::narrow($now->subMicroseconds($microssegundos), $now));
+    }
+
     public function test_duracao_vai_da_abertura_ao_encerramento_e_fica_vazia_enquanto_aberto(): void
     {
         $opened = CarbonImmutable::parse('2026-11-07 12:00:00');

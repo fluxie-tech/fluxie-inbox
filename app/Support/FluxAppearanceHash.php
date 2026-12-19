@@ -17,11 +17,9 @@ use function preg_match;
  */
 final class FluxAppearanceHash
 {
-    private static ?string $value = null;
-
     public static function value(): string
     {
-        return self::$value ??= self::compute();
+        return self::compute();
     }
 
     private static function compute(): string

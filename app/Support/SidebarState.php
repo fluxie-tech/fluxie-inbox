@@ -6,9 +6,8 @@ use App\Enums\TicketStatus;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-
-use function is_int;
 
 /** O que o menu lateral mostra além dos links: pendências do usuário. */
 class SidebarState
@@ -43,8 +42,8 @@ class SidebarState
             ->first();
 
         return [
-            'waiting' => is_int($row['waiting'] ?? null) ? $row['waiting'] : 0,
-            'unread' => is_int($row['unread'] ?? null) ? $row['unread'] : 0,
+            'waiting' => Arr::integer($row, 'waiting'),
+            'unread' => Arr::integer($row, 'unread'),
         ];
     }
 }

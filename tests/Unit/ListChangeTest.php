@@ -23,6 +23,10 @@ class ListChangeTest extends TestCase
             'dois cards trocados' => [[1, 2, 3], [2, 1, 3], 1],
             'ordem invertida' => [[1, 2, 3, 4], [4, 3, 2, 1], 3],
             'tudo novo' => [[1, 2], [3, 4], 4],
+            'cinco sem mudança' => [[1, 2, 3, 4, 5], [1, 2, 3, 4, 5], 0],
+            'cinco com um que desceu' => [[1, 2, 3, 4, 5], [1, 3, 4, 5, 2], 1],
+            'oito sem mudança' => [range(1, 8), range(1, 8), 0],
+            'card repetido conta como movido' => [[1, 2], [1, 1], 1],
             '21 entradas' => [[], range(1, 21), 21],
         ];
     }

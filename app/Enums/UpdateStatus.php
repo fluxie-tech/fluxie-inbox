@@ -2,8 +2,6 @@
 
 namespace App\Enums;
 
-use function array_filter;
-use function array_values;
 use function in_array;
 
 /** Onde uma atualização do sistema está. Aberta = ainda ocupa a trava com backup e restauração. */
@@ -31,12 +29,12 @@ enum UpdateStatus: string
     /** @return list<self> */
     public static function openCases(): array
     {
-        return array_values(array_filter(self::cases(), fn (self $s) => $s->isOpen()));
+        return [self::Conferindo, self::Backup, self::Aplicando, self::Reiniciando];
     }
 
     public function isOpen(): bool
     {
-        return in_array($this, [self::Conferindo, self::Backup, self::Aplicando, self::Reiniciando], true);
+        return in_array($this, self::openCases(), true);
     }
 
     public function label(): string

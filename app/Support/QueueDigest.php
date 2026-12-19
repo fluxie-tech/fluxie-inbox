@@ -58,10 +58,11 @@ final class QueueDigest
             $t->getAttribute('unread'),
             $t->getAttribute('preview'),
             $t->slaState(),
-            ($t->waiting_since ?? $t->last_inbound_at ?? $t->opened_at)->toIso8601String(),
-            // Responder zera `waiting_since` sem mexer em `last_inbound_at`: o instante acima fica igual, mas o divisor muda de lugar.
-            $t->waiting_since !== null,
-            $t->auto_close_paused_at !== null,
+            // Os três instantes, não só o que vale: responder zera `waiting_since` sem mexer em `last_inbound_at`, e o divisor muda de lugar.
+            $t->waiting_since?->toIso8601String(),
+            $t->last_inbound_at?->toIso8601String(),
+            $t->opened_at->toIso8601String(),
+            $t->auto_close_paused_at?->toIso8601String(),
             $t->isSlaAlarmMuted(),
             $t->assignee?->name,
             $t->sector?->name,

@@ -22,6 +22,9 @@ class PhoneFormatTest extends TestCase
             'celular' => ['5516997524950@c.us', '(16) 99752-4950'],
             'fixo' => ['551633334444@c.us', '(16) 3333-4444'],
             'outro pais' => ['14155550100@c.us', '+14155550100'],
+            'doze dígitos que não são do Brasil' => ['441234567890@c.us', '+441234567890'],
+            'começa em 55 mas é curto' => ['55123456789@c.us', '+55123456789'],
+            'começa em 55 mas é longo' => ['551699752495012@c.us', '+551699752495012'],
             'sem telefone (so lid)' => [null, 'Número oculto pelo WhatsApp'],
             'vazio' => ['', 'Número oculto pelo WhatsApp'],
         ];
@@ -31,6 +34,28 @@ class PhoneFormatTest extends TestCase
     public function test_display(?string $waId, string $esperado): void
     {
         $this->assertSame($esperado, PhoneFormat::display($waId));
+    }
+
+    /** @return array<string, array{string, list<string>}> */
+    public static function variantes(): array
+    {
+        return [
+            'celular com nono dígito' => ['5516997524950@c.us', ['5516997524950@c.us', '551697524950@c.us']],
+            'celular antigo sem o nono dígito' => ['551697524950@c.us', ['551697524950@c.us', '5516997524950@c.us']],
+            'fixo não ganha variante' => ['551633334444@c.us', ['551633334444@c.us']],
+            'outro país' => ['14155550100@c.us', ['14155550100@c.us']],
+            'texto antes do número com nono dígito' => ['95516997524950@c.us', ['95516997524950@c.us']],
+            'texto depois do número com nono dígito' => ['55169975249501@c.us', ['55169975249501@c.us']],
+            'texto antes do celular antigo' => ['9551687524950@c.us', ['9551687524950@c.us']],
+            'texto depois do celular antigo' => ['5516875249501@c.us', ['5516875249501@c.us']],
+        ];
+    }
+
+    /** @param  list<string>  $esperado */
+    #[DataProvider('variantes')]
+    public function test_variants(string $waId, array $esperado): void
+    {
+        $this->assertSame($esperado, PhoneFormat::variants($waId));
     }
 
     /** @return array<string, array{string, string|null}> */

@@ -89,7 +89,15 @@ class Navigation
      */
     public function primary(User $user): array
     {
-        return array_values(array_filter($this->visible($user), fn (NavItem $item): bool => $item->section !== self::SECTION_CONFIGURACAO));
+        $primary = [];
+
+        foreach ($this->visible($user) as $item) {
+            if ($item->section !== self::SECTION_CONFIGURACAO) {
+                $primary[] = $item;
+            }
+        }
+
+        return $primary;
     }
 
     /**
@@ -114,6 +122,9 @@ class Navigation
     /** Só abrem no computador (a partir de `lg`): o "Mais" não as lista; a sidebar e a busca Ctrl+K continuam com elas (a tela avisa no celular). */
     private const DESKTOP_ONLY_ROUTES = ['automacao'];
 
+    /** O que o "Mais" não lista: a barra já mostra uns e outros só abrem no computador. */
+    private const NOT_IN_MORE_ROUTES = [...self::BAR_ROUTES, ...self::DESKTOP_ONLY_ROUTES];
+
     /**
      * O que a folha "Mais" da barra inferior lista: os destinos da barra lateral que a barra inferior não mostra, a entrada de Configuração,
      * Minha conta e Aparência, só o que o usuário pode abrir. O "Sair" não é destino: é o botão da própria folha.
@@ -122,7 +133,14 @@ class Navigation
      */
     public function more(User $user): array
     {
-        $more = array_values(array_filter($this->primary($user), fn (NavItem $item): bool => ! in_array($item->route, [...self::BAR_ROUTES, ...self::DESKTOP_ONLY_ROUTES], true)));
+        $more = [];
+
+        foreach ($this->primary($user) as $item) {
+            if (! in_array($item->route, self::NOT_IN_MORE_ROUTES, true)) {
+                $more[] = $item;
+            }
+        }
+
         $entry = $this->settingsEntry($user);
 
         if ($entry !== null) {
