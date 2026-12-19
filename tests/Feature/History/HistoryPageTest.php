@@ -73,6 +73,8 @@ class HistoryPageTest extends TestCase
     #[DataProvider('duracoes')]
     public function test_a_linha_mostra_a_duracao_do_atendimento(string $opened, string $closed, string $label): void
     {
+        // A lista abre nos últimos 30 dias: sem o relógio fixo, as datas do provedor saem dela com o tempo.
+        $this->travelTo('2026-12-11 15:00:00');
         $this->closed('Maria Duracao', ['opened_at' => $opened, 'closed_at' => $closed]);
 
         $this->page()->assertSee($label);

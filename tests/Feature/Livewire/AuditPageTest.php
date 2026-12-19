@@ -75,6 +75,8 @@ class AuditPageTest extends TestCase
 
     public function test_lista_com_protocolo_usuario_acao_e_detalhe_do_mais_novo_ao_mais_velho(): void
     {
+        // O protocolo leva o ano da abertura.
+        $this->travelTo('2026-12-11 15:00:00');
         $ana = User::factory()->create(['name' => 'Ana Atendente']);
         $this->event('closed', $ana, ['reason' => 'manual', 'close_reason_id' => CloseReason::query()->where('name', 'Resolvido')->value('id'), 'summary' => 'Cotacao enviada'], now()->subHour());
         $this->event('claimed', $ana, null, now());

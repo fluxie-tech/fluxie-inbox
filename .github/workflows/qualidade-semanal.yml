@@ -1,7 +1,7 @@
 name: qualidade-semanal
 
 # Mede o que a linha coberta não diz: mutação (Infection) nos módulos protegidos do REVIEW.md e cobertura de ramos e
-# caminhos (Xdebug). Só mede: sem gate e sem --min. Os números entram na tabela "Medido" do CONSTRAINTS.md; o dono decide se viram gate.
+# caminhos (Xdebug). Gate: os dois relatórios falham com ramo descoberto ou mutante vivo (regra do CONSTRAINTS.md); caminhos só são medidos.
 
 on:
   schedule:
@@ -78,7 +78,7 @@ jobs:
             echo "nramos=$r"
           } >> "$GITHUB_OUTPUT"
 
-  # Mutação dos módulos protegidos, só medida (sem gate). Em um job levava ~67 min (7,5 de rodada inicial e 52 de mutantes
+  # Mutação dos módulos protegidos, com gate no job seguinte. Em um job levava ~67 min (7,5 de rodada inicial e 52 de mutantes
   # com 4 threads). O Infection não tem fatia nativa: cada fatia recebe parte dos arquivos de origem (fatia.sh), roda a
   # própria rodada inicial (confere a suíte verde) e os mutantes dos seus arquivos; o job seguinte soma os infection.json.
   mutacao:
@@ -153,7 +153,7 @@ jobs:
       # Módulos protegidos do REVIEW.md: Bot, Backup, Policies (inteiros) e, no Inbox, o relógio de SLA e envio, edição,
       # apagamento e reação de mensagem. LARAVEL_PARALLEL_TESTING + o TEST_TOKEN que o Infection põe em cada thread fazem o
       # Laravel usar um banco por thread (fluxie_test_test_<token>); sem isso as threads se atropelam no mesmo banco.
-      - name: Mutation testing da fatia (sem gate)
+      - name: Mutation testing da fatia
         env:
           LARAVEL_PARALLEL_TESTING: '1'
           SHARD: ${{ matrix.shard }}
@@ -221,16 +221,14 @@ jobs:
           pattern: mutacao-fatia-*
           path: storage/logs/infection-fatias
 
-      # Falha se faltar fatia: número de medição parcial seria falso. Os relatórios html e texto ficam nos artefatos das fatias.
+      # Falha se faltar fatia ou se sobrar mutante vivo, e lista os vivos. Os relatórios html e texto ficam nos artefatos das fatias.
       - name: Junta as fatias
         env:
           TOTAL: ${{ needs.fatias.outputs.nmutacao }}
         run: php .github/scripts/merge-infection.php storage/logs/infection-fatias "$TOTAL" storage/logs/infection
 
-      - name: Mutantes vivos no log do job
-        run: cat storage/logs/infection/mutantes-vivos.txt
-
       - name: Upload mutation report
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: infection-${{ github.run_id }}
@@ -238,7 +236,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-  # Cobertura de ramos e caminhos dos módulos protegidos, só medida (sem gate).
+  # Cobertura de ramos e caminhos dos módulos protegidos; o gate (só de ramos) fica no job que junta as fatias.
   # Em série a medição passava de 4 h (1 núcleo: o Xdebug com --path-coverage não roda no paratest). Agora são 24 fatias
   # em runners padrão (grátis em repositório público), cada uma com o PHPUnit direto, e um job que junta os .cov.
   ramos:
@@ -396,18 +394,14 @@ jobs:
           path: storage/logs/ramos-cov
           merge-multiple: true
 
-      # Falha se faltar fatia: número de medição parcial seria falso.
+      # Falha se faltar fatia ou se sobrar ramo descoberto, e lista os descobertos.
       - name: Junta as fatias
         env:
           TOTAL: ${{ needs.fatias.outputs.nramos }}
         run: php -d memory_limit=2G .github/scripts/merge-coverage.php storage/logs/ramos-cov "$TOTAL" storage/logs/ramos
 
-      - name: Resumo no log do job
-        run: |
-          sed -n 1,12p storage/logs/ramos/ramos.txt
-          cat storage/logs/ramos/ramos-descobertos.txt
-
       - name: Upload branch coverage report
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ramos-${{ github.run_id }}

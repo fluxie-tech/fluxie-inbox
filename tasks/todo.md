@@ -38,12 +38,12 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [x] 2.5a AdminDatabase, SideDatabase, StoredDatabase (depois da 2.4)
 - [x] 2.5b BackupReview, DumpInspector, PrepareRestore, RestoreProgress
 - [x] 2.6 ApplyMessageChange, EditTicketMessage, RevokeTicketMessage, SlaClock
-- [ ] Checkpoint 2: rodada completa com `Branches: 100.00%`, `escapedCount: 0` e `notCoveredCount: 0` · **parar e mostrar ao dono**
+- [x] Checkpoint 2 (run 50438376143, 19/12/2026): rodada completa com `Branches: 100.00%`, `escapedCount: 0` e `notCoveredCount: 0` · **parar e mostrar ao dono**
 
 ## Fase 3: gate semanal
-- [ ] 3.0 Testes intermitentes conhecidos resolvidos (ver Pendências)
-- [ ] 3.1 `merge-coverage.php` e `merge-infection.php` falham abaixo de 100
-- [ ] 3.2 `CONSTRAINTS.md`: ramos e mutação dos protegidos viram regra
+- [x] 3.0 Testes intermitentes conhecidos resolvidos (ver Pendências)
+- [x] 3.1 `merge-coverage.php` e `merge-infection.php` falham abaixo de 100
+- [x] 3.2 `CONSTRAINTS.md`: ramos e mutação dos protegidos viram regra
 - [ ] Checkpoint 3 · **parar e mostrar ao dono**
 
 ## Fase 4: `app/` inteiro
@@ -59,8 +59,10 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [ ] Tirar a exceção W1 do `CONSTRAINTS.md` (contagem do `AuditAction`, vence em 31/12/2026). PR própria, rótulo `regua-aprovada`.
 - [ ] T7 do LID no staging: nova conversa com número antigo digitado com o 9 envia; contato antigo com o 9 errado volta a receber;
   correção do número pela ficha. Produção só com pedido do dono.
-- [ ] Testes intermitentes:
-  - `EngineExtraNodesTest` e `TicketTimelineTest`, que falham com duas execuções ao mesmo tempo no mesmo checkout;
-  - `SystemUpdateConcurrencyTest`, que falha com cobertura ligada;
-  - `LiveEffectsTest::test_midia_so_envia_arquivo_da_pasta_bot`;
-  - `TranscriptTest::test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio`.
+- [x] Testes intermitentes (19/12/2026):
+  - `LiveEffectsTest::test_midia_so_envia_arquivo_da_pasta_bot` e `TranscriptTest::test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio`: já estavam corrigidos (#253).
+  - `EngineExtraNodesTest` e `TicketTimelineTest`: só falham com duas execuções ao mesmo tempo no mesmo checkout, que dividem o banco
+    `fluxie_test`. Não é defeito do teste: rode uma de cada vez ou use worktree com banco próprio.
+  - `SystemUpdateConcurrencyTest`: não reproduziu com cobertura (sozinho, na suíte inteira e 8 vezes com a CPU ocupada).
+  - Achados na varredura da suíte com o relógio em horários e datas críticos: `TranscriptSyncTest` (falhava perto da meia-noite),
+    `AuditPageTest` (falharia a partir de 01/01/2027) e `HistoryPageTest` (falharia quando as datas do provedor saíssem dos 30 dias).

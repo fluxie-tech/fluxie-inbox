@@ -1,6 +1,7 @@
 <?php
 
-// Junta os .cov das fatias do job ramos num relatório só. Falha se faltar fatia: medição parcial daria número falso.
+// Junta os .cov das fatias do job ramos num relatório só. Falha se faltar fatia (medição parcial daria número falso) e se
+// sobrar ramo descoberto: 100 % de ramos é regra do CONSTRAINTS.md.
 
 require __DIR__.'/../../vendor/autoload.php';
 
@@ -33,14 +34,17 @@ foreach ($files as $file) {
 }
 
 @mkdir($out, 0777, true);
-file_put_contents($out.'/ramos.txt', (new Text(Thresholds::default()))->process($total));
+$report = (new Text(Thresholds::default()))->process($total);
+file_put_contents($out.'/ramos.txt', $report);
 (new Cobertura)->process($total, $out.'/cobertura.xml');
 
 // Lista de ramos descobertos (arquivo:linha_inicial-linha_final função), caminho a partir de app/: o relatório em texto só dá contagens.
+$branches = 0;
 $missing = [];
 foreach ($total->getData(true)->functionCoverage() as $path => $functions) {
     foreach ($functions as $function => $data) {
         foreach ($data->branches as $branch) {
+            $branches++;
             if ($branch->hit === []) {
                 $missing[] = sprintf('%s:%d-%d %s', relativeToApp($path), $branch->line_start, $branch->line_end, preg_replace('#\{closure:.*?(app/[^}]*)\}#', '{closure:$1}', $function));
             }
@@ -49,5 +53,11 @@ foreach ($total->getData(true)->functionCoverage() as $path => $functions) {
 }
 sort($missing);
 file_put_contents($out.'/ramos-descobertos.txt', implode(PHP_EOL, $missing).($missing === [] ? '' : PHP_EOL));
-echo 'Ramos descobertos: '.count($missing).PHP_EOL;
+echo implode(PHP_EOL, array_slice(explode(PHP_EOL, $report), 0, 12)).PHP_EOL;
 echo 'Fatias juntadas: '.count($files).PHP_EOL;
+
+// Zero ramos é medição vazia (cobertura sem --path-coverage, por exemplo), não 100 %.
+if ($branches === 0 || $missing !== []) {
+    fwrite(STDERR, sprintf("Ramos descobertos: %d de %d.\n%s\n", count($missing), $branches, implode(PHP_EOL, $missing)));
+    exit(1);
+}
