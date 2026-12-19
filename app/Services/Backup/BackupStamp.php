@@ -16,6 +16,7 @@ final class BackupStamp
     {
         $part = fn (int $from, int $length): int => (int) substr($stamp, $from, $length);
 
-        return CarbonImmutable::now($zone)->setDateTime($part(0, 4), $part(4, 2), $part(6, 2), $part(8, 2), $part(10, 2));
+        // A data é montada em UTC e só depois lida no fuso: a hora repetida do fim do horário de verão não depende do momento da leitura.
+        return CarbonImmutable::now('UTC')->setDateTime($part(0, 4), $part(4, 2), $part(6, 2), $part(8, 2), $part(10, 2))->shiftTimezone($zone);
     }
 }

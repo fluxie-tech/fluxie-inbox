@@ -218,7 +218,7 @@ class AdminDatabase
     }
 
     /**
-     * Linhas como arrays tipados (a API do Laravel devolve `mixed`).
+     * Linhas como arrays (a API do Laravel devolve `mixed`).
      *
      * @param  array<int, mixed>  $bindings
      * @return list<array<mixed>>
