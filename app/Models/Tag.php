@@ -57,13 +57,13 @@ class Tag extends Model
     }
 
     /** @param  Builder<Tag>  $query */
-    public function scopeOfContact(Builder $query): void
+    protected function scopeOfContact(Builder $query): void
     {
         $query->where('scope', TagScope::CONTATO->value);
     }
 
     /** @param  Builder<Tag>  $query */
-    public function scopeOfTicket(Builder $query): void
+    protected function scopeOfTicket(Builder $query): void
     {
         $query->where('scope', TagScope::CONVERSA->value);
     }

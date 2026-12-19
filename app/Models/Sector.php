@@ -68,7 +68,7 @@ class Sector extends Model
     /**
      * @param  Builder<Sector>  $query
      */
-    public function scopeVisibleInMenu(Builder $query): void
+    protected function scopeVisibleInMenu(Builder $query): void
     {
         $query->where('status', SectorStatus::ATIVO);
     }
@@ -76,7 +76,7 @@ class Sector extends Model
     /**
      * @param  Builder<Sector>  $query
      */
-    public function scopeReceivingTickets(Builder $query): void
+    protected function scopeReceivingTickets(Builder $query): void
     {
         $query->whereIn('status', SectorStatus::receiving());
     }

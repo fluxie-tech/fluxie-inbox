@@ -37,7 +37,7 @@ class CloseReason extends Model
     /**
      * @param  Builder<CloseReason>  $query
      */
-    public function scopeActive(Builder $query): void
+    protected function scopeActive(Builder $query): void
     {
         $query->where('active', true);
     }
@@ -45,7 +45,7 @@ class CloseReason extends Model
     /**
      * @param  Builder<CloseReason>  $query
      */
-    public function scopeOrdered(Builder $query): void
+    protected function scopeOrdered(Builder $query): void
     {
         $query->orderBy('position')->orderBy('id');
     }

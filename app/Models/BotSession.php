@@ -45,7 +45,7 @@ class BotSession extends Model
     }
 
     /** @param  Builder<BotSession>  $query */
-    public function scopeActive(Builder $query): void
+    protected function scopeActive(Builder $query): void
     {
         $query->where('state', self::ACTIVE);
     }

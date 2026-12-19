@@ -109,7 +109,7 @@ class Channel extends Model
      *
      * @param  Builder<Channel>  $query
      */
-    public function scopeConfirmedDown(Builder $query): void
+    protected function scopeConfirmedDown(Builder $query): void
     {
         $query->where('active', true)
             ->where('status', '<>', ChannelStatus::WORKING->value)

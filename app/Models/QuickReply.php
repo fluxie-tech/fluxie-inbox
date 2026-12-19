@@ -24,7 +24,7 @@ class QuickReply extends Model
      *
      * @param  Builder<QuickReply>  $query
      */
-    public function scopeForUser(Builder $query, User $user): void
+    protected function scopeForUser(Builder $query, User $user): void
     {
         if ($user->canSeeAllSectors()) {
             return;

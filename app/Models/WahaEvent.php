@@ -37,7 +37,7 @@ class WahaEvent extends Model
     /**
      * @return BelongsTo<Channel, $this>
      */
-    public function channel(): BelongsTo
+    protected function channel(): BelongsTo
     {
         return $this->belongsTo(Channel::class);
     }
