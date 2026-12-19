@@ -103,6 +103,23 @@ Contagem refeita no checkpoint 4.A: 199 ramos, 2.881 vivos e 15 por tempo.
 | S2 | Textos, regras e enums | 25 | 15 | 161 | 7 |
 | S3 | Modelos, ajustes e avisos | 33 | 12 | 150 | 3 |
 
+**Checkpoint 4.B (19/12/2026, parar e mostrar ao dono):** onda 1 fechada. Rodada completa 50530850653 (protegidos e onda 1, 244 arquivos,
+39 min): 3.379 de 3.379 ramos e 5.751 mutantes sem nenhum vivo, 11 encerrados por tempo.
+
+| Fatia | PR | Antes: ramos e vivos | Depois |
+|---|---|---|---|
+| S1 | #299 | 11 e 119 | 0 |
+| S2 | #300 | 15 e 161 | 0 |
+| S3 | #301, #302, #303 | 12 e 150 | 0 |
+
+- **Métodos estáticos dos modelos:** 13 mutantes de visibilidade eram equivalentes, porque o `Model::__callStatic` atende um método estático
+  mesmo `protected`. Por decisão do dono, os métodos saíram dos modelos (#302 e #303). Modelo não ganha método estático público novo.
+- **Por tempo:** 8 são laços que não terminam (`ListChange`, `MediaPresentation`) e 3 são dos protegidos. Os 4 que pediam explicação
+  (`FortifyServiceProvider`, `Contact`, `User` e `Setting`) agora morrem por teste.
+- **Número que virou constante (D3):** só o bloco de envio de mídia, `MessageMediaController::CHUNK_BYTES`.
+- **Lição:** `metodo(...)` escrito num teste também cria ramo fantasma (`token`, na S3). No teste, use função anônima.
+- **Faltam:** 161 ramos e 2.451 vivos, em 23 fatias.
+
 ### Onda 2: Inbox por dentro
 
 | Fatia | Área | Arquivos | Ramos | Vivos | Por tempo |
