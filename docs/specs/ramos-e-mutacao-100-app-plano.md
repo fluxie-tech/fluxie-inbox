@@ -25,8 +25,8 @@ Quatro achados mudam a forma do trabalho:
    `previewLine`, o relatório traz a função duas vezes: com a classe (nada coberto) e sem a classe (2 ramos faltando). Falta a prova.
 3. **63 chamadas de `authorize` podem sumir sem nenhum teste falhar**, em 17 telas. As checagens funcionam hoje; o que falta é o teste
    que avisaria se uma caísse. Em 59 há outra tranca: o `can:` da rota, que o Livewire repete em cada ação. Em uma
-   (`ContactPhone.php:56`), a ação confere de novo. **Em três ela é a única:** encerrar o ticket de um colega (`Inbox.php:274`), editar e
-   reativar um usuário de papel mais alto (`Users.php:160` e `183`).
+   (`ContactPhone.php:56`), a ação confere de novo. **Em três ela é a única:** encerrar um ticket da fila sem assumir (`Inbox.php:274`),
+   editar e reativar um usuário de papel mais alto (`Users.php:160` e `183`).
 4. **O Xdebug dá 5 linhas descobertas no `Bell.php` (222, 226, 227, 232 e 235)** e o pcov, que o CI das PRs usa, não. Ao menos a 235
    (alerta de tipo desconhecido) é também ramo descoberto. Entra na L6.
 

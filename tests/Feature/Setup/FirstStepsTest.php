@@ -3,6 +3,7 @@
 namespace Tests\Feature\Setup;
 
 use App\Enums\ChannelStatus;
+use App\Enums\UserRole;
 use App\Livewire\Setup\FirstSteps;
 use App\Models\Channel;
 use App\Models\Setting;
@@ -36,6 +37,17 @@ class FirstStepsTest extends TestCase
     public function test_atendente_nao_abre(): void
     {
         $this->actingAs(User::factory()->create())->get('/primeiros-passos')->assertForbidden();
+    }
+
+    public function test_papel_retirado_com_a_tela_aberta_barra_a_acao(): void
+    {
+        $user = User::factory()->admin()->create();
+        $page = Livewire::actingAs($user)->test(FirstSteps::class);
+        $user->forceFill(['role' => UserRole::ATENDENTE])->save();
+
+        $page->call('skip')->assertForbidden();
+
+        $this->assertFalse(SetupState::concluded());
     }
 
     public function test_concluida_responde_404(): void

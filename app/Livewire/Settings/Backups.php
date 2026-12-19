@@ -100,7 +100,7 @@ class Backups extends Component
     public function chooseStored(string $name, BackupReview $review): void
     {
         $this->authorize('admin');
-        $this->cancelRestore($review);
+        $this->clearReview($review);
 
         $info = $review->reviewStored($name);
 
@@ -117,7 +117,11 @@ class Backups extends Component
     public function cancelRestore(BackupReview $review): void
     {
         $this->authorize('admin');
+        $this->clearReview($review);
+    }
 
+    private function clearReview(BackupReview $review): void
+    {
         if ($this->source !== null) {
             $review->discard($this->source);
         }
@@ -159,7 +163,7 @@ class Backups extends Component
     /** Abre a conferência do arquivo; o inválido fica só como o aviso da tela. */
     private function open(string $source, BackupReview $review): void
     {
-        $this->cancelRestore($review);
+        $this->clearReview($review);
 
         try {
             $this->info = $review->review($source);
