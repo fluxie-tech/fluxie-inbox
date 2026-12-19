@@ -4,8 +4,8 @@ namespace Tests\Feature\Domain;
 
 use App\Enums\SectorStatus;
 use App\Models\Sector;
-use App\Models\Setting;
 use App\Services\Setup\DefaultSectors;
+use App\Settings\SettingStore;
 use Database\Seeders\SectorSeeder;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
@@ -27,7 +27,7 @@ class DefaultSectorsTest extends TestCase
         $this->assertSame(['Vendas', 'Financeiro', 'Comercial', 'SAC', 'Diretoria'], $sectors->pluck('name')->all());
         $this->assertSame([1, 2, 3, 4, 5], $sectors->pluck('menu_order')->all());
         $this->assertSame([SectorStatus::ATIVO], $sectors->pluck('status')->unique()->values()->all());
-        $this->assertTrue((bool) Setting::get('sectors.defaults_loaded'));
+        $this->assertTrue((bool) SettingStore::get('sectors.defaults_loaded'));
     }
 
     public function test_segunda_chamada_nao_recria_o_que_foi_apagado(): void
@@ -48,7 +48,7 @@ class DefaultSectorsTest extends TestCase
         $this->assertTrue(DefaultSectors::install());
 
         $this->assertSame(1, Sector::query()->count());
-        $this->assertTrue((bool) Setting::get('sectors.defaults_loaded'));
+        $this->assertTrue((bool) SettingStore::get('sectors.defaults_loaded'));
     }
 
     public function test_setor_so_apagado_conta_como_ja_instalado(): void
@@ -75,7 +75,7 @@ class DefaultSectorsTest extends TestCase
         DB::listen(function ($query) use (&$gravou): void {
             if (! $gravou && str_contains($query->sql, 'pg_advisory_xact_lock')) {
                 $gravou = true;
-                Setting::put(DefaultSectors::MARK, true);
+                SettingStore::put(DefaultSectors::MARK, true);
             }
         });
 

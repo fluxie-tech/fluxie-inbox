@@ -5,9 +5,9 @@ namespace Tests\Feature\Livewire;
 use App\Livewire\Settings\BusinessHoursPage;
 use App\Livewire\Settings\Holidays;
 use App\Models\BusinessHour;
-use App\Models\Setting;
 use App\Models\User;
 use App\Settings\CompanySettings;
+use App\Settings\SettingStore;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -232,8 +232,8 @@ class BusinessHoursPageTest extends TestCase
             ->call('saveMessage')
             ->assertHasNoErrors();
 
-        $this->assertFalse(Setting::get('after_hours_enabled'));
-        $this->assertSame('Fechado. Atendemos {{horario}}.', Setting::get('after_hours_message'));
+        $this->assertFalse(SettingStore::get('after_hours_enabled'));
+        $this->assertSame('Fechado. Atendemos {{horario}}.', SettingStore::get('after_hours_message'));
     }
 
     public function test_texto_em_branco_volta_ao_padrao_e_passa_de_mil_caracteres_e_recusado(): void
@@ -245,7 +245,7 @@ class BusinessHoursPageTest extends TestCase
 
         $component->set('afterHoursMessage', '   ')->call('saveMessage')->assertHasNoErrors();
 
-        $this->assertNull(Setting::get('after_hours_message'));
+        $this->assertNull(SettingStore::get('after_hours_message'));
     }
 
     public function test_admin_salva_o_sla_sem_mexer_na_assinatura(): void

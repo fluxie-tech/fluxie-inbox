@@ -8,9 +8,9 @@ use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Jobs\SendTicketMessageJob;
 use App\Models\Message;
-use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
+use App\Settings\SettingStore;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -75,7 +75,7 @@ class AfterHoursReply
     {
         if ($incoming->direction !== MessageDirection::IN
             || $incoming->origin !== MessageOrigin::CONTATO
-            || ! (bool) Setting::get('after_hours_enabled', true)
+            || ! (bool) SettingStore::get('after_hours_enabled', true)
             || abs(now()->diffInSeconds($freshAt ?? $incoming->sent_at)) > self::FRESH_SECONDS) {
             return null;
         }
@@ -128,7 +128,7 @@ class AfterHoursReply
 
     private function text(Message $incoming, BusinessHours $hours): string
     {
-        $template = Setting::get('after_hours_message');
+        $template = SettingStore::get('after_hours_message');
 
         return $this->fill(is_string($template) ? $template : null, $incoming->sent_at, $hours);
     }

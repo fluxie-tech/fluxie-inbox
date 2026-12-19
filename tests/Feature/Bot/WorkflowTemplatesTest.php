@@ -8,13 +8,13 @@ use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
-use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Bot\BotEngine;
 use App\Services\Bot\Simulation\BotSimulator;
 use App\Services\Bot\WorkflowPublisher;
 use App\Services\Bot\WorkflowTemplates;
+use App\Settings\SettingStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
@@ -155,7 +155,7 @@ class WorkflowTemplatesTest extends TestCase
 
     public function test_padrao_dentro_do_horario_passa_pelo_menu(): void
     {
-        Setting::put('company.name', 'Loja Teste');
+        SettingStore::put('company.name', 'Loja Teste');
         BusinessHour::create(['weekday' => 1, 'opens_at' => '08:00:00', 'closes_at' => '18:00:00']);
         $this->travelTo(Carbon::parse('2026-11-09 10:00:00', config()->string('app.display_timezone')));
         $publisher = app(WorkflowPublisher::class);

@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Update;
 
-use App\Models\Setting;
 use App\Services\Backup\ManualBackupState;
 use App\Services\Backup\Restore\RestoreProgress;
 use App\Services\Update\Preflight;
 use App\Services\Update\Version;
+use App\Settings\SettingStore;
 use App\Settings\UpdateSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -265,7 +265,7 @@ class PreflightTest extends TestCase
     public function test_sem_latest_guardado_pede_nova_consulta(): void
     {
         $this->fakeWorld();
-        Setting::forget('update.latest');
+        SettingStore::forget('update.latest');
 
         $this->expectExceptionMessage('Consulte as versões de novo');
 

@@ -3,8 +3,8 @@
 namespace Tests\Feature\Auth;
 
 use App\Enums\UserRole;
-use App\Models\Setting;
 use App\Models\User;
+use App\Settings\SettingStore;
 use App\Support\AccessContact;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,7 +25,7 @@ class AccessContactTest extends TestCase
 
     private function choose(int $id): void
     {
-        Setting::put('company.access_contact_user_id', $id);
+        SettingStore::put('company.access_contact_user_id', $id);
     }
 
     public function test_o_escolhido_ativo_e_admin_aparece(): void

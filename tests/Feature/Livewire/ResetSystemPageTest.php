@@ -4,9 +4,9 @@ namespace Tests\Feature\Livewire;
 
 use App\Jobs\ResetSystemJob;
 use App\Livewire\Settings\System;
-use App\Models\Setting;
 use App\Models\User;
 use App\Services\Reset\ResetSystem;
+use App\Settings\SettingStore;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -29,7 +29,7 @@ class ResetSystemPageTest extends TestCase
         parent::setUp();
         config(['app.display_timezone' => 'America/Sao_Paulo', 'fluxie.allow_reset' => true]);
         $this->prepareUpdateSettings();
-        Setting::put('company.name', 'Dimetal');
+        SettingStore::put('company.name', 'Dimetal');
     }
 
     private function admin(): User
@@ -91,7 +91,7 @@ class ResetSystemPageTest extends TestCase
 
     public function test_empresa_sem_nome_pede_zerar(): void
     {
-        Setting::put('company.name', '  ');
+        SettingStore::put('company.name', '  ');
         config(['app.name' => '']);
         $this->reset(null, 1);
 

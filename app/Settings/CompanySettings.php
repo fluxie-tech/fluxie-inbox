@@ -3,7 +3,6 @@
 namespace App\Settings;
 
 use App\Enums\AccentPalette;
-use App\Models\Setting;
 use App\Services\Media\AvatarStorage;
 
 use function array_column;
@@ -21,7 +20,7 @@ final class CompanySettings
 
     public static function name(): string
     {
-        $name = Setting::get('company.name');
+        $name = SettingStore::get('company.name');
 
         if (is_string($name) && $name !== '') {
             return $name;
@@ -34,14 +33,14 @@ final class CompanySettings
 
     public static function logoPath(): ?string
     {
-        $path = Setting::get('company.logo_path');
+        $path = SettingStore::get('company.logo_path');
 
         return is_string($path) && $path !== '' ? $path : null;
     }
 
     public static function logoVersion(): ?string
     {
-        $version = Setting::get('company.logo_version');
+        $version = SettingStore::get('company.logo_version');
 
         return is_string($version) && $version !== '' ? $version : null;
     }
@@ -59,8 +58,8 @@ final class CompanySettings
         $old = self::logoPath();
         $stored = $storage->store('branding', $webp);
 
-        Setting::put('company.logo_path', $stored['path']);
-        Setting::put('company.logo_version', $stored['version']);
+        SettingStore::put('company.logo_path', $stored['path']);
+        SettingStore::put('company.logo_version', $stored['version']);
         $storage->delete($old);
     }
 
@@ -68,19 +67,19 @@ final class CompanySettings
     {
         $old = self::logoPath();
 
-        Setting::put('company.logo_path', null);
-        Setting::put('company.logo_version', null);
+        SettingStore::put('company.logo_path', null);
+        SettingStore::put('company.logo_version', null);
         app(AvatarStorage::class)->delete($old);
     }
 
     public static function signatureEnabled(): bool
     {
-        return Setting::get('company.signature_enabled', true) !== false;
+        return SettingStore::get('company.signature_enabled', true) !== false;
     }
 
     public static function signatureTemplate(): string
     {
-        $template = Setting::get('company.signature_template');
+        $template = SettingStore::get('company.signature_template');
 
         return is_string($template) && $template !== '' ? $template : self::DEFAULT_TEMPLATE;
     }
@@ -88,7 +87,7 @@ final class CompanySettings
     /** `inicio` (estilo Chatwoot: a assinatura abre a mensagem) ou `fim`. */
     public static function signaturePosition(): string
     {
-        $position = Setting::get('company.signature_position');
+        $position = SettingStore::get('company.signature_position');
 
         return in_array($position, self::POSITIONS, true) ? $position : 'inicio';
     }
@@ -96,7 +95,7 @@ final class CompanySettings
     /** Cor de destaque do sistema; ausente ou inválida volta ao Oceano. Grava na hora (fora de `save`). */
     public static function accentPalette(): AccentPalette
     {
-        $value = Setting::get('company.accent_palette');
+        $value = SettingStore::get('company.accent_palette');
 
         return (is_string($value) ? AccentPalette::tryFrom($value) : null) ?? AccentPalette::OCEANO;
     }
@@ -110,12 +109,12 @@ final class CompanySettings
     /** Aceita o texto da tela já validado (`from` lança se vier lixo). */
     public static function setAccentPalette(AccentPalette|string $palette): void
     {
-        Setting::put('company.accent_palette', AccentPalette::from($palette instanceof AccentPalette ? $palette->value : $palette)->value);
+        SettingStore::put('company.accent_palette', AccentPalette::from($palette instanceof AccentPalette ? $palette->value : $palette)->value);
     }
 
     public static function slaMinutes(): int
     {
-        $minutes = Setting::get('company.sla_minutes');
+        $minutes = SettingStore::get('company.sla_minutes');
 
         return is_int($minutes) && $minutes > 0 ? $minutes : 10;
     }
@@ -123,7 +122,7 @@ final class CompanySettings
     /** Meta de SLA cumprido, em % (1 a 100). */
     public static function slaTargetPercent(): int
     {
-        $target = Setting::get('company.sla_target_percent');
+        $target = SettingStore::get('company.sla_target_percent');
 
         return is_int($target) && $target >= 1 && $target <= 100 ? $target : 90;
     }
@@ -131,7 +130,7 @@ final class CompanySettings
     /** Admin que o login cita em "Fale com …"; `null` deixa a escolha com o admin ativo mais antigo. */
     public static function accessContactUserId(): ?int
     {
-        $id = Setting::get('company.access_contact_user_id');
+        $id = SettingStore::get('company.access_contact_user_id');
 
         return is_int($id) ? $id : null;
     }
@@ -155,7 +154,7 @@ final class CompanySettings
     {
         foreach (self::KEYS as $field => $key) {
             if (array_key_exists($field, $values)) {
-                Setting::put($key, $values[$field]);
+                SettingStore::put($key, $values[$field]);
             }
         }
     }

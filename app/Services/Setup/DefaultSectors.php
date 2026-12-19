@@ -4,7 +4,7 @@ namespace App\Services\Setup;
 
 use App\Enums\SectorStatus;
 use App\Models\Sector;
-use App\Models\Setting;
+use App\Settings\SettingStore;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,7 +20,7 @@ final class DefaultSectors
 
     public static function isLoaded(): bool
     {
-        return Setting::get(self::MARK) === true;
+        return SettingStore::get(self::MARK) === true;
     }
 
     /** @return bool `true` quando gravou algo (criou os setores ou só a marca); `false` se já estava instalado */
@@ -44,7 +44,7 @@ final class DefaultSectors
                 }
             }
 
-            Setting::put(self::MARK, true);
+            SettingStore::put(self::MARK, true);
 
             return true;
         });

@@ -3,8 +3,8 @@
 namespace App\Services\Setup;
 
 use App\Enums\UserRole;
-use App\Models\Setting;
 use App\Models\User;
+use App\Settings\SettingStore;
 use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 
@@ -35,7 +35,7 @@ final class SetupState
             return true;
         }
 
-        $concluded = Setting::get(self::CONCLUDED) === true;
+        $concluded = SettingStore::get(self::CONCLUDED) === true;
         if ($concluded) {
             Cache::forever(self::CONCLUDED, true);
         }
@@ -45,7 +45,7 @@ final class SetupState
 
     public static function markConcluded(): void
     {
-        Setting::put(self::CONCLUDED, true, 'bool');
+        SettingStore::put(self::CONCLUDED, true, 'bool');
         Cache::forever(self::CONCLUDED, true);
     }
 
@@ -56,7 +56,7 @@ final class SetupState
 
     public static function step(): string
     {
-        $step = Setting::get(self::STEP);
+        $step = SettingStore::get(self::STEP);
 
         return is_string($step) && in_array($step, self::STEPS, true) ? $step : self::STEPS[0];
     }
@@ -67,12 +67,12 @@ final class SetupState
             throw new InvalidArgumentException("Passo [{$step}] inválido.");
         }
 
-        Setting::put(self::STEP, $step);
+        SettingStore::put(self::STEP, $step);
     }
 
     public static function segment(): ?string
     {
-        $segment = Setting::get(self::SEGMENT);
+        $segment = SettingStore::get(self::SEGMENT);
 
         return is_string($segment) ? $segment : null;
     }
@@ -80,14 +80,14 @@ final class SetupState
     /** Sem nome salvo, vazio: `CompanySettings::name()` devolveria o nome do produto. */
     public static function companyName(): string
     {
-        $name = Setting::get('company.name');
+        $name = SettingStore::get('company.name');
 
         return is_string($name) ? $name : '';
     }
 
     public static function channelId(): ?int
     {
-        $id = Setting::get(self::CHANNEL_KEY);
+        $id = SettingStore::get(self::CHANNEL_KEY);
 
         return is_int($id) ? $id : null;
     }
@@ -98,6 +98,6 @@ final class SetupState
             throw new InvalidArgumentException("Segmento [{$segment}] inválido.");
         }
 
-        Setting::put(self::SEGMENT, $segment);
+        SettingStore::put(self::SEGMENT, $segment);
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Settings;
 
-use App\Models\Setting;
 use Carbon\CarbonImmutable;
 use Throwable;
 
@@ -19,20 +18,20 @@ final class BackupStatus
 
     public static function lastError(): ?string
     {
-        $error = Setting::get('backup.last_error');
+        $error = SettingStore::get('backup.last_error');
 
         return is_string($error) && $error !== '' ? $error : null;
     }
 
     public static function recordSuccess(): void
     {
-        Setting::put('backup.last_success_at', now()->utc()->toIso8601String());
-        Setting::put('backup.last_error', null);
+        SettingStore::put('backup.last_success_at', now()->utc()->toIso8601String());
+        SettingStore::put('backup.last_error', null);
     }
 
     public static function recordFailure(string $message): void
     {
-        Setting::put('backup.last_error', $message);
+        SettingStore::put('backup.last_error', $message);
     }
 
     public static function staleAlertedAt(): ?CarbonImmutable
@@ -43,13 +42,13 @@ final class BackupStatus
     /** A última restauração (ou desfazer), gravada no banco novo depois da troca. */
     public static function recordRestore(string $file, string $actor): void
     {
-        Setting::put('backup.last_restore', ['at' => now()->utc()->toIso8601String(), 'file' => $file, 'actor' => $actor]);
+        SettingStore::put('backup.last_restore', ['at' => now()->utc()->toIso8601String(), 'file' => $file, 'actor' => $actor]);
     }
 
     /** @return array{at: CarbonImmutable, file: string, actor: string}|null */
     public static function lastRestore(): ?array
     {
-        $value = Setting::get('backup.last_restore');
+        $value = SettingStore::get('backup.last_restore');
         $at = is_array($value) ? self::instantFrom($value['at'] ?? null) : null;
 
         if (! is_array($value) || $at === null) {
@@ -67,17 +66,17 @@ final class BackupStatus
 
     public static function markFirstCheck(): void
     {
-        Setting::put('backup.first_check_at', now()->utc()->toIso8601String());
+        SettingStore::put('backup.first_check_at', now()->utc()->toIso8601String());
     }
 
     public static function markStaleAlerted(): void
     {
-        Setting::put('backup.stale_alerted_at', now()->utc()->toIso8601String());
+        SettingStore::put('backup.stale_alerted_at', now()->utc()->toIso8601String());
     }
 
     private static function instant(string $key): ?CarbonImmutable
     {
-        return self::instantFrom(Setting::get($key));
+        return self::instantFrom(SettingStore::get($key));
     }
 
     private static function instantFrom(mixed $value): ?CarbonImmutable

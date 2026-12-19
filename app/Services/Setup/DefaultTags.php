@@ -4,8 +4,8 @@ namespace App\Services\Setup;
 
 use App\Enums\TagColor;
 use App\Enums\TagScope;
-use App\Models\Setting;
 use App\Models\Tag;
+use App\Settings\SettingStore;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,7 +37,7 @@ final class DefaultTags
 
     public static function isLoaded(): bool
     {
-        return Setting::get(self::MARK) === true;
+        return SettingStore::get(self::MARK) === true;
     }
 
     /** @return bool true se esta chamada gravou a marca (false: já estava instalado) */
@@ -58,7 +58,7 @@ final class DefaultTags
                     Tag::query()->create(['name' => $name, 'scope' => $scope, 'color' => $color]);
                 }
             }
-            Setting::put(self::MARK, true);
+            SettingStore::put(self::MARK, true);
 
             return true;
         });

@@ -6,9 +6,9 @@ use App\Enums\AccentPalette;
 use App\Enums\UserRole;
 use App\Livewire\Settings\Company;
 use App\Models\AuditLog;
-use App\Models\Setting;
 use App\Models\User;
 use App\Settings\CompanySettings;
+use App\Settings\SettingStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -231,7 +231,7 @@ class CompanyPageTest extends TestCase
     public function test_sem_cor_valida_salva_o_sistema_fica_no_oceano(mixed $saved): void
     {
         if ($saved !== null) {
-            Setting::put('company.accent_palette', $saved);
+            SettingStore::put('company.accent_palette', $saved);
         }
 
         $this->assertSame(AccentPalette::OCEANO, CompanySettings::accentPalette());

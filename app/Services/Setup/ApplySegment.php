@@ -2,12 +2,12 @@
 
 namespace App\Services\Setup;
 
-use App\Models\Setting;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Services\Bot\DefaultWorkflow;
 use App\Services\Bot\WorkflowPublisher;
 use App\Services\Bot\WorkflowTemplates;
+use App\Settings\SettingStore;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -43,8 +43,8 @@ final class ApplySegment
                 return;
             }
 
-            Setting::put(DefaultSectors::MARK, true, 'bool');
-            Setting::put(DefaultTags::MARK, true, 'bool');
+            SettingStore::put(DefaultSectors::MARK, true, 'bool');
+            SettingStore::put(DefaultTags::MARK, true, 'bool');
             SetupState::setSegment($segment);
             SetupState::setStep('canal');
         });

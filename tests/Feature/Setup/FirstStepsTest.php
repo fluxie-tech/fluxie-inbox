@@ -13,6 +13,7 @@ use App\Services\Bot\DefaultWorkflow;
 use App\Services\Setup\ApplySegment;
 use App\Services\Setup\SetupState;
 use App\Settings\CompanySettings;
+use App\Settings\SettingStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -71,7 +72,7 @@ class FirstStepsTest extends TestCase
     {
         SetupState::setStep($step);
         $channel = Channel::factory()->create(['waha_session' => 'principal']);
-        Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+        SettingStore::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
 
         $this->actingAs(User::factory()->admin()->create())->get('/primeiros-passos')->assertOk()->assertSee($texto);
     }
@@ -81,7 +82,7 @@ class FirstStepsTest extends TestCase
     {
         SetupState::setStep($step);
         $channel = Channel::factory()->create(['waha_session' => 'principal']);
-        Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+        SettingStore::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
 
         $this->actingAs(User::factory()->admin()->create())->get('/primeiros-passos')->assertOk()->assertSee('Primeiros passos · '.$texto.' · ', false);
     }
@@ -100,7 +101,7 @@ class FirstStepsTest extends TestCase
     {
         SetupState::setStep('canal');
         $channel = Channel::factory()->create(['name' => 'principal', 'waha_session' => 'principal', 'status' => ChannelStatus::STOPPED]);
-        Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+        SettingStore::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
 
         Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)
             ->assertSee('principal')
@@ -113,7 +114,7 @@ class FirstStepsTest extends TestCase
     {
         SetupState::setStep('canal');
         $channel = Channel::factory()->create(['name' => 'Canal do assistente', 'waha_session' => 'sessao-um', 'status' => ChannelStatus::SCAN_QR_CODE]);
-        Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+        SettingStore::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
 
         Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)
             ->assertSee('Canal do assistente')
@@ -139,7 +140,7 @@ class FirstStepsTest extends TestCase
 
         $this->assertSame('falha', $message);
         $this->assertSame(0, Channel::query()->count());
-        $this->assertNull(Setting::get('setup.canal'));
+        $this->assertNull(SettingStore::get('setup.canal'));
     }
 
     public function test_empresa_grava_nome_e_avanca(): void
@@ -158,7 +159,7 @@ class FirstStepsTest extends TestCase
     {
         Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->assertSet('name', '');
 
-        Setting::put('company.name', 'Dimetal');
+        SettingStore::put('company.name', 'Dimetal');
 
         Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->assertSet('name', 'Dimetal');
     }
@@ -167,7 +168,7 @@ class FirstStepsTest extends TestCase
     {
         SetupState::setStep('canal');
         $channel = Channel::factory()->create(['name' => 'Canal do assistente', 'waha_session' => 'principal']);
-        Setting::put('setup.canal', $channel->id, 'int');
+        SettingStore::put('setup.canal', $channel->id, 'int');
         Channel::factory()->create(['name' => 'Outro canal', 'waha_session' => 'outro']);
 
         Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)
