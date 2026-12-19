@@ -2,9 +2,8 @@
 
 namespace App\Enums;
 
+use function array_column;
 use function array_filter;
-use function array_map;
-use function array_values;
 
 enum SectorStatus: string
 {
@@ -44,9 +43,6 @@ enum SectorStatus: string
     /** @return list<string> */
     public static function receiving(): array
     {
-        return array_values(array_map(
-            fn (self $status): string => $status->value,
-            array_filter(self::cases(), fn (self $status): bool => $status->receivesTickets()),
-        ));
+        return array_column(array_filter(self::cases(), fn (self $status): bool => $status->receivesTickets()), 'value');
     }
 }

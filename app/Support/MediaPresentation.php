@@ -2,10 +2,10 @@
 
 namespace App\Support;
 
+use function floor;
 use function number_format;
 use function pathinfo;
 use function preg_match;
-use function round;
 use function rtrim;
 use function str_starts_with;
 use function strtoupper;
@@ -81,7 +81,7 @@ final class MediaPresentation
             $unit++;
         }
 
-        $text = $value >= 10 ? (string) round($value) : rtrim(rtrim(number_format($value, 1, ',', ''), '0'), ',');
+        $text = floor($value) > 9 ? number_format($value, 0, ',', '') : rtrim(rtrim(number_format($value, 1, ',', ''), '0'), ',');
 
         return $text.' '.['KB', 'MB', 'GB'][$unit];
     }

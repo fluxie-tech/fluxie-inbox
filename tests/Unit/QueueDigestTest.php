@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function strlen;
+
 /** O digest cobre tudo o que o cartão e o cabeçalho da Fila desenham, e nada além disso. */
 class QueueDigestTest extends TestCase
 {
@@ -179,6 +181,102 @@ class QueueDigestTest extends TestCase
         $before = $this->digest();
         $data = $this->data();
         $data['list'] = $data['list']->reverse()->values();
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_a_contagem_de_aguardando_da_urgencia_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['urgency']['waiting']++;
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_o_mais_antigo_da_urgencia_muda_o_digest(): void
+    {
+        $data = $this->data();
+        $data['urgency']['oldestSince'] = now()->toImmutable()->subMinutes(5);
+        $before = $this->digest($data);
+        $data['urgency']['oldestSince'] = now()->toImmutable()->subMinutes(10);
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_o_id_do_ticket_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['list']->first()->setAttribute('id', 999999);
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_o_id_do_canal_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['list']->first()->channel->setAttribute('id', 999999);
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function instantes(): array
+    {
+        return [
+            'espera' => ['waiting_since'],
+            'última mensagem do cliente' => ['last_inbound_at'],
+            'abertura' => ['opened_at'],
+            'cadeado do encerramento' => ['auto_close_paused_at'],
+        ];
+    }
+
+    #[DataProvider('instantes')]
+    public function test_cada_instante_do_ticket_muda_o_digest(string $campo): void
+    {
+        $data = $this->data();
+        $ticket = $data['list']->first();
+        $ticket->setAttribute($campo, now()->subMinutes(5));
+        $before = $this->digest($data);
+
+        $ticket->setAttribute($campo, now()->subMinutes(10));
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_ticket_sem_contato_nem_canal_entra_no_digest(): void
+    {
+        $data = $this->data();
+        $ticket = $data['list']->first();
+        $before = $this->digest($data);
+
+        $ticket->setRelation('contact', null);
+        $ticket->setRelation('channel', null);
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_ticket_sem_instantes_opcionais_entra_no_digest(): void
+    {
+        $data = $this->data();
+        $ticket = $data['list']->first();
+        $ticket->setAttribute('waiting_since', null);
+        $ticket->setAttribute('last_inbound_at', null);
+        $ticket->setAttribute('auto_close_paused_at', null);
+
+        $this->assertSame(40, strlen($this->digest($data)));
+    }
+
+    public function test_o_id_da_etiqueta_muda_o_digest(): void
+    {
+        $tag = Tag::factory()->make(['id' => 1]);
+        $data = $this->data();
+        $data['ticketTags'] = collect([$tag]);
+        $before = $this->digest($data);
+
+        $tag->id = 2;
 
         $this->assertNotSame($before, $this->digest($data));
     }

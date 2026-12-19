@@ -2,10 +2,13 @@
 
 namespace App\Enums;
 
+use function array_keys;
 use function array_map;
 use function array_sum;
-use function hexdec;
+use function intval;
+use function min;
 use function preg_match;
+use function str_split;
 use function substr;
 
 /**
@@ -82,23 +85,15 @@ enum TagColor: string
         }
 
         $target = self::rgb($hex);
-        $best = self::default();
-        $bestDistance = PHP_INT_MAX;
+        $distances = array_map(fn (self $tone): int => array_sum(array_map(fn (int $a, int $b): int => ($a - $b) ** 2, $target, self::rgb($tone->swatch()))), self::cases());
 
-        foreach (self::cases() as $tone) {
-            $distance = array_sum(array_map(fn (int $a, int $b): int => ($a - $b) ** 2, $target, self::rgb($tone->swatch())));
-
-            if ($distance < $bestDistance) {
-                [$best, $bestDistance] = [$tone, $distance];
-            }
-        }
-
-        return $best;
+        // Empate fica com o primeiro tom, como a busca pelo menor.
+        return self::cases()[array_keys($distances, min($distances))[0]];
     }
 
-    /** @return array{int, int, int} */
+    /** @return list<int> vermelho, verde e azul */
     private static function rgb(string $hex): array
     {
-        return [(int) hexdec(substr($hex, 1, 2)), (int) hexdec(substr($hex, 3, 2)), (int) hexdec(substr($hex, 5, 2))];
+        return array_map(fn (string $par): int => intval($par, 16), str_split(substr($hex, 1), 2));
     }
 }

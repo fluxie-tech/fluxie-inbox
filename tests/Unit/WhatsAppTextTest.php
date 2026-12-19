@@ -8,6 +8,8 @@ use PHPUnit\Framework\TestCase;
 
 use function chr;
 use function html_entity_decode;
+use function ini_get;
+use function ini_set;
 use function str_repeat;
 use function strip_tags;
 
@@ -29,6 +31,12 @@ class WhatsAppTextTest extends TestCase
             'dentro do codigo nada formata' => ['```*x*```', '<code>*x*</code>'],
             'html escapado' => ['<script>alert(1)</script> *ok*', '&lt;script&gt;alert(1)&lt;/script&gt; <strong>ok</strong>'],
             'atributo nao injeta' => ['*<img src=x onerror=alert(1)>*', '<strong>&lt;img src=x onerror=alert(1)&gt;</strong>'],
+            'seis crases sem conteúdo' => ['``````', '``````'],
+            'crases só na abertura' => ['```abcdefgh', '```abcdefgh'],
+            'crases só no fim' => ['abcdefgh```', 'abcdefgh```'],
+            'marca colada em outra igual antes' => ['**abc*', '**abc*'],
+            'marca no meio do conteúdo' => ['*a*b*', '*a*b*'],
+            'marca colada em outra igual depois' => ['*abc**', '*abc**'],
             'vazio' => ['', ''],
         ];
     }
@@ -39,6 +47,23 @@ class WhatsAppTextTest extends TestCase
 
         $this->assertStringContainsString('*a *a', html_entity_decode(strip_tags((string) WhatsAppText::html($long))));
         $this->assertNotSame('', (string) WhatsAppText::html($long));
+    }
+
+    public function test_se_o_pcre_falhar_a_mensagem_aparece_sem_formatacao_em_vez_de_sumir(): void
+    {
+        $limite = ini_get('pcre.backtrack_limit');
+        $jit = ini_get('pcre.jit');
+        ini_set('pcre.jit', '0');
+        ini_set('pcre.backtrack_limit', '1');
+
+        try {
+            $html = (string) WhatsAppText::html('Oi ```um *codigo* aqui``` fim');
+        } finally {
+            ini_set('pcre.backtrack_limit', (string) $limite);
+            ini_set('pcre.jit', (string) $jit);
+        }
+
+        $this->assertSame('Oi ```um *codigo* aqui``` fim', $html);
     }
 
     public function test_byte_invalido_nao_apaga_a_mensagem(): void

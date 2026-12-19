@@ -4,9 +4,11 @@ namespace Tests\Feature\Layout;
 
 use App\Models\User;
 use App\Support\AssetVersion;
+use Composer\InstalledVersions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Vite;
 use Tests\TestCase;
 
 use function json_encode;
@@ -80,6 +82,26 @@ class AssetVersionTest extends TestCase
         $this->manifesto('b');
 
         $this->assertNotSame($primeira, AssetVersion::current());
+    }
+
+    public function test_a_versao_junta_o_manifesto_e_as_versoes_do_livewire_e_do_flux_nessa_ordem(): void
+    {
+        $this->manifesto();
+
+        $this->assertSame(
+            AssetVersion::fingerprint(Vite::manifestHash(), InstalledVersions::getPrettyVersion('livewire/livewire'), InstalledVersions::getPrettyVersion('livewire/flux')),
+            AssetVersion::current(),
+        );
+        $this->assertNotSame(
+            AssetVersion::fingerprint(Vite::manifestHash(), InstalledVersions::getPrettyVersion('livewire/flux'), InstalledVersions::getPrettyVersion('livewire/livewire')),
+            AssetVersion::current(),
+        );
+    }
+
+    public function test_a_impressao_digital_une_as_partes_com_barra_e_corta_em_doze(): void
+    {
+        $this->assertSame('c74a3276c7e3', AssetVersion::fingerprint('a', 'b', 'c'));
+        $this->assertSame('86f7e437faa5', AssetVersion::fingerprint('a'));
     }
 
     public function test_rota_de_update_do_livewire_passa_pelo_grupo_web(): void

@@ -29,11 +29,7 @@ final class AccessContact
 
     public static function firstName(): ?string
     {
-        $name = self::user()?->name;
-
-        if ($name === null) {
-            return null;
-        }
+        $name = self::user()->name ?? '';
 
         return preg_split('/[\s\x{00A0}]+/u', $name, -1, PREG_SPLIT_NO_EMPTY)[0] ?? null;
     }

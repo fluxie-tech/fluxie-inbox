@@ -47,7 +47,7 @@ final class PhoneFormat
      */
     public static function toWaId(string $input): ?string
     {
-        $digits = (string) preg_replace('/\D/', '', $input);
+        $digits = preg_replace('/\D/', '', $input) ?? '';
         $international = str_starts_with(trim($input), '+');
 
         if (! $international) {

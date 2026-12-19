@@ -19,10 +19,10 @@ final class RecoverySummary
         $messages = is_int($data['messages'] ?? null) ? $data['messages'] : 0;
         $conversations = is_int($data['conversations'] ?? null) ? $data['conversations'] : 0;
 
-        $open = is_int($data['open'] ?? null) ? $data['open'] : 0;
         $detail = sprintf('%s: %d %s em %d %s', $channel, $messages, $messages === 1 ? 'mensagem' : 'mensagens', $conversations, $conversations === 1 ? 'conversa' : 'conversas');
 
-        $detail = $open > 0 ? sprintf('%s · %d aguardando resposta', $detail, $open) : $detail;
+        $open = $data['open'] ?? null;
+        $detail = is_int($open) && $open > 0 ? sprintf('%s · %d aguardando resposta', $detail, $open) : $detail;
 
         $limit = $data['limit'] ?? null;
         $detail = is_int($limit) ? sprintf('%s · limitada a %s mensagens', $detail, number_format($limit, 0, ',', '.')) : $detail;

@@ -206,6 +206,50 @@ class TicketTimelineTest extends TestCase
         $this->assertSame('tipo-novo', $this->timeline([$event])->sentence($event));
     }
 
+    public function test_ator_apagado_com_a_relacao_carregada_le_como_rotulo(): void
+    {
+        $event = $this->event('opened', $this->ana);
+        $event->setRelation('actor', null);
+
+        $this->assertSame('Ticket aberto', $this->timeline([$event])->sentence($event));
+    }
+
+    public function test_ator_com_a_relacao_carregada_usa_o_nome_dela(): void
+    {
+        $event = $this->event('claimed', $this->ana);
+        $event->load('actor');
+
+        $this->assertSame('Ana Atendente assumiu', $this->timeline([$event])->sentence($event));
+    }
+
+    public function test_detalhe_sem_ator_entre_parenteses_e_so_o_do_encerramento_vai_sem(): void
+    {
+        $tag = $this->event('tag_added', null, ['tag' => 'por exemplo']);
+        $closed = $this->event('closed', null, ['summary' => 'resolvido']);
+        $auto = $this->event('closed', null, ['reason' => 'inatividade']);
+
+        $this->assertSame('Etiqueta adicionada (por exemplo)', $this->timeline([$tag])->sentence($tag));
+        $this->assertSame('Encerrado (resolvido)', $this->timeline([$closed])->sentence($closed));
+        $this->assertSame('Encerrado por inatividade', $this->timeline([$auto])->sentence($auto));
+    }
+
+    public function test_tipo_desconhecido_com_ator_vira_verbo_em_minusculas_com_acento(): void
+    {
+        $event = $this->event('ÁREA-nova', $this->ana);
+
+        $this->assertSame('Ana Atendente área-nova', $this->timeline([$event])->sentence($event));
+    }
+
+    public function test_etiqueta_sem_nome_no_payload_fica_sem_detalhe_e_reatribuicao_sem_pessoa_diz_ninguem(): void
+    {
+        $semNome = $this->event('tag_removed', $this->ana, ['tag' => 5]);
+        $semPessoa = $this->event('reassigned', $this->ana);
+
+        $this->assertSame('', $this->timeline([$semNome])->detail($semNome));
+        $this->assertSame('Ana Atendente removeu a etiqueta', $this->timeline([$semNome])->sentence($semNome));
+        $this->assertSame('para ninguém', $this->timeline([$semPessoa])->detail($semPessoa));
+    }
+
     public function test_changes_descarta_tipo_sem_rotulo(): void
     {
         $events = new Collection([$this->event('opened'), $this->event('tipo-novo', null, ['n' => 1]), $this->event('bot_started', null, ['workflow_version_id' => 2])]);
