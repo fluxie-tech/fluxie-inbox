@@ -129,7 +129,7 @@ class Message extends Model
     }
 
     /** O chat da conversa no WAHA: o `wa_id` do contato ou, sem ele, o `lid`. */
-    protected function chatId(): ?string
+    private function chatId(): ?string
     {
         return $this->contact?->chatId();
     }

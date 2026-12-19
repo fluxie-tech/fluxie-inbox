@@ -209,6 +209,13 @@ class SettingsAccessorsTest extends TestCase
         $this->assertSame('', Setting::get('s.quebrado'));
     }
 
+    public function test_token_que_a_chave_do_app_nao_abre_mais_vale_como_nao_salvo(): void
+    {
+        Setting::query()->create(['key' => 'update.token', 'value' => 'cifrado-com-outra-chave', 'type' => 'secret']);
+
+        $this->assertNull(UpdateSettings::token());
+    }
+
     public function test_linha_sem_valor_le_nulo_e_nao_o_padrao(): void
     {
         Setting::query()->create(['key' => 'k.sem_valor', 'value' => null, 'type' => 'string']);
