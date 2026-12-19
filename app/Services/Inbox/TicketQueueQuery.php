@@ -102,7 +102,7 @@ final class TicketQueueQuery
             ->open()
             ->visibleTo($user)
             ->with(['contact.tags', 'channel', 'tags', 'assignee', 'sector'])
-            ->tap(TicketQueue::withUnread(...))
+            ->tap(fn (Builder $q) => TicketQueue::withUnread($q))
             ->addSelect(['preview' => Message::query()
                 ->selectRaw(self::PREVIEW_SQL)->whereColumn('ticket_id', 'tickets.id')->orderByDesc('sent_at')->orderByDesc('id')->limit(1)])
             ->when($pending,
