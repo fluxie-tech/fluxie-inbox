@@ -52,8 +52,8 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [x] 4.2 Plano próprio, aprovado pelo dono em 19/12/2026 com as decisões D1 a D3: `docs/specs/ramos-e-mutacao-100-app-plano.md`
 - [x] Onda 0: T1 pulados e mortos por tempo · T2 ramos fantasmas do `metodo(...)` · P1 permissões (piloto)
 - [x] Checkpoint 4.A (19/12/2026): 199 ramos e 2.881 vivos a fechar · **parar e mostrar ao dono**
-- [ ] Onda 1: S1, S2, S3
-- [ ] Checkpoint 4.B · **parar e mostrar ao dono**
+- [x] Onda 1: S1 (#299), S2 (#300), S3 (#301), métodos estáticos fora dos modelos (#302 e #303)
+- [x] Checkpoint 4.B (19/12/2026): run 50530850653 verde; faltam 161 ramos e 2.451 vivos · **parar e mostrar ao dono**
 - [ ] Onda 2: I1, I2, I3, I4, I5, I6, A1
 - [ ] Checkpoint 4.C · **parar e mostrar ao dono**
 - [ ] Onda 3: J1, J2, G1, G2, W1, M1
