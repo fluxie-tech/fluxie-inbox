@@ -22,17 +22,22 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 ## Fase 1: ramos fantasmas
 - [x] 1.1 `use function` no `app/` inteiro (Pint), sem `JMP_FRAMELESS` no dump de opcodes
 - [x] 1.2 `match` exaustivo sobre enum sem o ramo do `UnhandledMatchError` (`BackupKind`, `NodeFactory`)
-- [ ] 1.3 Nova base (rodada semanal completa) e fase 2 reescrita por arquivo
-- [ ] Checkpoint 1 · **parar e mostrar ao dono**
+- [x] 1.3 Nova base (rodada semanal completa) e fase 2 reescrita por arquivo
+- [x] 1.4 Ordem fixa de carga das classes no job `ramos` (o merge das fatias inventava ramos descobertos)
+- [x] Checkpoint 1: ramos 98,75 %, MSI 97,97 % (run 50414321421) · **parar e mostrar ao dono**
 
-## Fase 2: módulos protegidos (uma PR por fatia; tarefas por arquivo saem no checkpoint 1)
-- [ ] 2.1 Bot/Answers e Bot/Nodes
-- [ ] 2.2 Bot/Flow (mais os 22 erros e 1 timeout a provar)
-- [ ] 2.3 Núcleo do Bot, Effects e Simulation
-- [ ] 2.4 Backup
-- [ ] 2.5 Restore
-- [ ] 2.6 Inbox (SLA e envio)
-- [ ] 2.7 Policies
+## Fase 2: módulos protegidos (uma PR por fatia, um commit por tarefa; detalhe na tabela do plano)
+- [ ] 2.1a Answers: Cpf, Cnpj, Data
+- [ ] 2.1b Nodes: ChoiceNode, MenuNode, MenuSetoresNode, PerguntaNode
+- [ ] 2.1c Nodes: CondicaoNode, SalvarContatoNode, NotaNode
+- [ ] 2.2 Flow: FlowValidator, NodeData, WaitBudget (mais os erros e o timeout a provar)
+- [ ] 2.3a BotEngine, BotSimulator, Step, ChoiceReply, SimulatedEffects
+- [ ] 2.3b Vars, LiveEffects, EditorConfig, FlowGraphShape, WorkflowCards
+- [ ] 2.3c WorkflowPublisher, WorkflowTemplates
+- [ ] 2.4 BackupCatalog, DatabaseDumper, RunBackup
+- [ ] 2.5a AdminDatabase, SideDatabase, StoredDatabase (depois da 2.4)
+- [ ] 2.5b BackupReview, DumpInspector, PrepareRestore, RestoreProgress
+- [ ] 2.6 ApplyMessageChange, EditTicketMessage, RevokeTicketMessage, SlaClock
 - [ ] Checkpoint 2: rodada completa com `Branches: 100.00%`, `escapedCount: 0` e `notCoveredCount: 0` · **parar e mostrar ao dono**
 
 ## Fase 3: gate semanal
