@@ -27,9 +27,9 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [x] Checkpoint 1: ramos 98,75 %, MSI 97,97 % (run 50414321421) · **parar e mostrar ao dono**
 
 ## Fase 2: módulos protegidos (uma PR por fatia, um commit por tarefa; detalhe na tabela do plano)
-- [ ] 2.1a Answers: Cpf, Cnpj, Data
-- [ ] 2.1b Nodes: ChoiceNode, MenuNode, MenuSetoresNode, PerguntaNode
-- [ ] 2.1c Nodes: CondicaoNode, SalvarContatoNode, NotaNode
+- [x] 2.1a Answers: Cpf, Cnpj, Data
+- [x] 2.1b Nodes: ChoiceNode, MenuNode, MenuSetoresNode, PerguntaNode
+- [x] 2.1c Nodes: CondicaoNode, SalvarContatoNode, NotaNode
 - [ ] 2.2 Flow: FlowValidator, NodeData, WaitBudget (mais os erros e o timeout a provar)
 - [ ] 2.3a BotEngine, BotSimulator, Step, ChoiceReply, SimulatedEffects
 - [ ] 2.3b Vars, LiveEffects, EditorConfig, FlowGraphShape, WorkflowCards

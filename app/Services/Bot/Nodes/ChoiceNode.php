@@ -10,9 +10,7 @@ use App\Services\Bot\Step;
 
 use function array_column;
 use function implode;
-use function is_array;
 use function is_int;
-use function is_string;
 use function trim;
 
 /**
@@ -23,10 +21,10 @@ abstract class ChoiceNode extends Node
 {
     public const MAX_ATTEMPTS = 3;
 
-    /** @return list<array{label: string, value: int|string}> */
+    /** @return array<int, array{label: string, value: int}> */
     abstract protected function choices(BotRun $run, NodeData $data): array;
 
-    abstract protected function picked(BotRun $run, NodeData $data, int|string $value, int $number): Step;
+    abstract protected function picked(BotRun $run, NodeData $data, int $value): Step;
 
     public function enter(BotRun $run, NodeData $data): Step
     {
@@ -47,12 +45,11 @@ abstract class ChoiceNode extends Node
 
     public function answer(BotRun $run, NodeData $data, string $text): Step
     {
-        $values = $run->get('_choices');
-        $number = ChoiceReply::number($text) ?? 0;
-        $picked = is_array($values) ? ($values[$number - 1] ?? null) : null;
+        $number = ChoiceReply::number($text);
+        $picked = $number === null ? null : data_get($run->session->vars, ['_choices', $number - 1]);
 
-        if (is_int($picked) || is_string($picked)) {
-            return $this->picked($run, $data, $picked, $number);
+        if (is_int($picked)) {
+            return $this->picked($run, $data, $picked);
         }
 
         $run->session->attempts++;
@@ -61,14 +58,13 @@ abstract class ChoiceNode extends Node
             return Step::leave('erros');
         }
 
-        $menu = $run->get('_menu');
         $run->say($data->filled('invalido') ? $data->string('invalido') : BotMessages::text($run->flow, 'opcao_invalida'));
-        $run->say(is_string($menu) ? $menu : '');
+        $run->say($run->text('_menu'));
 
         return Step::wait('menu', $data->int('timeout_min', 10));
     }
 
-    /** @param  list<array{label: string, value: int|string}>  $choices */
+    /** @param  array<int, array{label: string, value: int}>  $choices */
     private function render(BotRun $run, NodeData $data, array $choices): string
     {
         $lines = [];

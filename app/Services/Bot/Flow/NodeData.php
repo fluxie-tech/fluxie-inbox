@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Bot\Flow;
 
 use function abs;
+use function array_map;
 use function array_values;
 use function in_array;
 use function is_array;
@@ -20,8 +23,17 @@ final class NodeData
 
     public function string(string $key, string $default = ''): string
     {
-        $value = $this->raw[$key] ?? null;
+        return self::text($this->raw[$key] ?? null, $default);
+    }
 
+    /** @return list<string> a lista do campo, com texto vazio no lugar do que não é texto nem número */
+    public function strings(string $key): array
+    {
+        return array_map(fn (mixed $value): string => self::text($value, ''), $this->list($key));
+    }
+
+    private static function text(mixed $value, string $default): string
+    {
         return match (true) {
             is_string($value) => $value,
             is_int($value), is_float($value) => (string) $value,

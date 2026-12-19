@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Bot\Answers;
 
 use function checkdate;
@@ -11,10 +13,10 @@ final class Data implements Answer
 {
     public function parse(string $text): ?string
     {
-        if (preg_match('#^\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*$#', $text, $m) !== 1 || ! checkdate((int) $m[2], (int) $m[1], (int) $m[3])) {
+        if (preg_match('#^\s*(?<dia>\d{1,2})/(?<mes>\d{1,2})/(?<ano>\d{4})\s*$#', $text, $m) !== 1 || ! checkdate((int) $m['mes'], (int) $m['dia'], (int) $m['ano'])) {
             return null;
         }
 
-        return sprintf('%02d/%02d/%04d', $m[1], $m[2], $m[3]);
+        return sprintf('%02d/%02d/%04d', $m['dia'], $m['mes'], $m['ano']);
     }
 }

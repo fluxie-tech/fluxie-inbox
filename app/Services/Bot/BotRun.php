@@ -6,6 +6,7 @@ use App\Models\BotSession;
 use App\Models\Sector;
 use App\Services\Bot\Effects\BotEffects;
 use App\Services\Bot\Flow\FlowGraph;
+use App\Services\Bot\Flow\NodeData;
 use App\Services\Inbox\BusinessHours;
 use App\Settings\CompanySettings;
 use Closure;
@@ -41,7 +42,7 @@ final class BotRun
             'nome' => $name !== '' ? $name : 'cliente',
             'empresa' => CompanySettings::name(),
             'protocolo' => $this->fx->protocol(),
-            'setor' => is_scalar($this->get('setor')) ? (string) $this->get('setor') : '',
+            'setor' => $this->text('setor'),
             'horario' => fn (): string => app(BusinessHours::class)->summary(),
             'proximo_horario' => fn (): string => app(BusinessHours::class)->nextOpeningLabel(now()),
             'espera' => fn (): string => $this->waitText($this->chosenSector()),
@@ -70,6 +71,12 @@ final class BotRun
     public function get(string $key): mixed
     {
         return $this->session->vars[$key] ?? null;
+    }
+
+    /** A variável como texto; vazia quando não existe ou não é texto nem número. */
+    public function text(string $key): string
+    {
+        return (new NodeData($this->session->vars))->string($key);
     }
 
     public function set(string $key, mixed $value): void
