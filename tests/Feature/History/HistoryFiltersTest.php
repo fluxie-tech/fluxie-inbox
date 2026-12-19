@@ -26,6 +26,14 @@ class HistoryFiltersTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Meio-dia em São Paulo: com o relógio real, perto da meia-noite local o ticket de um minuto atrás já é de ontem.
+        $this->travelTo('2026-12-11 15:00:00');
+    }
+
     private function page(UserRole $role = UserRole::ADMIN, array $params = []): Testable
     {
         return Livewire::actingAs(User::factory()->create(['role' => $role]))->test(Index::class, $params);
