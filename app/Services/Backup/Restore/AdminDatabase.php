@@ -177,7 +177,7 @@ class AdminDatabase
         $zone = config()->string('app.display_timezone');
         $found = [];
 
-        foreach ($this->rows('select datname, pg_database_size(datname) as bytes from pg_database where starts_with(datname, ?)', [$active.'_'.$kind.'_']) as $row) {
+        foreach ($this->rows('select datname, pg_database_size(datname) as bytes from pg_database where starts_with(datname, concat(?::text, \'_\', ?::text, \'_\'))', [$active, $kind]) as $row) {
             $database = StoredDatabase::fromRow($row, $active, $kind, $zone);
 
             if ($database !== null) {
