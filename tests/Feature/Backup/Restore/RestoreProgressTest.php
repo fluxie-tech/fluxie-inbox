@@ -207,6 +207,9 @@ class RestoreProgressTest extends TestCase
         $good = ['key' => 'a', 'label' => 'A', 'state' => 'done'];
         Cache::put('restore:state', [...$whole, 'steps' => [$good, 'texto', ['label' => 'B', 'state' => 'done'], ['key' => 'c', 'state' => 'done'], ['key' => 'd', 'label' => 'D'], [...$good, 'key' => 5]]]);
         $this->assertSame([$good], (new RestoreProgress)->get()['steps']);
+
+        Cache::put('restore:state', [...$whole, 'title' => ['lixo']]);
+        $this->assertSame('', (new RestoreProgress)->get()['title']);
     }
 
     public function test_um_estado_que_expirou_no_cache_volta_a_idle(): void

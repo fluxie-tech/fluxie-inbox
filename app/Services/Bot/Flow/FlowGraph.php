@@ -4,6 +4,7 @@ namespace App\Services\Bot\Flow;
 
 use function array_filter;
 use function array_keys;
+use function array_map;
 use function array_values;
 use function count;
 use function is_array;
@@ -68,10 +69,10 @@ final class FlowGraph
         return $edges;
     }
 
-    /** @return list<string> */
+    /** @return list<string> o PHP guarda a chave "1" como número: os ids voltam a texto */
     public function ids(): array
     {
-        return array_keys($this->nodes);
+        return array_map(strval(...), array_keys($this->nodes));
     }
 
     /** @return array<string, mixed>|null */

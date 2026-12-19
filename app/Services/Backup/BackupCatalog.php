@@ -6,13 +6,13 @@ use App\Services\Update\InstalledVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\FileAttributes;
 
 use function assert;
-use function is_array;
-use function is_int;
 use function preg_match;
+use function str_replace;
 use function usort;
 
 /** O que há no bucket de backup: nomes, listagem e rotação. Só arquivos com o nome do padrão existem para o catálogo. */
@@ -81,28 +81,12 @@ class BackupCatalog
     /** Apaga o que passa da retenção de cada tipo (`config('backup.keep')`) e devolve quantos apagou. */
     public function prune(): int
     {
-        $deleted = 0;
-        $seen = [];
-
-        foreach ($this->all() as $file) {
-            $seen[$file->kind->value] = ($seen[$file->kind->value] ?? 0) + 1;
-
-            if ($seen[$file->kind->value] > $this->keep($file->kind)) {
-                // O disco não lança (throw=false): só conta o que de fato saiu.
-                if ($this->disk()->delete($file->name)) {
-                    $deleted++;
-                }
-            }
-        }
-
-        return $deleted;
-    }
-
-    private function keep(BackupKind $kind): int
-    {
-        $keep = config('backup.keep');
-
-        return is_array($keep) && is_int($keep[$kind->value] ?? null) ? $keep[$kind->value] : 0;
+        return collect($this->all())
+            ->groupBy(fn (BackupFile $file): string => $file->kind->value)
+            ->flatMap(fn (Collection $files, string $kind): Collection => $files->slice(config()->integer('backup.keep.'.$kind, 0)))
+            // O disco não lança (throw=false): só conta o que de fato saiu.
+            ->filter(fn (BackupFile $file): bool => $this->disk()->delete($file->name))
+            ->count();
     }
 
     private function parse(string $path, ?int $size): ?BackupFile
@@ -111,8 +95,8 @@ class BackupCatalog
             return null;
         }
 
-        $createdAt = CarbonImmutable::createFromFormat('Y-m-dHi', $m[1].$m[2], config()->string('app.display_timezone'));
+        $createdAt = BackupStamp::parse(str_replace('-', '', $m[1]).$m[2], config()->string('app.display_timezone'));
 
-        return $createdAt === null ? null : new BackupFile($path, BackupKind::from($m[3]), $createdAt, $size ?? $this->disk()->size($path), self::versionIn($path));
+        return new BackupFile($path, BackupKind::from($m[3]), $createdAt, $size ?? $this->disk()->size($path), self::versionIn($path));
     }
 }

@@ -4,8 +4,10 @@ namespace App\Services\Bot\Flow;
 
 use App\Services\Bot\Vars;
 
-use function array_fill_keys;
+use function array_diff_key;
 use function array_filter;
+use function array_flip;
+use function array_intersect_key;
 use function array_key_exists;
 use function array_keys;
 use function array_pop;
@@ -87,21 +89,25 @@ final class FlowValidator
         $reachable = $this->reachable($flow, $start);
 
         foreach ($flow->ids() as $id) {
-            if (! isset($reachable[$id])) {
+            if (! in_array($id, $reachable, true)) {
                 $errors[] = "{$id}: não é alcançado a partir do Início.";
             }
         }
 
-        if (array_filter(array_keys($reachable), fn (string $id): bool => $flow->type($id)?->isFinal() === true) === []) {
+        if (array_filter($reachable, fn (string $id): bool => $flow->type($id)?->isFinal() === true) === []) {
             $errors[] = 'Nenhum caminho termina em Transferir ou Encerrar.';
         }
 
-        if ($this->hasLoopWithoutWaiting($flow, array_keys($reachable))) {
+        $free = array_filter($reachable, fn (string $id): bool => $flow->type($id)?->waits() === false);
+
+        $order = $this->fromTheEnd($flow, $free);
+
+        // Um laço sem espera é um ciclo formado só por blocos que não esperam o cliente.
+        if (count($order) !== count($free)) {
             return [...$errors, 'Há um ciclo sem bloco que espere o cliente (Menu, Menu de setores ou Pergunta): a Automação ficaria em laço.'];
         }
 
-        // Só sem laço sem espera: o caminho pelos blocos que não esperam é acíclico.
-        return [...$errors, ...WaitBudget::check($flow, array_keys($reachable))];
+        return [...$errors, ...WaitBudget::check($flow, $order)];
     }
 
     /** @return list<string> */
@@ -170,7 +176,7 @@ final class FlowValidator
         return $options !== [] && array_filter($options, fn (mixed $o): bool => ! is_string($o) || trim($o) === '') === [];
     }
 
-    /** @return array<string, true> */
+    /** @return list<string> */
     private function reachable(FlowGraph $flow, string $start): array
     {
         $seen = [];
@@ -179,11 +185,11 @@ final class FlowValidator
         while ($stack !== []) {
             $id = array_pop($stack);
 
-            if (isset($seen[$id]) || $flow->node($id) === null) {
+            if (in_array($id, $seen, true) || $flow->node($id) === null) {
                 continue;
             }
 
-            $seen[$id] = true;
+            $seen[] = $id;
             array_push($stack, ...$flow->successors($id));
         }
 
@@ -191,39 +197,27 @@ final class FlowValidator
     }
 
     /**
-     * Um laço sem espera é um ciclo formado só por blocos que não esperam o cliente. Procura ciclo no subgrafo desses blocos.
+     * Os blocos do fim para o começo: a cada passada saem os que não levam a outro que ainda está na lista, até nada mais sair. Quem
+     * está num ciclo, ou leva a um, fica de fora.
      *
-     * @param  list<string>  $ids
+     * @param  array<int, string>  $free
+     * @return list<string>
      */
-    private function hasLoopWithoutWaiting(FlowGraph $flow, array $ids): bool
+    private function fromTheEnd(FlowGraph $flow, array $free): array
     {
-        $free = array_filter($ids, fn (string $id): bool => $flow->type($id)?->waits() === false);
-        $state = array_fill_keys($free, 0);
-
-        $visit = function (string $id) use (&$visit, &$state, $flow, $free): bool {
-            $state[$id] = 1;
-
-            foreach ($flow->successors($id) as $next) {
-                if (! in_array($next, $free, true)) {
-                    continue;
-                }
-
-                if ($state[$next] === 1 || ($state[$next] === 0 && $visit($next))) {
-                    return true;
-                }
-            }
-
-            $state[$id] = 2;
-
-            return false;
-        };
+        $order = [];
+        $next = [];
 
         foreach ($free as $id) {
-            if ($state[$id] === 0 && $visit($id)) {
-                return true;
-            }
+            $next[$id] = array_flip($flow->successors($id));
         }
 
-        return false;
+        do {
+            $before = $next;
+            $next = array_filter($before, fn (array $targets): bool => array_intersect_key($targets, $before) !== []);
+            $order = [...$order, ...array_keys(array_diff_key($before, $next))];
+        } while ($next !== $before);
+
+        return $order;
     }
 }

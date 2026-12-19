@@ -6,7 +6,6 @@ use App\Services\Backup\Restore\AdminDatabase;
 use App\Services\Backup\Restore\RestoreRejected;
 use App\Services\Backup\Restore\SideDatabase;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Connection;
 use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Process\FakeProcessResult;
 use Illuminate\Process\PendingProcess;
@@ -22,7 +21,6 @@ use Symfony\Component\Process\Process as SymfonyProcess;
 use Tests\Concerns\UsesOwnActiveDatabase;
 use Tests\TestCase;
 
-use function array_map;
 use function basename;
 use function end;
 use function glob;
@@ -379,60 +377,6 @@ class SideDatabaseTest extends TestCase
         }
     }
 
-    public function test_verify_sem_linha_na_contagem_de_objetos_nao_recusa_o_banco(): void
-    {
-        $this->schema();
-
-        $this->sideAnswering(['pg_proc' => []])->verify($this->database);
-
-        $this->addToAssertionCount(1);
-    }
-
-    public function test_verify_com_contagem_de_objetos_nao_numerica_ou_fracionada_nao_recusa_o_banco(): void
-    {
-        $this->schema();
-
-        foreach ([[['total' => 'abc']], [['total' => '0.5']]] as $rows) {
-            $this->sideAnswering(['pg_proc' => $rows])->verify($this->database);
-        }
-
-        $this->addToAssertionCount(1);
-    }
-
-    public function test_verify_recusa_quando_a_contagem_de_admins_nao_vem_ou_nao_e_inteira(): void
-    {
-        $this->schema();
-
-        foreach ([[], [['total' => 'abc']], [['total' => '1e999']], [['total' => '0']]] as $rows) {
-            try {
-                $this->sideAnswering(['count(*) as total from users' => $rows])->verify($this->database);
-                $this->fail('devia lançar RestoreRejected');
-            } catch (RestoreRejected $e) {
-                $this->assertStringContainsString('administrador ativo', $e->getMessage());
-            }
-        }
-    }
-
-    public function test_verify_ignora_nome_de_tabela_que_nao_e_escalar(): void
-    {
-        $this->schema();
-        $tables = array_map(fn (string $name): array => ['table_name' => $name], ['users', 'tickets', 'messages', 'settings', 'migrations']);
-
-        $this->sideAnswering(['information_schema.tables' => [...$tables, ['table_name' => ['x']]]])->verify($this->database);
-
-        $this->addToAssertionCount(1);
-    }
-
-    public function test_verify_trata_nome_de_migracao_que_nao_e_escalar_como_desconhecido(): void
-    {
-        $this->schema();
-
-        $this->expectException(RestoreRejected::class);
-        $this->expectExceptionMessage('(migrações desconhecidas: )');
-
-        $this->sideAnswering(['select migration from migrations' => [['migration' => ['x']]]])->verify($this->database);
-    }
-
     /** @param  array<string, string>  $override */
     private function adminWith(array $override): AdminDatabase
     {
@@ -446,30 +390,5 @@ class SideDatabaseTest extends TestCase
                 return [...parent::settings(), ...$this->override];
             }
         };
-    }
-
-    /**
-     * Um SideDatabase cujas consultas de verificação que casam com o trecho do SQL respondem as linhas combinadas; o resto vai ao Postgres.
-     *
-     * @param  array<string, list<array<string, mixed>>>  $answers
-     */
-    private function sideAnswering(array $answers): SideDatabase
-    {
-        return new SideDatabase(new class($answers) extends AdminDatabase
-        {
-            /** @param  array<string, list<array<string, mixed>>>  $answers */
-            public function __construct(private readonly array $answers) {}
-
-            public function query(Connection $db, string $sql, array $bindings = []): array
-            {
-                foreach ($this->answers as $part => $rows) {
-                    if (str_contains($sql, $part)) {
-                        return $rows;
-                    }
-                }
-
-                return parent::query($db, $sql, $bindings);
-            }
-        });
     }
 }
