@@ -17,7 +17,8 @@ function relativeToApp(string $path): string
 
     return $at === false ? $path : substr($path, $at + 1);
 }
-$files = glob($dir.'/*/infection.json') ?: [];
+// Com uma fatia só, o download-artifact extrai direto em $dir, sem a subpasta com o nome dela.
+$files = glob($dir.'/{*/,}infection.json', GLOB_BRACE) ?: [];
 
 if (count($files) !== (int) $expected) {
     fwrite(STDERR, sprintf("Esperava %d fatias e achei %d em %s.\n", $expected, count($files), $dir));
