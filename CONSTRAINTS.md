@@ -28,6 +28,8 @@ postos pelo dono) e pelo
 | Complexidade | PHPMD em `app/` com o `phpmd.xml` | Método grande demais é onde o bug se esconde | `composer complexity` | CI |
 | Testes PHP | Suíte toda verde | Regra de negócio provada | `php artisan test --parallel`; no fim da tarefa só os testes ligados ao que mudou | fim da tarefa (afetados), CI (todos) |
 | Cobertura do projeto | No mínimo 100 % | Toda linha de `app/` testada pelo comportamento ou apagada (`docs/specs/cobertura-100.md`) | `composer coverage` (`--min=100`) | CI |
+| Ramos dos módulos protegidos (Bot, Backup, Policies e, no Inbox, SLA e envio, edição, apagamento e reação de mensagem) | 100 %, sem ramo descoberto | Linha coberta não prova os dois lados de um "se" (`docs/specs/ramos-e-mutacao-100.md`) | `qualidade-semanal`, job `ramos-relatorio` (`merge-coverage.php`) | CI semanal (segunda) e manual |
+| Mutação dos mesmos módulos | 100 %, sem mutante vivo, sem cobertura, pulado ou ignorado. Mutante equivalente se resolve reescrevendo o código, nunca suprimindo | Teste que passa com o código errado não prova nada | `qualidade-semanal`, job `mutacao-relatorio` (`merge-infection.php`). Rodada local no Windows não vale: dá kills falsos | CI semanal (segunda) e manual |
 | Testes JS | Verdes | Funções puras do front provadas | `node --test tests/js` | CI |
 | Segredos | Nenhum achado | Repositório público | `gitleaks git --redact` no histórico | edição (commits do branch e o não commitado), CI (histórico todo) |
 | Dependências | Nada com aviso conhecido; dependency-review barra alta ou crítica no PR | Fonte externa: banco de vulnerabilidades | `composer security:audit`, `actions/dependency-review-action` | CI |
@@ -52,8 +54,7 @@ Cobertura do que mudou roda no laço local só com pcov (instalado na máquina d
 |---|---|---|---|
 | Cobertura do projeto | 100 % de linhas (CI da PR #253, 15/12/2026) | não pode cair | log do job `tests` |
 | LCP e CLS do login no staging | a gravar na primeira rodada do Lighthouse no CI | não podem crescer | job `dynamic` do `security-scan.yml` |
-| Mutação (MSI) dos módulos protegidos | MSI 97,97 % (3306 mutantes, 67 escapados, 0 sem cobertura; `qualidade-semanal`, run 50414321421, 18/12/2026). Meta: 100 % (`docs/specs/ramos-e-mutacao-100.md`). Rodada local no Windows não vale: o modo agente e o `errno=13` do Infection dão kills falsos | não pode cair | artefato `infection-*` e `summary.json` do job `mutacao` |
-| Cobertura de ramos e caminhos | Ramos 98,75 % (1819/1842), caminhos 36,99 % (881/2382), módulos protegidos (`qualidade-semanal`, run 50414321421, 18/12/2026). Meta: ramos 100 %; caminhos fora da meta | não pode cair | artefato `ramos-*` do job `ramos` (`qualidade-semanal.yml`), com `ramos-descobertos.txt` |
+| Cobertura de caminhos dos módulos protegidos | 38,21 % (`qualidade-semanal`, run 50438376143, 19/12/2026) | só informa: fica fora da meta (`docs/specs/ramos-e-mutacao-100.md`) | artefato `ramos-*` do job `ramos-relatorio` |
 
 ## Onde cada checagem roda (orçamento)
 
