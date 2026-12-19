@@ -55,12 +55,21 @@ $merged['stats']['coveredCodeMsi'] = $calculator->getCoveredCodeMutationScoreInd
 file_put_contents($out.'/infection.json', json_encode($merged, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 file_put_contents($out.'/summary.json', json_encode(['stats' => $merged['stats']], JSON_THROW_ON_ERROR));
 
-// Lista do que falta (arquivo:linha mutador), caminho a partir de app/: o que escapou e o que nenhum teste cobre.
+// Lista do que falta (arquivo:linha mutador), caminho a partir de app/: o que escapou, o que nenhum teste cobre e o que foi pulado.
 $missing = [];
 foreach (['escaped' => 'escapou', 'uncovered' => 'sem cobertura'] as $key => $label) {
     foreach ($merged[$key] ?? [] as $mutant) {
         $m = $mutant['mutator'];
         $missing[] = sprintf('%s:%d %s (%s)', relativeToApp($m['originalFilePath']), $m['originalStartLine'], $m['mutatorName'], $label);
+    }
+}
+// O infection.json só traz a contagem dos pulados; a lista está no relatório de texto da fatia.
+foreach ($files as $file) {
+    $log = (string) file_get_contents(dirname($file).'/infection.log');
+    $skipped = preg_match('/^Skipped mutants:\R(.*?)(?=^[A-Z][\w ]* mutants:\R|\z)/ms', $log, $section) === 1 ? $section[1] : '';
+    preg_match_all('/^\d+\) (\S+):(\d+) +\[M\] (\w+)/m', $skipped, $found, PREG_SET_ORDER);
+    foreach ($found as [, $path, $line, $mutator]) {
+        $missing[] = sprintf('%s:%d %s (pulado)', relativeToApp($path), $line, $mutator);
     }
 }
 sort($missing);
