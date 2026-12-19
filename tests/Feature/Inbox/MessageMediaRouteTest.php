@@ -81,11 +81,11 @@ class MessageMediaRouteTest extends TestCase
     {
         Http::fake(['*' => Http::response('<html>', 200)]);
 
-        $response = $this->actingAs($this->me)->get(route('midia', $this->media(['media_mime' => 'text/html', 'media_ref' => 'x.html'])));
+        $response = $this->actingAs($this->me)->get(route('midia', $this->media(['media_mime' => 'text/html', 'media_ref' => 'x.html', 'media_name' => 'contrato.html'])));
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'application/octet-stream');
-        $this->assertStringContainsString('attachment', (string) $response->headers->get('Content-Disposition'));
+        $this->assertSame("attachment; filename=arquivo; filename*=utf-8''contrato.html", $response->headers->get('Content-Disposition'));
     }
 
     public function test_referencia_com_barra_ou_ponto_ponto_da_404_sem_chamar_o_waha(): void

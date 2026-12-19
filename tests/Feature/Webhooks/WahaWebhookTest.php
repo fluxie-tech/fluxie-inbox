@@ -52,7 +52,7 @@ class WahaWebhookTest extends TestCase
 
     public function test_sem_hmac_nao_grava_nada(): void
     {
-        $this->sendEvent(secret: null)->assertUnauthorized();
+        $this->sendEvent(secret: null)->assertUnauthorized()->assertExactJson(['ok' => false]);
 
         $this->assertSame(0, WahaEvent::count());
         Queue::assertNothingPushed();
@@ -72,11 +72,12 @@ class WahaWebhookTest extends TestCase
 
     public function test_grava_o_evento_enfileira_e_responde_rapido(): void
     {
-        Channel::factory()->create(['waha_session' => 'main']);
+        $channel = Channel::factory()->create(['waha_session' => 'main']);
 
         $this->sendEvent()->assertOk()->assertExactJson(['ok' => true]);
 
         $this->assertSame('session.status', WahaEvent::first()->event);
+        $this->assertSame($channel->id, WahaEvent::first()->channel_id);
         Queue::assertPushed(HandleWahaEvent::class);
     }
 
@@ -105,6 +106,13 @@ class WahaWebhookTest extends TestCase
         $this->sendEvent(['session' => 'nao-existe'])->assertOk();
 
         $this->assertNull(WahaEvent::first()->channel_id);
+    }
+
+    public function test_evento_sem_nome_de_texto_e_gravado_como_desconhecido(): void
+    {
+        $this->sendEvent(['event' => ['x']])->assertOk();
+
+        $this->assertSame('unknown', WahaEvent::first()->event);
     }
 
     public function test_texto_com_acento_e_emoji_fica_intacto(): void

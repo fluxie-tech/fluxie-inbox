@@ -14,7 +14,6 @@ use Illuminate\Validation\Rules\Password;
 use function array_intersect;
 use function array_key_exists;
 use function array_keys;
-use function array_values;
 use function in_array;
 use function trim;
 
@@ -41,8 +40,7 @@ class SaveUser
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($target?->id)],
             'password' => [$target === null ? 'required' : 'nullable', 'string', Password::default()],
-            'maxTickets' => ['nullable', 'integer', 'between:1,99'],
-            'sectorIds' => ['array'],
+            'maxTickets' => ['integer', 'between:1,99'],
             'sectorIds.*' => ['integer', Rule::exists('sectors', 'id')],
         ];
     }
@@ -58,7 +56,7 @@ class SaveUser
 
         $user->forceFill([
             'name' => trim($data['name']),
-            'email' => trim($data['email']),
+            'email' => $data['email'],
             'role' => $role,
             'can_transfer' => $data['can_transfer'],
         ]);
@@ -69,7 +67,7 @@ class SaveUser
         }
 
         if ($creating) {
-            $user->forceFill(['active' => true, 'email_verified_at' => now()]);
+            $user->forceFill(['email_verified_at' => now()]);
         }
 
         if ($data['password'] !== '') {
@@ -79,14 +77,14 @@ class SaveUser
         // O que mudou só se sabe antes de gravar.
         $dirty = array_keys($user->getDirty());
         $oldRole = $creating ? null : $user->getOriginal('role');
-        $sectorChanges = [];
 
-        DB::transaction(function () use ($user, $sectorIds, &$sectorChanges): void {
+        $sectorChanges = DB::transaction(function () use ($user, $sectorIds): array {
             $user->save();
-            $sectorChanges = $user->sectors()->sync($sectorIds);
+
+            return $user->sectors()->sync($sectorIds);
         });
 
-        $sectorsChanged = ($sectorChanges['attached'] ?? []) !== [] || ($sectorChanges['detached'] ?? []) !== [];
+        $sectorsChanged = $sectorChanges['attached'] !== [] || $sectorChanges['detached'] !== [];
 
         // Setores e papel decidem quais respostas rápidas a pessoa vê.
         if ($sectorsChanged || (! $creating && $oldRole !== $role)) {
@@ -110,7 +108,7 @@ class SaveUser
             return;
         }
 
-        $fields = [...array_values(array_intersect(['name', 'email', 'can_transfer', 'max_tickets'], $dirty)), ...($sectorsChanged ? ['sectors'] : [])];
+        $fields = [...array_intersect(['name', 'email', 'can_transfer', 'max_tickets'], $dirty), ...($sectorsChanged ? ['sectors'] : [])];
 
         if ($fields !== []) {
             Auditor::record(AuditAction::UserUpdated, $actor, $user->name, ['fields' => $fields]);
