@@ -31,13 +31,13 @@ class SettingsAccessorsTest extends TestCase
     public function test_leitores_de_texto_so_aceitam_texto_nao_vazio(mixed $stored, ?string $expected): void
     {
         $leitores = [
-            'company.logo_path' => CompanySettings::logoPath(...),
-            'company.logo_version' => CompanySettings::logoVersion(...),
-            'google.last_account_email' => GoogleSettings::lastAccountEmail(...),
-            'backup.last_error' => BackupStatus::lastError(...),
-            'update.panel_url' => UpdateSettings::panelUrl(...),
-            'update.notified_version' => UpdateSettings::notifiedVersion(...),
-            'update.token' => UpdateSettings::token(...),
+            'company.logo_path' => fn () => CompanySettings::logoPath(),
+            'company.logo_version' => fn () => CompanySettings::logoVersion(),
+            'google.last_account_email' => fn () => GoogleSettings::lastAccountEmail(),
+            'backup.last_error' => fn () => BackupStatus::lastError(),
+            'update.panel_url' => fn () => UpdateSettings::panelUrl(),
+            'update.notified_version' => fn () => UpdateSettings::notifiedVersion(),
+            'update.token' => fn () => UpdateSettings::token(),
         ];
 
         foreach ($leitores as $key => $read) {
