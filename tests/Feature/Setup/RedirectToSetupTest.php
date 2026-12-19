@@ -26,12 +26,13 @@ class RedirectToSetupTest extends TestCase
         $this->actingAs($admin)->get('/inbox')->assertRedirect('/primeiros-passos');
     }
 
-    public function test_atendente_nao_e_redirecionado(): void
+    public function test_visitante_e_atendente_nao_sao_redirecionados(): void
     {
         $this->startFreshInstall();
         User::factory()->admin()->create();
         $atendente = User::factory()->create();
 
+        $this->get('/login')->assertOk();
         $this->actingAs($atendente)->get('/inbox')->assertOk();
     }
 

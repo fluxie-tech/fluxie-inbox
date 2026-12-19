@@ -3,6 +3,7 @@
 namespace Tests\Feature\Security;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function base64_encode;
@@ -45,7 +46,7 @@ class SecurityHeadersTest extends TestCase
     {
         config(['security.csp_mode' => 'off']);
 
-        $response = $this->get('/login');
+        $response = $this->get('/login')->assertOk();
 
         $response->assertHeaderMissing('Content-Security-Policy');
         $response->assertHeaderMissing('Content-Security-Policy-Report-Only');
@@ -56,6 +57,7 @@ class SecurityHeadersTest extends TestCase
         $policy = (string) $this->get('/login')->headers->get('Content-Security-Policy');
 
         $this->assertStringContainsString("default-src 'self'", $policy);
+        $this->assertStringNotContainsString('; ;', $policy);
         $this->assertStringContainsString("script-src 'self'", $policy);
         $this->assertStringContainsString("object-src 'none'", $policy);
         $this->assertStringContainsString("base-uri 'self'", $policy);
@@ -107,7 +109,7 @@ class SecurityHeadersTest extends TestCase
 
         config(['livewire.csp_safe' => false]);
 
-        $this->assertStringContainsString("'unsafe-eval'", $this->scriptSrc((string) $this->get('/login')->headers->get('Content-Security-Policy')));
+        $this->assertStringEndsWith("=' 'unsafe-eval'", $this->scriptSrc((string) $this->get('/login')->headers->get('Content-Security-Policy')));
     }
 
     // O Livewire imprime o <script> uma vez por processo (flag estática): um teste por estado.
@@ -129,22 +131,25 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString('upgrade-insecure-requests', (string) $this->get('https://localhost/login')->headers->get('Content-Security-Policy'));
     }
 
-    public function test_websocket_do_reverb_e_o_mesmo_dominio_e_segue_o_protocolo_da_pagina(): void
+    /** @return array<string, array{?string, string, string}> URL pública do Reverb, página, origem do websocket */
+    public static function origensDoWebsocket(): array
     {
-        // O .env de desenvolvimento define a URL pública do Reverb; sem ela, vale o domínio da própria página.
-        config(['broadcasting.connections.reverb.public_url' => null]);
-
-        $this->assertStringContainsString("connect-src 'self' ws://localhost", (string) $this->get('http://localhost/login')->headers->get('Content-Security-Policy'));
-        $this->assertStringContainsString("connect-src 'self' wss://app.example.com", (string) $this->get('https://app.example.com/login')->headers->get('Content-Security-Policy'));
+        return [
+            'sem URL pública, página http' => [null, 'http://localhost/login', 'ws://localhost'],
+            'sem URL pública, página https' => [null, 'https://app.example.com/login', 'wss://app.example.com'],
+            'URL pública vazia mantém a porta da página' => ['', 'http://localhost:9090/login', 'ws://localhost:9090'],
+            'desenvolvimento' => ['http://localhost:8080', 'http://localhost/login', 'ws://localhost:8080'],
+            'outro endereço e protocolo' => ['https://ws.example.com', 'http://localhost/login', 'wss://ws.example.com'],
+            'só o caminho: vale o endereço da página' => ['/app', 'https://app.example.com/login', 'wss://app.example.com'],
+        ];
     }
 
-    public function test_websocket_de_desenvolvimento_vem_da_url_publica_do_reverb(): void
+    #[DataProvider('origensDoWebsocket')]
+    public function test_websocket_do_reverb_vem_da_url_publica_ou_do_endereco_da_pagina(?string $public, string $page, string $origin): void
     {
-        config(['broadcasting.connections.reverb.public_url' => 'http://localhost:8080']);
+        config(['broadcasting.connections.reverb.public_url' => $public]);
 
-        $policy = (string) $this->get('/login')->headers->get('Content-Security-Policy');
-
-        $this->assertStringContainsString("connect-src 'self' ws://localhost:8080", $policy);
+        $this->assertStringContainsString("connect-src 'self' {$origin};", (string) $this->get($page)->headers->get('Content-Security-Policy'));
     }
 
     public function test_politica_manda_relatorio_ao_coletor_interno_nos_dois_modos(): void

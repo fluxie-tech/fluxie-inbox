@@ -4,16 +4,15 @@ namespace Tests\Feature\Security;
 
 use App\Models\AuditLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_map;
 use function json_encode;
 use function mb_strlen;
 use function range;
-use function sha1;
 use function str_pad;
 use function str_repeat;
 
@@ -61,15 +60,31 @@ class CspReportTest extends TestCase
         $this->assertSame(7, $log->detail['line']);
     }
 
-    public function test_violacao_repetida_na_mesma_hora_vira_uma_linha(): void
+    public function test_violacao_repetida_so_vira_outra_linha_depois_de_uma_hora(): void
     {
+        config(['cache.default' => 'array']); // o relógio simulado não vence chave no Redis
+        $this->freezeSecond();
+
         $this->report(self::CLASSIC)->assertNoContent();
+        $this->travel(3599)->seconds();
         $this->report(self::CLASSIC)->assertNoContent();
         $this->assertSame(1, AuditLog::query()->count());
 
-        Cache::forget('csp-report:'.sha1('script-src-elem|https://evil.test/x.js|https://app.test/inbox'));
+        $this->travel(1)->seconds();
         $this->report(self::CLASSIC)->assertNoContent();
         $this->assertSame(2, AuditLog::query()->count());
+    }
+
+    public function test_violacao_gravada_vai_para_o_log_com_os_dados(): void
+    {
+        Log::spy();
+
+        $this->report($this->classic('https://evil.test/p.png'))->assertNoContent();
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context === [
+            'directive' => 'img-src', 'blocked' => 'https://evil.test/p.png', 'document' => 'https://app.test/inbox',
+            'source' => null, 'line' => null, 'disposition' => 'enforce',
+        ]);
     }
 
     public function test_corpo_invalido_grande_ou_de_outro_tipo_responde_204_sem_gravar(): void
@@ -79,6 +94,50 @@ class CspReportTest extends TestCase
         $this->report(str_pad(self::CLASSIC, 16385, ' '))->assertNoContent();
 
         $this->assertSame(0, AuditLog::query()->count());
+    }
+
+    public function test_corpo_no_limite_exato_e_aceito(): void
+    {
+        $this->report(str_pad(self::CLASSIC, 16384, ' '), server: ['CONTENT_LENGTH' => '16384'])->assertNoContent();
+
+        $this->assertSame(1, AuditLog::query()->count());
+    }
+
+    /** @return array<string, array{string, string, int}> corpo, tipo, linhas gravadas */
+    public static function corposForaDoPadrao(): array
+    {
+        $item = fn (mixed $value): string => json_encode([$value], JSON_THROW_ON_ERROR);
+        $nested = fn (int $levels): string => '{"csp-report":{"effective-directive":"img-src","extra":'.str_repeat('[', $levels).str_repeat(']', $levels).'}}';
+
+        return [
+            'sem tipo' => [self::CLASSIC, '', 0],
+            'tipo em maiúsculas, com espaço e charset' => [self::CLASSIC, 'Application/CSP-Report ; charset=utf-8', 1],
+            'JSON que não é objeto, formato clássico' => ['"texto"', 'application/csp-report', 0],
+            'JSON que não é lista, formato novo' => ['"texto"', 'application/reports+json', 0],
+            'objeto sem a chave do relatório' => ['{}', 'application/csp-report', 0],
+            'item que não é objeto' => [$item('texto'), 'application/reports+json', 0],
+            'outro tipo de aviso com diretiva' => [$item(['type' => 'deprecation', 'body' => ['effectiveDirective' => 'img-src']]), 'application/reports+json', 0],
+            'violação sem corpo' => [$item(['type' => 'csp-violation', 'body' => 'x']), 'application/reports+json', 0],
+            'aninhado até o limite' => [$nested(13), 'application/csp-report', 1],
+            'aninhado além do limite' => [$nested(14), 'application/csp-report', 0],
+        ];
+    }
+
+    #[DataProvider('corposForaDoPadrao')]
+    public function test_corpo_fora_do_padrao_responde_204_e_so_grava_violacao_de_verdade(string $body, string $type, int $rows): void
+    {
+        $this->report($body, $type)->assertNoContent();
+
+        $this->assertSame($rows, AuditLog::query()->count());
+    }
+
+    public function test_formato_classico_prefere_a_diretiva_efetiva_e_aceita_endereco_ausente(): void
+    {
+        $this->report('{"csp-report":{"effective-directive":"script-src-elem","violated-directive":"script-src"}}')->assertNoContent();
+
+        $log = AuditLog::query()->sole();
+        $this->assertSame('script-src-elem', $log->subject);
+        $this->assertSame(['', ''], [$log->detail['blocked'], $log->detail['document']]);
     }
 
     public function test_nao_abre_sessao_nem_devolve_cookie(): void
@@ -120,17 +179,26 @@ class CspReportTest extends TestCase
         $this->assertSame(0, AuditLog::query()->count());
     }
 
-    public function test_teto_global_por_hora_descarta_o_excedente_e_avisa_uma_vez(): void
+    public function test_teto_global_por_hora_descarta_o_excedente_avisa_uma_vez_e_zera_na_hora_seguinte(): void
     {
-        config(['security.csp_report_per_hour' => 2]);
+        config(['security.csp_report_per_hour' => 2, 'cache.default' => 'array']);
+        $this->travelTo('2026-12-11 10:59:00');
         Log::spy();
+        $capWarning = fn (string $message, array $context): bool => $context === ['teto' => 2];
 
-        foreach (['a', 'b', 'c', 'd'] as $name) {
-            $this->report($this->classic("https://evil.test/{$name}.png"))->assertNoContent();
-        }
+        $this->report($this->classic('https://evil.test/a.png'))->assertNoContent();
+        $this->report($this->classic('https://evil.test/b.png'))->assertNoContent();
+        Log::shouldNotHaveReceived('warning', $capWarning);
 
+        $this->report($this->classic('https://evil.test/c.png'))->assertNoContent();
+        Log::shouldHaveReceived('warning')->withArgs($capWarning)->once();
+        $this->report($this->classic('https://evil.test/d.png'))->assertNoContent();
+        Log::shouldHaveReceived('warning')->withArgs($capWarning)->once();
         $this->assertSame(2, AuditLog::query()->count());
-        Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => $message === 'CSP: teto de relatórios por hora atingido')->once();
+
+        $this->travelTo('2026-12-11 11:00:00');
+        $this->report($this->classic('https://evil.test/e.png'))->assertNoContent();
+        $this->assertSame(3, AuditLog::query()->count());
     }
 
     public function test_blocked_e_source_tambem_perdem_query_e_fragmento(): void
@@ -165,7 +233,7 @@ class CspReportTest extends TestCase
 
     public function test_texto_de_mais_de_255_caracteres_sai_cortado(): void
     {
-        $this->report($this->classic('https://evil.test/'.str_repeat('x', 400)))->assertNoContent();
+        $this->report($this->classic('https://evil.test/'.str_repeat('é', 400)))->assertNoContent();
 
         $this->assertSame(255, mb_strlen(AuditLog::query()->sole()->detail['blocked']));
     }

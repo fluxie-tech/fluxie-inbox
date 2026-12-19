@@ -6,20 +6,21 @@ use App\Enums\AuditAction;
 use App\Services\Audit\Auditor;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use JsonException;
 
 use function array_filter;
 use function array_slice;
-use function array_values;
 use function explode;
 use function is_array;
 use function is_int;
 use function is_string;
 use function json_decode;
 use function mb_substr;
-use function preg_replace;
 use function sha1;
+use function strcspn;
 use function strtolower;
+use function substr;
 use function trim;
 
 /** Relatórios de violação da CSP enviados pelo navegador: lê os dois formatos e grava um por hora e por violação igual. */
@@ -28,6 +29,8 @@ final class CspReports
     private const MAX_ITEMS = 10;
 
     private const MAX_TEXT = 255;
+
+    private const HOUR_IN_SECONDS = 3600;
 
     /** @return list<array{directive: string, blocked: string, document: string, source: ?string, line: ?int, disposition: string}> */
     public function parse(string $body, string $contentType): array
@@ -45,7 +48,7 @@ final class CspReports
             default => [],
         };
 
-        return array_slice(array_values(array_filter($items)), 0, self::MAX_ITEMS);
+        return array_slice(array_filter($items), 0, self::MAX_ITEMS);
     }
 
     /** @param array{directive: string, blocked: string, document: string, source: ?string, line: ?int, disposition: string} $violation */
@@ -53,7 +56,7 @@ final class CspReports
     {
         $key = 'csp-report:'.sha1($violation['directive'].'|'.$violation['blocked'].'|'.$violation['document']);
 
-        if (! Cache::add($key, true, 3600) || ! $this->underHourlyCap()) {
+        if (! Cache::add($key, 'visto', self::HOUR_IN_SECONDS) || ! $this->underHourlyCap()) {
             return;
         }
 
@@ -70,9 +73,8 @@ final class CspReports
     /** Teto global de linhas por hora: um IP variando a URI bloqueada não pode encher a auditoria. Avisa uma vez por hora. */
     private function underHourlyCap(): bool
     {
-        $key = 'csp-report-hour:'.now()->format('YmdH');
-        Cache::add($key, 0, 3600);
-        $count = (int) Cache::increment($key);
+        $hour = now()->format('YmdH');
+        $count = RateLimiter::increment("csp-report-hour:{$hour}", self::HOUR_IN_SECONDS);
         $cap = config()->integer('security.csp_report_per_hour');
 
         if ($count === $cap + 1) {
@@ -129,7 +131,7 @@ final class CspReports
     /** Sem query string nem fragmento: o endereço pode levar identificador de ticket ou token. */
     private static function url(string $value): string
     {
-        return self::text((string) preg_replace('/[?#].*$/s', '', $value));
+        return self::text(substr($value, 0, strcspn($value, '?#')));
     }
 
     private static function text(string $value): string

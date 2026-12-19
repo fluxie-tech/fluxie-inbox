@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -100,5 +101,22 @@ class AuthAuditTest extends TestCase
         $log = AuditLog::query()->sole();
         $this->assertSame('auth.logout', $log->action);
         $this->assertSame($user->id, $log->actor_user_id);
+    }
+
+    /** O Laravel dispara o evento sem usuário quando a sessão já não tinha ninguém. */
+    public function test_logout_sem_usuario_grava_sem_autor(): void
+    {
+        Auth::guard('web')->logout();
+
+        $log = AuditLog::query()->sole();
+        $this->assertSame('auth.logout', $log->action);
+        $this->assertNull($log->actor_user_id);
+    }
+
+    public function test_e_mail_da_falha_e_gravado_sem_os_espacos(): void
+    {
+        event(new Failed('web', null, ['email' => ' ana@fluxie.test ', 'password' => 'x']));
+
+        $this->assertSame('ana@fluxie.test', AuditLog::query()->sole()->subject);
     }
 }
