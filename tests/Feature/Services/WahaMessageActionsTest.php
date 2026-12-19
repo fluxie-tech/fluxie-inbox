@@ -21,8 +21,6 @@ class WahaMessageActionsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const CHAT = '5516997524950@c.us';
-
     private const ID = 'true_5516997524950@c.us_3EB0ABC';
 
     private WahaMessageActions $actions;
@@ -75,7 +73,7 @@ class WahaMessageActionsTest extends TestCase
     {
         Http::fake(['*' => Http::response([], 200)]);
 
-        $this->actions->edit(self::CHAT, self::ID, 'Texto novo');
+        $this->actions->edit(self::ID, 'Texto novo');
 
         Http::assertSent(fn (Request $r) => $r->method() === 'PUT'
             && $r->url() === 'http://waha.test:3000/api/main/chats/5516997524950%40c.us/messages/true_5516997524950%40c.us_3EB0ABC'
@@ -86,7 +84,7 @@ class WahaMessageActionsTest extends TestCase
     {
         Http::fake(['*' => Http::response([], 200)]);
 
-        $this->actions->revoke(self::CHAT, self::ID);
+        $this->actions->revoke(self::ID);
 
         Http::assertSent(fn (Request $r) => $r->method() === 'DELETE'
             && $r->url() === 'http://waha.test:3000/api/main/chats/5516997524950%40c.us/messages/true_5516997524950%40c.us_3EB0ABC');
@@ -97,7 +95,7 @@ class WahaMessageActionsTest extends TestCase
         Http::fake(['*' => Http::response(['message' => 'Message too old'], 400)]);
 
         try {
-            $this->actions->edit(self::CHAT, self::ID, 'x');
+            $this->actions->edit(self::ID, 'x');
             $this->fail('devia recusar');
         } catch (MessageActionFailed $e) {
             $this->assertStringContainsString('recusou', $e->getMessage());
@@ -122,7 +120,7 @@ class WahaMessageActionsTest extends TestCase
 
         foreach ([1, 2] as $_) {
             try {
-                $this->actions->revoke(self::CHAT, self::ID);
+                $this->actions->revoke(self::ID);
             } catch (MessageActionFailed $e) {
                 $reasons[] = $e->getMessage();
             }

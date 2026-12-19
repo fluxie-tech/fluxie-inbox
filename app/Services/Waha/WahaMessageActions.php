@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 
+use function explode;
 use function rawurlencode;
 
 /**
@@ -37,19 +38,20 @@ class WahaMessageActions
         ]));
     }
 
-    public function edit(string $chatId, string $fullId, string $text): void
+    public function edit(string $fullId, string $text): void
     {
-        $this->run(fn (): Response => $this->client->http()->put($this->path($chatId, $fullId), ['text' => $text]));
+        $this->run(fn (): Response => $this->client->http()->put($this->path($fullId), ['text' => $text]));
     }
 
-    public function revoke(string $chatId, string $fullId): void
+    public function revoke(string $fullId): void
     {
-        $this->run(fn (): Response => $this->client->http()->delete($this->path($chatId, $fullId)));
+        $this->run(fn (): Response => $this->client->http()->delete($this->path($fullId)));
     }
 
-    private function path(string $chatId, string $fullId): string
+    /** O chat da rota é a parte do meio do id completo (nem o número nem o `lid` têm `_`). */
+    private function path(string $fullId): string
     {
-        return '/api/'.$this->client->sessionName().'/chats/'.rawurlencode($chatId).'/messages/'.rawurlencode($fullId);
+        return '/api/'.$this->client->sessionName().'/chats/'.rawurlencode(explode('_', $fullId)[1]).'/messages/'.rawurlencode($fullId);
     }
 
     /** @param  Closure(): Response  $request */

@@ -73,9 +73,9 @@ class EditRevokeMessageTest extends TestCase
         app(EditTicketMessage::class)($message ?? $this->mine, $actor ?? $this->author, $text);
     }
 
-    private function revoke(?Message $message = null): void
+    private function revoke(?Message $message = null, ?User $actor = null): void
     {
-        app(RevokeTicketMessage::class)($message ?? $this->mine, $this->author);
+        app(RevokeTicketMessage::class)($message ?? $this->mine, $actor ?? $this->author);
     }
 
     private function refuses(callable $action): void
@@ -165,6 +165,15 @@ class EditRevokeMessageTest extends TestCase
         $event = TicketEvent::query()->where('type', 'message_revoked_by_agent')->sole();
         $this->assertSame([$this->author->id, ['message_id' => $this->mine->id]], [$event->actor_user_id, $event->payload]);
         $this->assertNull($this->mine->refresh()->revoked_at, 'o WAHA responde ok mesmo quando só apagou no celular da empresa');
+    }
+
+    public function test_apagar_mensagem_de_outro_atendente_ou_do_cliente_e_recusado(): void
+    {
+        $client = Message::factory()->for($this->ticket)->create(['wa_message_id' => 'CLI1']);
+
+        $this->refuses(fn () => $this->revoke(actor: User::factory()->admin()->create()));
+        $this->refuses(fn () => $this->revoke($client));
+        $this->assertSame(0, TicketEvent::query()->where('type', 'message_revoked_by_agent')->count());
     }
 
     public function test_apagar_vale_alem_dos_15_min_da_edicao(): void
