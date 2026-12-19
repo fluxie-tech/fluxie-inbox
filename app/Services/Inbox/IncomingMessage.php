@@ -6,6 +6,7 @@ use App\Models\Message;
 use App\Models\WahaEvent;
 use App\Services\Waha\WahaChat;
 use App\Support\BoundedInt;
+use App\Support\WaMessageId;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -82,7 +83,7 @@ final readonly class IncomingMessage
         $fromMe = (bool) ($data['fromMe'] ?? false);
 
         return new self(
-            waId: Message::waKey($data['id']),
+            waId: WaMessageId::key($data['id']),
             fromMe: $fromMe,
             peer: $peer,
             type: $content['type'],

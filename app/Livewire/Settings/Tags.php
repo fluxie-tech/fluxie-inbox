@@ -6,6 +6,7 @@ use App\Enums\TagColor;
 use App\Enums\TagScope;
 use App\Events\TagsChanged;
 use App\Models\Tag;
+use App\Support\TagList;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
@@ -118,7 +119,7 @@ class Tags extends Component
 
     public function render(): View
     {
-        $tags = Tag::sortedByName(Tag::query()->withCount(['tickets', 'contacts'])->get());
+        $tags = TagList::sortedByName(Tag::query()->withCount(['tickets', 'contacts'])->get());
 
         return view('livewire.settings.tags', [
             'contactTags' => $tags->where('scope', TagScope::CONTATO)->values(),

@@ -7,6 +7,7 @@ use App\Jobs\SendTicketMessageJob;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Media\MediaDisk;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -39,7 +40,7 @@ class SendTicketMedia
             throw new InvalidArgumentException($info);
         }
 
-        $disk = Message::mediaDisk();
+        $disk = MediaDisk::get();
         $path = $disk->putFileAs('outbound/'.now()->format('Y/m'), $file, Str::uuid()->toString().'.'.$info['ext']);
 
         if ($path === false) {

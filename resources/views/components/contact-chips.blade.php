@@ -2,7 +2,7 @@
 
 {{-- Chips das etiquetas do contato (cheios), até `max` e "+N" com a lista completa; o contato já vem com `tags` carregado. --}}
 @php
-    $all = \App\Models\Tag::sortedByName($contact->tags);
+    $all = \App\Support\TagList::sortedByName($contact->tags);
     $shown = $all->take($max);
     $rest = $all->slice($max);
 @endphp

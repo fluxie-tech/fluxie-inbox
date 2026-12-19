@@ -8,6 +8,7 @@ use App\Enums\TicketStatus;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
+use App\Services\Media\MediaDisk;
 use Database\Seeders\SoRodaEmAmbienteDeTeste;
 use Illuminate\Database\Seeder;
 
@@ -59,7 +60,7 @@ class MidiasDaConversa extends Seeder
             ['audio.wav', 'audio/wav', AudiosDaConversa::wav(), MessageDirection::IN],
         ];
         $passo = intdiv(self::TEXTOS, count($midias));
-        $disco = Message::mediaDisk();
+        $disco = MediaDisk::get();
 
         for ($i = 0; $i < self::TEXTOS; $i++) {
             $this->mensagem($ticket, $admin->id, $i % 2 === 0 ? MessageDirection::IN : MessageDirection::OUT, ['body' => "Mensagem {$i} da conversa longa"]);

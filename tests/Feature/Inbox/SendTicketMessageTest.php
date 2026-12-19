@@ -18,6 +18,7 @@ use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\SendFailure;
 use App\Services\Inbox\SendTicketMessage;
 use App\Services\Waha\WahaRequestException;
+use App\Support\WaMessageId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -233,7 +234,7 @@ class SendTicketMessageTest extends TestCase
 
         $message = $this->send();
 
-        $this->assertSame(Message::waKey(self::SENT_ID), $message->fresh()?->wa_message_id);
+        $this->assertSame(WaMessageId::key(self::SENT_ID), $message->fresh()?->wa_message_id);
         $this->assertSame(MessageDirection::OUT, $message->direction);
         $this->assertSame(MessageOrigin::PAINEL, $message->origin);
         $this->assertSame($this->author->id, $message->author_user_id);
@@ -387,7 +388,7 @@ class SendTicketMessageTest extends TestCase
         $message = $this->send();
 
         $this->assertSame(1, Message::query()->count());
-        $this->assertSame(Message::waKey(self::SENT_ID), $message->fresh()?->wa_message_id);
+        $this->assertSame(WaMessageId::key(self::SENT_ID), $message->fresh()?->wa_message_id);
         $this->assertSame(MessageOrigin::PAINEL, $message->fresh()?->origin);
     }
 

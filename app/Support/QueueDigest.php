@@ -67,8 +67,8 @@ final class QueueDigest
             $t->assignee?->name,
             $t->sector?->name,
             [$channel?->id, $channel?->name, $channel?->phoneLabel(), $channel?->kind->value],
-            self::tags(Tag::sortedByName($t->contact->tags ?? new EloquentCollection)),
-            self::tags(Tag::sortedByName($t->tags)),
+            self::tags(TagList::sortedByName($t->contact->tags ?? new EloquentCollection)),
+            self::tags(TagList::sortedByName($t->tags)),
         ];
     }
 

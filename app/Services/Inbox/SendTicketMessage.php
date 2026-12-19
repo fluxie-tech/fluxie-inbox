@@ -8,6 +8,7 @@ use App\Enums\TicketStatus;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Media\MediaDisk;
 use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaMedia;
 use Throwable;
@@ -127,7 +128,7 @@ class SendTicketMessage
             return null;
         }
 
-        $disk = Message::mediaDisk();
+        $disk = MediaDisk::get();
 
         return $disk->exists($message->media_path) ? $disk->get($message->media_path) : null;
     }

@@ -7,6 +7,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowVersion;
+use App\Support\TagList;
 use Illuminate\Support\Str;
 
 use function array_keys;
@@ -21,7 +22,7 @@ final class EditorConfig
         return [
             'graph' => $workflow->draft,
             'sectors' => Sector::query()->orderBy('menu_order')->get(['id', 'name'])->map(fn (Sector $s): array => ['id' => $s->id, 'name' => $s->name])->all(),
-            'tags' => Tag::sortedByName(Tag::query()->get(['id', 'name', 'scope']))->map(fn (Tag $t): array => ['id' => $t->id, 'name' => $t->name, 'scope' => $t->scope->value, 'label' => $t->name.' ('.Str::lower($t->scope->label()).')'])->all(),
+            'tags' => TagList::sortedByName(Tag::query()->get(['id', 'name', 'scope']))->map(fn (Tag $t): array => ['id' => $t->id, 'name' => $t->name, 'scope' => $t->scope->value, 'label' => $t->name.' ('.Str::lower($t->scope->label()).')'])->all(),
             'users' => User::query()->where('active', true)->orderBy('name')->get(['id', 'name'])->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name])->all(),
             'versions' => $this->versions($workflow),
             'messages' => $this->messageCatalog(),

@@ -2,8 +2,8 @@
 
 namespace App\Services\Backup\Restore;
 
-use App\Models\SystemUpdate;
 use App\Services\Backup\ManualBackupState;
+use App\Services\Update\OpenUpdate;
 use Throwable;
 
 /** As guardas da tela de backup: o que impede o backup manual e o que impede a restauração agora (cada um com os próprios textos). */
@@ -28,7 +28,7 @@ class RestoreGate
                 : 'Há uma restauração em andamento; espere ela terminar para fazer um backup.';
         }
 
-        if (SystemUpdate::open() !== null) {
+        if (OpenUpdate::current() !== null) {
             return self::UPDATE_RUNNING;
         }
 
@@ -47,7 +47,7 @@ class RestoreGate
             return $progress['kind'] === 'reset' ? 'Há um zerar do sistema em andamento.' : 'Já há uma restauração em andamento.';
         }
 
-        if (SystemUpdate::open() !== null) {
+        if (OpenUpdate::current() !== null) {
             return self::UPDATE_RUNNING;
         }
 

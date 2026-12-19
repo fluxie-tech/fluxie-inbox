@@ -2,7 +2,7 @@
 
 namespace App\Services\Reset;
 
-use App\Models\Message;
+use App\Services\Media\MediaDisk;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -34,7 +34,7 @@ class ResetFiles
 
     public function media(): int
     {
-        return $this->empty(Message::mediaDisk());
+        return $this->empty(MediaDisk::get());
     }
 
     public function backups(): int

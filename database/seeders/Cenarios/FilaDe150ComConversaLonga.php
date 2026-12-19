@@ -19,6 +19,7 @@ use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\SendFailure;
+use App\Services\Media\MediaDisk;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Seeders\AmbienteDeTesteSeeder;
@@ -160,8 +161,8 @@ class FilaDe150ComConversaLonga extends Seeder
     {
         $foto = MidiasDaConversa::imagem(800, 450, 'png');
         $wav = AudiosDaConversa::wav();
-        Message::mediaDisk()->put('seed/medicao-foto.png', $foto);
-        Message::mediaDisk()->put('seed/medicao-audio.wav', $wav);
+        MediaDisk::get()->put('seed/medicao-foto.png', $foto);
+        MediaDisk::get()->put('seed/medicao-audio.wav', $wav);
 
         $longo = '';
         while (mb_strlen($longo) < 520) {

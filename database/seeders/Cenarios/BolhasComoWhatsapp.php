@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Models\MessageReaction;
 use App\Models\Ticket;
 use App\Services\Inbox\OutgoingMessages;
+use App\Services\Media\MediaDisk;
 use Carbon\CarbonInterface;
 use Database\Seeders\MensagensDeOntemEHoje;
 use Database\Seeders\SoRodaEmAmbienteDeTeste;
@@ -76,7 +77,7 @@ class BolhasComoWhatsapp extends Seeder
     /** @param array<string, mixed> $extra */
     private function midia(Ticket $ticket, string $nome, string $mime, string $bytes, CarbonInterface $quando, array $extra): Message
     {
-        Message::mediaDisk()->put("seed/{$nome}", $bytes);
+        MediaDisk::get()->put("seed/{$nome}", $bytes);
 
         return $this->mensagem($ticket, $quando, '', $extra + [
             'type' => 'media', 'media_mime' => $mime, 'media_name' => $nome, 'media_size' => strlen($bytes), 'media_path' => "seed/{$nome}",
@@ -87,7 +88,7 @@ class BolhasComoWhatsapp extends Seeder
     private function audio(Ticket $ticket, CarbonInterface $quando, string $nome, array $lado, int $segundos): void
     {
         $wav = AudiosDaConversa::wav();
-        Message::mediaDisk()->put("seed/bolhas-audio-{$nome}.wav", $wav);
+        MediaDisk::get()->put("seed/bolhas-audio-{$nome}.wav", $wav);
 
         $this->mensagem($ticket, $quando, '', $lado + [
             'type' => 'media', 'media_mime' => 'audio/wav', 'media_name' => "bolhas-audio-{$nome}.wav", 'media_size' => strlen($wav),

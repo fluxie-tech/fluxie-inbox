@@ -8,6 +8,7 @@ use App\Enums\TicketStatus;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
+use App\Services\Media\MediaDisk;
 use Database\Seeders\SoRodaEmAmbienteDeTeste;
 use Illuminate\Database\Seeder;
 
@@ -41,7 +42,7 @@ class AudiosDaConversa extends Seeder
         ]);
 
         $wav = self::wav();
-        $disco = Message::mediaDisk();
+        $disco = MediaDisk::get();
 
         $audios = [
             ['recebido', MessageDirection::IN, MessageOrigin::CONTATO, null],

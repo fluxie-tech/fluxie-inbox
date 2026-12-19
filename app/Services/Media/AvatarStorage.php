@@ -2,7 +2,6 @@
 
 namespace App\Services\Media;
 
-use App\Models\Message;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -27,7 +26,7 @@ class AvatarStorage
     public function store(string $prefix, string $webp): array
     {
         $path = $prefix.'/'.Str::lower((string) Str::ulid()).'.webp';
-        Message::mediaDisk()->put($path, $webp);
+        MediaDisk::get()->put($path, $webp);
 
         return ['path' => $path, 'version' => substr(sha1($webp), 0, 10)];
     }
@@ -35,7 +34,7 @@ class AvatarStorage
     public function delete(?string $path): void
     {
         if ($path !== null && $path !== '') {
-            Message::mediaDisk()->delete($path);
+            MediaDisk::get()->delete($path);
         }
     }
 
@@ -62,7 +61,7 @@ class AvatarStorage
             return response('', 304, $headers);
         }
 
-        $disk = Message::mediaDisk();
+        $disk = MediaDisk::get();
         $stream = $disk->exists($path) ? $disk->readStream($path) : null;
 
         abort_if($stream === null, 404);

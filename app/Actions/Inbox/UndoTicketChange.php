@@ -6,11 +6,11 @@ use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Events\TicketUpdated;
 use App\Models\Message;
-use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
+use App\Services\Inbox\RoutingLocks;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -62,7 +62,7 @@ class UndoTicketChange
     {
         // Ordem de travas: abertura do par (como a ingestão), setor (como o DeleteSector), ticket. Outra ordem faz deadlock.
         if ($event->type === 'closed') {
-            Ticket::lockOpening($current->contact_id, $current->channel_id);
+            RoutingLocks::opening($current->contact_id, $current->channel_id);
         }
 
         $sectorId = $this->int($before, 'sector_id');
@@ -104,7 +104,7 @@ class UndoTicketChange
     /** O setor de origem ainda existe (apagado não conta) e recebe tickets; lido com a trava compartilhada que segura o DeleteSector. */
     private function sectorReceives(int $id): bool
     {
-        return Sector::lockForReceiving($id) !== null;
+        return RoutingLocks::receivingSector($id) !== null;
     }
 
     /**

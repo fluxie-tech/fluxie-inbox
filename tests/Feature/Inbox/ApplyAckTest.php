@@ -10,6 +10,7 @@ use App\Models\MessageEdit;
 use App\Models\Ticket;
 use App\Models\WahaEvent;
 use App\Services\Inbox\ApplyAck;
+use App\Support\WaMessageId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -40,7 +41,7 @@ class ApplyAckTest extends TestCase
         $ticket = Ticket::factory()->for($this->channel)->create();
 
         return Message::factory()->for($ticket)->create([
-            'wa_message_id' => Message::waKey(self::WA_ID),
+            'wa_message_id' => WaMessageId::key(self::WA_ID),
             'delivery_status' => $status,
         ]);
     }
@@ -152,7 +153,7 @@ class ApplyAckTest extends TestCase
             'message_id' => $message->id,
             'previous_body' => 'texto antigo',
             'edited_at' => now(),
-            'action_id' => Message::waKey('true_5516997524950@c.us_EDIT1'),
+            'action_id' => WaMessageId::key('true_5516997524950@c.us_EDIT1'),
         ]);
 
         $this->assertTrue(app(ApplyAck::class)($this->ack(3, 'true_5516997524950@c.us_EDIT1')));
@@ -165,14 +166,14 @@ class ApplyAckTest extends TestCase
     {
         $outro = Channel::factory()->connected()->create(['waha_session' => 'outro']);
         $message = Message::factory()->for(Ticket::factory()->for($outro)->create())->create([
-            'wa_message_id' => Message::waKey(self::WA_ID),
+            'wa_message_id' => WaMessageId::key(self::WA_ID),
             'delivery_status' => DeliveryStatus::SENT,
         ]);
         MessageEdit::query()->create([
             'message_id' => $message->id,
             'previous_body' => 'texto antigo',
             'edited_at' => now(),
-            'action_id' => Message::waKey('true_5516997524950@c.us_EDIT1'),
+            'action_id' => WaMessageId::key('true_5516997524950@c.us_EDIT1'),
         ]);
 
         $this->assertFalse(app(ApplyAck::class)($this->ack(3, 'true_5516997524950@c.us_EDIT1')));
@@ -187,7 +188,7 @@ class ApplyAckTest extends TestCase
             'message_id' => $message->id,
             'previous_body' => 'texto antigo',
             'edited_at' => now(),
-            'action_id' => Message::waKey('true_5516997524950@c.us_EDIT1'),
+            'action_id' => WaMessageId::key('true_5516997524950@c.us_EDIT1'),
         ]);
 
         $this->assertTrue(app(ApplyAck::class)($this->ack(2, 'true_5516997524950@c.us_EDIT1')));

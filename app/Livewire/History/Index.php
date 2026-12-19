@@ -3,10 +3,10 @@
 namespace App\Livewire\History;
 
 use App\Enums\TicketStatus;
-use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\ChannelNumber;
 use App\Services\Inbox\HistoryResults;
 use App\Services\Inbox\HistorySearch;
 use App\Services\Inbox\HistoryTicketView;
@@ -269,7 +269,7 @@ class Index extends Component
         return view('livewire.history.index', [
             'activeFilters' => $this->activeFilters(),
             'moreFilters' => $this->moreFilters(),
-            'showChannel' => Channel::showsNumberInHeader(),
+            'showChannel' => ChannelNumber::isShown(),
             'tickets' => $tickets,
             ...$ticketView->for($user, $this->ticketId),
             ...(new HistorySearch)->filterChoices(),

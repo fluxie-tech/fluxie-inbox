@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Inbox\ConversationNotStarted;
 use App\Services\Inbox\ConversationPace;
 use App\Services\Inbox\ResolveContact;
+use App\Services\Inbox\RoutingLocks;
 use App\Services\Inbox\WhatsAppNumber;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -62,7 +63,7 @@ class StartConversation
 
         try {
             $made = DB::transaction(function () use ($user, $contact, $channel, $sector, $text): array {
-                Ticket::lockOpening($contact->id, $channel->id);
+                RoutingLocks::opening($contact->id, $channel->id);
 
                 $existing = $this->openTicket($contact, $channel);
 
@@ -74,7 +75,7 @@ class StartConversation
                 }
 
                 // O setor veio do guard, antes da transação: pode ter sido apagado ou desativado desde então. Nada foi enviado, então o ritmo volta.
-                if (Sector::lockForReceiving($sector->id) === null) {
+                if (RoutingLocks::receivingSector($sector->id) === null) {
                     $this->pace->release($contact, $channel);
 
                     throw new ConversationNotStarted(self::SECTOR_REFUSED);

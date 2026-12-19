@@ -11,6 +11,7 @@ use App\Models\SystemUpdate;
 use App\Models\User;
 use App\Services\Backup\ManualBackupState;
 use App\Services\Backup\Restore\RestoreProgress;
+use App\Services\Update\OpenUpdate;
 use App\Settings\UpdateSettings;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -157,7 +158,7 @@ class SystemPageTest extends TestCase
     public function test_ja_ha_atualizacao_em_andamento(): void
     {
         Queue::fake();
-        SystemUpdate::start(null, '0.1.0', '0.2.0');
+        OpenUpdate::start(null, '0.1.0', '0.2.0');
 
         Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->set('confirm', 'ATUALIZAR')->call('update');
 
@@ -194,7 +195,7 @@ class SystemPageTest extends TestCase
 
     public function test_atualizacao_aberta_mostra_os_passos(): void
     {
-        SystemUpdate::start(null, '0.1.0', '0.2.0')?->moveTo(UpdateStatus::Backup);
+        OpenUpdate::start(null, '0.1.0', '0.2.0')?->moveTo(UpdateStatus::Backup);
 
         Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->assertSee('Conferindo')
@@ -206,7 +207,7 @@ class SystemPageTest extends TestCase
 
     public function test_aberta_ha_mais_de_30_minutos_diz_sem_confirmacao(): void
     {
-        $update = SystemUpdate::start(null, '0.1.0', '0.2.0');
+        $update = OpenUpdate::start(null, '0.1.0', '0.2.0');
         $update?->forceFill(['started_at' => now()->subMinutes(31)])->save();
 
         Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->assertSee('Sem confirmação há mais de 30 minutos')->assertSee('docs/deploy.md');

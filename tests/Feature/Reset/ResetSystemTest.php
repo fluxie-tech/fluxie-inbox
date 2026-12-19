@@ -4,18 +4,18 @@ namespace Tests\Feature\Reset;
 
 use App\Jobs\ResetSystemJob;
 use App\Models\Channel;
-use App\Models\Message;
-use App\Models\SystemUpdate;
 use App\Services\Backup\ManualBackupState;
 use App\Services\Backup\Restore\AdminDatabase;
 use App\Services\Backup\Restore\Maintenance;
 use App\Services\Backup\Restore\RestoreProgress;
 use App\Services\Backup\Restore\RestoreRejected;
 use App\Services\Backup\Restore\StoredDatabase;
+use App\Services\Media\MediaDisk;
 use App\Services\Reset\ResetGuard;
 use App\Services\Reset\ResetSystem;
 use App\Services\Reset\SessionPurger;
 use App\Services\Reset\WahaSessions;
+use App\Services\Update\OpenUpdate;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\Foundation\MaintenanceMode;
@@ -92,7 +92,7 @@ class ResetSystemTest extends TestCase
         Http::fake(['*' => Http::response([], 200)]);
         Cache::forever(WahaSessions::SESSIONS, ['main', 'vendas']);
         Cache::forever(ResetSystem::STARTED, true);
-        foreach ([Message::mediaDisk(), Storage::disk('backups')] as $disk) {
+        foreach ([MediaDisk::get(), Storage::disk('backups')] as $disk) {
             $disk->put('raiz.txt', 'x');
             $disk->put('pasta/sub/a.txt', 'x');
             $disk->put('restauracao/b.txt', 'x');
@@ -109,7 +109,7 @@ class ResetSystemTest extends TestCase
 
         $this->service()->run();
 
-        $this->assertSame([], Message::mediaDisk()->allFiles());
+        $this->assertSame([], MediaDisk::get()->allFiles());
         $this->assertSame([], Storage::disk('backups')->allFiles());
         foreach (['main', 'vendas'] as $name) {
             Http::assertSent(fn ($r) => $r->method() === 'POST' && $r->url() === "http://waha.test:3000/api/sessions/{$name}/logout");
@@ -271,8 +271,8 @@ class ResetSystemTest extends TestCase
     {
         Http::fake(['*' => Http::response([], 200)]);
         Cache::forever(WahaSessions::SESSIONS, ['main', 'vendas']);
-        Message::mediaDisk()->put('a.txt', 'x');
-        Message::mediaDisk()->put('p/b.txt', 'x');
+        MediaDisk::get()->put('a.txt', 'x');
+        MediaDisk::get()->put('p/b.txt', 'x');
         foreach (['a', 'b', 'p/c', 'p/d', 'q/e'] as $name) {
             Storage::disk('backups')->put($name.'.txt', 'x');
         }
@@ -471,7 +471,7 @@ class ResetSystemTest extends TestCase
             'do ambiente vem da manutenção' => [fn (self $t) => $t->maintenance->shouldReceive('problem')->andReturn('Sem Redis.'), 'Sem Redis.', true],
             'continuando ignora só o já em manutenção' => [fn (self $t) => $t->maintenance->shouldReceive('problem')->andReturn(Maintenance::ALREADY_DOWN), self::ANY_PROBLEM, false, true],
             'restauração rodando' => [fn () => app(RestoreProgress::class)->begin('Restaurando o banco', ['inspect']), self::ANY_PROBLEM, false, true],
-            'atualização aberta' => [fn () => SystemUpdate::start(null, '0.1.0', '0.2.0'), self::ANY_PROBLEM],
+            'atualização aberta' => [fn () => OpenUpdate::start(null, '0.1.0', '0.2.0'), self::ANY_PROBLEM],
             'backup manual rodando' => [fn () => app(ManualBackupState::class)->markStarted(), self::ANY_PROBLEM],
             'WAHA fora do ar' => [function (): void {
                 Channel::factory()->create(['waha_session' => 'main']);

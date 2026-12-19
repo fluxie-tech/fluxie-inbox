@@ -10,6 +10,8 @@ use App\Models\Message;
 use App\Models\SystemUpdate;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\Update\OpenUpdate;
+use App\Support\TagList;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,22 +23,22 @@ class OtherModelsTest extends TestCase
 
     public function test_atualizacao_aberta_e_a_mais_recente_entre_as_que_nao_terminaram(): void
     {
-        $this->assertNull(SystemUpdate::open());
+        $this->assertNull(OpenUpdate::current());
 
         foreach ([UpdateStatus::Concluida, UpdateStatus::Falhou, UpdateStatus::Revertida] as $status) {
             SystemUpdate::query()->create(['status' => $status, 'from_version' => 'v1', 'to_version' => 'v2']);
         }
-        $this->assertNull(SystemUpdate::open());
+        $this->assertNull(OpenUpdate::current());
 
         $antiga = SystemUpdate::query()->create(['status' => UpdateStatus::Backup, 'from_version' => 'v1', 'to_version' => 'v2']);
         $nova = SystemUpdate::query()->create(['status' => UpdateStatus::Aplicando, 'from_version' => 'v1', 'to_version' => 'v3']);
         SystemUpdate::query()->create(['status' => UpdateStatus::Concluida, 'from_version' => 'v1', 'to_version' => 'v4']);
 
-        $this->assertTrue($nova->is(SystemUpdate::open()));
-        $this->assertNull(SystemUpdate::start(null, 'v1', 'v5'));
+        $this->assertTrue($nova->is(OpenUpdate::current()));
+        $this->assertNull(OpenUpdate::start(null, 'v1', 'v5'));
         $nova->delete();
         $antiga->delete();
-        $started = SystemUpdate::start(null, 'v1', 'v5');
+        $started = OpenUpdate::start(null, 'v1', 'v5');
         $this->assertSame(UpdateStatus::Conferindo, $started?->status);
     }
 
@@ -63,8 +65,8 @@ class OtherModelsTest extends TestCase
         $bola = Tag::factory()->create(['name' => 'bola', 'color' => TagColor::CEU]);
         $tags = Tag::query()->get();
 
-        $this->assertSame([$agil->id, $bola->id, $zebra->id], Tag::sortedByName($tags)->pluck('id')->all());
-        $this->assertSame([[$agil->id, 'Ágil', 'rosa'], [$bola->id, 'bola', 'ceu'], [$zebra->id, 'Zebra', 'azul']], Tag::visible(Tag::sortedByName($tags)));
+        $this->assertSame([$agil->id, $bola->id, $zebra->id], TagList::sortedByName($tags)->pluck('id')->all());
+        $this->assertSame([[$agil->id, 'Ágil', 'rosa'], [$bola->id, 'bola', 'ceu'], [$zebra->id, 'Zebra', 'azul']], TagList::visible(TagList::sortedByName($tags)));
     }
 
     public function test_mensagem_sem_contato_carregado_nao_tem_id_completo_para_o_waha(): void

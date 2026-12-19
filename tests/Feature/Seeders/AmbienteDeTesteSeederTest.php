@@ -4,10 +4,10 @@ namespace Tests\Feature\Seeders;
 
 use App\Enums\SectorStatus;
 use App\Models\Channel;
-use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Media\MediaDisk;
 use App\Services\Setup\DefaultSectors;
 use App\Settings\SettingStore;
 use Database\Seeders\AmbienteDeTesteSeeder;
@@ -30,7 +30,7 @@ class AmbienteDeTesteSeederTest extends TestCase
 
     public function test_o_seed_nao_grava_no_disco_de_midia_real(): void
     {
-        $this->assertStringContainsString('storage/framework/testing/', str_replace('\\', '/', Message::mediaDisk()->path('seed')));
+        $this->assertStringContainsString('storage/framework/testing/', str_replace('\\', '/', MediaDisk::get()->path('seed')));
     }
 
     public function test_cria_os_usuarios_de_teste(): void

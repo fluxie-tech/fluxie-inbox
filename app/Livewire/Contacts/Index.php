@@ -8,6 +8,7 @@ use App\Enums\TicketStatus;
 use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Models\Contact;
 use App\Models\Tag;
+use App\Support\TagList;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
@@ -171,7 +172,7 @@ class Index extends Component
         $this->shownIds = array_values($contacts->getCollection()->map(fn (Contact $contact): int => $contact->id)->all());
 
         return view('livewire.contacts.index', [
-            'tags' => Tag::sortedByName(Tag::query()->ofContact()->get()),
+            'tags' => TagList::sortedByName(Tag::query()->ofContact()->get()),
             'contacts' => $contacts,
         ]);
     }

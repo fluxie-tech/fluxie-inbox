@@ -7,6 +7,7 @@ use App\Enums\MessageOrigin;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Support\MediaPresentation;
+use App\Support\WaMessageId;
 use Illuminate\Support\Str;
 
 use function is_array;
@@ -51,7 +52,7 @@ final class Quote
             return null;
         }
 
-        $waId = Message::waKey($ref['id']);
+        $waId = WaMessageId::key($ref['id']);
         $local = $channel === null ? null : Message::query()->where('channel_id', $channel->id)->where('wa_message_id', $waId)->first();
 
         return [

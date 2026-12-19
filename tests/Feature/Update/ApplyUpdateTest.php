@@ -16,6 +16,7 @@ use App\Services\Backup\ManualBackupState;
 use App\Services\Backup\Restore\RestoreProgress;
 use App\Services\Backup\RunBackup;
 use App\Services\Update\ApplyUpdate;
+use App\Services\Update\OpenUpdate;
 use App\Settings\UpdateSettings;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -52,7 +53,7 @@ class ApplyUpdateTest extends TestCase
     {
         parent::setUp();
         $this->prepareUpdateSettings();
-        $this->update = SystemUpdate::start(null, '0.1.0', '0.2.0') ?? throw new RuntimeException('trava');
+        $this->update = OpenUpdate::start(null, '0.1.0', '0.2.0') ?? throw new RuntimeException('trava');
     }
 
     private function backupFile(): BackupFile
@@ -455,7 +456,7 @@ class ApplyUpdateTest extends TestCase
         $this->assertSame(UpdateStatus::Revertida, $this->apply()->status);
 
         // Mesmo com o painel ecoando o token no corpo do erro, nada que o app grava ou registra o leva.
-        $failed = SystemUpdate::start(null, '0.2.0', '0.3.0') ?? throw new RuntimeException('trava');
+        $failed = OpenUpdate::start(null, '0.2.0', '0.3.0') ?? throw new RuntimeException('trava');
         (new ApplyUpdateJob($failed->id))->failed(new RuntimeException('erro de rede'));
         $stored = json_encode([SystemUpdate::query()->get()->toArray(), AuditLog::query()->get()->toArray()], JSON_UNESCAPED_UNICODE);
         $this->assertStringNotContainsString($token, (string) $stored);

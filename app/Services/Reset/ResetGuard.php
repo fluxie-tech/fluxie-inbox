@@ -2,11 +2,11 @@
 
 namespace App\Services\Reset;
 
-use App\Models\SystemUpdate;
 use App\Services\Backup\ManualBackupState;
 use App\Services\Backup\Restore\Maintenance;
 use App\Services\Backup\Restore\RestoreProgress;
 use App\Services\Backup\Restore\RestoreRejected;
+use App\Services\Update\OpenUpdate;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Support\Facades\Cache;
 
@@ -45,7 +45,7 @@ class ResetGuard
             ! config('fluxie.allow_reset') => 'O zerar está desligado nesta instalação.',
             $maintenance !== null && ! $ownMaintenance => $maintenance,
             ! $continuing && $this->progress->isRunning() => 'Há uma restauração ou um zerar em andamento.',
-            SystemUpdate::open() !== null => 'Há uma atualização em andamento.',
+            OpenUpdate::current() !== null => 'Há uma atualização em andamento.',
             $this->backupState->isRunning() => 'Há um backup manual em andamento.',
             $this->backupRunning() => self::BACKUP_BUSY,
             default => $this->waha->problem(),

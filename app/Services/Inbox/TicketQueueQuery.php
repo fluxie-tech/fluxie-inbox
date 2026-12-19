@@ -6,12 +6,12 @@ use App\Enums\ClosedReason;
 use App\Enums\QueueSort;
 use App\Enums\TagScope;
 use App\Enums\TicketStatus;
-use App\Models\Channel;
 use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Alerts\AlertRecipients;
+use App\Support\TagList;
 use App\Support\TicketQueue;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -56,8 +56,8 @@ final class TicketQueueQuery
         $tags = Tag::query()->get();
 
         return [
-            'contactTags' => Tag::sortedByName($tags->where('scope', TagScope::CONTATO)),
-            'ticketTags' => Tag::sortedByName($tags->where('scope', TagScope::CONVERSA)),
+            'contactTags' => TagList::sortedByName($tags->where('scope', TagScope::CONTATO)),
+            'ticketTags' => TagList::sortedByName($tags->where('scope', TagScope::CONVERSA)),
             'list' => $list,
             'closed' => $this->recentlyClosed($user, $tab, $search),
             // "Digitando…" do cliente guardado no Redis: quem abre a tela, ou ganha um cartão num redesenho, no meio da digitação já o vê
@@ -67,7 +67,7 @@ final class TicketQueueQuery
             'urgency' => $this->urgency($user),
             'showSector' => QueueOverview::showSector($list),
             // O selo do número só ajuda quando há mais de um número ativo.
-            'showChannel' => Channel::showsNumberInHeader(),
+            'showChannel' => ChannelNumber::isShown(),
         ];
     }
 
@@ -82,7 +82,7 @@ final class TicketQueueQuery
         return [
             'summary' => $ticket === null ? QueueOverview::summary(null, $user, $this->counts($user)) : null,
             'clientPresence' => $ticket === null ? [] : app(ClientPresence::class)->states([$ticket->id]),
-            'showChannel' => Channel::showsNumberInHeader(),
+            'showChannel' => ChannelNumber::isShown(),
         ];
     }
 
