@@ -17,7 +17,6 @@ use function is_int;
 use function is_string;
 use function mb_strtolower;
 use function str_starts_with;
-use function trim;
 
 /**
  * Os eventos de um ticket em frases ("Ana transferiu de Comercial para Financeiro"). Os nomes de setor e de pessoa vêm de uma
@@ -165,7 +164,7 @@ final class TicketTimeline
 
         $verb = TicketEventText::VERBS[$event->type] ?? mb_strtolower(TicketEventText::label($event->type));
 
-        return trim($actorName.' '.$verb.($detail === '' ? '' : ($event->type === 'closed' ? ': ' : ' ').$detail));
+        return $actorName.' '.$verb.($detail === '' ? '' : ($event->type === 'closed' ? ': ' : ' ').$detail);
     }
 
     /**
