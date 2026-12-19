@@ -17,7 +17,7 @@ Run 50490712690 do `qualidade-semanal`, na `main` (`650e0066`), 19/12/2026, 69 m
 
 Quatro achados mudam a forma do trabalho:
 
-1. **O número real de vivos pode chegar a 2.999.** O Infection pula o mutante quando os testes que passam pela linha somam mais de
+1. **O número real de vivos era maior** (no checkpoint 4.A, 205 a mais). O Infection pula o mutante quando os testes que passam pela linha somam mais de
    120 s (`timeout` do `infection.json5`) e conta como morto o que estoura esse tempo. São 259, em código que quase toda tela usa
    (`AppServiceProvider`, `SecurityHeaders`, `AssetVersion`, `Queue`, `Ticket`). Com o limite atual essas fatias não fecham.
 2. **40 dos 237 ramos parecem fantasmas.** `Holidays::previewLine` (24), `ContactFieldRules::plainWebAddress` (15) e
@@ -64,84 +64,94 @@ muda; defeito real achado no caminho vira PR própria, com aviso ao dono.
 
 ## Onda 0: preparo e piloto
 
-- [ ] **T1 Nenhum mutante pulado nem morto só por lentidão** (D1)
+- [x] **T1 Nenhum mutante pulado nem morto só por lentidão** (D1)
   - Aceite: `timeout` em 600 s; pulados listados no `mutantes-vivos.txt`; rodada avulsa dos 10 arquivos com mais pulados e por tempo
     com `skippedCount: 0`; a contagem de vivos deste plano é refeita. Por tempo que sobrar ganha prova.
   - Arquivos: `infection.json5`, `.github/scripts/merge-infection.php`. Depende de: D1. Tamanho: S.
-- [ ] **T2 Ramos fantasmas do `metodo(...)`**
+- [x] **T2 Ramos fantasmas do `metodo(...)`**
   - Aceite: primeiro a prova numa rodada avulsa só do `Holidays.php`, trocando por função anônima. Se confirmar, os outros dois. Se não,
     os ramos voltam às fatias L3 e S2.
   - Arquivos: `Holidays.php`, `ContactFieldRules.php`, `TicketQueue.php` e quem os chama. Depende de: nada. Tamanho: S.
-- [ ] **P1 Permissão em cada ação das telas** (piloto: valida as regras e o ritmo)
+- [x] **P1 Permissão em cada ação das telas** (piloto: valida as regras e o ritmo)
   - Aceite: para cada uma das 63 chamadas, quem não tem a permissão recebe 403 e nada muda no banco. As três sem outra tranca vêm
     primeiro. Um dataset por tela. Nenhum
     `MethodCallRemoval` de `authorize` vivo nas 17 telas.
   - Arquivos: só `tests/`. Depende de: nada. Tamanho: M (um commit por até 5 telas).
 
-**Checkpoint 4.A (parar e mostrar ao dono):** números refeitos, tempo real por fatia e prazo corrigido.
+**Checkpoint 4.A (19/12/2026, parar e mostrar ao dono):**
+
+| Tarefa | Resultado | Prova |
+|---|---|---|
+| T1 | 153 pulados → 0; por tempo, 106 → 15, mais os 4 dos protegidos. Apareceram 205 vivos que estavam escondidos | run 50499166574 (50 arquivos, 58 min em 12 fatias) |
+| T2 | 38 dos 40 ramos eram fantasmas. Os 2 que sobram no `previewLine` são reais (linha sem tipo) e ficam na L3 | runs 50499269067 e 50500245331 (#296) |
+| P1 | 62 das 63 chamadas têm teste. A de `ContactPhone.php:56` repete a checagem da ação e fica na L7 | runs 50500249061 e 50503219959 (#297) |
+
+- **Por tempo:** 11 dos 15 são laços que não terminam. Os outros 4 (`Contact.php:83`, `User.php:91`, `Setting.php:26` e
+  `FortifyServiceProvider.php:65`) não são laço e ganham explicação na S3 e na S1.
+- **Lição da P1:** a conferência local tirou várias chamadas de uma vez, e uma escondeu a falta da outra; o CI achou 4 que escapavam.
+  Conferência local é sempre um mutante por vez, e só o CI fecha a fatia.
 
 ## Ondas 1 a 5: uma PR por fatia, um commit por até 5 arquivos
 
-As contagens já descontam os 40 ramos da T2 e os 63 vivos da P1.
+Contagem refeita no checkpoint 4.A: 199 ramos, 2.881 vivos e 15 por tempo.
 
 ### Onda 1: base que as outras áreas usam
 
-| Fatia | Área | Arquivos | Ramos | Vivos | Pulados | Por tempo |
-|---|---|---|---|---|---|---|
-| S1 | Segurança e entrada HTTP | 16 | 11 | 112 | 2 | 7 |
-| S2 | Textos, regras e enums | 25 | 15 | 122 | 10 | 36 |
-| S3 | Modelos, ajustes e avisos | 33 | 12 | 108 | 44 | 5 |
+| Fatia | Área | Arquivos | Ramos | Vivos | Por tempo |
+|---|---|---|---|---|---|
+| S1 | Segurança e entrada HTTP | 16 | 11 | 119 | 1 |
+| S2 | Textos, regras e enums | 25 | 15 | 161 | 7 |
+| S3 | Modelos, ajustes e avisos | 33 | 12 | 150 | 3 |
 
 ### Onda 2: Inbox por dentro
 
-| Fatia | Área | Arquivos | Ramos | Vivos | Pulados | Por tempo |
-|---|---|---|---|---|---|---|
-| I1 | Inbox: mídia do WhatsApp | 3 | 5 | 115 | 0 | 2 |
-| I2 | Inbox: mensagem que chega | 9 | 3 | 121 | 0 | 0 |
-| I3 | Inbox: resposta, anexo e expediente | 16 | 17 | 111 | 0 | 2 |
-| I4 | Inbox: contato e presença | 9 | 8 | 104 | 1 | 0 |
-| I5 | Inbox: ticket, fila e conversa na tela | 12 | 8 | 67 | 38 | 10 |
-| I6 | Inbox: nova conversa, histórico e recuperação | 10 | 5 | 80 | 0 | 5 |
-| A1 | Ações | 25 | 9 | 126 | 3 | 1 |
+| Fatia | Área | Arquivos | Ramos | Vivos | Por tempo |
+|---|---|---|---|---|---|
+| I1 | Inbox: mídia do WhatsApp | 3 | 5 | 115 | 2 |
+| I2 | Inbox: mensagem que chega | 9 | 3 | 121 | 0 |
+| I3 | Inbox: resposta, anexo e expediente | 16 | 17 | 113 | 0 |
+| I4 | Inbox: contato e presença | 9 | 8 | 105 | 0 |
+| I5 | Inbox: ticket, fila e conversa na tela | 12 | 8 | 108 | 0 |
+| I6 | Inbox: nova conversa, histórico e recuperação | 10 | 5 | 84 | 0 |
+| A1 | Ações | 25 | 9 | 130 | 0 |
 
 ### Onda 3: filas, WhatsApp e Google
 
-| Fatia | Área | Arquivos | Ramos | Vivos | Pulados | Por tempo |
-|---|---|---|---|---|---|---|
-| J1 | Filas de mensagem | 11 | 5 | 119 | 0 | 0 |
-| J2 | Outras filas e comandos | 24 | 5 | 119 | 0 | 2 |
-| G1 | Google: conexão e chamadas | 5 | 7 | 98 | 4 | 0 |
-| G2 | Google: campos do contato | 10 | 15 | 71 | 0 | 0 |
-| W1 | WhatsApp (WAHA) | 12 | 7 | 90 | 0 | 0 |
-| M1 | Fotos e relatórios | 4 | 4 | 102 | 0 | 0 |
+| Fatia | Área | Arquivos | Ramos | Vivos | Por tempo |
+|---|---|---|---|---|---|
+| J1 | Filas de mensagem | 11 | 5 | 119 | 0 |
+| J2 | Outras filas e comandos | 24 | 5 | 119 | 2 |
+| G1 | Google: conexão e chamadas | 5 | 7 | 98 | 0 |
+| G2 | Google: campos do contato | 10 | 15 | 71 | 0 |
+| W1 | WhatsApp (WAHA) | 12 | 7 | 90 | 0 |
+| M1 | Fotos e relatórios | 4 | 4 | 102 | 0 |
 
 ### Onda 4: sistema e configuração
 
-| Fatia | Área | Arquivos | Ramos | Vivos | Pulados | Por tempo |
-|---|---|---|---|---|---|---|
-| U1 | Atualização do sistema | 11 | 25 | 108 | 0 | 0 |
-| R1 | Zerar o sistema, encerramento automático e instalação | 14 | 6 | 100 | 0 | 2 |
-| L3 | Configuração: horários, feriados e encerramento | 5 | 2 | 127 | 0 | 0 |
-| L4 | Configuração: canais, setores e equipe | 7 | 2 | 134 | 0 | 0 |
-| L5 | Configuração: sistema, backup e empresa | 5 | 4 | 82 | 0 | 0 |
+| Fatia | Área | Arquivos | Ramos | Vivos | Por tempo |
+|---|---|---|---|---|---|
+| U1 | Atualização do sistema | 11 | 25 | 108 | 0 |
+| R1 | Zerar o sistema, encerramento automático e instalação | 14 | 6 | 102 | 0 |
+| L3 | Configuração: horários, feriados e encerramento | 5 | 4 | 127 | 0 |
+| L4 | Configuração: canais, setores e equipe | 7 | 2 | 134 | 0 |
+| L5 | Configuração: sistema, backup e empresa | 5 | 4 | 81 | 0 |
 
 ### Onda 5: telas do dia a dia
 
-| Fatia | Área | Arquivos | Ramos | Vivos | Pulados | Por tempo |
-|---|---|---|---|---|---|---|
-| L1 | Tela Inbox: escrever e agir | 6 | 1 | 86 | 0 | 1 |
-| L2 | Tela Inbox: fila e conversa | 10 | 3 | 87 | 34 | 28 |
-| L6 | Sino, menu, busca e equipe | 8 | 9 | 110 | 0 | 0 |
-| L7 | Contatos e Automação | 7 | 6 | 93 | 17 | 1 |
-| L8 | Histórico, relatórios, auditoria e instalação | 6 | 3 | 85 | 0 | 0 |
+| Fatia | Área | Arquivos | Ramos | Vivos | Por tempo |
+|---|---|---|---|---|---|
+| L1 | Tela Inbox: escrever e agir | 6 | 1 | 87 | 0 |
+| L2 | Tela Inbox: fila e conversa | 10 | 3 | 141 | 0 |
+| L6 | Sino, menu, busca e equipe | 8 | 9 | 110 | 0 |
+| L7 | Contatos e Automação | 7 | 6 | 102 | 0 |
+| L8 | Histórico, relatórios, auditoria e instalação | 6 | 3 | 84 | 0 |
 
 **Aceite de cada fatia:** rodada avulsa dos arquivos dela com 0 ramo descoberto e 0 mutante vivo, sem cobertura ou pulado; suíte
 inteira, PHPStan, PHPMD e CI verdes; equivalentes reescritos e números movidos listados na PR.
 
 **Verificar:** `composer check:task` e `gh workflow run qualidade-semanal.yml --ref <branch> -f arquivos="<arquivos da fatia>"`.
 
-**Dependências:** a onda 1 vem antes porque mexe em classes usadas por todas. Fatia com pulados ou mortos por tempo
-depende da T1. Dentro de uma onda as fatias são independentes: até três em paralelo, cada uma em worktree e banco próprios.
+**Dependências:** a onda 1 vem antes porque mexe em classes usadas por todas. Dentro de uma onda as fatias são independentes: até três em paralelo, cada uma em worktree e banco próprios.
 
 **Checkpoint no fim de cada onda (4.B a 4.F, parar e mostrar ao dono):** uma PR pequena acrescenta a área pronta à lista padrão do
 `alvos.sh`, para ela não regredir, e a rodada completa passa verde na `main`.
@@ -156,7 +166,7 @@ depende da T1. Dentro de uma onda as fatias são independentes: até três em pa
 
 São 26 fatias e 3 tarefas de preparo, com cerca de 40 vezes os mutantes da fase 2. Quem dita o ritmo é o CI: cada rodada avulsa leva de
 14 a 35 min, e a fase 2 fechou 5 PRs em 2h40 com três em paralelo. Nesse ritmo são **15 a 25 horas de execução**, em várias sessões. O
-checkpoint 4.A troca a estimativa por tempo medido. Dá para parar no fim de qualquer onda: o que fechou fica protegido pelo gate.
+checkpoint 4.A confirma a faixa: a P1 fechou 62 mutantes parecidos entre si em 52 min, e 26 fatias nesse tempo dão 22 h em série. Dá para parar no fim de qualquer onda: o que fechou fica protegido pelo gate.
 
 ## Riscos
 
@@ -164,7 +174,6 @@ checkpoint 4.A troca a estimativa por tempo medido. Dá para parar no fim de qua
 |---|---|---|
 | Reescrita muda comportamento sem querer | alto | uma área por PR; teste do comportamento atual escrito antes de mexer; suíte inteira |
 | Teste demais deixa a PR lenta | médio | limite de 10 % a mais no job `tests` (regra da spec), medido em cada checkpoint; reforçar teste existente antes de criar outro |
-| T1 revela mais vivos | médio | no máximo 259, já somados no pior caso |
 | T1 deixa a rodada semanal lenta | médio | só mutante vivo ou lento gasta o limite; medir na T1 e ajustar as fatias |
 | Teste intermitente barra o gate | médio | corrigir na PR em que aparecer, com a causa; `SystemUpdateConcurrencyTest` segue sem causa conhecida |
 | Família sem boa reescrita | médio | volta ao dono como pergunta, sem supressão |

@@ -19,8 +19,9 @@
     "testFrameworkExtraArgs": "--order-by=default",
     // Folga sobre o tempo dos testes que cobrem cada mutante (telas Livewire passam de 20 s). Com 30 s, numa rodada mais lenta, o
     // Infection marcava mutante equivalente como timeout (conta como morto) e pulava os de teste lento (saem do denominador):
-    // o índice subia sem teste novo (rodada 49818356125: 55 pulados, 14 escapados virando timeout).
-    "timeout": 120,
+    // o índice subia sem teste novo (rodada 49818356125: 55 pulados, 14 escapados virando timeout). Com 120 s isso voltou no app/
+    // inteiro (rodada 50490712690: 153 pulados e 106 por tempo, em código que quase toda tela usa). 600 s passa da suíte inteira em série.
+    "timeout": 600,
     "logs": {
         "text": "storage/logs/infection/infection.log",
         "summaryJson": "storage/logs/infection/summary.json",
