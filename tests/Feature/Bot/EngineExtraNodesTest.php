@@ -380,6 +380,32 @@ class EngineExtraNodesTest extends TestCase
         $this->assertSame('Número inexistente', $this->botTexts()[1]);
     }
 
+    public function test_menu_que_a_sessao_perdeu_conta_como_opcao_invalida(): void
+    {
+        $version = $this->version(
+            [['i', 'inicio', []], ['m', 'menu', ['texto' => 'Escolha', 'opcoes' => ['Só uma'], 'invalido' => 'Não entendi']], ['t', 'transferir', []]],
+            [['i', 'out', 'm'], ['m', 'opt:1', 't']],
+        );
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
+        $session->update(['vars' => []]);
+
+        $this->answer($session, '1');
+
+        $this->assertSame(TicketStatus::PENDENTE, $this->ticket->fresh()?->status);
+        $this->assertSame(1, $session->fresh()?->attempts);
+        $this->assertSame('Não entendi', $this->botTexts()[1]);
+    }
+
+    public function test_pergunta_sem_variavel_para_guardar_nao_aceita_resposta(): void
+    {
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->line([['p', 'pergunta', ['texto' => 'Seu nome?']]]));
+
+        $this->answer($session, 'João');
+
+        $this->assertSame(1, $session->fresh()?->attempts);
+        $this->assertSame(['Seu nome?', 'Resposta inválida. Tente de novo.', 'Seu nome?'], $this->botTexts());
+    }
+
     public function test_etiquetar_aplica_uma_vez_so(): void
     {
         $tag = Tag::factory()->create(['name' => 'Orçamento']);

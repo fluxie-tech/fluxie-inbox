@@ -70,6 +70,11 @@ class NodeDataTest extends TestCase
         $this->assertSame([], $avisos);
     }
 
+    public function test_strings_converte_numero_e_esvazia_o_que_nao_e_texto(): void
+    {
+        $this->assertSame(['a', '5', ''], (new NodeData(['k' => ['x' => 'a', 'y' => 5, 'z' => ['b']]]))->strings('k'));
+    }
+
     public function test_list_devolve_lista_reindexada(): void
     {
         $this->assertSame([1, 2], (new NodeData(['k' => ['a' => 1, 'b' => 2]]))->list('k'));

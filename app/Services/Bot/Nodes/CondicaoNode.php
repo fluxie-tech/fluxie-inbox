@@ -7,7 +7,6 @@ use App\Services\Bot\BotRun;
 use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Step;
 
-use function is_scalar;
 use function mb_strtolower;
 use function str_contains;
 use function trim;
@@ -42,8 +41,7 @@ final class CondicaoNode extends Node
 
     private function compare(BotRun $run, NodeData $data): bool
     {
-        $value = $run->get($data->string('var'));
-        $actual = is_scalar($value) ? mb_strtolower(trim((string) $value)) : '';
+        $actual = mb_strtolower(trim($run->text($data->string('var'))));
         $expected = mb_strtolower(trim($data->string('valor')));
 
         return match ($data->string('op', 'igual')) {
