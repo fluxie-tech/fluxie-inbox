@@ -140,7 +140,7 @@ class Holidays extends Component
 
         $result = $this->readFile($this->importFile, $parser);
         $this->importError = $result['error'];
-        $this->preview = array_map($this->previewLine(...), $result['rows']);
+        $this->preview = array_map(fn (HolidayImportRow $row): array => $this->previewLine($row), $result['rows']);
     }
 
     public function import(HolidayImportParser $parser, ImportHolidays $import): void
