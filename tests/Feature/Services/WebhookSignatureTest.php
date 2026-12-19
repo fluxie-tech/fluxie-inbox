@@ -57,8 +57,17 @@ class WebhookSignatureTest extends TestCase
         $this->assertTrue(WebhookSignature::valid($request));
     }
 
+    public function test_resultado_guardado_nao_vale_para_outro_segredo(): void
+    {
+        $request = $this->request(headers: ['HTTP_X_WEBHOOK_HMAC' => $this->hmac()]);
+
+        $this->assertTrue(WebhookSignature::valid($request));
+        $this->assertFalse(WebhookSignature::valid($request, 'outro-segredo'));
+    }
+
+    /** Sem segredo configurado, quem assina com o segredo vazio não pode passar. */
     public function test_segredo_vazio_e_invalido(): void
     {
-        $this->assertFalse(WebhookSignature::valid($this->request(headers: ['HTTP_X_WEBHOOK_HMAC' => $this->hmac()]), ''));
+        $this->assertFalse(WebhookSignature::valid($this->request(headers: ['HTTP_X_WEBHOOK_HMAC' => hash_hmac('sha512', self::BODY, '')]), ''));
     }
 }

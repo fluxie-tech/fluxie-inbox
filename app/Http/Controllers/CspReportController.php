@@ -16,7 +16,7 @@ class CspReportController extends Controller
         $max = config()->integer('security.csp_report_max_bytes');
 
         // O Content-Length recusa antes de ler o corpo; o tamanho real vale para quem não o envia.
-        $body = (int) $request->header('Content-Length') > $max ? '' : $request->getContent();
+        $body = $request->header('Content-Length') > $max ? '' : $request->getContent();
 
         if ($body !== '' && strlen($body) <= $max) {
             foreach ($reports->parse($body, (string) $request->header('Content-Type')) as $violation) {

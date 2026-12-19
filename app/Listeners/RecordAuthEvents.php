@@ -10,6 +10,7 @@ use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 
+use function assert;
 use function filter_var;
 use function is_string;
 use function trim;
@@ -19,12 +20,11 @@ class RecordAuthEvents
 {
     public function handleLogin(Login $event): void
     {
-        Auditor::record(AuditAction::Login, $event->user instanceof User ? $event->user : null);
+        assert($event->user instanceof User);
+        Auditor::record(AuditAction::Login, $event->user);
 
         // Entrar conta como uso: quem acabou de logar não aparece Ausente até o primeiro gesto.
-        if ($event->user instanceof User) {
-            app(UserActivity::class)->touch($event->user);
-        }
+        app(UserActivity::class)->touch($event->user);
     }
 
     /**

@@ -70,11 +70,7 @@ class WahaWebhookController
 
     private function channelIdFor(?string $session): ?int
     {
-        if ($session === null) {
-            return null;
-        }
-
-        $id = Channel::query()->where('waha_session', $session)->value('id');
+        $id = $session === null ? null : Channel::query()->where('waha_session', $session)->value('id');
 
         return is_int($id) ? $id : null;
     }

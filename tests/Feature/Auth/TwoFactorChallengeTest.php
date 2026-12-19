@@ -9,6 +9,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
+use function range;
+
 class TwoFactorChallengeTest extends TestCase
 {
     use RefreshDatabase;
@@ -74,5 +76,18 @@ class TwoFactorChallengeTest extends TestCase
             'email' => $user->email,
             'password' => 'password',
         ])->assertRedirect(route('two-factor.login'));
+        $this->get(route('two-factor.login'))->assertOk()->assertSee('name="code"', false);
+    }
+
+    public function test_o_6o_codigo_no_mesmo_minuto_responde_429(): void
+    {
+        $user = User::factory()->withTwoFactor()->create(['two_factor_secret' => encrypt(app(Google2FA::class)->generateSecretKey())]);
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+
+        foreach (range(1, 5) as $unused) {
+            $this->post(route('two-factor.login.store'), ['code' => '000000'])->assertRedirect();
+        }
+
+        $this->post(route('two-factor.login.store'), ['code' => '000000'])->assertTooManyRequests();
     }
 }

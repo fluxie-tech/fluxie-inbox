@@ -61,6 +61,19 @@ class SessoesEncerradasTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_sessao_de_quem_foi_desativado_perde_os_dados_e_troca_o_token(): void
+    {
+        $response = $this->actingAs(User::factory()->create(['active' => false]))
+            ->withSession(['rascunho' => 'texto do cliente', '_token' => 'token-antigo'])
+            ->get(route('inbox'))
+            ->assertRedirect(route('login'))
+            ->assertSessionMissing('rascunho');
+
+        $token = $response->getCookie('XSRF-TOKEN')?->getValue();
+        $this->assertNotEmpty($token);
+        $this->assertNotSame('token-antigo', $token);
+    }
+
     public function test_quem_nao_mudou_nada_continua_entrando(): void
     {
         $alvo = User::factory()->create();
