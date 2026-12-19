@@ -71,12 +71,10 @@ final class AlertRecipients
     {
         $q->where('role', '<>', UserRole::ATENDENTE->value);
 
-        if ($ticket->sector_id === null) {
-            $q->orWhere('role', UserRole::ATENDENTE->value);
-
-            return;
-        }
-
-        $q->orWhereHas('sectors', fn (Builder $s) => $s->whereKey($ticket->sector_id));
+        $q->when(
+            $ticket->sector_id === null,
+            fn (Builder $query) => $query->orWhere('role', UserRole::ATENDENTE->value),
+            fn (Builder $query) => $query->orWhereHas('sectors', fn (Builder $s) => $s->whereKey($ticket->sector_id)),
+        );
     }
 }

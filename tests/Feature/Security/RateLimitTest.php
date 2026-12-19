@@ -101,6 +101,33 @@ class RateLimitTest extends TestCase
         $this->unsigned($ip)->assertStatus(429);
     }
 
+    public function test_atividade_tem_teto_por_usuario_e_um_nao_gasta_o_do_outro(): void
+    {
+        config(['security.activity_per_minute' => 2]);
+        $ana = User::factory()->create();
+        $beto = User::factory()->create();
+
+        $this->actingAs($ana)->postJson('/atividade')->assertSuccessful();
+        $this->actingAs($ana)->postJson('/atividade')->assertSuccessful();
+        $this->actingAs($ana)->postJson('/atividade')->assertStatus(429);
+
+        $this->actingAs($beto)->postJson('/atividade')->assertSuccessful();
+    }
+
+    public function test_relatorio_de_csp_tem_teto_por_ip_e_um_ip_nao_gasta_o_do_outro(): void
+    {
+        config(['security.csp_report_per_minute' => 2]);
+        $ip = $this->ip();
+        $outro = $this->ip();
+        $post = fn (string $from) => $this->call('POST', '/csp-report', [], [], [], ['CONTENT_TYPE' => 'application/csp-report', 'REMOTE_ADDR' => $from], '{}');
+
+        $post($ip)->assertStatus(204);
+        $post($ip)->assertStatus(204);
+        $post($ip)->assertStatus(429);
+
+        $post($outro)->assertStatus(204);
+    }
+
     public function test_envio_de_mensagem_tem_teto_por_usuario_e_o_excedente_nao_vai_para_a_fila(): void
     {
         Queue::fake();

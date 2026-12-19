@@ -19,8 +19,10 @@ use App\Notifications\ChannelUp;
 use App\Notifications\SlaBreached;
 use App\Notifications\SlaWarning;
 use App\Notifications\TicketAssigned;
+use App\Services\Alerts\TicketAlerts;
 use App\Services\Inbox\SlaClock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -47,6 +49,51 @@ class DisparosTest extends TestCase
         Notification::assertSentTo([$a, $b], ChannelDown::class);
         Notification::assertNotSentTo($inativo, ChannelDown::class);
         Event::assertDispatched(ChannelStatusChanged::class, fn ($e) => $e->channelId === $channel->id && $e->status === 'FAILED');
+        // Uma da faixa (toda mudança de estado) e outra da queda confirmada.
+        Event::assertDispatchedTimes(ChannelStatusChanged::class, 2);
+    }
+
+    public function test_toda_mudanca_de_estado_atualiza_a_faixa_mesmo_sem_alerta(): void
+    {
+        Notification::fake();
+        Event::fake([ChannelStatusChanged::class]);
+        Queue::fake();
+        $channel = Channel::factory()->create(['status' => ChannelStatus::WORKING]);
+
+        $channel->update(['status' => ChannelStatus::STARTING]);
+
+        Event::assertDispatchedTimes(ChannelStatusChanged::class, 1);
+        Event::assertDispatched(ChannelStatusChanged::class, fn ($e) => $e->channelId === $channel->id && $e->status === 'STARTING');
+    }
+
+    public function test_estado_anterior_desconhecido_nao_dispara_alerta_nem_faixa(): void
+    {
+        Notification::fake();
+        Event::fake([ChannelStatusChanged::class]);
+        Queue::fake();
+        User::factory()->create();
+        $channel = Channel::factory()->create();
+        DB::table('channels')->where('id', $channel->id)->update(['status' => 'DESCONHECIDO']);
+
+        Channel::query()->findOrFail($channel->id)->update(['status' => ChannelStatus::FAILED]);
+
+        Notification::assertNothingSent();
+        Event::assertNotDispatched(ChannelStatusChanged::class);
+    }
+
+    public function test_sla_estourado_manda_o_aviso_de_estouro_e_o_de_alerta_manda_o_aviso(): void
+    {
+        Notification::fake();
+        $supervisor = User::factory()->supervisor()->create();
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO]);
+
+        app(TicketAlerts::class)->sla($ticket, true);
+        Notification::assertSentTo($supervisor, SlaBreached::class);
+        Notification::assertNotSentTo($supervisor, SlaWarning::class);
+
+        app(TicketAlerts::class)->sla($ticket, false);
+        Notification::assertSentToTimes($supervisor, SlaWarning::class, 1);
+        Notification::assertSentToTimes($supervisor, SlaBreached::class, 1);
     }
 
     public function test_cair_de_um_estado_ruim_para_outro_ruim_nao_repete_o_alerta(): void

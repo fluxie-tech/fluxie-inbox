@@ -37,8 +37,9 @@ class PgStatStatementsTest extends TestCase
         $db->shouldReceive('statement')->times($creates ? 1 : 0)->with('create extension if not exists pg_stat_statements');
         Log::spy();
 
-        (new PgStatStatements)->enable($db);
+        $result = (new PgStatStatements)->enable($db);
 
+        $this->assertSame($creates ? 'ativa' : 'preload desligado, nada a fazer', $result);
         Log::shouldNotHaveReceived('warning');
     }
 
@@ -49,6 +50,15 @@ class PgStatStatementsTest extends TestCase
             'sem permissão no create' => ['pg_stat_statements', new QueryException('pgsql', 'create extension', [], new PDOException('permission denied', 42501)), true],
             'falha ao ler o preload' => ['', new RuntimeException('sem conexão'), false],
         ];
+    }
+
+    public function test_preload_que_nao_e_texto_conta_como_desligado(): void
+    {
+        $db = Mockery::mock(ConnectionInterface::class);
+        $db->shouldReceive('scalar')->once()->andReturn(null);
+        $db->shouldNotReceive('statement');
+
+        $this->assertSame('preload desligado, nada a fazer', (new PgStatStatements)->enable($db));
     }
 
     #[DataProvider('falhas')]
@@ -64,8 +74,9 @@ class PgStatStatementsTest extends TestCase
         }
         Log::spy();
 
-        (new PgStatStatements)->enable($db);
+        $result = (new PgStatStatements)->enable($db);
 
-        Log::shouldHaveReceived('warning')->once();
+        $this->assertSame('não ativada (veja o aviso acima)', $result);
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context === ['erro' => $error->getMessage()]);
     }
 }

@@ -86,7 +86,7 @@ class ChannelObserver
 
         $since = CarbonImmutable::instance($stored);
 
-        if ($channel->active && $since->diffInMinutes(now(), true) >= self::MIN_OUTAGE_MINUTES) {
+        if ($channel->active && $since->diffInMinutes(now()) >= self::MIN_OUTAGE_MINUTES) {
             RecoverMessagesJob::dispatch($channel->id, $since->subMinutes(self::MARGIN_MINUTES), now()->toImmutable(), false, $since)
                 ->delay(self::DELAY_SECONDS);
         }

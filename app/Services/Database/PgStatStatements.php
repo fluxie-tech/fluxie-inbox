@@ -38,7 +38,7 @@ class PgStatStatements
 
             return 'preload desligado, nada a fazer';
         } catch (Throwable $e) {
-            Log::warning('Não foi possível ativar o pg_stat_statements no banco postgres: '.$e->getMessage());
+            Log::warning('Não foi possível ativar o pg_stat_statements no banco postgres', ['erro' => $e->getMessage()]);
 
             return 'não ativada (veja o aviso acima)';
         }

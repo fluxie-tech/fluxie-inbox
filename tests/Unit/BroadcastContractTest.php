@@ -115,6 +115,18 @@ class BroadcastContractTest extends TestCase
         $this->assertMatchesRegularExpression('/[,\'"]'.preg_quote('.'.$name, '/').'[\'"]/', $listeners, "Nenhum ouvinte de .{$name} em resources/js ou app/Livewire.");
     }
 
+    public function test_mensagem_de_ticket_sem_responsavel_nao_abre_canal_de_usuario(): void
+    {
+        $semDono = $this->message()->setRelation('ticket', $this->ticket()->forceFill(['assigned_user_id' => null]));
+        $semTicket = $this->message()->setRelation('ticket', null);
+
+        foreach ([$semDono, $semTicket] as $message) {
+            $event = new MessageCreated($message);
+
+            $this->assertSame(['private-inbox', 'private-ticket.5'], array_map(fn ($channel) => $channel->name, $event->broadcastOn()));
+        }
+    }
+
     public function test_todo_evento_de_broadcast_do_app_esta_no_dataset(): void
     {
         $declarados = [];

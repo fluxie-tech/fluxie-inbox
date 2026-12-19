@@ -44,6 +44,28 @@ class ImportHistoryJobTest extends TestCase
         $this->assertNotNull($channel->fresh()->backfill_last_run_at);
     }
 
+    public function test_fora_de_working_nao_reserva_nem_dispara_a_importacao(): void
+    {
+        Queue::fake();
+        $channel = Channel::factory()->connected()->create(['backfill_days' => 5]);
+
+        $channel->update(['status' => ChannelStatus::STARTING]);
+
+        Queue::assertNotPushed(ImportHistoryJob::class);
+        $this->assertNull($channel->fresh()->backfill_last_run_at);
+    }
+
+    public function test_reserva_perdida_para_outro_processo_nao_dispara_de_novo(): void
+    {
+        Queue::fake();
+        $channel = Channel::factory()->create(['status' => ChannelStatus::STARTING, 'backfill_days' => 5]);
+        Channel::query()->whereKey($channel->id)->update(['backfill_last_run_at' => now()]);
+
+        $channel->update(['status' => ChannelStatus::WORKING]);
+
+        Queue::assertNotPushed(ImportHistoryJob::class);
+    }
+
     public function test_sem_backfill_days_nao_dispara(): void
     {
         Queue::fake();

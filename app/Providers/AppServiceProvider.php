@@ -39,22 +39,22 @@ class AppServiceProvider extends ServiceProvider
         $this->configureRateLimiting();
     }
 
-    protected function configureRateLimiting(): void
+    private function configureRateLimiting(): void
     {
         // Todo o tráfego do WAHA chega do mesmo IP interno e vem em rajada (importação, recuperação, presença): um teto por IP dava 429
         // em evento legítimo e perdia mensagem. Só a assinatura inválida conta; quem tem a assinatura certa nunca é limitado.
         // Custo: um WAHA descontrolado não tem freio aqui (a fila absorve).
         RateLimiter::for('webhook', fn (Request $request) => WebhookSignature::valid($request)
             ? Limit::none()
-            : Limit::perMinute(config()->integer('security.webhook_invalid_per_minute'))->by('webhook-invalid:'.$request->ip()));
+            : Limit::perMinute(config()->integer('security.webhook_invalid_per_minute'))->by($request->ip()));
 
         // O navegador manda um por minuto; a folga cobre várias abas e aparelhos da mesma pessoa.
-        RateLimiter::for('activity', fn (Request $request) => Limit::perMinute(config()->integer('security.activity_per_minute'))->by('activity:'.$request->user()?->id));
+        RateLimiter::for('activity', fn (Request $request) => Limit::perMinute(config()->integer('security.activity_per_minute'))->by(auth()->id()));
 
-        RateLimiter::for('csp-report', fn (Request $request) => Limit::perMinute(config()->integer('security.csp_report_per_minute'))->by('csp-report:'.$request->ip()));
+        RateLimiter::for('csp-report', fn (Request $request) => Limit::perMinute(config()->integer('security.csp_report_per_minute'))->by($request->ip()));
     }
 
-    protected function configureGates(): void
+    private function configureGates(): void
     {
         Gate::define('admin', fn (User $user): bool => $user->isAdmin());
         Gate::define('supervisor', fn (User $user): bool => $user->canSeeAllSectors());
@@ -63,7 +63,7 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Configure default behaviors for production-ready applications.
      */
-    protected function configureDefaults(): void
+    private function configureDefaults(): void
     {
         Date::use(CarbonImmutable::class);
 
