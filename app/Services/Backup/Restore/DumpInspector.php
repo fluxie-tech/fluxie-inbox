@@ -4,13 +4,11 @@ namespace App\Services\Backup\Restore;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Process\Exceptions\ProcessTimedOutException;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Throwable;
 
-use function filesize;
-use function is_file;
 use function preg_match;
-use function preg_quote;
 use function preg_split;
 use function rtrim;
 use function str_starts_with;
@@ -32,7 +30,7 @@ class DumpInspector
     /** @throws InvalidDump */
     public function inspect(string $path, string $name): DumpInfo
     {
-        $size = is_file($path) ? (int) filesize($path) : 0;
+        $size = File::isFile($path) ? File::size($path) : 0;
 
         if ($size === 0) {
             throw new InvalidDump('O arquivo está vazio.');
@@ -96,7 +94,7 @@ class DumpInspector
 
     private function header(string $toc, string $key): ?string
     {
-        return preg_match('/^;\s+'.preg_quote($key, '/').':?\s+(.+?)\s*$/m', $toc, $m) === 1 ? $m[1] : null;
+        return preg_match('/^;\s+'.$key.':?\s+(.+?)\s*$/m', $toc, $m) === 1 ? $m[1] : null;
     }
 
     private function parseDate(string $text): ?CarbonImmutable

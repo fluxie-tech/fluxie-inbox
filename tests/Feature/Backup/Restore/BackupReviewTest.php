@@ -7,6 +7,7 @@ use App\Services\Backup\Restore\BackupReview;
 use App\Services\Backup\Restore\InvalidDump;
 use App\Services\Backup\Restore\StoredDatabase;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -62,6 +63,17 @@ class BackupReviewTest extends TestCase
 
         $this->assertSame([], $review->stored());
         $this->assertNull($review->reviewStored('qualquer'));
+    }
+
+    public function test_envio_que_sumiu_do_servidor_antes_da_leitura_nao_vira_origem(): void
+    {
+        File::ensureDirectoryExists($this->tmp);
+        File::put($this->tmp.'/enviado.dump', 'PGDMP');
+        $upload = new UploadedFile($this->tmp.'/enviado.dump', 'backup.dump', test: true);
+        File::delete($this->tmp.'/enviado.dump');
+
+        $this->assertNull(app(BackupReview::class)->fromUpload($upload));
+        $this->assertSame([], Storage::disk(config()->string('backup.disk'))->allFiles());
     }
 
     public function test_resume_o_arquivo_enviado_e_apaga_so_a_copia_temporaria(): void

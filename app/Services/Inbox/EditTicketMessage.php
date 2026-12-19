@@ -23,8 +23,9 @@ class EditTicketMessage
     public function __invoke(Message $message, User $actor, string $text): void
     {
         $text = trim($text);
+        $id = $message->fullWaId();
 
-        if (! $actor->can('edit', $message)) {
+        if ($id === null || ! $actor->can('edit', $message)) {
             throw new MessageActionFailed('Esta mensagem não pode mais ser editada (só a sua, até '.Message::EDIT_WINDOW_MINUTES.' minutos depois do envio).');
         }
 
@@ -39,7 +40,7 @@ class EditTicketMessage
             throw new MessageActionFailed($problem);
         }
 
-        WahaMessageActions::for($message)->edit((string) $message->chatId(), (string) $message->fullWaId(), $text);
+        WahaMessageActions::for($message)->edit($id, $text);
 
         TicketEvent::create([
             'ticket_id' => $message->ticket_id,

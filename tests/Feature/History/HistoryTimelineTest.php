@@ -39,6 +39,8 @@ class HistoryTimelineTest extends TestCase
     {
         parent::setUp();
 
+        // Meio-dia em São Paulo: com o relógio real, perto da meia-noite local a mensagem de um minuto atrás já é de ontem.
+        $this->travelTo('2026-12-11 15:00:00');
         $this->channel = Channel::factory()->create();
         $this->sector = Sector::factory()->create(['name' => 'Comercial']);
         $this->agent = User::factory()->create();
@@ -158,8 +160,6 @@ class HistoryTimelineTest extends TestCase
 
     public function test_for_intercala_so_os_eventos_da_conversa_na_linha_do_tempo(): void
     {
-        // Relógio fixo no meio do dia (12h em São Paulo): com `now()` real, depois da meia-noite local o evento de 2 h atrás cai no dia anterior.
-        $this->travelTo('2026-12-11 15:00:00');
         [$ticket] = $this->conversation();
         $ana = User::factory()->create(['name' => 'Ana']);
         $this->ticketEvent($ticket, 'claimed', now()->subHours(2), $ana);

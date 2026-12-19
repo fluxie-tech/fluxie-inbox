@@ -281,6 +281,9 @@ class MessageChangesTest extends TestCase
         $this->assertTrue($apply->reaction($this->event('message.reaction', ['from' => self::PEER, 'reaction' => ['messageId' => 'true_'.self::PEER.'_TARGET1']])));
         $this->assertTrue($apply->edited($this->event('message.edited', ['editedMessageId' => 'TARGET1'])));
         $this->assertTrue($apply->revoked($this->event('message.revoked', ['from' => self::PEER])));
+        $empty = $this->event('message.revoked', []);
+        $empty->update(['payload' => ['event' => 'message.revoked']]);
+        $this->assertTrue($apply->revoked($empty));
 
         $this->target->refresh();
         $this->assertSame(0, MessageReaction::query()->count());
@@ -298,6 +301,16 @@ class MessageChangesTest extends TestCase
 
         $this->assertSame('Texto original', $this->target->fresh()?->body);
         $this->assertSame(0, MessageEdit::query()->count());
+    }
+
+    public function test_apagamento_de_evento_sem_canal_pede_nova_tentativa_e_nao_apaga(): void
+    {
+        $event = $this->event('message.revoked', ['revokedMessageId' => 'TARGET1']);
+        $event->update(['channel_id' => null]);
+
+        $this->assertFalse(app(ApplyMessageChange::class)->revoked($event));
+
+        $this->assertNull($this->target->fresh()?->revoked_at);
     }
 
     public function test_job_reenfileira_a_reacao_sem_destino_e_descarta_na_sexta_tentativa(): void

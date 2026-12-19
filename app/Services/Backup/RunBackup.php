@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Notification;
 use Throwable;
 
 use function fclose;
-use function filesize;
 use function fopen;
 use function is_resource;
 
@@ -101,7 +100,7 @@ class RunBackup
             report(new DumpFailed('A cópia semanal não foi gravada; o backup diário está salvo.'));
         }
 
-        return new BackupFile($name, $kind, $local->startOfMinute(), (int) filesize($temporary));
+        return new BackupFile($name, $kind, $local->startOfMinute(), File::size($temporary));
     }
 
     /** A rotação não derruba um backup que já foi gravado: se falhar, só vai para o log. */
