@@ -44,10 +44,10 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [x] 3.0 Testes intermitentes conhecidos resolvidos (ver Pendências)
 - [x] 3.1 `merge-coverage.php` e `merge-infection.php` falham abaixo de 100
 - [x] 3.2 `CONSTRAINTS.md`: ramos e mutação dos protegidos viram regra
-- [ ] Checkpoint 3 · **parar e mostrar ao dono**
+- [x] Checkpoint 3 (run 50484138959, 19/12/2026): gate verde na `main` · **parar e mostrar ao dono**
 
 ## Fase 4: `app/` inteiro
-- [ ] 4.0 `match` exaustivo nos enums fora dos protegidos (27 funções com `MATCH_ERROR` em `app/Enums`, `AuditLogText`, `UpdateWatchCommand`): mesmo padrão do 1.2
+- [x] 4.0 `match` exaustivo nos enums fora dos protegidos (27 funções com `MATCH_ERROR` em `app/Enums`, `AuditLogText`, `UpdateWatchCommand`): mesmo padrão do 1.2
 - [ ] 4.1 Medir (`arquivos=app`)
 - [ ] 4.2 Plano próprio, revisado pelo dono
 - [ ] 4.3 Gate estendido

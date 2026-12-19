@@ -20,16 +20,10 @@ final class AuditLogText
 
     public static function sentence(AuditLog $log): string
     {
-        $action = AuditAction::tryFrom($log->action);
-
-        if ($action === null) {
-            return $log->action;
-        }
-
         $who = $log->actor_label ?? 'Sistema';
         $subject = $log->subject ?? '';
 
-        return match ($action) {
+        return match (AuditAction::tryFrom($log->action)) {
             AuditAction::Login => "{$who} entrou no sistema",
             AuditAction::LoginFailed => "Login recusado para {$subject}",
             AuditAction::Logout => "{$who} saiu do sistema",
@@ -61,6 +55,7 @@ final class AuditLogText
             AuditAction::UpdateReverted => trim("Atualização para {$subject} desfeita, pedida por {$who}. ".self::message($log)),
             AuditAction::CspViolation => "{$who} bloqueou ".self::detailText($log, 'blocked')." ({$subject}) em ".self::detailText($log, 'document'),
             AuditAction::UpdateFailed => trim("Atualização para {$subject} falhou, pedida por {$who}. ".self::message($log)),
+            default => $log->action,
         };
     }
 

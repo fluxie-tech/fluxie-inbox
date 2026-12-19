@@ -8,11 +8,14 @@ enum NoteOrigin: string
     case EQUIPE = 'equipe';
     case BOT = 'bot';
 
+    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
+    private const LABELS = [
+        'equipe' => 'Equipe',
+        'bot' => 'Automação',
+    ];
+
     public function label(): string
     {
-        return match ($this) {
-            self::EQUIPE => 'Equipe',
-            self::BOT => 'Automação',
-        };
+        return self::LABELS[$this->value];
     }
 }

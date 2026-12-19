@@ -47,6 +47,7 @@ class AuditActionTest extends TestCase
             $sentence = AuditLogText::sentence($log);
 
             $this->assertNotSame('', $sentence, $action->value);
+            $this->assertNotSame($action->value, $sentence, 'Ação nova sem frase em AuditLogText.');
             $this->assertStringNotContainsString('{', $sentence, $action->value);
             $this->assertStringNotContainsString('senha-secreta-123', $sentence, $action->value);
             $this->assertStringNotContainsString('tok-secreto', $sentence, $action->value);
