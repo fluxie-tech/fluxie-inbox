@@ -25,7 +25,7 @@ final class BotRun
         public readonly BotEffects $fx,
     ) {}
 
-    /** @return array<string, string|int|Closure(): string> */
+    /** @return array<string, string|Closure(): string> */
     public function vars(): array
     {
         $custom = [];

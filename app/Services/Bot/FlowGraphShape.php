@@ -37,7 +37,7 @@ final class FlowGraphShape
 
         return match (true) {
             count($nodes) > self::MAX_NODES || count($edges) > self::MAX_EDGES => 'A automação passou do tamanho máximo.',
-            strlen((string) json_encode($graph)) > self::MAX_BYTES => 'A automação passou do tamanho máximo.',
+            strlen(json_encode($graph, JSON_THROW_ON_ERROR)) > self::MAX_BYTES => 'A automação passou do tamanho máximo.',
             array_filter($nodes, fn (mixed $n): bool => ! $this->knownNode($n)) !== [] => 'A automação tem um bloco de tipo desconhecido.',
             ! $this->validSettings($graph['settings'] ?? null) => 'As mensagens da Automação são inválidas.',
             default => null,

@@ -39,15 +39,15 @@ final class BotSimulator
         $run = $this->run($graph, $state);
         $id = $run->session->node_id;
 
-        // O rascunho pode ter mudado entre duas respostas: sem o bloco em que a conversa esperava, vai para a fila como no motor
-        // quando o fluxo não tem saída.
-        if ($id === null || $run->flow->type($id)?->waits() !== true) {
-            $this->engine->deliver($run, 'erros');
+        if ($id !== null && $run->flow->type($id)?->waits() === true) {
+            $this->engine->reply($run, $text);
 
             return $this->finish($state, $run);
         }
 
-        $this->engine->reply($run, $text);
+        // O rascunho pode ter mudado entre duas respostas: sem o bloco em que a conversa esperava, vai para a fila como no motor
+        // quando o fluxo não tem saída.
+        $this->engine->deliver($run, 'erros');
 
         return $this->finish($state, $run);
     }

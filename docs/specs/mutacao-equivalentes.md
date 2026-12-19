@@ -1,7 +1,16 @@
 # Mutantes equivalentes (Fase 7, PR #257)
 
-Mutantes que escaparam na rodada do CI e que nenhuma entrada distingue do código original. Nada foi suprimido: a decisão (suprimir com
-`ignoreSourceCodeByRegex`, simplificar o código ou deixar como está) é do dono. Cada item traz a prova de uma linha escrita pela fatia que o tratou.
+**Histórico.** Na fase 2 de `tasks/plan.md` (18/12/2026) o código destes pontos foi reescrito e nenhum mutante dos módulos protegidos
+escapa mais; nada foi suprimido. As linhas citadas abaixo são as da época.
+
+## Mutantes que estouram o tempo
+
+O Infection conta o estouro de tempo como morte. Nenhum deles dá o mesmo resultado do original:
+
+- `FlowValidator::reachable` (`||` vira `&&`): com um ciclo no grafo, o bloco já visto volta para a pilha para sempre.
+- `PrepareRestore::freeArchiveName` (condição do `for` negada): com o nome livre, o laço não para.
+- `AdminDatabase::rename` sem derrubar as sessões: o Postgres recusa renomear banco em uso, e as tentativas se esgotam.
+- `AdminDatabase::rename` com a concatenação trocada: o SQL fica inválido e a troca nunca acontece.
 
 ## B1
 

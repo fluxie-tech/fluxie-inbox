@@ -4,9 +4,9 @@ namespace App\Services\Bot;
 
 use Closure;
 
-use function array_key_exists;
-use function preg_replace_callback;
+use function preg_match_all;
 use function strtolower;
+use function strtr;
 
 /** Troca `{{chave}}` pelo valor conhecido; chave desconhecida fica como está. Uma passada só: o valor inserido não é reinterpretado. */
 final class Vars
@@ -45,19 +45,17 @@ final class Vars
         return 'mais de 1 hora';
     }
 
-    /** @param  array<string, string|int|Closure(): string>  $vars  valores `Closure` só são calculados quando usados */
+    /** @param  array<string, string|Closure(): string>  $vars  valores `Closure` só são calculados quando usados */
     public static function render(string $template, array $vars): string
     {
-        return (string) preg_replace_callback('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', function (array $m) use ($vars): string {
-            $key = strtolower($m[1]);
+        preg_match_all('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', $template, $matches, PREG_SET_ORDER);
+        $swaps = [];
 
-            if (! array_key_exists($key, $vars)) {
-                return $m[0];
-            }
+        foreach ($matches as [$tag, $key]) {
+            $value = $vars[strtolower($key)] ?? $tag;
+            $swaps[$tag] = $value instanceof Closure ? $value() : $value;
+        }
 
-            $value = $vars[$key];
-
-            return (string) ($value instanceof Closure ? $value() : $value);
-        }, $template);
+        return strtr($template, $swaps);
     }
 }

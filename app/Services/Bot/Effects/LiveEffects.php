@@ -136,7 +136,7 @@ final class LiveEffects implements BotEffects
 
     public function contactName(): string
     {
-        return trim((string) $this->ticket->contact()->first()?->name);
+        return trim($this->ticket->contact()->first()->name ?? '');
     }
 
     public function returning(): bool

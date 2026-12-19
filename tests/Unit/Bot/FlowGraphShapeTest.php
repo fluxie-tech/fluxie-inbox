@@ -44,6 +44,7 @@ class FlowGraphShapeTest extends TestCase
     {
         $this->assertNull((new FlowGraphShape)->error(['nodes' => [$this->node()]]));
         $this->assertNull($this->error([$this->node()], 'texto'));
+        $this->assertNull((new FlowGraphShape)->error([]));
     }
 
     public function test_limite_de_blocos_e_ligacoes(): void

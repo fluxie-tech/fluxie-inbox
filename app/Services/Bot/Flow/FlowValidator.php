@@ -27,9 +27,9 @@ final class FlowValidator
 {
     /**
      * @param  array<string, mixed>  $graph
-     * @param  list<int>|null  $sectorIds  setores existentes (nulo = não conferir)
-     * @param  list<int>|null  $tagIds  etiquetas existentes (nulo = não conferir)
-     * @param  list<int>|null  $userIds  pessoas ativas, para o "Atribuir a" (nulo = não conferir)
+     * @param  array<int, int>|null  $sectorIds  setores existentes (nulo = não conferir)
+     * @param  array<int, int>|null  $tagIds  etiquetas existentes (nulo = não conferir)
+     * @param  array<int, int>|null  $userIds  pessoas ativas, para o "Atribuir a" (nulo = não conferir)
      * @return list<string>
      */
     public function validate(array $graph, ?array $sectorIds = null, ?array $tagIds = null, ?array $userIds = null): array
@@ -51,9 +51,9 @@ final class FlowValidator
     }
 
     /**
-     * @param  list<int>|null  $sectorIds
-     * @param  list<int>|null  $tagIds
-     * @param  list<int>|null  $userIds
+     * @param  array<int, int>|null  $sectorIds
+     * @param  array<int, int>|null  $tagIds
+     * @param  array<int, int>|null  $userIds
      * @return list<string>
      */
     private function checkNode(FlowGraph $flow, string $id, ?array $sectorIds, ?array $tagIds, ?array $userIds): array
@@ -139,9 +139,9 @@ final class FlowValidator
     }
 
     /**
-     * @param  list<int>|null  $sectorIds
-     * @param  list<int>|null  $tagIds
-     * @param  list<int>|null  $userIds
+     * @param  array<int, int>|null  $sectorIds
+     * @param  array<int, int>|null  $tagIds
+     * @param  array<int, int>|null  $userIds
      * @return list<string>
      */
     private function checkReferences(string $id, NodeType $type, NodeData $data, ?array $sectorIds, ?array $tagIds, ?array $userIds): array
@@ -158,7 +158,7 @@ final class FlowValidator
     }
 
     /**
-     * @param  list<int>|null  $tagIds
+     * @param  array<int, int>|null  $tagIds
      * @return list<string>
      */
     private function missingTag(string $id, NodeData $data, ?array $tagIds): array

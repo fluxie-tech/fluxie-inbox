@@ -2,6 +2,8 @@
 
 namespace App\Services\Bot;
 
+use Carbon\CarbonImmutable;
+
 use function max;
 
 /** O que um bloco decidiu: seguir por uma porta, esperar o cliente, sair para a fila ou parar (o próprio bloco já encerrou a sessão). */
@@ -19,7 +21,7 @@ final class Step
         public readonly string $kind,
         public readonly string $port = 'out',
         public readonly string $waiting = '',
-        public readonly int $minutes = 10,
+        public readonly ?CarbonImmutable $expiresAt = null,
         public readonly string $reason = '',
     ) {}
 
@@ -31,7 +33,7 @@ final class Step
     /** `$kind`: `menu` ou `input`. */
     public static function wait(string $kind, int $minutes): self
     {
-        return new self(self::WAIT, waiting: $kind, minutes: max(1, $minutes));
+        return new self(self::WAIT, waiting: $kind, expiresAt: CarbonImmutable::now()->addMinutes(max(1, $minutes)));
     }
 
     /** Encaminha à fila padrão. `$reason`: `erros`, `sair` ou `timeout`. */
