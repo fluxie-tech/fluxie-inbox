@@ -197,8 +197,8 @@ final class FlowValidator
     }
 
     /**
-     * Os blocos do fim para o começo: a cada passada saem os que não levam a outro que ainda está na lista. Quem está num ciclo, ou
-     * só leva a um, nunca sai.
+     * Os blocos do fim para o começo: a cada passada saem os que não levam a outro que ainda está na lista, até nada mais sair. Quem
+     * está num ciclo, ou leva a um, fica de fora.
      *
      * @param  array<int, string>  $free
      * @return list<string>
@@ -212,11 +212,11 @@ final class FlowValidator
             $next[$id] = array_flip($flow->successors($id));
         }
 
-        foreach ($free as $_) {
-            $ends = array_filter($next, fn (array $targets): bool => array_intersect_key($targets, $next) === []);
-            $next = array_diff_key($next, $ends);
-            $order = [...$order, ...array_keys($ends)];
-        }
+        do {
+            $before = $next;
+            $next = array_filter($before, fn (array $targets): bool => array_intersect_key($targets, $before) !== []);
+            $order = [...$order, ...array_keys(array_diff_key($before, $next))];
+        } while ($next !== $before);
 
         return $order;
     }
