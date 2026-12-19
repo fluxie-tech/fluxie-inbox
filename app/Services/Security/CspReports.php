@@ -54,7 +54,8 @@ final class CspReports
     /** @param array{directive: string, blocked: string, document: string, source: ?string, line: ?int, disposition: string} $violation */
     public function record(array $violation): void
     {
-        $key = 'csp-report:'.sha1($violation['directive'].'|'.$violation['blocked'].'|'.$violation['document']);
+        $hash = sha1("{$violation['directive']}|{$violation['blocked']}|{$violation['document']}");
+        $key = "csp-report:{$hash}";
 
         if (! Cache::add($key, 'visto', self::HOUR_IN_SECONDS) || ! $this->underHourlyCap()) {
             return;

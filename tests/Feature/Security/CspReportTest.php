@@ -29,7 +29,7 @@ class CspReportTest extends TestCase
 
     private function classic(string $blocked, string $document = 'https://app.test/inbox', array $extra = []): string
     {
-        return json_encode(['csp-report' => ['effective-directive' => 'img-src', 'blocked-uri' => $blocked, 'document-uri' => $document] + $extra], JSON_THROW_ON_ERROR);
+        return json_encode(['csp-report' => [...['effective-directive' => 'img-src', 'blocked-uri' => $blocked, 'document-uri' => $document], ...$extra]], JSON_THROW_ON_ERROR);
     }
 
     public function test_relatorio_classico_vira_linha_na_auditoria_do_sistema(): void
@@ -73,6 +73,16 @@ class CspReportTest extends TestCase
         $this->travel(1)->seconds();
         $this->report(self::CLASSIC)->assertNoContent();
         $this->assertSame(2, AuditLog::query()->count());
+    }
+
+    public function test_violacoes_que_diferem_em_uma_parte_sao_linhas_separadas(): void
+    {
+        $this->report($this->classic('https://evil.test/p.png'))->assertNoContent();
+        $this->report($this->classic('https://evil.test/outra.png'))->assertNoContent();
+        $this->report($this->classic('https://evil.test/p.png', 'https://app.test/historico'))->assertNoContent();
+        $this->report($this->classic('https://evil.test/p.png', extra: ['effective-directive' => 'font-src']))->assertNoContent();
+
+        $this->assertSame(4, AuditLog::query()->count());
     }
 
     public function test_violacao_gravada_vai_para_o_log_com_os_dados(): void
