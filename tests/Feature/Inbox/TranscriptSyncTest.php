@@ -35,6 +35,9 @@ class TranscriptSyncTest extends TestCase
     {
         parent::setUp();
 
+        // Meio-dia em São Paulo: perto da meia-noite, o avanço do relógio virava o dia e as páginas eram avisadas.
+        Carbon::setTestNow('2026-12-11 15:00:00');
+
         $this->me = User::factory()->admin()->create();
         $this->ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'assigned_user_id' => $this->me->id]);
 
