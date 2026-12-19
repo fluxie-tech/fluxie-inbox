@@ -2,12 +2,12 @@
 
 namespace App\Services\Bot;
 
-use function array_key_first;
 use function array_map;
+use function array_unique;
 use function count;
-use function mb_strtolower;
 use function preg_match;
 use function preg_split;
+use function strcasecmp;
 
 /**
  * Lê a resposta do cliente a um menu: o número escolhido e o pedido de falar com um atendente. Quem escreve por um sistema que
@@ -26,18 +26,20 @@ final class ChoiceReply
 
         foreach ($lines as $line) {
             if (preg_match('/^(?:op[çc][aã]o|n[úu]mero|n[º°o]\.?)?\s*(\d{1,3})\s*[.)!]?$/iu', $line, $m) === 1) {
-                $numbers[(int) $m[1]] = true;
+                $numbers[] = (int) $m[1];
             }
         }
 
-        return count($numbers) === 1 ? array_key_first($numbers) : null;
+        $distinct = array_unique($numbers);
+
+        return count($distinct) === 1 ? $distinct[0] : null;
     }
 
     /** `#sair` sozinho em qualquer linha da mensagem (sem diferenciar maiúscula). */
     public static function wantsOut(string $text): bool
     {
         foreach (self::lines($text) as $line) {
-            if (mb_strtolower($line) === '#sair') {
+            if (strcasecmp($line, '#sair') === 0) {
                 return true;
             }
         }

@@ -140,14 +140,14 @@ class BotEngine
 
     private function advance(BotRun $run, string $from, Step $step): void
     {
-        if ($step->kind === Step::NEXT) {
-            $run->session->attempts = 0;
-            $this->run($run, $run->flow->next($from, $step->port));
+        if ($step->kind !== Step::NEXT) {
+            $this->settle($run, $from, $step);
 
             return;
         }
 
-        $this->settle($run, $from, $step);
+        $run->session->attempts = 0;
+        $this->run($run, $run->flow->next($from, $step->port));
     }
 
     private function settle(BotRun $run, string $id, Step $step): void
@@ -164,7 +164,7 @@ class BotEngine
         $run->session->fill([
             'node_id' => $id,
             'waiting' => $step->waiting,
-            'expires_at' => now()->addMinutes($step->minutes),
+            'expires_at' => $step->expiresAt,
         ]);
         $run->fx->save($run->session);
     }

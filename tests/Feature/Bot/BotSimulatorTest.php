@@ -433,8 +433,9 @@ class BotSimulatorTest extends TestCase
         $fx->say("  \n");
         $fx->say('Oi');
         $fx->tag($tag);
+        $fx->media('bot/tabela.pdf', '');
 
-        $this->assertSame([['kind' => 'bot', 'text' => 'Oi'], ['kind' => 'efeito', 'text' => 'etiquetaria "VIP"']], $state->log);
+        $this->assertSame([['kind' => 'bot', 'text' => 'Oi'], ['kind' => 'efeito', 'text' => 'etiquetaria "VIP"'], ['kind' => 'efeito', 'text' => 'enviaria a mídia tabela.pdf']], $state->log);
         $this->assertSame([$tag->id => true], $state->tags);
     }
 

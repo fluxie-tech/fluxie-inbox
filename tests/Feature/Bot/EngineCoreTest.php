@@ -311,17 +311,18 @@ class EngineCoreTest extends TestCase
         $this->assertSame('erros', $this->event('bot_handoff')?->payload['reason'] ?? null);
     }
 
-    /** @return array<string, array{array<string, string>, string}> */
+    /** @return array<string, array{array<string, string|null>, string}> */
     public static function sessoesQueIgnoramResposta(): array
     {
         return [
             'sessão que já saiu do bot' => [['state' => BotSession::TRANSFERRED], BotSession::TRANSFERRED],
             'sessão num bloco que não espera' => [['node_id' => 'g'], BotSession::ACTIVE],
+            'sessão sem bloco atual' => [['node_id' => null], BotSession::ACTIVE],
             'sessão num bloco que sumiu do fluxo' => [['node_id' => 'sumiu'], BotSession::ACTIVE],
         ];
     }
 
-    /** @param  array<string, string>  $change */
+    /** @param  array<string, string|null>  $change */
     #[DataProvider('sessoesQueIgnoramResposta')]
     public function test_resposta_a_sessao_que_nao_espera_e_ignorada(array $change, string $state): void
     {
