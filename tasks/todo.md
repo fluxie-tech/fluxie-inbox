@@ -34,10 +34,10 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [x] 2.3a BotEngine, BotSimulator, Step, ChoiceReply, SimulatedEffects
 - [x] 2.3b Vars, LiveEffects, EditorConfig, FlowGraphShape, WorkflowCards
 - [x] 2.3c WorkflowPublisher, WorkflowTemplates
-- [ ] 2.4 BackupCatalog, DatabaseDumper, RunBackup
-- [ ] 2.5a AdminDatabase, SideDatabase, StoredDatabase (depois da 2.4)
-- [ ] 2.5b BackupReview, DumpInspector, PrepareRestore, RestoreProgress
-- [ ] 2.6 ApplyMessageChange, EditTicketMessage, RevokeTicketMessage, SlaClock
+- [x] 2.4 BackupCatalog, DatabaseDumper, RunBackup
+- [x] 2.5a AdminDatabase, SideDatabase, StoredDatabase (depois da 2.4)
+- [x] 2.5b BackupReview, DumpInspector, PrepareRestore, RestoreProgress
+- [x] 2.6 ApplyMessageChange, EditTicketMessage, RevokeTicketMessage, SlaClock
 - [ ] Checkpoint 2: rodada completa com `Branches: 100.00%`, `escapedCount: 0` e `notCoveredCount: 0` · **parar e mostrar ao dono**
 
 ## Fase 3: gate semanal
