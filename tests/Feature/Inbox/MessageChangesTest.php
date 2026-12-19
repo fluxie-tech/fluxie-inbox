@@ -292,18 +292,25 @@ class MessageChangesTest extends TestCase
         $this->assertNull($this->target->revoked_at);
     }
 
-    public function test_evento_sem_canal_pede_nova_tentativa_e_nao_edita_nem_apaga(): void
+    public function test_edicao_de_evento_sem_canal_pede_nova_tentativa_e_nao_edita(): void
     {
-        $edited = $this->event('message.edited', ['editedMessageId' => 'TARGET1', 'body' => 'Novo']);
-        $revoked = $this->event('message.revoked', ['revokedMessageId' => 'TARGET1']);
-        WahaEvent::query()->update(['channel_id' => null]);
+        $event = $this->event('message.edited', ['editedMessageId' => 'TARGET1', 'body' => 'Novo']);
+        $event->update(['channel_id' => null]);
 
-        $this->assertFalse(app(ApplyMessageChange::class)->edited($edited->refresh()));
-        $this->assertFalse(app(ApplyMessageChange::class)->revoked($revoked->refresh()));
+        $this->assertFalse(app(ApplyMessageChange::class)->edited($event));
 
         $this->assertSame('Texto original', $this->target->fresh()?->body);
-        $this->assertNull($this->target->fresh()->revoked_at);
         $this->assertSame(0, MessageEdit::query()->count());
+    }
+
+    public function test_apagamento_de_evento_sem_canal_pede_nova_tentativa_e_nao_apaga(): void
+    {
+        $event = $this->event('message.revoked', ['revokedMessageId' => 'TARGET1']);
+        $event->update(['channel_id' => null]);
+
+        $this->assertFalse(app(ApplyMessageChange::class)->revoked($event));
+
+        $this->assertNull($this->target->fresh()?->revoked_at);
     }
 
     public function test_job_reenfileira_a_reacao_sem_destino_e_descarta_na_sexta_tentativa(): void
