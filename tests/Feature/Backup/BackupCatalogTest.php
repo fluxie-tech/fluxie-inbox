@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
 use League\Flysystem\Filesystem as Flysystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use LogicException;
@@ -113,11 +114,25 @@ class BackupCatalogTest extends TestCase
     {
         config(['backup.keep' => ['diario' => 1]]);
         $daily = $this->stored(BackupKind::Diario, 0);
-        $manual = $this->stored(BackupKind::Manual, 0);
+        $manual = [$this->stored(BackupKind::Manual, 0), $this->stored(BackupKind::Manual, 1)];
 
-        $this->assertSame(1, $this->catalog()->prune());
+        $this->assertSame(2, $this->catalog()->prune());
         Storage::disk('backups')->assertExists($daily);
         Storage::disk('backups')->assertMissing($manual);
+    }
+
+    public function test_prune_com_retencao_que_nao_e_numero_falha_sem_apagar_nada(): void
+    {
+        config(['backup.keep' => ['diario' => 0, 'manual' => 'tres']]);
+        $daily = $this->stored(BackupKind::Diario, 0);
+        $manual = $this->stored(BackupKind::Manual, 1);
+
+        try {
+            $this->catalog()->prune();
+            $this->fail('devia recusar a retenção');
+        } catch (InvalidArgumentException) {
+            Storage::disk('backups')->assertExists([$daily, $manual]);
+        }
     }
 
     public function test_rotulo_de_cada_tipo(): void

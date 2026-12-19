@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Backup\Restore;
 
+use App\Services\Backup\BackupStamp;
 use Carbon\CarbonImmutable;
 
 use function is_numeric;
@@ -21,7 +24,7 @@ final readonly class StoredDatabase
     /**
      * Uma linha de `pg_database` (`datname`, `bytes`) vira um banco guardado, ou `null` se o nome não é `<ativo>_<tipo>_AAAAMMDDHHMM`.
      *
-     * @param  array<string, mixed>  $row
+     * @param  array<mixed>  $row
      */
     public static function fromRow(array $row, string $active, string $kind, string $zone): ?self
     {
@@ -31,8 +34,6 @@ final readonly class StoredDatabase
             return null;
         }
 
-        $at = CarbonImmutable::createFromFormat('YmdHi', $m[1], $zone);
-
-        return $at === null ? null : new self($name, $at, is_numeric($row['bytes'] ?? null) ? (int) $row['bytes'] : 0);
+        return new self($name, BackupStamp::parse($m[1], $zone), is_numeric($row['bytes'] ?? null) ? (int) $row['bytes'] : 0);
     }
 }
