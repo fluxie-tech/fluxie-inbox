@@ -225,6 +225,13 @@ class AutomationIndexTest extends TestCase
         $this->assertSame(['nodes' => 1, 'sectors' => 0], array_values($this->summaries())[0]);
     }
 
+    public function test_rascunho_sem_lista_de_blocos_aparece_vazio(): void
+    {
+        Workflow::factory()->create(['draft' => ['nodes' => 'texto']]);
+
+        $this->assertSame(['nodes' => 0, 'sectors' => 0], array_values($this->summaries())[0]);
+    }
+
     /** @return array<string, array{string, string}> */
     public static function estados(): array
     {
