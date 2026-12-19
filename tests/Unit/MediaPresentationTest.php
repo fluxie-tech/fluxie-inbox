@@ -72,6 +72,8 @@ class MediaPresentationTest extends TestCase
             'um décimo de KB' => [1500, '1,5 KB'],
             'termina antes de arredondar para cima' => [1484, '1,4 KB'],
             'termina depois de arredondar para cima' => [1485, '1,5 KB'],
+            'uma casa até 9,9' => [9728, '9,5 KB'],
+            'dezena exata' => [10240, '10 KB'],
             'dezena arredonda para baixo' => [10650, '10 KB'],
             'dezena arredonda para cima' => [10854, '11 KB'],
             'centena de KB' => [102400, '100 KB'],
