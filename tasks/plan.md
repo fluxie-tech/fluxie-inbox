@@ -185,4 +185,6 @@ Roteiro de cada fatia, nesta ordem:
 | Tarefa | Status |
 |---|---|
 | Spec | aprovada (18/12) |
-| Fases 0 a 5 | pendentes |
+| Fases 0 a 3 | concluídas (19/12; detalhe em `tasks/todo.md`) |
+| Fase 4 | medida (4.1); plano próprio em `docs/specs/ramos-e-mutacao-100-app-plano.md`, aguardando o dono |
+| Fase 5 | pendente |
