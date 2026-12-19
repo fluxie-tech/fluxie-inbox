@@ -2,8 +2,6 @@
 
 namespace App\Settings;
 
-use App\Models\Setting;
-
 use function array_filter;
 use function array_map;
 use function array_slice;
@@ -24,12 +22,12 @@ final class CallSettings
 
     public static function rejects(): bool
     {
-        return Setting::get('calls.reject', true) !== false;
+        return SettingStore::get('calls.reject', true) !== false;
     }
 
     public static function message(): string
     {
-        $message = Setting::get('calls.message');
+        $message = SettingStore::get('calls.message');
 
         return \is_string($message) && $message !== '' ? $message : self::DEFAULT_MESSAGE;
     }
@@ -41,11 +39,11 @@ final class CallSettings
 
         if ($current !== $message) {
             $previous = array_unique([$current, ...self::previous()]);
-            Setting::put('calls.previous_messages', array_slice($previous, 0, self::MAX_PREVIOUS));
+            SettingStore::put('calls.previous_messages', array_slice($previous, 0, self::MAX_PREVIOUS));
         }
 
-        Setting::put('calls.reject', $reject, 'boolean');
-        Setting::put('calls.message', $message);
+        SettingStore::put('calls.reject', $reject, 'boolean');
+        SettingStore::put('calls.message', $message);
     }
 
     /** @return list<string> o texto atual e os anteriores */
@@ -63,7 +61,7 @@ final class CallSettings
     /** @return array<array-key, string> */
     private static function previous(): array
     {
-        $stored = Setting::get('calls.previous_messages', []);
+        $stored = SettingStore::get('calls.previous_messages', []);
 
         return is_array($stored) ? array_filter($stored, is_string(...)) : [];
     }

@@ -11,12 +11,12 @@ use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
-use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\WahaEvent;
 use App\Models\Workflow;
 use App\Services\Inbox\IngestMessage;
 use App\Services\Inbox\SendTicketMessage;
+use App\Settings\SettingStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -172,7 +172,7 @@ class AfterHoursReplyTest extends TestCase
 
     public function test_resposta_desligada_nao_responde(): void
     {
-        Setting::put('after_hours_enabled', false, 'boolean');
+        SettingStore::put('after_hours_enabled', false, 'boolean');
 
         $this->ingest($this->inbound());
 
@@ -181,7 +181,7 @@ class AfterHoursReplyTest extends TestCase
 
     public function test_texto_configurado_substitui_o_padrao(): void
     {
-        Setting::put('after_hours_message', 'Fechados. Atendemos {{horario}}. Voltamos {{proximo_horario}}!');
+        SettingStore::put('after_hours_message', 'Fechados. Atendemos {{horario}}. Voltamos {{proximo_horario}}!');
 
         $this->ingest($this->inbound());
 

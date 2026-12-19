@@ -6,10 +6,10 @@ use App\Enums\SectorStatus;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\Sector;
-use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Setup\DefaultSectors;
+use App\Settings\SettingStore;
 use Database\Seeders\AmbienteDeTesteSeeder;
 use Database\Seeders\Cenarios\UsuariosDeTeste;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,7 +60,7 @@ class AmbienteDeTesteSeederTest extends TestCase
 
     public function test_usuarios_de_teste_sozinho_cria_setores_mesmo_com_a_marca(): void
     {
-        Setting::put(DefaultSectors::MARK, true);
+        SettingStore::put(DefaultSectors::MARK, true);
 
         $this->seed(UsuariosDeTeste::class);
 
@@ -71,7 +71,7 @@ class AmbienteDeTesteSeederTest extends TestCase
 
     public function test_usuarios_de_teste_reativa_setor_apagado_ou_desativado_pelo_nome(): void
     {
-        Setting::put(DefaultSectors::MARK, true);
+        SettingStore::put(DefaultSectors::MARK, true);
         Sector::factory()->create(['name' => 'Vendas', 'status' => SectorStatus::DESATIVADO])->delete();
         Sector::factory()->create(['name' => 'SAC', 'status' => SectorStatus::DESATIVADO]);
 

@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Components;
 
-use App\Models\Setting;
 use App\Models\User;
 use App\Services\Media\AvatarImage;
 use App\Settings\CompanySettings;
+use App\Settings\SettingStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -71,7 +71,7 @@ class AvatarComponentTest extends TestCase
 
     public function test_menu_mostra_monograma_sem_logo_e_o_logo_quando_existe(): void
     {
-        Setting::put('company.name', 'Zeta Ltda');
+        SettingStore::put('company.name', 'Zeta Ltda');
         $user = User::factory()->create();
 
         $this->actingAs($user)->get('/inbox')->assertOk()->assertSee('select-none">Z<', false)->assertDontSee('/marca/logo', false);

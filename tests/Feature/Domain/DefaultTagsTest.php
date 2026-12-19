@@ -4,9 +4,9 @@ namespace Tests\Feature\Domain;
 
 use App\Enums\TagColor;
 use App\Enums\TagScope;
-use App\Models\Setting;
 use App\Models\Tag;
 use App\Services\Setup\DefaultTags;
+use App\Settings\SettingStore;
 use Database\Seeders\TagSeeder;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
@@ -95,7 +95,7 @@ class DefaultTagsTest extends TestCase
         DB::listen(function ($query) use (&$gravou): void {
             if (! $gravou && str_contains($query->sql, 'pg_advisory_xact_lock')) {
                 $gravou = true;
-                Setting::put(DefaultTags::MARK, true);
+                SettingStore::put(DefaultTags::MARK, true);
             }
         });
 

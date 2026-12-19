@@ -3,13 +3,13 @@
 namespace Tests\Feature\Backup;
 
 use App\Livewire\Alerts\Bell;
-use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\BackupFailed;
 use App\Notifications\BackupSkipped;
 use App\Notifications\BackupStale;
 use App\Services\Alerts\AlertRecipients;
 use App\Settings\BackupStatus;
+use App\Settings\SettingStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -57,7 +57,7 @@ class BackupAlertsTest extends TestCase
 
     public function test_data_ilegivel_no_registro_vale_como_sem_registro(): void
     {
-        Setting::put('backup.last_success_at', 'lixo');
+        SettingStore::put('backup.last_success_at', 'lixo');
 
         $this->assertNull(BackupStatus::lastSuccessAt());
     }

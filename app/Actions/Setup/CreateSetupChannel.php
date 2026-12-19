@@ -4,13 +4,13 @@ namespace App\Actions\Setup;
 
 use App\Actions\Channels\CreateChannel;
 use App\Models\Channel;
-use App\Models\Setting;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Services\Bot\DefaultWorkflow;
 use App\Services\Bot\WorkflowPublisher;
 use App\Services\Setup\ApplySegment;
 use App\Services\Setup\SetupState;
+use App\Settings\SettingStore;
 use Illuminate\Support\Facades\DB;
 
 /** Cria o canal do assistente de primeiro acesso: com o atendimento padrão na distribuidora e a marca para retomar. */
@@ -35,7 +35,7 @@ final class CreateSetupChannel
                 }
             }
 
-            Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+            SettingStore::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
 
             return $channel;
         });

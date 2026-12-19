@@ -2,12 +2,12 @@
 
 namespace Tests;
 
-use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Inbox\TranscriptTimeline;
 use App\Services\Setup\SetupState;
+use App\Settings\SettingStore;
 use Carbon\CarbonInterface;
 use Illuminate\Broadcasting\BroadcastEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -66,14 +66,14 @@ abstract class TestCase extends BaseTestCase
 
         // Instalação "já configurada": só os testes do assistente partem do banco novo (`startFreshInstall`).
         if (in_array(RefreshDatabase::class, class_uses_recursive($this), true)) {
-            Setting::put(SetupState::CONCLUDED, true, 'bool');
+            SettingStore::put(SetupState::CONCLUDED, true, 'bool');
         }
     }
 
     /** Banco novo: sem a marca de instalação concluída (o `concluded()` guarda `true` no cache para sempre). */
     protected function startFreshInstall(): void
     {
-        Setting::forget(SetupState::CONCLUDED);
+        SettingStore::forget(SetupState::CONCLUDED);
         Cache::forget(SetupState::CONCLUDED);
     }
 

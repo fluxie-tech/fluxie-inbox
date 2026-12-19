@@ -3,7 +3,6 @@
 namespace Tests\Feature\Setup;
 
 use App\Models\Sector;
-use App\Models\Setting;
 use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workflow;
@@ -14,6 +13,7 @@ use App\Services\Setup\ApplySegment;
 use App\Services\Setup\DefaultSectors;
 use App\Services\Setup\DefaultTags;
 use App\Services\Setup\SetupState;
+use App\Settings\SettingStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
 use Tests\TestCase;
@@ -45,8 +45,8 @@ class ApplySegmentTest extends TestCase
         $this->assertSame(0, Sector::query()->count());
         $this->assertSame(0, Tag::query()->count());
         $this->assertSame(0, Workflow::query()->count());
-        $this->assertTrue(Setting::get(DefaultSectors::MARK));
-        $this->assertTrue(Setting::get(DefaultTags::MARK));
+        $this->assertTrue(SettingStore::get(DefaultSectors::MARK));
+        $this->assertTrue(SettingStore::get(DefaultTags::MARK));
         $this->assertSame('em_branco', SetupState::segment());
         $this->assertSame('canal', SetupState::step());
     }

@@ -2,7 +2,6 @@
 
 namespace App\Settings;
 
-use App\Models\Setting;
 use App\Models\Ticket;
 
 use function array_key_exists;
@@ -88,7 +87,7 @@ final class AutoCloseSettings
     /** Horas depois de encerrado em que o botão Reabrir aparece; 0 desliga. Vale com o encerramento automático desligado. */
     public static function reopenHours(): int
     {
-        $value = Setting::get('auto_close.reopen_hours', 24);
+        $value = SettingStore::get('auto_close.reopen_hours', 24);
 
         return is_int($value) && $value >= 0 && $value <= self::MAX_REOPEN_HOURS ? $value : 24;
     }
@@ -108,7 +107,7 @@ final class AutoCloseSettings
     {
         foreach (self::KEYS as $key) {
             if (array_key_exists($key, $values)) {
-                Setting::put('auto_close.'.$key, $values[$key]);
+                SettingStore::put('auto_close.'.$key, $values[$key]);
             }
         }
     }
@@ -123,21 +122,21 @@ final class AutoCloseSettings
 
     private static function flag(string $key, bool $default): bool
     {
-        $value = Setting::get('auto_close.'.$key, $default);
+        $value = SettingStore::get('auto_close.'.$key, $default);
 
         return is_bool($value) ? $value : $default;
     }
 
     private static function minutes(string $key, int $default, int $max): int
     {
-        $value = Setting::get('auto_close.'.$key, $default);
+        $value = SettingStore::get('auto_close.'.$key, $default);
 
         return is_int($value) && $value >= self::MIN_MINUTES && $value <= $max ? $value : $default;
     }
 
     private static function text(string $key, string $default): string
     {
-        $value = Setting::get('auto_close.'.$key);
+        $value = SettingStore::get('auto_close.'.$key);
 
         return is_string($value) && $value !== '' && mb_strlen($value) <= self::MAX_MESSAGE ? $value : $default;
     }

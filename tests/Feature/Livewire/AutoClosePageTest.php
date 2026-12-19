@@ -5,10 +5,10 @@ namespace Tests\Feature\Livewire;
 use App\Enums\UserRole;
 use App\Livewire\Settings\AutoClose;
 use App\Models\Contact;
-use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\AutoCloseSettings;
+use App\Settings\SettingStore;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -93,7 +93,7 @@ class AutoClosePageTest extends TestCase
             ->assertHasErrors(['reopenHours']);
 
         $this->assertSame(24, AutoCloseSettings::reopenHours());
-        $this->assertNull(Setting::get('auto_close.reopen_hours'));
+        $this->assertNull(SettingStore::get('auto_close.reopen_hours'));
     }
 
     /** @return array<string, array{mixed}> */

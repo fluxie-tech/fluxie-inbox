@@ -6,6 +6,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\NewVersionAvailable;
 use App\Services\Update\ReleaseFeed;
+use App\Settings\SettingStore;
 use App\Settings\UpdateSettings;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -209,7 +210,7 @@ class ReleaseFeedTest extends TestCase
     #[DataProvider('consultasGuardadasIlegiveis')]
     public function test_ultima_consulta_ilegivel_vira_sem_consulta(mixed $stored): void
     {
-        Setting::put('update.last_check', $stored);
+        SettingStore::put('update.last_check', $stored);
 
         $this->assertNull(UpdateSettings::lastCheck());
     }
@@ -227,14 +228,14 @@ class ReleaseFeedTest extends TestCase
     #[DataProvider('ultimasVersoesIlegiveis')]
     public function test_ultima_versao_guardada_ilegivel_vira_sem_versao(mixed $stored): void
     {
-        Setting::put('update.latest', $stored);
+        SettingStore::put('update.latest', $stored);
 
         $this->assertNull(UpdateSettings::latest());
     }
 
     public function test_data_do_token_ilegivel_vira_sem_data(): void
     {
-        Setting::put('update.token_saved_at', 'ontem à tarde');
+        SettingStore::put('update.token_saved_at', 'ontem à tarde');
 
         $this->assertNull(UpdateSettings::tokenSavedAt());
     }

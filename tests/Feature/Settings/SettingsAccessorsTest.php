@@ -8,6 +8,7 @@ use App\Settings\BackupStatus;
 use App\Settings\CallSettings;
 use App\Settings\CompanySettings;
 use App\Settings\GoogleSettings;
+use App\Settings\SettingStore;
 use App\Settings\UpdateSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -41,7 +42,7 @@ class SettingsAccessorsTest extends TestCase
         ];
 
         foreach ($leitores as $key => $read) {
-            Setting::put($key, $stored);
+            SettingStore::put($key, $stored);
 
             $this->assertSame($expected, $read(), $key);
         }
@@ -49,8 +50,8 @@ class SettingsAccessorsTest extends TestCase
 
     public function test_limpar_o_logo_limpa_tambem_a_versao(): void
     {
-        Setting::put('company.logo_path', 'branding/a.webp');
-        Setting::put('company.logo_version', 'v1');
+        SettingStore::put('company.logo_path', 'branding/a.webp');
+        SettingStore::put('company.logo_version', 'v1');
 
         CompanySettings::clearLogo();
 
@@ -64,12 +65,12 @@ class SettingsAccessorsTest extends TestCase
         $this->assertTrue(CompanySettings::signatureEnabled());
         $this->assertTrue(UpdateSettings::checkEnabled());
 
-        Setting::put('company.signature_enabled', false);
+        SettingStore::put('company.signature_enabled', false);
         UpdateSettings::setCheckEnabled(false);
         $this->assertFalse(CompanySettings::signatureEnabled());
         $this->assertFalse(UpdateSettings::checkEnabled());
 
-        Setting::put('company.signature_enabled', true);
+        SettingStore::put('company.signature_enabled', true);
         UpdateSettings::setCheckEnabled(true);
         $this->assertTrue(CompanySettings::signatureEnabled());
         $this->assertTrue(UpdateSettings::checkEnabled());
@@ -89,7 +90,7 @@ class SettingsAccessorsTest extends TestCase
     #[DataProvider('prazosDeSla')]
     public function test_minutos_de_sla_so_valem_inteiros_positivos(mixed $stored, int $expected): void
     {
-        Setting::put('company.sla_minutes', $stored);
+        SettingStore::put('company.sla_minutes', $stored);
 
         $this->assertSame($expected, CompanySettings::slaMinutes());
     }
@@ -103,23 +104,23 @@ class SettingsAccessorsTest extends TestCase
     #[DataProvider('metasDeSla')]
     public function test_meta_de_sla_vai_de_1_a_100(mixed $stored, int $expected): void
     {
-        Setting::put('company.sla_target_percent', $stored);
+        SettingStore::put('company.sla_target_percent', $stored);
 
         $this->assertSame($expected, CompanySettings::slaTargetPercent());
     }
 
     public function test_ultima_verificacao_de_versao_sem_o_resultado_conta_como_falha(): void
     {
-        Setting::put('update.last_check', ['at' => '2026-12-19T10:00:00+00:00', 'error' => 'sem rede']);
+        SettingStore::put('update.last_check', ['at' => '2026-12-19T10:00:00+00:00', 'error' => 'sem rede']);
 
         $this->assertFalse(UpdateSettings::lastCheck()['ok'] ?? null);
 
-        Setting::put('update.last_check', ['at' => '2026-12-19T10:00:00+00:00', 'ok' => true]);
+        SettingStore::put('update.last_check', ['at' => '2026-12-19T10:00:00+00:00', 'ok' => true]);
         $this->assertSame(['ok' => true, 'error' => null], array_intersect_key(UpdateSettings::lastCheck() ?? [], ['ok' => 1, 'error' => 1]));
 
-        Setting::put('update.last_check', ['ok' => true]);
+        SettingStore::put('update.last_check', ['ok' => true]);
         $this->assertNull(UpdateSettings::lastCheck());
-        Setting::put('update.last_check', 'texto');
+        SettingStore::put('update.last_check', 'texto');
         $this->assertNull(UpdateSettings::lastCheck());
     }
 
@@ -143,53 +144,53 @@ class SettingsAccessorsTest extends TestCase
     #[DataProvider('ultimasVersoes')]
     public function test_ultima_versao_so_vale_com_tag_e_endereco_de_instalacao(mixed $stored, ?array $expected): void
     {
-        Setting::put('update.latest', $stored);
+        SettingStore::put('update.latest', $stored);
 
         $this->assertSame($expected, UpdateSettings::latest());
     }
 
     public function test_ultima_restauracao_so_vale_com_data_valida_e_completa_o_que_falta(): void
     {
-        Setting::put('backup.last_restore', ['at' => 'não é data', 'file' => 'a.dump', 'actor' => 'Ana']);
+        SettingStore::put('backup.last_restore', ['at' => 'não é data', 'file' => 'a.dump', 'actor' => 'Ana']);
         $this->assertNull(BackupStatus::lastRestore());
 
-        Setting::put('backup.last_restore', 'texto');
+        SettingStore::put('backup.last_restore', 'texto');
         $this->assertNull(BackupStatus::lastRestore());
 
-        Setting::put('backup.last_restore', ['at' => '2026-12-19T10:00:00+00:00', 'file' => 5, 'actor' => null]);
+        SettingStore::put('backup.last_restore', ['at' => '2026-12-19T10:00:00+00:00', 'file' => 5, 'actor' => null]);
         $restore = BackupStatus::lastRestore();
         $this->assertSame(['', ''], [$restore['file'] ?? null, $restore['actor'] ?? null]);
 
-        Setting::put('backup.last_restore', ['at' => '2026-12-19T10:00:00+00:00', 'file' => 'a.dump', 'actor' => 'Ana']);
+        SettingStore::put('backup.last_restore', ['at' => '2026-12-19T10:00:00+00:00', 'file' => 'a.dump', 'actor' => 'Ana']);
         $restore = BackupStatus::lastRestore();
         $this->assertSame(['a.dump', 'Ana'], [$restore['file'] ?? null, $restore['actor'] ?? null]);
     }
 
     public function test_textos_antigos_da_recusa_de_ligacao_sem_repeticao_e_so_os_que_sao_texto(): void
     {
-        Setting::put('calls.message', 'A');
-        Setting::put('calls.previous_messages', [5, 'A', null, 'B']);
+        SettingStore::put('calls.message', 'A');
+        SettingStore::put('calls.previous_messages', [5, 'A', null, 'B']);
 
         $this->assertSame(['A', 'B'], CallSettings::knownMessages());
 
-        Setting::put('calls.previous_messages', 'texto');
+        SettingStore::put('calls.previous_messages', 'texto');
         $this->assertSame(['A'], CallSettings::knownMessages());
     }
 
     public function test_salvar_a_mensagem_nova_guarda_a_atual_uma_unica_vez(): void
     {
-        Setting::put('calls.message', 'A');
-        Setting::put('calls.previous_messages', ['B', 'A']);
+        SettingStore::put('calls.message', 'A');
+        SettingStore::put('calls.previous_messages', ['B', 'A']);
 
         CallSettings::save(true, 'C');
 
-        $this->assertSame(['A', 'B'], Setting::get('calls.previous_messages'));
+        $this->assertSame(['A', 'B'], SettingStore::get('calls.previous_messages'));
         $this->assertSame(['C', 'A', 'B'], CallSettings::knownMessages());
     }
 
     public function test_texto_da_resposta_automatica_e_reconhecido_mesmo_com_espacos_guardados(): void
     {
-        Setting::put('calls.message', "  Sem ligações.  \n");
+        SettingStore::put('calls.message', "  Sem ligações.  \n");
 
         $this->assertTrue(CallSettings::isReplyText('Sem ligações.'));
         $this->assertTrue(CallSettings::isReplyText("\tSem ligações. "));
@@ -198,15 +199,15 @@ class SettingsAccessorsTest extends TestCase
 
     public function test_segredo_que_nao_e_texto_e_cifrado_como_texto_e_json_que_falha_vira_vazio(): void
     {
-        Setting::put('s.int', 42, 'secret');
-        Setting::put('s.bool', true, 'secret');
-        Setting::put('s.lista', ['a' => 1], 'secret');
-        Setting::put('s.quebrado', ['a' => NAN], 'secret');
+        SettingStore::put('s.int', 42, 'secret');
+        SettingStore::put('s.bool', true, 'secret');
+        SettingStore::put('s.lista', ['a' => 1], 'secret');
+        SettingStore::put('s.quebrado', ['a' => NAN], 'secret');
 
-        $this->assertSame('42', Setting::get('s.int'));
-        $this->assertSame('1', Setting::get('s.bool'));
-        $this->assertSame('{"a":1}', Setting::get('s.lista'));
-        $this->assertSame('', Setting::get('s.quebrado'));
+        $this->assertSame('42', SettingStore::get('s.int'));
+        $this->assertSame('1', SettingStore::get('s.bool'));
+        $this->assertSame('{"a":1}', SettingStore::get('s.lista'));
+        $this->assertSame('', SettingStore::get('s.quebrado'));
     }
 
     public function test_token_que_a_chave_do_app_nao_abre_mais_vale_como_nao_salvo(): void
@@ -221,7 +222,7 @@ class SettingsAccessorsTest extends TestCase
         Setting::query()->create(['key' => 'k.sem_valor', 'value' => null, 'type' => 'string']);
         Setting::query()->create(['key' => 'k.segredo_sem_valor', 'value' => null, 'type' => 'secret']);
 
-        $this->assertNull(Setting::get('k.sem_valor', 'padrão'));
-        $this->assertNull(Setting::get('k.segredo_sem_valor', 'padrão'));
+        $this->assertNull(SettingStore::get('k.sem_valor', 'padrão'));
+        $this->assertNull(SettingStore::get('k.segredo_sem_valor', 'padrão'));
     }
 }

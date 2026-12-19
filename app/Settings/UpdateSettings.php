@@ -2,7 +2,6 @@
 
 namespace App\Settings;
 
-use App\Models\Setting;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Throwable;
@@ -15,18 +14,18 @@ final class UpdateSettings
 {
     public static function checkEnabled(): bool
     {
-        return Setting::get('update.check_enabled', true) !== false;
+        return SettingStore::get('update.check_enabled', true) !== false;
     }
 
     public static function setCheckEnabled(bool $enabled): void
     {
-        Setting::put('update.check_enabled', $enabled);
+        SettingStore::put('update.check_enabled', $enabled);
     }
 
     /** @return array{at: CarbonImmutable, ok: bool, error: ?string}|null */
     public static function lastCheck(): ?array
     {
-        $value = Setting::get('update.last_check');
+        $value = SettingStore::get('update.last_check');
         $at = is_array($value) ? self::instant($value['at'] ?? null) : null;
 
         if (! is_array($value) || $at === null) {
@@ -38,13 +37,13 @@ final class UpdateSettings
 
     public static function recordCheck(bool $ok, ?string $error = null): void
     {
-        Setting::put('update.last_check', ['at' => now()->utc()->toIso8601String(), 'ok' => $ok, 'error' => $error]);
+        SettingStore::put('update.last_check', ['at' => now()->utc()->toIso8601String(), 'ok' => $ok, 'error' => $error]);
     }
 
     /** @return array{tag: string, published_at: string, notes_url: string, compose_url: string}|null */
     public static function latest(): ?array
     {
-        $value = Setting::get('update.latest');
+        $value = SettingStore::get('update.latest');
         $value = is_array($value) ? $value : [];
         $tag = $value['tag'] ?? null;
         $compose = $value['compose_url'] ?? null;
@@ -64,7 +63,7 @@ final class UpdateSettings
     /** @param  array{tag: string, published_at: string, notes_url: string, compose_url: string}  $latest */
     public static function setLatest(array $latest): void
     {
-        Setting::put('update.latest', $latest);
+        SettingStore::put('update.latest', $latest);
     }
 
     public static function notifiedVersion(): ?string
@@ -74,7 +73,7 @@ final class UpdateSettings
 
     public static function markNotified(string $version): void
     {
-        Setting::put('update.notified_version', $version);
+        SettingStore::put('update.notified_version', $version);
     }
 
     public static function panelUrl(): ?string
@@ -84,13 +83,13 @@ final class UpdateSettings
 
     public static function setPanelUrl(?string $url): void
     {
-        Setting::put('update.panel_url', $url);
+        SettingStore::put('update.panel_url', $url);
     }
 
     public static function token(): ?string
     {
         try {
-            $token = Setting::get('update.token');
+            $token = SettingStore::get('update.token');
         } catch (DecryptException) {
             // APP_KEY trocada: o token guardado não abre mais; a tela pede para colar de novo (a exceção não leva o valor).
             return null;
@@ -103,23 +102,23 @@ final class UpdateSettings
     public static function setToken(?string $token): void
     {
         if ($token === null || $token === '') {
-            Setting::forget('update.token', 'update.token_saved_at');
+            SettingStore::forget('update.token', 'update.token_saved_at');
 
             return;
         }
 
-        Setting::put('update.token', $token, 'secret');
-        Setting::put('update.token_saved_at', now()->utc()->toIso8601String());
+        SettingStore::put('update.token', $token, 'secret');
+        SettingStore::put('update.token_saved_at', now()->utc()->toIso8601String());
     }
 
     public static function tokenSavedAt(): ?CarbonImmutable
     {
-        return self::instant(Setting::get('update.token_saved_at'));
+        return self::instant(SettingStore::get('update.token_saved_at'));
     }
 
     private static function text(string $key): ?string
     {
-        $value = Setting::get($key);
+        $value = SettingStore::get($key);
 
         return is_string($value) && $value !== '' ? $value : null;
     }

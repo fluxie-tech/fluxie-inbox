@@ -4,11 +4,11 @@ namespace App\Livewire\Settings;
 
 use App\Enums\AuditAction;
 use App\Models\BusinessHour;
-use App\Models\Setting;
 use App\Services\Audit\Auditor;
 use App\Services\Inbox\AfterHoursReply;
 use App\Services\Inbox\SlaClock;
 use App\Settings\CompanySettings;
+use App\Settings\SettingStore;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -70,8 +70,8 @@ class BusinessHoursPage extends Component
         $this->open = array_map(fn (): bool => true, $this->days);
         $this->slaMinutes = CompanySettings::slaMinutes();
         $this->slaTargetPercent = CompanySettings::slaTargetPercent();
-        $this->afterHoursEnabled = (bool) Setting::get('after_hours_enabled', true);
-        $message = Setting::get('after_hours_message');
+        $this->afterHoursEnabled = (bool) SettingStore::get('after_hours_enabled', true);
+        $message = SettingStore::get('after_hours_message');
         $this->afterHoursMessage = is_string($message) ? $message : '';
     }
 
@@ -201,8 +201,8 @@ class BusinessHoursPage extends Component
 
         $message = trim($this->afterHoursMessage);
 
-        Setting::put('after_hours_enabled', $this->afterHoursEnabled, 'boolean');
-        Setting::put('after_hours_message', $message === '' ? null : $message);
+        SettingStore::put('after_hours_enabled', $this->afterHoursEnabled, 'boolean');
+        SettingStore::put('after_hours_message', $message === '' ? null : $message);
         $this->afterHoursMessage = $message;
 
         session()->flash('saved-message', 'Resposta automática salva.');
