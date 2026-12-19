@@ -6,7 +6,6 @@ use App\Services\Bot\Flow\FlowGraph;
 use App\Services\Bot\Flow\FlowValidator;
 use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Flow\NodeType;
-use App\Services\Bot\Flow\WaitBudget;
 use App\Services\Bot\Vars;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -16,6 +15,7 @@ use function array_combine;
 use function array_filter;
 use function array_keys;
 use function array_map;
+use function array_push;
 use function json_encode;
 use function microtime;
 use function str_contains;
@@ -423,27 +423,33 @@ class FlowValidatorTest extends TestCase
         );
     }
 
-    public function test_soma_das_esperas_nao_percorre_cada_caminho_das_bifurcacoes_que_reconvergem(): void
+    public function test_automacao_do_tamanho_maximo_com_bifurcacoes_que_reconvergem_e_conferida_na_hora(): void
     {
-        // 26 esperas de 3 s, cada uma com duas saídas para a seguinte: caminho por caminho seriam 2^26.
-        $nodes = [['i', 'inicio', []]];
-        $edges = [['i', 'out', 'e0']];
+        // 148 condições cujas duas saídas vão à mesma espera de 3 s: caminho por caminho seriam 2^148.
+        $nodes = [['i', 'inicio', []], ['t', 'transferir', []]];
+        $edges = [['i', 'out', 'c0']];
 
-        for ($k = 0; $k < 26; $k++) {
-            $nodes[] = ["e{$k}", 'esperar', ['segundos' => 3]];
-            $next = $k === 25 ? 't' : 'e'.($k + 1);
-            $edges[] = ["e{$k}", 'a', $next];
-            $edges[] = ["e{$k}", 'b', $next];
+        for ($k = 0; $k < 148; $k++) {
+            array_push($nodes, ["c{$k}", 'condicao', ['kind' => 'horario']], ["e{$k}", 'esperar', ['segundos' => 3]]);
+            array_push($edges, ["c{$k}", 'true', "e{$k}"], ["c{$k}", 'false', "e{$k}"], ["e{$k}", 'out', $k === 147 ? 't' : 'c'.($k + 1)]);
         }
 
-        $nodes[] = ['t', 'transferir', []];
-        $flow = FlowGraph::fromArray($this->graph($nodes, $edges));
-
         $start = microtime(true);
-        $errors = WaitBudget::check($flow, $flow->ids());
+        $errors = (new FlowValidator)->validate($this->graph($nodes, $edges));
 
         $this->assertLessThan(1.0, microtime(true) - $start);
-        $this->assertSame(['Os blocos Esperar somam 78 s sem uma pergunta ao cliente no meio; o máximo é 60 s.'], $errors);
+        $this->assertSame(['Os blocos Esperar somam 444 s sem uma pergunta ao cliente no meio; o máximo é 60 s.'], $errors);
+    }
+
+    public function test_bloco_com_id_so_de_numeros_e_conferido_como_os_outros(): void
+    {
+        $graph = fn (string $last): array => $this->graph(
+            [['1', 'inicio', []], ['2', 'esperar', ['segundos' => 5]], ['3', 'condicao', ['kind' => 'horario']], ['4', 'transferir', []]],
+            [['1', 'out', '2'], ['2', 'out', '3'], ['3', 'true', '4'], ['3', 'false', $last]],
+        );
+
+        $this->assertSame([], (new FlowValidator)->validate($graph('4')));
+        $this->assertHasError((new FlowValidator)->validate($graph('2')), 'Há um ciclo sem bloco que espere o cliente');
     }
 
     public function test_esperas_contam_de_novo_depois_da_pergunta_ao_cliente(): void
