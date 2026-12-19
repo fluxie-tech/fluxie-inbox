@@ -117,7 +117,7 @@ class GoogleConnectionTest extends TestCase
     {
         $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?error=access_denied')
             ->assertRedirect('/configuracoes/google')
-            ->assertSessionHas('google_error');
+            ->assertSessionHas('google_error', 'O acesso não foi autorizado no Google.');
 
         $this->assertSame(0, GoogleConnection::query()->count());
     }

@@ -16,7 +16,6 @@ use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
 
 use function array_filter;
-use function flush;
 use function in_array;
 use function set_time_limit;
 
@@ -33,6 +32,9 @@ class MessageMediaController extends Controller
         'application/pdf',
     ];
 
+    /** Tamanho de cada bloco repassado ao navegador. */
+    private const CHUNK_BYTES = 8192;
+
     public function __invoke(Request $request, Message $message): Response
     {
         Gate::authorize('view', $message->ticket()->firstOrFail());
@@ -41,7 +43,8 @@ class MessageMediaController extends Controller
         abort_if($message->media_purged_at !== null, 404);
 
         // A cópia no disco de mídia vale mais que a do WAHA (e, no anexo enviado, é a única enquanto o eco não volta).
-        $response = $message->media_path === null ? null : $this->fromDisk($request, $message);
+        $path = $message->media_path;
+        $response = $path === null ? null : $this->fromDisk($request, $message, $path);
 
         if ($response !== null) {
             return $response;
@@ -56,9 +59,8 @@ class MessageMediaController extends Controller
     }
 
     /** `null` quando a cópia não está no disco (o WAHA atende em seguida). */
-    private function fromDisk(Request $request, Message $message): ?Response
+    private function fromDisk(Request $request, Message $message, string $path): ?Response
     {
-        $path = (string) $message->media_path;
         $disk = Message::mediaDisk();
 
         if ($disk instanceof FilesystemAdapter && $disk->getAdapter() instanceof LocalFilesystemAdapter) {
@@ -77,13 +79,13 @@ class MessageMediaController extends Controller
     {
         $inline = in_array($message->media_mime, self::INLINE_TYPES, true);
         $response = response()->file($file, [
-            'Content-Type' => $inline ? (string) $message->media_mime : 'application/octet-stream',
+            'Content-Type' => $inline ? $message->media_mime : 'application/octet-stream',
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, max-age=3600',
         ]);
 
         if (! $inline) {
-            $response->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, (string) ($message->media_name ?? 'arquivo'), 'arquivo');
+            $response->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $message->media_name ?? 'arquivo', 'arquivo');
         }
 
         return $response;
@@ -99,8 +101,7 @@ class MessageMediaController extends Controller
             set_time_limit(0);
 
             while (! $body->eof()) {
-                echo $body->read(8192);
-                flush();
+                echo $body->read(self::CHUNK_BYTES);
             }
         }, in_array($upstream->status(), [206, 416], true) ? $upstream->status() : 200, $this->headersFor($message, $fallbackName, $upstream));
     }
@@ -124,7 +125,7 @@ class MessageMediaController extends Controller
     {
         $inline = in_array($message->media_mime, self::INLINE_TYPES, true);
         $headers = [
-            'Content-Type' => $inline ? (string) $message->media_mime : 'application/octet-stream',
+            'Content-Type' => $inline ? $message->media_mime : 'application/octet-stream',
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, max-age=3600',
             'Accept-Ranges' => 'bytes',

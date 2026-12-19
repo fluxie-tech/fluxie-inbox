@@ -67,6 +67,28 @@ class UsersPageTest extends TestCase
         $this->assertSame(UserRole::SUPERVISOR, User::query()->where('email', 'sergio@fluxie.com.br')->sole()->role);
     }
 
+    public function test_usuario_novo_sem_nome_e_mail_ou_senha_mostra_o_que_falta_e_nao_grava(): void
+    {
+        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
+            ->call('newUser')
+            ->call('save')
+            ->assertHasErrors(['name' => 'Informe o nome.', 'email' => 'Informe o e-mail.', 'password' => 'Defina uma senha.']);
+
+        $this->assertSame(1, User::query()->count());
+    }
+
+    public function test_setor_forjado_da_erro_e_o_nome_sai_sem_espacos_nas_pontas(): void
+    {
+        $target = $this->as(UserRole::ATENDENTE);
+        $page = Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)->call('edit', $target->id)->set('name', ' Ana Lima ');
+
+        $page->set('sectorIds', ['abc'])->call('save')->assertHasErrors('sectorIds.0');
+
+        // Campo de limite apagado na tela chega como null: vale "sem limite".
+        $page->set('sectorIds', [])->set('maxTickets', null)->call('save')->assertHasNoErrors();
+        $this->assertSame('Ana Lima', $target->refresh()->name);
+    }
+
     public function test_supervisor_forjando_o_papel_admin_leva_403_e_nada_e_criado(): void
     {
         Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)

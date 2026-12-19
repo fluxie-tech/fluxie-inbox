@@ -91,5 +91,7 @@ class LoginRateLimitTest extends TestCase
         }
 
         $this->assertSame(429, $this->attempt($this->email, $ip));
+        $this->assertNotSame(429, $this->attempt($this->email), 'outro IP tem a própria cota');
+        $this->assertNotSame(429, $this->attempt('outro-'.$this->email, $ip), 'outro e-mail tem a própria cota');
     }
 }

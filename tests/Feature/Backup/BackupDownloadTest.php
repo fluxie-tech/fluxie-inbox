@@ -7,9 +7,11 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use Tests\TestCase;
 
 use function rawurlencode;
+use function strlen;
 
 class BackupDownloadTest extends TestCase
 {
@@ -34,6 +36,19 @@ class BackupDownloadTest extends TestCase
         $this->assertSame('conteudo-do-dump', $response->streamedContent());
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+        $response->assertHeader('Content-Type', 'application/octet-stream');
+        $response->assertHeader('Content-Length', (string) strlen('conteudo-do-dump'));
+    }
+
+    public function test_arquivo_que_some_entre_a_lista_e_a_leitura_da_404_e_nao_vai_para_a_auditoria(): void
+    {
+        $disk = Mockery::mock(Storage::disk('backups'))->makePartial();
+        $disk->shouldReceive('readStream')->andReturnNull();
+        Storage::set('backups', $disk);
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('configuracoes.backups.baixar', self::NAME))->assertNotFound();
+
+        $this->assertSame(0, AuditLog::query()->count());
     }
 
     public function test_admin_baixa_arquivo_com_prefixo_fluxie(): void

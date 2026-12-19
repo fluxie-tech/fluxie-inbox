@@ -16,10 +16,8 @@ class BackupDownloadController extends Controller
 {
     public function __invoke(BackupCatalog $catalog, string $name): StreamedResponse
     {
-        $file = $catalog->find($name);
-        $stream = $file === null ? null : $catalog->disk()->readStream($file->name);
-
-        abort_if($file === null || $stream === null, 404);
+        $file = $catalog->find($name) ?? abort(404);
+        $stream = $catalog->disk()->readStream($file->name) ?? abort(404);
 
         Log::notice('Backup baixado', ['user_id' => auth()->id(), 'file' => $file->name]);
         Auditor::record(AuditAction::BackupDownloaded, auth()->user(), $file->name);
@@ -29,7 +27,7 @@ class BackupDownloadController extends Controller
             fclose($stream);
         }, $file->name, [
             'Content-Type' => 'application/octet-stream',
-            'Content-Length' => (string) $file->size,
+            'Content-Length' => $file->size,
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'no-store, private',
         ]);

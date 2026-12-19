@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 
 use function hash_equals;
 use function hash_hmac;
+use function is_bool;
 use function strtolower;
 
 /** A assinatura HMAC SHA-512 que o WAHA põe em cada webhook. O controller e o limitador de requisições decidem a partir dela. */
@@ -20,8 +21,10 @@ final class WebhookSignature
      */
     public static function valid(Request $request, ?string $secret = null): bool
     {
-        if ($secret === null && $request->attributes->has(self::CACHED)) {
-            return (bool) $request->attributes->get(self::CACHED);
+        $cached = $request->attributes->get(self::CACHED);
+
+        if ($secret === null && is_bool($cached)) {
+            return $cached;
         }
 
         $valid = self::check($request, $secret ?? WahaSettings::webhookSecret());
@@ -39,8 +42,8 @@ final class WebhookSignature
             return false;
         }
 
-        $signature = (string) $request->header('X-Webhook-Hmac', '');
-        $algorithm = strtolower((string) $request->header('X-Webhook-Hmac-Algorithm', 'sha512'));
+        $signature = $request->headers->get('X-Webhook-Hmac') ?? '';
+        $algorithm = strtolower($request->headers->get('X-Webhook-Hmac-Algorithm') ?? 'sha512');
 
         if ($signature === '' || $algorithm !== 'sha512') {
             return false;
