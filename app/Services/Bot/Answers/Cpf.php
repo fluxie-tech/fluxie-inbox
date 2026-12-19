@@ -2,9 +2,11 @@
 
 namespace App\Services\Bot\Answers;
 
+use Illuminate\Support\Str;
+
 use function array_unique;
 use function count;
-use function preg_replace;
+use function ord;
 use function sprintf;
 use function str_split;
 use function strlen;
@@ -14,7 +16,7 @@ final class Cpf implements Answer
 {
     public function parse(string $text): ?string
     {
-        $cpf = (string) preg_replace('/\D/', '', $text);
+        $cpf = Str::numbers($text);
 
         if (strlen($cpf) !== 11 || count(array_unique(str_split($cpf))) === 1) {
             return null;
@@ -35,7 +37,7 @@ final class Cpf implements Answer
         $sum = 0;
 
         foreach (str_split($base) as $i => $char) {
-            $sum += (int) $char * (strlen($base) + 1 - $i);
+            $sum += (ord($char) - 48) * (strlen($base) + 1 - $i);
         }
 
         $digit = ($sum * 10) % 11;
