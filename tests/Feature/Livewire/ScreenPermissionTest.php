@@ -9,6 +9,7 @@ use App\Livewire\Audit\SystemLog;
 use App\Livewire\Automation\Editor;
 use App\Livewire\Automation\Index as AutomationIndex;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Settings\AutoClose;
 use App\Livewire\Settings\Backups;
 use App\Livewire\Settings\Company;
 use App\Livewire\Settings\GoogleContacts;
@@ -62,6 +63,7 @@ class ScreenPermissionTest extends TestCase
         return [
             'auditoria' => [AuditIndex::class],
             'log do sistema' => [SystemLog::class],
+            'encerramento automático' => [AutoClose::class],
             'automação' => [AutomationIndex::class],
             'respostas rápidas' => [QuickReplies::class],
             'usuários' => [Users::class],
@@ -172,13 +174,13 @@ class ScreenPermissionTest extends TestCase
         $this->assertSame([], $writes->all());
     }
 
-    public function test_papel_retirado_barra_o_envio_de_um_backup(): void
+    public function test_papel_retirado_barra_o_envio_de_um_backup_antes_de_conferir_o_arquivo(): void
     {
         $user = User::factory()->admin()->create();
         $page = Livewire::actingAs($user)->test(Backups::class);
         $user->forceFill(['role' => UserRole::ATENDENTE])->save();
 
-        $page->set('upload', UploadedFile::fake()->create('x.dump', 1))->assertForbidden();
+        $page->set('upload', UploadedFile::fake()->create('x.txt', 1))->assertForbidden();
     }
 
     public function test_papel_retirado_barra_o_salvar_antes_de_conferir_os_campos(): void
