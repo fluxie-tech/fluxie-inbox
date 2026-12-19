@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Message;
+use App\Services\Media\MediaDisk;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\AwsS3V3Adapter;
@@ -22,7 +22,7 @@ class PrepareMediaCommand extends Command
 
     public function handle(): int
     {
-        $media = $this->prepare(Message::mediaDisk(), 'mídia', 'AWS_BUCKET');
+        $media = $this->prepare(MediaDisk::get(), 'mídia', 'AWS_BUCKET');
         $backups = $this->prepare(Storage::disk(config()->string('backup.disk')), 'backup', 'BACKUP_BUCKET');
 
         return $media && $backups ? self::SUCCESS : self::FAILURE;

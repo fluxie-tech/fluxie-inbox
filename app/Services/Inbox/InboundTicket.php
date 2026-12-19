@@ -42,7 +42,7 @@ class InboundTicket
     {
         // Serializa a abertura de ticket por contato e canal: duas mensagens simultâneas do mesmo cliente
         // não disputam o índice único (o job perdedor perderia a mensagem, pois o WAHA não reenvia).
-        Ticket::lockOpening($contact->id, $channel->id);
+        RoutingLocks::opening($contact->id, $channel->id);
 
         $ticket = Ticket::query()
             ->open()

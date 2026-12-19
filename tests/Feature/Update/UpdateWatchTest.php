@@ -9,6 +9,7 @@ use App\Models\SystemUpdate;
 use App\Models\User;
 use App\Notifications\NewVersionAvailable;
 use App\Notifications\UpdateFinished;
+use App\Services\Update\OpenUpdate;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -41,7 +42,7 @@ class UpdateWatchTest extends TestCase
         parent::setUp();
         Notification::fake();
         $this->prepareUpdateSettings(); // versão rodando = 0.1.0
-        $this->update = SystemUpdate::start(null, '0.1.0', '0.2.0') ?? throw new RuntimeException('trava');
+        $this->update = OpenUpdate::start(null, '0.1.0', '0.2.0') ?? throw new RuntimeException('trava');
     }
 
     private function at(UpdateStatus $status, int $minutesAgo): void

@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Models\Tag;
+use App\Support\TagList;
 use Tests\TestCase;
 
 class TagOrderTest extends TestCase
@@ -11,6 +12,6 @@ class TagOrderTest extends TestCase
     {
         $tags = collect(['Ágil', 'beta', 'Aéreo', 'Zebra', 'álcool'])->map(fn (string $name): Tag => new Tag(['name' => $name]));
 
-        $this->assertSame(['Aéreo', 'Ágil', 'álcool', 'beta', 'Zebra'], Tag::sortedByName($tags)->map(fn (Tag $t): string => $t->name)->all());
+        $this->assertSame(['Aéreo', 'Ágil', 'álcool', 'beta', 'Zebra'], TagList::sortedByName($tags)->map(fn (Tag $t): string => $t->name)->all());
     }
 }

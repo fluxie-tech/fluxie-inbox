@@ -8,6 +8,7 @@ use App\Events\TicketUpdated;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
+use App\Support\WaMessageId;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -27,7 +28,7 @@ class OutboundStatus
         $waId = $response['id'] ?? null;
 
         if ($message->wa_message_id === null && is_string($waId) && $waId !== '') {
-            $message->wa_message_id = Message::waKey($waId);
+            $message->wa_message_id = WaMessageId::key($waId);
         }
 
         // Aguardando e falha viram enviada; entregue e lida (que o ack pode ter adiantado) ficam como estão.

@@ -7,6 +7,7 @@ use App\Events\MessageStatusChanged;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Services\Inbox\IncomingMedia;
+use App\Services\Media\MediaDisk;
 use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaMedia;
 use GuzzleHttp\Psr7\StreamWrapper;
@@ -75,7 +76,7 @@ class ResolveMessageMediaJob implements ShouldQueue
         }
 
         // Já copiada (rodada anterior ou reentrega): nada a fazer.
-        if ($message->media_path !== null && Message::mediaDisk()->exists($message->media_path)) {
+        if ($message->media_path !== null && MediaDisk::get()->exists($message->media_path)) {
             return;
         }
 
@@ -119,7 +120,7 @@ class ResolveMessageMediaJob implements ShouldQueue
 
         $extension = strtolower((string) preg_replace('/[^A-Za-z0-9]/', '', pathinfo($ref, PATHINFO_EXTENSION)));
         $key = 'inbound/'.$message->channel_id.'/'.now()->format('Y/m').'/'.Str::uuid()->toString().($extension === '' ? '' : '.'.$extension);
-        $disk = Message::mediaDisk();
+        $disk = MediaDisk::get();
 
         // O disco S3 tem `throw=false` e devolveria só `false`; o driver por baixo lança o motivo, que vai para o log.
         // O SDK do S3 rebobina o corpo para assinar o envio, e o stream do WAHA não volta atrás: passa por um temporário

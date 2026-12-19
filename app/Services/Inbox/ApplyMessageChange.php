@@ -10,6 +10,7 @@ use App\Models\MessageEdit;
 use App\Models\MessageReaction;
 use App\Models\WahaEvent;
 use App\Services\Waha\WahaChat;
+use App\Support\WaMessageId;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -84,7 +85,7 @@ class ApplyMessageChange
             return true;
         }
 
-        $actionId = is_string($data['id'] ?? null) ? Message::waKey($data['id']) : null;
+        $actionId = is_string($data['id'] ?? null) ? WaMessageId::key($data['id']) : null;
         $changed = $this->applyEdit($event, $messageId, $body, $actionId);
 
         if ($changed === null) {
@@ -111,7 +112,7 @@ class ApplyMessageChange
         }
 
         return DB::transaction(function () use ($channelId, $waId, $body, $actionId): Message|false|null {
-            $locked = Message::query()->waMessage($channelId, Message::waKey($waId))->lockForUpdate()->first();
+            $locked = Message::query()->waMessage($channelId, WaMessageId::key($waId))->lockForUpdate()->first();
 
             if ($locked === null) {
                 return null;
@@ -199,7 +200,7 @@ class ApplyMessageChange
 
     private function find(WahaEvent $event, string $waId): ?Message
     {
-        return $event->channel_id === null ? null : Message::query()->waMessage($event->channel_id, Message::waKey($waId))->first();
+        return $event->channel_id === null ? null : Message::query()->waMessage($event->channel_id, WaMessageId::key($waId))->first();
     }
 
     private function time(mixed $timestamp): CarbonImmutable

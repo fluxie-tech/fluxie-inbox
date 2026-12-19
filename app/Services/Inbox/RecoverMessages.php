@@ -7,6 +7,7 @@ use App\Models\Message;
 use App\Models\WahaEvent;
 use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaMessages;
+use App\Support\WaMessageId;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Log;
@@ -55,7 +56,7 @@ class RecoverMessages
             return null;
         }
 
-        $waKey = Message::waKey($data['id']);
+        $waKey = WaMessageId::key($data['id']);
 
         // A varredura diária revê o dia inteiro: o que o webhook já gravou não ganha uma segunda cópia do envelope.
         if (Message::query()->waMessage($channel->id, $waKey)->exists()) {

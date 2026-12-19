@@ -10,6 +10,8 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Alerts\TicketAlerts;
+use App\Services\Bot\LiveSessions;
+use App\Services\Inbox\RoutingLocks;
 use App\Support\TicketUndoSnapshot;
 use Illuminate\Support\Facades\DB;
 
@@ -38,7 +40,7 @@ class TransferTicket
             $this->lockBotSession($ticket, $endBot && $pending);
 
             // O setor é relido com trava antes do ticket (mesma ordem do DeleteSector): o modelo recebido pode estar velho.
-            if (Sector::lockForReceiving($to->id) === null) {
+            if (RoutingLocks::receivingSector($to->id) === null) {
                 return false;
             }
 
@@ -67,7 +69,7 @@ class TransferTicket
                 $this->record($ticket, $actor, $to, $locked, $text);
 
                 if ($endBot && $wasPending) {
-                    BotSession::abandonByTeam($ticket->id);
+                    LiveSessions::abandonByTeam($ticket->id);
                 }
             }
 

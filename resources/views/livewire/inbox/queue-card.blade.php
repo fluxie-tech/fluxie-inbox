@@ -39,7 +39,7 @@
     @else
         @php
             $sla = $item->slaState();
-            $chips = \App\Models\Tag::sortedByName($item->contact->tags)->concat(\App\Models\Tag::sortedByName($item->tags))->values();
+            $chips = \App\Support\TagList::sortedByName($item->contact->tags)->concat(\App\Support\TagList::sortedByName($item->tags))->values();
             $maxChips = 2;
             $chipsShown = $chips->take($maxChips);
             $chipsRest = $chips->slice($maxChips);

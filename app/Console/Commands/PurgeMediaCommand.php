@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\TicketEvent;
+use App\Services\Media\MediaDisk;
 use Illuminate\Console\Command;
 
 class PurgeMediaCommand extends Command
@@ -25,7 +26,7 @@ class PurgeMediaCommand extends Command
      */
     public function handle(): int
     {
-        $disk = Message::mediaDisk();
+        $disk = MediaDisk::get();
         $purged = 0;
 
         Message::query()

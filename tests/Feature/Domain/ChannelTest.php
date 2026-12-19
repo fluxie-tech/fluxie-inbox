@@ -4,6 +4,7 @@ namespace Tests\Feature\Domain;
 
 use App\Enums\ChannelStatus;
 use App\Models\Channel;
+use App\Services\Inbox\ChannelNumber;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -66,8 +67,8 @@ class ChannelTest extends TestCase
 
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $first = Channel::showsNumberInHeader();
-        $second = Channel::showsNumberInHeader();
+        $first = ChannelNumber::isShown();
+        $second = ChannelNumber::isShown();
         $queries = DB::getQueryLog();
         DB::disableQueryLog();
 

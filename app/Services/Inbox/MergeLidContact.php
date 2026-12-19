@@ -69,7 +69,7 @@ class MergeLidContact
         $tickets = Ticket::query()->where('contact_id', $lid->id)->where('status', '<>', TicketStatus::ENCERRADO->value)->distinct()->orderBy('channel_id')->get(['channel_id']);
 
         foreach ($tickets as $ticket) {
-            Ticket::lockOpening($phone->id, $ticket->channel_id);
+            RoutingLocks::opening($phone->id, $ticket->channel_id);
         }
     }
 

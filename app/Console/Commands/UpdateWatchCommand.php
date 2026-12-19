@@ -9,6 +9,7 @@ use App\Notifications\UpdateFinished;
 use App\Services\Alerts\AlertRecipients;
 use App\Services\Update\ApplyUpdate;
 use App\Services\Update\InstalledVersion;
+use App\Services\Update\OpenUpdate;
 use App\Services\Update\Version;
 use Illuminate\Console\Command;
 use Illuminate\Database\Migrations\Migrator;
@@ -32,7 +33,7 @@ class UpdateWatchCommand extends Command
 
     public function handle(ApplyUpdate $apply, InstalledVersion $installed, Migrator $migrator, AlertRecipients $recipients): int
     {
-        $update = SystemUpdate::open();
+        $update = OpenUpdate::current();
 
         if ($update !== null) {
             $this->watch($update, $apply, $installed->current(), $this->hasPendingMigrations($migrator));

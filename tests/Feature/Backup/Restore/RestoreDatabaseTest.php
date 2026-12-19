@@ -30,6 +30,7 @@ use App\Services\Backup\Restore\SideDatabase;
 use App\Services\Backup\Restore\StoredDatabase;
 use App\Services\Backup\Restore\SwapFailed;
 use App\Services\Backup\RunBackup;
+use App\Services\Update\OpenUpdate;
 use App\Settings\BackupStatus;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -189,13 +190,13 @@ class RestoreDatabaseTest extends TestCase
         $this->maintenance->shouldReceive('migrate')->andReturnUsing(function (): void {
             $this->calls[] = 'migrate';
             // o banco restaurado chega com a atualização que estava em `backup` quando o dump foi feito
-            SystemUpdate::start(null, '0.1.0', '0.2.0')?->moveTo(UpdateStatus::Backup);
+            OpenUpdate::start(null, '0.1.0', '0.2.0')?->moveTo(UpdateStatus::Backup);
         });
 
         $this->run_();
 
         $this->assertSame('done', $this->state()['status']);
-        $this->assertNull(SystemUpdate::open());
+        $this->assertNull(OpenUpdate::current());
         $update = SystemUpdate::query()->sole();
         $this->assertSame(UpdateStatus::Falhou, $update->status);
         $this->assertSame('Fechada pela restauração do banco.', $update->message);

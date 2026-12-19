@@ -26,7 +26,7 @@ class UpdateOverview
     public function forView(string $timezone): array
     {
         $current = $this->installed->current();
-        $open = SystemUpdate::open();
+        $open = OpenUpdate::current();
         $last = $open ?? SystemUpdate::query()->latest('id')->first();
         $lastCheck = UpdateSettings::lastCheck();
         $saved = UpdateSettings::tokenSavedAt();

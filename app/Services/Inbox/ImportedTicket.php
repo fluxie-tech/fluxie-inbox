@@ -21,7 +21,7 @@ class ImportedTicket
     public function __invoke(Channel $channel, Contact $contact, IncomingMessage $incoming): Ticket
     {
         // Mesmo lock do ticket aberto (`IngestMessage`): mensagens simultâneas do contato não criam tickets em duplicidade.
-        Ticket::lockOpening($contact->id, $channel->id);
+        RoutingLocks::opening($contact->id, $channel->id);
 
         $sentAt = $incoming->sentAt;
         $near = Ticket::query()

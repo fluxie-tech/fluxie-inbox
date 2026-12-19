@@ -3,6 +3,7 @@
 namespace Tests\Feature\Update;
 
 use App\Models\SystemUpdate;
+use App\Services\Update\OpenUpdate;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
@@ -36,7 +37,7 @@ class SystemUpdateConcurrencyTest extends TestCase
         );
 
         DB::transaction(function () use ($worker): void {
-            $this->assertNotNull(SystemUpdate::start(null, '0.1.0', '0.2.0'));
+            $this->assertNotNull(OpenUpdate::start(null, '0.1.0', '0.2.0'));
             $worker->start();
 
             // Só segue quando o filho está de fato parado na trava (sem sleep fixo); o filtro por banco isola testes paralelos.

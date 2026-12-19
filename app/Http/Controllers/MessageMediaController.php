@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Message;
 use App\Services\Inbox\IncomingMedia;
+use App\Services\Media\MediaDisk;
 use App\Services\Waha\WahaMedia;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Client\Response as UpstreamResponse;
@@ -61,7 +62,7 @@ class MessageMediaController extends Controller
     /** `null` quando a cópia não está no disco (o WAHA atende em seguida). */
     private function fromDisk(Request $request, Message $message, string $path): ?Response
     {
-        $disk = Message::mediaDisk();
+        $disk = MediaDisk::get();
 
         if ($disk instanceof FilesystemAdapter && $disk->getAdapter() instanceof LocalFilesystemAdapter) {
             return $disk->exists($path) ? $this->serveLocal($message, $disk->path($path)) : null;

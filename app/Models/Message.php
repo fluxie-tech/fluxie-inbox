@@ -7,15 +7,12 @@ use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use Carbon\CarbonImmutable;
 use Database\Factories\MessageFactory;
-use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 /**
  * Mensagem de uma conversa. Só a entrega e o id do WhatsApp mudam depois de criada.
@@ -89,16 +86,7 @@ use Illuminate\Support\Str;
 class Message extends Model
 {
     /**
-     * O WAHA cita o id como `{fromMe}_{chat}_{id}` e o chat varia (`@c.us` ou `@lid`) entre o envio, o eco e o
-     * ack. Só o trecho final identifica a mensagem; é ele que fica em `wa_message_id`.
-     */
-    public static function waKey(string $waId): string
-    {
-        return Str::afterLast($waId, '_');
-    }
-
-    /**
-     * A mensagem do canal com esse id do WhatsApp (`$waKey` já passou por `waKey`).
+     * A mensagem do canal com esse id do WhatsApp (`$waKey` já passou por `WaMessageId::key`).
      *
      * @param  Builder<Message>  $query
      */
@@ -132,12 +120,6 @@ class Message extends Model
     private function chatId(): ?string
     {
         return $this->contact?->chatId();
-    }
-
-    /** O disco onde ficam os anexos (`config/media.php`). */
-    public static function mediaDisk(): Filesystem
-    {
-        return Storage::disk(config()->string('media.disk'));
     }
 
     public function hasMedia(): bool

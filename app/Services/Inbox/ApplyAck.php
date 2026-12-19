@@ -7,6 +7,7 @@ use App\Events\MessageStatusChanged;
 use App\Models\Message;
 use App\Models\MessageEdit;
 use App\Models\WahaEvent;
+use App\Support\WaMessageId;
 use Illuminate\Support\Facades\DB;
 
 use function is_array;
@@ -27,7 +28,7 @@ class ApplyAck
     {
         $data = $event->payload['payload'] ?? null;
         $data = is_array($data) ? $data : [];
-        $waId = is_string($data['id'] ?? null) ? Message::waKey($data['id']) : null;
+        $waId = is_string($data['id'] ?? null) ? WaMessageId::key($data['id']) : null;
         $status = DeliveryStatus::fromAck($data['ack'] ?? null);
 
         $channel = $event->channel;

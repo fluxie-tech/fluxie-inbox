@@ -13,6 +13,7 @@ use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\RoutingLocks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -138,12 +139,12 @@ class RoutingActionsTest extends TestCase
         DB::transaction(function () use ($active, $hidden, $off, $gone): void {
             DB::enableQueryLog();
 
-            $this->assertSame($active->id, Sector::lockForReceiving($active->id)?->id);
+            $this->assertSame($active->id, RoutingLocks::receivingSector($active->id)?->id);
             $this->assertTrue(collect(DB::getQueryLog())->contains(fn (array $q): bool => str_contains(strtolower($q['query']), 'for share')));
-            $this->assertSame($hidden->id, Sector::lockForReceiving($hidden->id)?->id);
-            $this->assertNull(Sector::lockForReceiving($off->id));
-            $this->assertNull(Sector::lockForReceiving($gone->id));
-            $this->assertNull(Sector::lockForReceiving(0));
+            $this->assertSame($hidden->id, RoutingLocks::receivingSector($hidden->id)?->id);
+            $this->assertNull(RoutingLocks::receivingSector($off->id));
+            $this->assertNull(RoutingLocks::receivingSector($gone->id));
+            $this->assertNull(RoutingLocks::receivingSector(0));
         });
     }
 

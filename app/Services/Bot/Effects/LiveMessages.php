@@ -4,11 +4,11 @@ namespace App\Services\Bot\Effects;
 
 use App\Enums\MessageOrigin;
 use App\Jobs\SendTicketMessageJob;
-use App\Models\Message;
 use App\Models\Ticket;
 use App\Services\Bot\Flow\NodeType;
 use App\Services\Inbox\AttachmentRules;
 use App\Services\Inbox\OutgoingMessages;
+use App\Services\Media\MediaDisk;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -89,7 +89,7 @@ final class LiveMessages
         $stream = $source->readStream($path);
         $key = 'outbound/'.now()->format('Y/m').'/'.Str::uuid()->toString().'.'.pathinfo($path, PATHINFO_EXTENSION);
 
-        if ($stream === null || Message::mediaDisk()->writeStream($key, $stream) === false) {
+        if ($stream === null || MediaDisk::get()->writeStream($key, $stream) === false) {
             return null;
         }
 

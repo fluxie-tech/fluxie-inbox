@@ -16,6 +16,7 @@ use App\Services\Backup\Restore\DumpInspector;
 use App\Services\Backup\Restore\StoredDatabase;
 use App\Services\Backup\RunBackup;
 use App\Services\Update\CloseUpdate;
+use App\Services\Update\OpenUpdate;
 use App\Support\AuditLogText;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -37,22 +38,22 @@ class SystemUpdateTest extends TestCase
 
     public function test_so_uma_atualizacao_aberta_por_vez(): void
     {
-        $first = SystemUpdate::start(null, '0.1.0', '0.2.0');
+        $first = OpenUpdate::start(null, '0.1.0', '0.2.0');
 
         $this->assertNotNull($first);
         $this->assertSame(UpdateStatus::Conferindo, $first->status);
-        $this->assertNull(SystemUpdate::start(null, '0.1.0', '0.2.0'));
-        $this->assertTrue(SystemUpdate::open()?->is($first));
+        $this->assertNull(OpenUpdate::start(null, '0.1.0', '0.2.0'));
+        $this->assertTrue(OpenUpdate::current()?->is($first));
 
         $first->moveTo(UpdateStatus::Concluida);
 
-        $this->assertNull(SystemUpdate::open());
-        $this->assertNotNull(SystemUpdate::start(null, '0.2.0', '0.3.0'));
+        $this->assertNull(OpenUpdate::current());
+        $this->assertNotNull(OpenUpdate::start(null, '0.2.0', '0.3.0'));
     }
 
     public function test_fechar_o_que_outro_processo_ja_fechou_nao_audita_de_novo(): void
     {
-        $stale = SystemUpdate::start(null, '0.1.0', '0.2.0');
+        $stale = OpenUpdate::start(null, '0.1.0', '0.2.0');
         $this->assertNotNull($stale);
         // Outro processo (o watcher) fecha a mesma atualização antes de este chegar: a cópia em memória ainda está aberta.
         $other = SystemUpdate::query()->findOrFail($stale->id);
@@ -66,7 +67,7 @@ class SystemUpdateTest extends TestCase
 
     public function test_mover_grava_o_passo_e_as_fechadas_gravam_o_fim(): void
     {
-        $update = SystemUpdate::start(null, '0.1.0', '0.2.0');
+        $update = OpenUpdate::start(null, '0.1.0', '0.2.0');
         $this->assertNotNull($update);
 
         $update->moveTo(UpdateStatus::Backup);
@@ -82,7 +83,7 @@ class SystemUpdateTest extends TestCase
 
     public function test_mover_so_vale_se_o_estado_ainda_e_o_esperado(): void
     {
-        $update = SystemUpdate::start(null, '0.1.0', '0.2.0') ?? throw new RuntimeException('trava');
+        $update = OpenUpdate::start(null, '0.1.0', '0.2.0') ?? throw new RuntimeException('trava');
         SystemUpdate::query()->whereKey($update->id)->update(['status' => UpdateStatus::Falhou->value]);
 
         $this->assertFalse($update->moveTo(UpdateStatus::Backup));
@@ -100,7 +101,7 @@ class SystemUpdateTest extends TestCase
 
     public function test_compose_guardado_nao_fica_em_texto_puro_no_banco(): void
     {
-        $update = SystemUpdate::start(null, '0.1.0', '0.2.0');
+        $update = OpenUpdate::start(null, '0.1.0', '0.2.0');
         $this->assertNotNull($update);
         $update->update(['previous_compose' => 'services: segredo-do-compose']);
 
@@ -121,7 +122,7 @@ class SystemUpdateTest extends TestCase
             fn (string $path, string $name) => new DumpInfo($name, CarbonImmutable::now(), 'fluxie', '18.6', '18.5', 'zstd', 269, 1_500_000),
         );
         $this->mock(AdminDatabase::class)->shouldReceive('stored')->andReturn([new StoredDatabase('fluxie_antes_202611131000', CarbonImmutable::now(), 1_000_000)]);
-        SystemUpdate::start(null, '0.1.0', '0.2.0');
+        OpenUpdate::start(null, '0.1.0', '0.2.0');
         $admin = User::factory()->admin()->create();
         $message = 'Há uma atualização do sistema em andamento; espere ela terminar.';
 
@@ -150,7 +151,7 @@ class SystemUpdateTest extends TestCase
         $file = new BackupFile('dimetal-2026-11-12-0215-diario.dump', BackupKind::Diario, CarbonImmutable::now(), 1_000_000);
         $run = $this->mock(RunBackup::class);
         $skips ? $run->shouldNotReceive('__invoke') : $run->shouldReceive('__invoke')->once()->andReturn($file);
-        SystemUpdate::start(null, '0.1.0', '0.2.0')?->moveTo($status);
+        OpenUpdate::start(null, '0.1.0', '0.2.0')?->moveTo($status);
         Log::spy();
 
         $skips

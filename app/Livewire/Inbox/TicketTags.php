@@ -9,6 +9,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use App\Support\TagList;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -188,11 +189,11 @@ class TicketTags extends Component
         }
 
         $ticket = $this->ticket();
-        $applied = Tag::sortedByName($ticket->tags()->get());
+        $applied = TagList::sortedByName($ticket->tags()->get());
 
         return $this->data = [
             'applied' => $applied,
-            'available' => Tag::sortedByName(Tag::query()->ofTicket()->whereNotIn('id', $applied->pluck('id'))->get()),
+            'available' => TagList::sortedByName(Tag::query()->ofTicket()->whereNotIn('id', $applied->pluck('id'))->get()),
             'editable' => ! $this->readonly && $ticket->status !== TicketStatus::ENCERRADO,
         ];
     }
@@ -200,7 +201,7 @@ class TicketTags extends Component
     /** @param  array{applied: Collection<int, Tag>, available: Collection<int, Tag>, editable: bool}  $data */
     private function signatureOf(array $data): string
     {
-        return sha1((string) json_encode([Tag::visible($data['applied']), Tag::visible($data['available']), $data['editable']]));
+        return sha1((string) json_encode([TagList::visible($data['applied']), TagList::visible($data['available']), $data['editable']]));
     }
 
     public function render(): View

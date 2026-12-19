@@ -4,11 +4,11 @@ namespace App\Actions\Inbox;
 
 use App\Enums\TicketStatus;
 use App\Events\TicketUpdated;
-use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Policies\TicketPolicy;
+use App\Services\Inbox\RoutingLocks;
 use Illuminate\Support\Facades\DB;
 
 class ReopenTicket
@@ -22,9 +22,9 @@ class ReopenTicket
     {
         $reopened = DB::transaction(function () use ($ticket, $by): bool {
             // Ordem de travas da casa (como a ingestão, o Desfazer e o DeleteSector): abertura do par, setor, ticket.
-            Ticket::lockOpening($ticket->contact_id, $ticket->channel_id);
+            RoutingLocks::opening($ticket->contact_id, $ticket->channel_id);
 
-            if ($ticket->sector_id !== null && Sector::lockForReceiving($ticket->sector_id) === null) {
+            if ($ticket->sector_id !== null && RoutingLocks::receivingSector($ticket->sector_id) === null) {
                 return false;
             }
 

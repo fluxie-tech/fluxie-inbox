@@ -4,10 +4,10 @@ namespace App\Actions\Update;
 
 use App\Enums\AuditAction;
 use App\Jobs\ApplyUpdateJob;
-use App\Models\SystemUpdate;
 use App\Models\User;
 use App\Services\Audit\Auditor;
 use App\Services\Update\InstalledVersion;
+use App\Services\Update\OpenUpdate;
 use App\Services\Update\UpdateGate;
 
 class RequestUpdate
@@ -28,7 +28,7 @@ class RequestUpdate
             return $problem;
         }
 
-        $update = SystemUpdate::start($by, $this->installed->current(), (string) $target);
+        $update = OpenUpdate::start($by, $this->installed->current(), (string) $target);
 
         if ($update === null) {
             return 'Já há uma atualização em andamento.';

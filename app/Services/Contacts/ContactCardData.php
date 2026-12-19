@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Google\ContactSyncStatus;
 use App\Services\Google\GoogleAccount;
+use App\Support\TagList;
 use Illuminate\Database\Eloquent\Collection;
 
 use function in_array;
@@ -33,14 +34,14 @@ class ContactCardData
         $history = (clone $others)->with(['sector', 'channel', 'closeReason', 'assignee'])->latest('opened_at')->limit(self::HISTORY_LIMIT)->get();
         $historyTotal = $others->count();
 
-        $contactTags = Tag::sortedByName($contact->tags()->get());
+        $contactTags = TagList::sortedByName($contact->tags()->get());
 
         $links = $this->links($history, $user, $compact, $readonly);
         $current = $currentTicketId === null ? null : Ticket::query()->select(['id', 'channel_id', 'status'])->find($currentTicketId);
 
         return [
             'contactTags' => $contactTags,
-            'availableTags' => Tag::sortedByName(Tag::query()->ofContact()->whereNotIn('id', $contactTags->pluck('id'))->get()),
+            'availableTags' => TagList::sortedByName(Tag::query()->ofContact()->whereNotIn('id', $contactTags->pluck('id'))->get()),
             'google' => $this->syncStatus->describe($contact),
             'canPullGoogle' => $contact->google_resource_name !== null && $this->account->isConnected(),
             'history' => $history,

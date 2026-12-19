@@ -67,4 +67,14 @@ final class LiveSessions
         (new LiveEffects($ticket))->enterQueue(null, null);
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_handoff', 'payload' => ['reason' => 'sem_workflow']]);
     }
+
+    /** A equipe tirou o ticket da triagem: as sessões ativas dele acabam e a trilha ganha o `bot_ended_by_team` (só se havia sessão). */
+    public static function abandonByTeam(int $ticketId): void
+    {
+        $ended = BotSession::query()->where('ticket_id', $ticketId)->active()->update(['state' => BotSession::ABANDONED, 'waiting' => null, 'expires_at' => null, 'updated_at' => now()]);
+
+        if ($ended > 0) {
+            TicketEvent::create(['ticket_id' => $ticketId, 'type' => 'bot_ended_by_team']);
+        }
+    }
 }
