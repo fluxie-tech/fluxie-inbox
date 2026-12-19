@@ -15,7 +15,7 @@ final class UpdateSettings
 {
     public static function checkEnabled(): bool
     {
-        return (bool) Setting::get('update.check_enabled', true);
+        return Setting::get('update.check_enabled', true) !== false;
     }
 
     public static function setCheckEnabled(bool $enabled): void
@@ -45,11 +45,7 @@ final class UpdateSettings
     public static function latest(): ?array
     {
         $value = Setting::get('update.latest');
-
-        if (! is_array($value)) {
-            return null;
-        }
-
+        $value = is_array($value) ? $value : [];
         $tag = $value['tag'] ?? null;
         $compose = $value['compose_url'] ?? null;
 

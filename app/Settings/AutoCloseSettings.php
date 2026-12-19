@@ -118,7 +118,7 @@ final class AutoCloseSettings
     {
         $template = trim($template) === '' ? $default : $template;
 
-        return strtr($template, ['{{nome}}' => $ticket->contact?->label() ?? 'cliente', '{{protocolo}}' => (string) $ticket->protocol]);
+        return strtr($template, ['{{nome}}' => $ticket->contact?->label() ?? 'cliente', '{{protocolo}}' => $ticket->protocol ?? '']);
     }
 
     private static function flag(string $key, bool $default): bool

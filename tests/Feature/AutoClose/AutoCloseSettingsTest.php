@@ -81,6 +81,24 @@ class AutoCloseSettingsTest extends TestCase
         $this->assertSame($expected, AutoCloseSettings::reopenHours());
     }
 
+    public function test_render_sem_contato_e_sem_protocolo_usa_cliente_e_texto_vazio(): void
+    {
+        $ticket = (new Ticket)->setRelation('contact', null);
+
+        $this->assertSame('Oi, cliente! []', AutoCloseSettings::render('Oi, {{nome}}! [{{protocolo}}]', $ticket));
+        $this->assertSame('Oi, cliente! []', AutoCloseSettings::render("  \n ", $ticket, 'Oi, {{nome}}! [{{protocolo}}]'));
+    }
+
+    public function test_mensagem_vale_ate_500_caracteres_e_nao_bytes(): void
+    {
+        $dentro = str_repeat('ã', AutoCloseSettings::MAX_MESSAGE);
+
+        AutoCloseSettings::save(['warn_message' => $dentro, 'farewell_message' => $dentro.'a']);
+
+        $this->assertSame($dentro, AutoCloseSettings::warnMessage());
+        $this->assertSame(AutoCloseSettings::DEFAULT_FAREWELL, AutoCloseSettings::farewellMessage());
+    }
+
     public function test_render_troca_nome_e_protocolo_e_texto_vazio_usa_o_padrao(): void
     {
         $ticket = Ticket::factory()->create([
