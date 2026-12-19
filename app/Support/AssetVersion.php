@@ -5,6 +5,7 @@ namespace App\Support;
 use Composer\InstalledVersions;
 use Illuminate\Support\Facades\Vite;
 
+use function implode;
 use function sha1;
 use function substr;
 
@@ -19,6 +20,12 @@ class AssetVersion
             return null;
         }
 
-        return substr(sha1($hash.'|'.InstalledVersions::getPrettyVersion('livewire/livewire').'|'.InstalledVersions::getPrettyVersion('livewire/flux')), 0, 12);
+        return self::fingerprint($hash, InstalledVersions::getPrettyVersion('livewire/livewire'), InstalledVersions::getPrettyVersion('livewire/flux'));
+    }
+
+    /** Doze primeiros caracteres do SHA-1 das partes unidas por `|`. */
+    public static function fingerprint(?string ...$parts): string
+    {
+        return substr(sha1(implode('|', $parts)), 0, 12);
     }
 }
