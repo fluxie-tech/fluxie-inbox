@@ -56,7 +56,7 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [ ] 5.1 Linha 216: "100 % de linhas, ramos e mutação", com a data e o run
 
 ## Pendências de outros trabalhos (vindas de `docs/arquivo/2026-12-cobertura-100-e-lid/todo.md`)
-- [ ] Tirar a exceção W1 do `CONSTRAINTS.md` (contagem do `AuditAction`, vence em 31/12/2026). PR própria, rótulo `regua-aprovada`.
+- [x] Tirar a exceção W1 do `CONSTRAINTS.md` (contagem do `AuditAction`, vence em 31/12/2026). PR própria, rótulo `regua-aprovada`.
 - [ ] T7 do LID no staging: nova conversa com número antigo digitado com o 9 envia; contato antigo com o 9 errado volta a receber;
   correção do número pela ficha. Produção só com pedido do dono.
 - [x] Testes intermitentes (19/12/2026):
