@@ -49,7 +49,7 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 ## Fase 4: `app/` inteiro
 - [x] 4.0 `match` exaustivo nos enums fora dos protegidos (27 funções com `MATCH_ERROR` em `app/Enums`, `AuditLogText`, `UpdateWatchCommand`): mesmo padrão do 1.2
 - [x] 4.1 Medir (`arquivos=app`): run 50490712690, 19/12/2026, ramos 97,79 % e MSI 85,08 %
-- [ ] 4.2 Plano próprio, revisado pelo dono: `docs/specs/ramos-e-mutacao-100-app-plano.md` (decisões D1 a D3)
+- [x] 4.2 Plano próprio, aprovado pelo dono em 19/12/2026 com as decisões D1 a D3: `docs/specs/ramos-e-mutacao-100-app-plano.md`
 - [ ] Onda 0: T1 pulados e mortos por tempo · T2 ramos fantasmas do `metodo(...)` · P1 permissões (piloto)
 - [ ] Checkpoint 4.A · **parar e mostrar ao dono**
 - [ ] Onda 1: S1, S2, S3

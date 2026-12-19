@@ -2,7 +2,7 @@
 
 **Spec de origem:** `docs/specs/ramos-e-mutacao-100.md`. **Plano geral:** `tasks/plan.md`. **Tarefas:** `tasks/todo.md`.
 **Base por arquivo:** `ramos-e-mutacao-100-app-base.txt`.
-**Status:** aguardando a revisão do dono. Nenhum arquivo do `app/` muda antes disso.
+**Status:** aprovado pelo dono em 19/12/2026, com D1 a D3 como propostas. Para em cada checkpoint.
 
 ## O que a medição mostrou
 
@@ -30,9 +30,9 @@ Quatro achados mudam a forma do trabalho:
 4. **O Xdebug dá 5 linhas descobertas no `Bell.php` (222, 226, 227, 232 e 235)** e o pcov, que o CI das PRs usa, não. Ao menos a 235
    (alerta de tipo desconhecido) é também ramo descoberto. Entra na L6.
 
-## Decisões para o dono
+## Decisões do dono (19/12/2026)
 
-| # | Assunto | Proposta |
+| # | Assunto | Decisão |
 |---|---|---|
 | D1 | Limite de 120 s por mutante | subir para 600 s, acima do tempo da suíte inteira (~7,5 min), e listar os pulados no `mutantes-vivos.txt`. O gate fica mais rígido, não mais frouxo |
 | D2 | Texto de log e de console (~145 mutantes) | a frase vira texto fixo e continua sem teste ("ninguém monitora", #280); os dados que acompanham (qual canal, qual erro) ganham teste |
