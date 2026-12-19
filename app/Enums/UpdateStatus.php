@@ -17,6 +17,17 @@ enum UpdateStatus: string
     case Falhou = 'falhou';
     case Revertida = 'revertida';
 
+    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
+    private const LABELS = [
+        'conferindo' => 'Conferindo',
+        'backup' => 'Fazendo backup',
+        'aplicando' => 'Aplicando',
+        'reiniciando' => 'Reiniciando',
+        'concluida' => 'Concluída',
+        'falhou' => 'Falhou',
+        'revertida' => 'Revertida',
+    ];
+
     /** @return list<self> */
     public static function openCases(): array
     {
@@ -30,14 +41,6 @@ enum UpdateStatus: string
 
     public function label(): string
     {
-        return match ($this) {
-            self::Conferindo => 'Conferindo',
-            self::Backup => 'Fazendo backup',
-            self::Aplicando => 'Aplicando',
-            self::Reiniciando => 'Reiniciando',
-            self::Concluida => 'Concluída',
-            self::Falhou => 'Falhou',
-            self::Revertida => 'Revertida',
-        };
+        return self::LABELS[$this->value];
     }
 }

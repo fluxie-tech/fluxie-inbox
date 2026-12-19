@@ -13,24 +13,29 @@ enum AccentPalette: string
     case ROXO = 'roxo';
     case FUCSIA = 'fucsia';
 
+    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
+    private const LABELS = [
+        'oceano' => 'Oceano',
+        'indigo' => 'Índigo',
+        'roxo' => 'Roxo',
+        'fucsia' => 'Fúcsia',
+    ];
+
+    private const THEME_COLORS = [
+        'oceano' => '#1763D1',
+        'indigo' => '#4F39F6',
+        'roxo' => '#9810FA',
+        'fucsia' => '#C800DE',
+    ];
+
     public function label(): string
     {
-        return match ($this) {
-            self::OCEANO => 'Oceano',
-            self::INDIGO => 'Índigo',
-            self::ROXO => 'Roxo',
-            self::FUCSIA => 'Fúcsia',
-        };
+        return self::LABELS[$this->value];
     }
 
     /** O `accent` do tema claro, para a `<meta name="theme-color">` (o `ThemeTokensTest` confere com o CSS). */
     public function themeColor(): string
     {
-        return match ($this) {
-            self::OCEANO => '#1763D1',
-            self::INDIGO => '#4F39F6',
-            self::ROXO => '#9810FA',
-            self::FUCSIA => '#C800DE',
-        };
+        return self::THEME_COLORS[$this->value];
     }
 }
