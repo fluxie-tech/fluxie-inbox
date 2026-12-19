@@ -5,11 +5,12 @@ namespace App\Services\Bot;
 use App\Models\Sector;
 use App\Services\Bot\Templates\Segments\Distribuidora;
 use App\Services\Bot\Templates\Template;
+use Illuminate\Support\Arr;
 
 use function array_find;
 use function array_map;
+use function array_merge;
 use function in_array;
-use function is_array;
 use function is_string;
 use function mb_strtolower;
 use function trim;
@@ -36,10 +37,10 @@ final class WorkflowTemplates
             ['key' => self::STANDARD, 'name' => 'Atendimento padrão', 'description' => 'Saudação com o nome da empresa, menu de setores e protocolo; fora do expediente avisa o horário e coloca o cliente na fila.'],
         ];
 
-        return [
-            ...array_map(fn (array $t): array => [...$t, 'group' => self::BASIC_GROUP], $basic),
-            ...array_map(fn (string $t): array => ['key' => $t::key(), 'name' => $t::name(), 'description' => $t::description(), 'group' => self::SEGMENT_GROUP], self::SEGMENTS),
-        ];
+        return array_merge(
+            array_map(fn (array $t): array => [...$t, 'group' => self::BASIC_GROUP], $basic),
+            array_map(fn (string $t): array => ['key' => $t::key(), 'name' => $t::name(), 'description' => $t::description(), 'group' => self::SEGMENT_GROUP], self::SEGMENTS),
+        );
     }
 
     /** @return array<string, mixed> o grafo do modelo, com os setores já resolvidos; chave desconhecida vale o em branco */
@@ -79,22 +80,24 @@ final class WorkflowTemplates
         $missing = [];
 
         $nodes = array_map(function (mixed $node) use ($sectors, &$missing): mixed {
-            if (! is_array($node) || ! is_array($node['data'] ?? null) || ! is_string($node['data']['setor'] ?? null)) {
+            $name = data_get($node, 'data.setor');
+
+            if (! is_string($name)) {
                 return $node;
             }
 
-            $name = trim($node['data']['setor']);
+            $name = trim($name);
             $id = $sectors->get(mb_strtolower($name));
-            unset($node['data']['setor']);
+            data_forget($node, 'data.setor');
 
             if ($id !== null) {
-                $node['data']['setor_id'] = $id;
+                data_set($node, 'data.setor_id', $id);
             } elseif (! in_array($name, $missing, true)) {
                 $missing[] = $name;
             }
 
             return $node;
-        }, is_array($graph['nodes'] ?? null) ? $graph['nodes'] : []);
+        }, Arr::array($graph, 'nodes'));
 
         return ['graph' => [...$graph, 'nodes' => $nodes], 'missing' => $missing];
     }

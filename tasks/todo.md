@@ -31,9 +31,9 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [x] 2.1b Nodes: ChoiceNode, MenuNode, MenuSetoresNode, PerguntaNode
 - [x] 2.1c Nodes: CondicaoNode, SalvarContatoNode, NotaNode
 - [x] 2.2 Flow: FlowValidator, NodeData, WaitBudget (mais os erros e o timeout a provar)
-- [ ] 2.3a BotEngine, BotSimulator, Step, ChoiceReply, SimulatedEffects
-- [ ] 2.3b Vars, LiveEffects, EditorConfig, FlowGraphShape, WorkflowCards
-- [ ] 2.3c WorkflowPublisher, WorkflowTemplates
+- [x] 2.3a BotEngine, BotSimulator, Step, ChoiceReply, SimulatedEffects
+- [x] 2.3b Vars, LiveEffects, EditorConfig, FlowGraphShape, WorkflowCards
+- [x] 2.3c WorkflowPublisher, WorkflowTemplates
 - [ ] 2.4 BackupCatalog, DatabaseDumper, RunBackup
 - [ ] 2.5a AdminDatabase, SideDatabase, StoredDatabase (depois da 2.4)
 - [ ] 2.5b BackupReview, DumpInspector, PrepareRestore, RestoreProgress

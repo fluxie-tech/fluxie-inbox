@@ -14,8 +14,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-use function array_values;
-use function is_numeric;
 use function mb_strlen;
 
 /** Tudo que muda um workflow: rascunho, publicação (versão imutável), restauração, ativação por canal, cópia e exclusão. */
@@ -59,9 +57,9 @@ class WorkflowPublisher
     {
         return $this->validator->validate(
             $graph,
-            array_values(Sector::query()->get(['id'])->map(fn (Sector $s): int => $s->id)->all()),
-            array_values(Tag::query()->get(['id'])->map(fn (Tag $t): int => $t->id)->all()),
-            array_values(User::query()->where('active', true)->get(['id'])->map(fn (User $u): int => $u->id)->all()),
+            Sector::query()->get(['id'])->map(fn (Sector $s): int => $s->id)->all(),
+            Tag::query()->get(['id'])->map(fn (Tag $t): int => $t->id)->all(),
+            User::query()->where('active', true)->get(['id'])->map(fn (User $u): int => $u->id)->all(),
         );
     }
 
@@ -77,11 +75,9 @@ class WorkflowPublisher
                 throw new InvalidFlowException($errors);
             }
 
-            $last = $locked->versions()->max('number');
-
             return WorkflowVersion::create([
                 'workflow_id' => $locked->id,
-                'number' => (is_numeric($last) ? (int) $last : 0) + 1,
+                'number' => ($locked->latestVersion()->number ?? 0) + 1,
                 'graph' => $locked->draft,
                 'published_by' => $by->id,
                 'published_at' => now(),
