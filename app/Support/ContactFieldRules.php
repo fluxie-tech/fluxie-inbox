@@ -42,7 +42,8 @@ final class ContactFieldRules
      */
     private static function plainWebAddress(string $attribute, mixed $value, Closure $fail): void
     {
-        if (! is_string($value) || trim($value) === '') {
+        // Texto vazio ou só espaços nem chega aqui: o Validator pula as regras que não são implícitas.
+        if (! is_string($value)) {
             return;
         }
 

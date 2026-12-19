@@ -8,7 +8,6 @@ use Illuminate\Support\HtmlString;
 
 use function array_filter;
 use function array_map;
-use function array_values;
 use function implode;
 use function is_array;
 use function preg_quote;
@@ -21,20 +20,19 @@ final class NoteBody
 {
     /**
      * @param  list<int>  $ids
-     * @return list<string>
+     * @return array<int, string>
      */
-    public static function namesOf(array $ids): array
+    private static function namesOf(array $ids): array
     {
-        return $ids === [] ? [] : array_values(User::query()->whereKey($ids)->get(['name'])->map(fn (User $u): string => $u->name)->all());
+        return $ids === [] ? [] : User::query()->whereKey($ids)->get(['name'])->map(fn (User $u): string => $u->name)->all();
     }
 
     public static function html(TicketNote $note): HtmlString
     {
-        $html = (string) WhatsAppText::html($note->body);
+        $html = WhatsAppText::html($note->body)->toHtml();
         // Os nomes já vêm junto das notas da página (ver TranscriptQuery); sem isso, uma consulta só para esta nota.
         $loaded = $note->relationLoaded('mentionedNames') ? $note->getRelation('mentionedNames') : null;
-        $names = is_array($loaded) ? array_values(array_filter($loaded, 'is_string')) : self::namesOf($note->mentions ?? []);
-        $names = array_map(fn (string $n): string => e($n), $names);
+        $names = array_map(fn (string $n): string => e($n), is_array($loaded) ? array_filter($loaded, 'is_string') : self::namesOf($note->mentions ?? []));
 
         if ($names === []) {
             return new HtmlString($html);
