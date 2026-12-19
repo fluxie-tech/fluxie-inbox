@@ -26,6 +26,11 @@ class InitialsTest extends TestCase
             'acento minúsculo fica como está (strtoupper só mexe em ASCII)' => ['ágatha', 'ág'],
             'vazio' => ['', ''],
             'só espaços' => ['   ', ''],
+            'nome em minúsculas' => ['maria souza', 'MS'],
+            'segunda parte com acento' => ['Ana Édson', 'AÉ'],
+            'uma parte em maiúsculas' => ['MARIA', 'Ma'],
+            'tab antes do nome' => ["\tmaria", 'Ma'],
+            'quebra de linha no fim' => ["Ana\n", 'An'],
             'telefone' => ['+55 16 99752-4950', '+1'],
         ];
     }

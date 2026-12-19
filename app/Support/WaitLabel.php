@@ -5,7 +5,7 @@ namespace App\Support;
 use Carbon\CarbonInterface;
 
 use function intdiv;
-use function max;
+use function intval;
 use function round;
 
 /**
@@ -35,7 +35,7 @@ final class WaitLabel
 
     public static function narrow(CarbonInterface $since, CarbonInterface $now): string
     {
-        $seconds = (int) max(0, round($since->diffInSeconds($now, false)));
+        $seconds = intval(round($since->diffInSeconds($now, false)));
 
         return match (true) {
             $seconds >= 86400 => intdiv($seconds, 86400).' d',
