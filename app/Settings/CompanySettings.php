@@ -75,7 +75,7 @@ final class CompanySettings
 
     public static function signatureEnabled(): bool
     {
-        return (bool) Setting::get('company.signature_enabled', true);
+        return Setting::get('company.signature_enabled', true) !== false;
     }
 
     public static function signatureTemplate(): string

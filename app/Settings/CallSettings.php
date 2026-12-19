@@ -40,7 +40,7 @@ final class CallSettings
         $current = self::message();
 
         if ($current !== $message) {
-            $previous = array_values(array_unique([$current, ...self::previous()]));
+            $previous = array_unique([$current, ...self::previous()]);
             Setting::put('calls.previous_messages', array_slice($previous, 0, self::MAX_PREVIOUS));
         }
 
@@ -60,11 +60,11 @@ final class CallSettings
         return self::rejects() && in_array(trim($body), array_map('trim', self::knownMessages()), true);
     }
 
-    /** @return list<string> */
+    /** @return array<array-key, string> */
     private static function previous(): array
     {
         $stored = Setting::get('calls.previous_messages', []);
 
-        return is_array($stored) ? array_values(array_filter($stored, is_string(...))) : [];
+        return is_array($stored) ? array_filter($stored, is_string(...)) : [];
     }
 }

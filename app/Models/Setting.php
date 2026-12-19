@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Support\SettingsMemo;
@@ -25,9 +27,12 @@ class Setting extends Model
 {
     public static function put(string $key, mixed $value, string $type = 'string'): void
     {
-        $stored = $type === 'secret'
-            ? Crypt::encryptString(is_scalar($value) ? (string) $value : (string) json_encode($value))
-            : json_encode($value);
+        $stored = json_encode($value);
+
+        if ($type === 'secret') {
+            $plain = is_scalar($value) ? $value : $stored;
+            $stored = Crypt::encryptString("{$plain}");
+        }
 
         static::updateOrCreate(['key' => $key], ['value' => $stored, 'type' => $type]);
         app(SettingsMemo::class)->forget($key);

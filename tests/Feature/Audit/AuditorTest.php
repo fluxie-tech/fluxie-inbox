@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
+use function array_keys;
+use function is_string;
 use function mb_strlen;
 use function str_repeat;
 
@@ -66,6 +68,15 @@ class AuditorTest extends TestCase
         Auditor::record(AuditAction::Login, null, 'x', ['quebra' => NAN]);
 
         $this->assertSame(0, AuditLog::query()->count());
-        Log::shouldHaveReceived('warning')->once();
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context['action'] === 'auth.login' && is_string($context['erro']) && $context['erro'] !== '' && array_keys($context) === ['action', 'erro']);
+    }
+
+    public function test_truncamento_conta_caracteres_e_nao_bytes(): void
+    {
+        Auditor::record(AuditAction::LoginFailed, null, str_repeat('ã', 300), [], str_repeat('ç', 300));
+
+        $log = AuditLog::query()->sole();
+        $this->assertSame(str_repeat('ã', 255), $log->subject);
+        $this->assertSame(str_repeat('ç', 255), $log->actor_label);
     }
 }

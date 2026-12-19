@@ -102,7 +102,7 @@ class Message extends Model
      *
      * @param  Builder<Message>  $query
      */
-    public function scopeWaMessage(Builder $query, int $channelId, string $waKey): void
+    protected function scopeWaMessage(Builder $query, int $channelId, string $waKey): void
     {
         $query->where('channel_id', $channelId)->where('wa_message_id', $waKey);
     }
@@ -129,11 +129,9 @@ class Message extends Model
     }
 
     /** O chat da conversa no WAHA: o `wa_id` do contato ou, sem ele, o `lid`. */
-    public function chatId(): ?string
+    private function chatId(): ?string
     {
-        $contact = $this->contact;
-
-        return $contact?->chatId();
+        return $this->contact?->chatId();
     }
 
     /** O disco onde ficam os anexos (`config/media.php`). */

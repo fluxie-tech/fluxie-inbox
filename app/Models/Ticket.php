@@ -138,7 +138,7 @@ class Ticket extends Model
     /**
      * @param  Builder<Ticket>  $query
      */
-    public function scopeOpen(Builder $query): void
+    protected function scopeOpen(Builder $query): void
     {
         $query->where('status', '<>', TicketStatus::ENCERRADO->value);
     }
@@ -149,7 +149,7 @@ class Ticket extends Model
      *
      * @param  Builder<Ticket>  $query
      */
-    public function scopeSlaOverdue(Builder $query, CarbonInterface $now): void
+    protected function scopeSlaOverdue(Builder $query, CarbonInterface $now): void
     {
         $this->scopeAwaiting($query)->where('sla_due_at', '<=', $now);
     }
@@ -159,7 +159,7 @@ class Ticket extends Model
      *
      * @param  Builder<Ticket>  $query
      */
-    public function scopeSlaNear(Builder $query, CarbonInterface $now): void
+    protected function scopeSlaNear(Builder $query, CarbonInterface $now): void
     {
         $this->scopeAwaiting($query)->where('sla_due_at', '>', $now)->where('sla_warn_at', '<=', $now);
     }
@@ -170,7 +170,7 @@ class Ticket extends Model
      *
      * @param  Builder<Ticket>  $query
      */
-    public function scopeSlaBreachedFor(Builder $query, User $user): void
+    protected function scopeSlaBreachedFor(Builder $query, User $user): void
     {
         // Silenciado (até a próxima resposta) não conta: a faixa some e o som repetido para para todos.
         $query->slaOverdue(now())
@@ -178,8 +178,6 @@ class Ticket extends Model
 
         if (! $user->active) {
             $query->whereRaw('false');
-
-            return;
         }
 
         if ($user->canSeeAllSectors()) {
@@ -202,7 +200,7 @@ class Ticket extends Model
      * @param  Builder<Ticket>  $query
      * @return Builder<Ticket>
      */
-    public function scopeAwaiting(Builder $query): Builder
+    protected function scopeAwaiting(Builder $query): Builder
     {
         return $query->open()
             ->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
@@ -215,12 +213,10 @@ class Ticket extends Model
      *
      * @param  Builder<Ticket>  $query
      */
-    public function scopeVisibleTo(Builder $query, User $user): void
+    protected function scopeVisibleTo(Builder $query, User $user): void
     {
         if (! $user->active) {
             $query->whereRaw('false');
-
-            return;
         }
 
         if ($user->canSeeAllSectors()) {
@@ -247,14 +243,12 @@ class Ticket extends Model
      *
      * @param  Builder<Ticket>  $query
      */
-    public function scopeInHistoryOf(Builder $query, User $user): void
+    protected function scopeInHistoryOf(Builder $query, User $user): void
     {
         $query->where('status', TicketStatus::ENCERRADO->value);
 
         if (! $user->active) {
             $query->whereRaw('false');
-
-            return;
         }
 
         if ($user->canSeeAllSectors()) {
@@ -272,12 +266,10 @@ class Ticket extends Model
      *
      * @param  Builder<Ticket>  $query
      */
-    public function scopeReadableBy(Builder $query, User $user): void
+    protected function scopeReadableBy(Builder $query, User $user): void
     {
         if (! $user->active) {
             $query->whereRaw('false');
-
-            return;
         }
 
         if ($user->canSeeAllSectors()) {
@@ -320,14 +312,16 @@ class Ticket extends Model
         $answers = 'waiting_since is not null and waiting_since <= ?';
 
         DB::update(
-            'update tickets set last_outbound_at = greatest(last_outbound_at, ?), first_human_reply_at = coalesce(first_human_reply_at, ?),'
-            ." first_wait_started_at = case when first_human_reply_at is null and {$answers} then waiting_since else first_wait_started_at end,"
-            ." sla_warn_at = case when {$answers} then null else sla_warn_at end,"
-            ." sla_due_at = case when {$answers} then null else sla_due_at end,"
-            ." sla_warned_at = case when {$answers} then null else sla_warned_at end,"
-            ." sla_breached_at = case when {$answers} then null else sla_breached_at end,"
-            ." waiting_since = case when {$answers} then null else waiting_since end,"
-            .' updated_at = ? where id = ?',
+            <<<SQL
+            update tickets set last_outbound_at = greatest(last_outbound_at, ?), first_human_reply_at = coalesce(first_human_reply_at, ?),
+             first_wait_started_at = case when first_human_reply_at is null and {$answers} then waiting_since else first_wait_started_at end,
+             sla_warn_at = case when {$answers} then null else sla_warn_at end,
+             sla_due_at = case when {$answers} then null else sla_due_at end,
+             sla_warned_at = case when {$answers} then null else sla_warned_at end,
+             sla_breached_at = case when {$answers} then null else sla_breached_at end,
+             waiting_since = case when {$answers} then null else waiting_since end,
+             updated_at = ? where id = ?
+            SQL,
             [$at, $at, $at, $at, $at, $at, $at, $at, now(), $this->id],
         );
 

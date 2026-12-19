@@ -15,13 +15,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 use function addcslashes;
 use function array_filter;
 use function array_keys;
 use function in_array;
 use function preg_match;
-use function preg_replace;
 use function sha1;
 use function str_starts_with;
 use function strlen;
@@ -128,7 +128,7 @@ class Contact extends Model
      *
      * @param  Builder<Contact>  $query
      */
-    public function scopeSearch(Builder $query, string $term): void
+    protected function scopeSearch(Builder $query, string $term): void
     {
         $term = trim($term);
 
@@ -137,7 +137,7 @@ class Contact extends Model
         }
 
         $like = '%'.addcslashes($term, '%_\\').'%';
-        $digits = preg_match('/^[\d\s()+-]+$/', $term) === 1 ? (string) preg_replace('/\D/', '', $term) : '';
+        $digits = preg_match('/^[\d\s()+-]+$/', $term) === 1 ? Str::numbers($term) : '';
 
         $query->where(function (Builder $query) use ($like, $digits): void {
             $query->whereRaw('name ilike ?', [$like])
@@ -157,7 +157,7 @@ class Contact extends Model
      *
      * @param  Builder<Contact>  $query
      */
-    public function scopePendingGoogle(Builder $query): void
+    protected function scopePendingGoogle(Builder $query): void
     {
         $auto = GoogleSettings::autoCreate();
 
@@ -170,7 +170,7 @@ class Contact extends Model
     /** Nome do contato ou, sem nome, o telefone em formato humano. */
     public function label(): string
     {
-        $name = trim((string) $this->name);
+        $name = trim($this->name ?? '');
 
         return $name !== '' ? $name : $this->phoneLabel();
     }
@@ -178,7 +178,7 @@ class Contact extends Model
     /** O chat do contato no WAHA: o `wa_id` ou, sem ele, o `lid`. */
     public function chatId(): string
     {
-        return $this->wa_id ?? (string) $this->lid;
+        return $this->wa_id ?? $this->lid ?? '';
     }
 
     public function phoneLabel(): string
