@@ -50,6 +50,9 @@ O `CONSTRAINTS.md` ainda mostra o MSI de 85,55 % e os ramos "a gravar". A fase 0
      item 2 e os `return` antecipados.
    - **Correção mecânica para o `app/` inteiro:** a regra do Pint `global_namespace_import` (`import_functions: true`) ou
      `native_function_invocation`.
+   - **Segundo fantasma, achado na fase 1:** o PHP troca a constante de outra classe pelo valor quando a classe já está carregada, e
+     os opcodes mudam de número. Cada fatia do `ramos` carregava as classes numa ordem, e o merge somava formatos diferentes da mesma
+     função. O `tests/xdebug-filtro.php` passou a carregar as classes medidas em ordem fixa.
 2. **`match` exaustivo sobre enum, sem `default`.** O Xdebug conta o ramo do `UnhandledMatchError`, que nenhuma entrada alcança
    (`BackupKind::label`, `NodeFactory::make`). A reescrita escolhida não pode perder a checagem de caso faltando que o PHPStan faz hoje.
 3. **Os 70 mutantes escapados.**

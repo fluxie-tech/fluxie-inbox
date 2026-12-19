@@ -52,8 +52,8 @@ Cobertura do que mudou roda no laço local só com pcov (instalado na máquina d
 |---|---|---|---|
 | Cobertura do projeto | 100 % de linhas (CI da PR #253, 15/12/2026) | não pode cair | log do job `tests` |
 | LCP e CLS do login no staging | a gravar na primeira rodada do Lighthouse no CI | não podem crescer | job `dynamic` do `security-scan.yml` |
-| Mutação (MSI) dos módulos protegidos | MSI 97,89 % (3323 mutantes, 70 escapados, 0 sem cobertura; `qualidade-semanal`, run 50136614454, 17/12/2026). Meta: 100 % (`docs/specs/ramos-e-mutacao-100.md`). Rodada local no Windows não vale: o modo agente e o `errno=13` do Infection dão kills falsos | não pode cair | artefato `infection-*` e `summary.json` do job `mutacao` |
-| Cobertura de ramos e caminhos | Ramos 93,51 % (2059/2202), caminhos 26,71 % (896/3354), módulos protegidos (`qualidade-semanal`, run 50136614454, 17/12/2026). Meta: ramos 100 %; caminhos fora da meta | não pode cair | artefato `ramos-*` do job `ramos` (`qualidade-semanal.yml`), com `ramos-descobertos.txt` |
+| Mutação (MSI) dos módulos protegidos | MSI 97,97 % (3306 mutantes, 67 escapados, 0 sem cobertura; `qualidade-semanal`, run 50414321421, 18/12/2026). Meta: 100 % (`docs/specs/ramos-e-mutacao-100.md`). Rodada local no Windows não vale: o modo agente e o `errno=13` do Infection dão kills falsos | não pode cair | artefato `infection-*` e `summary.json` do job `mutacao` |
+| Cobertura de ramos e caminhos | Ramos 98,75 % (1819/1842), caminhos 36,99 % (881/2382), módulos protegidos (`qualidade-semanal`, run 50414321421, 18/12/2026). Meta: ramos 100 %; caminhos fora da meta | não pode cair | artefato `ramos-*` do job `ramos` (`qualidade-semanal.yml`), com `ramos-descobertos.txt` |
 
 ## Onde cada checagem roda (orçamento)
 

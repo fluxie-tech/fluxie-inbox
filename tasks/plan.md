@@ -79,19 +79,42 @@ O trabalho tem quatro passos:
 - [ ] A suíte inteira, o PHPStan e o PHPMD estão verdes.
 - [ ] As fatias da fase 2 estão reescritas neste plano com as tarefas por arquivo (aceite, verificação e tamanho) a partir da base nova.
 
-## Fase 2: módulos protegidos (uma PR por linha da tabela)
+## Fase 2: módulos protegidos (uma PR por fatia, um commit por tarefa)
 
-Números de hoje, antes da fase 1 (ramos contados por ramo único, com closures à parte):
+Base nova (run 50414321421, 18/12/2026): ramos a 98,75 % (26 na lista) e MSI a 97,97 % (67 vivos), em 39 arquivos. Os números de linha
+estão em `docs/specs/ramos-e-mutacao-100-base.txt`. As Policies e o LiveSessions, o BotEntry e o WaitBudget (ramos) já estão em 100 %.
 
-| Fatia | Ramos | Mutantes escapados | Arquivos |
-|---|---|---|---|
-| 2.1 Bot/Answers e Bot/Nodes | 41 | 16 | 15 |
-| 2.2 Bot/Flow | 31 | 8 (mais os 22 erros e 1 timeout a provar) | 5 |
-| 2.3 Núcleo do Bot, Effects e Simulation | 32 | 20 | 19 (dividir em 2 PRs se passar de ~8 arquivos de produção) |
-| 2.4 Backup | 8 | 4 | 4 |
-| 2.5 Restore | 34 | 12 | 9 (AdminDatabase, SideDatabase e StoredDatabase numa PR; o resto em outra) |
-| 2.6 Inbox (SLA e envio) | 9 | 10 | 7 |
-| 2.7 Policies | 1 | 0 | 1 |
+A coluna "Caminho" é a hipótese de partida. As marcadas com ✓ já passaram no PHPStan max num protótipo. Nenhuma é trocar o cast por
+um disfarce dele (`"{$x}"`, `strval`): isso só esconde o mutante.
+
+| Tarefa | Arquivo | Ramos | Mutantes | Caminho |
+|---|---|---|---|---|
+| 2.1a Respostas (S) | `Answers/Cpf`, `Answers/Cnpj` | 0 | 3 | `Str::numbers` e `Str::of()->replaceMatches()->upper()` ✓; dígitos por `array_map(intval(...))` |
+| | `Answers/Data` | 0 | 5 | `[, $dia, $mes, $ano] = array_map(intval(...), $m)` ✓ |
+| 2.1b Blocos de escolha (M) | `ChoiceNode` | 2 | 1 | teste: resposta com a sessão sem `_choices`/`_menu`; número nulo sem `?? 0` |
+| | `MenuNode` | 1 | 1 | opção que não é texto: teste pelo menu mostrado |
+| | `MenuSetoresNode` | 0 | 1 | tirar o `array_values` e afrouxar o tipo do retorno (a ordem já vem certa) |
+| | `PerguntaNode` | 1 | 0 | teste: pergunta sem variável |
+| 2.1c Blocos de valor (S) | `CondicaoNode` | 1 | 2 | teste com variável ausente, com espaços e com número; `strict_types` |
+| | `SalvarContatoNode` | 0 | 2 | `strict_types` e teste com valor numérico |
+| | `NotaNode` | 0 | 1 | `Str::of()->replaceMatches()` |
+| 2.2 Fluxo (M) | `FlowValidator` | 1 | 3 | teste: etiqueta não escolhida (`?`); visita com conjuntos no lugar dos estados 0/1/2 |
+| | `NodeData` | 0 | 1 | `strict_types` e teste com número |
+| | `WaitBudget` | 0 | 3 | reescrever o acúmulo sem o piso `0` artificial; provar o timeout e os erros |
+| 2.3a Motor (M) | `BotEngine`, `BotSimulator` | 1 | 2 | teste: sessão sem bloco atual; um ponto de saída |
+| | `Step`, `ChoiceReply` | 0 | 4 | tirar o padrão de `minutes`; lista única no lugar do mapa de `true` |
+| | `SimulatedEffects` | 1 | 0 | teste: mídia com e sem legenda |
+| 2.3b Textos e formato (M) | `Vars`, `LiveEffects`, `EditorConfig` | 0 | 5 | tipo na origem; tirar `array_values` |
+| | `FlowGraphShape`, `WorkflowCards` | 2 | 1 | teste: grafo sem `nodes`; `JSON_THROW_ON_ERROR` no lugar do cast |
+| 2.3c Publicação (S) | `WorkflowPublisher`, `WorkflowTemplates` | 1 | 6 | tipo `array<int, int>` no validador (só usa `in_array`); número da versão pela última versão |
+| 2.4 Backup (M) | `BackupCatalog`, `DatabaseDumper`, `RunBackup` | 4 | 4 | conexão lida num lugar só: `DatabaseDumper` e `AdminDatabase` têm a mesma função; `getConfig('chave')` |
+| 2.5a Bancos (M) | `AdminDatabase`, `SideDatabase`, `StoredDatabase` | 7 | 9 | depende da 2.4; nomes por `array_filter(is_string(...))` ✓ |
+| 2.5b Arquivo e progresso (M) | `BackupReview`, `DumpInspector`, `PrepareRestore`, `RestoreProgress` | 2 | 3 | teste: upload sem caminho real e estado corrompido |
+| 2.6 Inbox (M) | `ApplyMessageChange` | 2 | 0 | teste: evento sem canal e sem `payload` |
+| | `EditTicketMessage`, `RevokeTicketMessage` | 0 | 4 | tipo na origem (`chatId()` e `fullWaId()`) |
+| | `SlaClock` | 0 | 6 | aviso em conta inteira (`intdiv`) ✓; consulta e datas sem `clone`/`?->` |
+
+Aceite de toda tarefa: 0 ramo descoberto e 0 mutante vivo nos arquivos dela, na rodada avulsa. Dependência: só a 2.5a (da 2.4).
 
 Roteiro de cada fatia, nesta ordem:
 
