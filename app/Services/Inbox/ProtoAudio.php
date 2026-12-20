@@ -11,7 +11,6 @@ use function count;
 use function is_string;
 use function max;
 use function str_split;
-use function strlen;
 
 /** O que o proto cru do GOWS (`_data.Message`) diz sobre um áudio: a onda e a duração. */
 final class ProtoAudio
@@ -27,8 +26,8 @@ final class ProtoAudio
         $node = ProtoMedia::key($message, 'audioMessage');
         $seconds = ProtoMedia::key($node, 'seconds');
         $raw = ProtoMedia::key($node, 'waveform');
-        $bytes = is_string($raw) ? base64_decode($raw, true) : false;
-        $wave = $bytes === false || strlen($bytes) !== 64 ? [] : array_map('ord', str_split($bytes));
+        $bytes = base64_decode(is_string($raw) ? $raw : '', true);
+        $wave = array_map('ord', str_split("{$bytes}"));
         $valid = count($wave) === 64 && max($wave) <= 100 && count(array_unique($wave)) > 1;
 
         // Compara antes de converter: (int) de 1e30 vira exceção no PHP 8.5.
