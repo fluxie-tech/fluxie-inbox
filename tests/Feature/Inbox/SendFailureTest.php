@@ -9,6 +9,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
+use function str_repeat;
+
 class SendFailureTest extends TestCase
 {
     /** @return array<string, array{Throwable, string}> */
@@ -22,6 +24,13 @@ class SendFailureTest extends TestCase
             'conexao resetada' => [new ConnectionException('cURL error 56: Recv failure: Connection reset by peer'), SendFailure::UNKNOWN],
             'resposta vazia' => [new ConnectionException('cURL error 52: Empty reply from server'), SendFailure::UNKNOWN],
             'gateway' => [new WahaRequestException(502, 'WAHA respondeu 502: Bad Gateway'), SendFailure::UNKNOWN],
+            '503' => [new WahaRequestException(503, 'WAHA respondeu 503: Service Unavailable'), SendFailure::UNKNOWN],
+            '504' => [new WahaRequestException(504, 'WAHA respondeu 504: Gateway Timeout'), SendFailure::UNKNOWN],
+            '501 é recusa' => [new WahaRequestException(501, 'WAHA respondeu 501: Not Implemented'), SendFailure::REFUSED],
+            '505 é recusa' => [new WahaRequestException(505, 'WAHA respondeu 505: HTTP Version'), SendFailure::REFUSED],
+            'curl 7 em maiúsculas' => [new ConnectionException('CURL ERROR 7: failed'), SendFailure::SESSION_DOWN],
+            'dns em maiúsculas' => [new ConnectionException('COULD NOT RESOLVE HOST: waha'), SendFailure::SESSION_DOWN],
+            '422 de sessão em maiúsculas' => [new WahaRequestException(422, 'WAHA respondeu 422: SESSION STATUS is wrong'), SendFailure::SESSION_DOWN],
             '463' => [new WahaRequestException(500, 'WAHA respondeu 500: 2 UNKNOWN: error 463 tc-token'), SendFailure::RATE_LIMIT],
             '475' => [new WahaRequestException(500, 'WAHA respondeu 500: error 475'), SendFailure::RATE_LIMIT],
             'recusa com motivo' => [new WahaRequestException(500, 'WAHA respondeu 500: recipient is not on WhatsApp'), SendFailure::REFUSED],
@@ -48,12 +57,20 @@ class SendFailureTest extends TestCase
         );
     }
 
+    public function test_motivo_de_recusa_vai_ate_250_caracteres(): void
+    {
+        $this->assertSame('', SendFailure::reason(SendFailure::REFUSED));
+        $this->assertSame(str_repeat('a', 250), SendFailure::reason(SendFailure::REFUSED, new WahaRequestException(500, str_repeat('a', 250))));
+        $this->assertSame(str_repeat('a', 250).'...', SendFailure::reason(SendFailure::REFUSED, new WahaRequestException(500, str_repeat('a', 251))));
+    }
+
     /** @return array<string, array{?string, ?string, ?string}> */
     public static function screenCases(): array
     {
         $semWhatsapp = 'Este número não tem WhatsApp ou mudou. Corrija o número na ficha do contato e reenvie.';
 
         return [
+            'sem WhatsApp em maiúsculas' => [SendFailure::REFUSED, 'WAHA respondeu 500: NOT ON WHATSAPP', $semWhatsapp],
             'incidente 226' => [SendFailure::REFUSED, 'WAHA respondeu 500: 2 UNKNOWN: recipient is not on WhatsApp: no LID found for 5534998688259@s.whatsapp.net from server', $semWhatsapp],
             'sem LID' => [SendFailure::REFUSED, 'WAHA respondeu 500: no LID found for 1@s.whatsapp.net', $semWhatsapp],
             '422 inexistente no strict' => [SendFailure::REFUSED, 'WAHA respondeu 422: The number 5534998688259 does not exist on WhatsApp', $semWhatsapp],
