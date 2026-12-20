@@ -410,6 +410,10 @@ html:has([data-fixed-screen]) { overscroll-behavior-y: none; }
 @media (width < 64rem) {
     .queue-fab { position: fixed; inset-inline-end: 1rem; bottom: calc(var(--bottom-bar-h) + 1rem); z-index: 20; width: 3.5rem !important; height: 3.5rem !important; border-radius: 18px !important; box-shadow: var(--shadow-3); }
     .queue-list { padding-bottom: 5.5rem; }
+    /* Rolando a lista para baixo (queue-scroll.js): a busca, os filtros e a urgência saem (as abas ficam) e o "Nova conversa" desce para fora da tela. */
+    section:has(> .queue-list[data-down]) .queue-head-row { display: none; }
+    .queue-fab { transition: translate var(--duration-fast) var(--ease-out); }
+    section:has(> .queue-list[data-down]) .queue-fab { translate: 0 calc(100% + 2rem); }
 }
 /* Toast (docs/arquivo/2026-12-redesenho/02-componentes.md): fundo ink e texto canvas (invertem sozinhos no escuro), radius-lg, shadow-3, até 360 px. */
 ui-toast-group { width: min(22.5rem, calc(100vw - 2rem)); }

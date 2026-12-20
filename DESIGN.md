@@ -484,8 +484,11 @@ O cabeçalho (`livewire/inbox/queue.blade.php`) tem três linhas:
 
 1. "Fila", o resumo de urgência em texto (fora do SLA, esperando e espera mais antiga; "fora do SLA" é um botão que leva ao
    primeiro card), o botão de densidade e "Nova conversa".
-2. Busca, filtro de etiqueta (`x-popover`), o botão "Na automação" (`cpu-chip` com a contagem e `aria-pressed`, só em Todos
-   e Aguardando e só com alguém lá) e o botão de ordem (`fire` para mais urgente, `clock` para mais recente).
+2. Busca, filtro de etiqueta (`x-popover`), o botão "Na automação" (`cpu-chip`, o texto "Automação" e a contagem, com
+   `aria-pressed`, só em Todos e Aguardando e só com alguém lá) e o botão de ordem (`fire` para mais urgente, `clock` para
+   mais recente). "Nova conversa" usa o ícone `plus`.
+- No celular, rolando a lista para baixo, as linhas 1 e 2 e o "Nova conversa" flutuante saem do caminho (ficam as abas);
+  rolando para cima, voltam (`queue-scroll.js`). Com texto na busca, o cabeçalho fica.
 3. As abas, em segmentado: Todos, Aguardando, Meus e Encerrados.
 
 A ordem padrão é "mais urgente". Em Encerrados e com "Na automação" ligado a ordem fica desabilitada, e o motivo vai no
@@ -494,12 +497,15 @@ nome acessível. Na ordem urgente, o divisor "Já respondidos · aguardam o clie
 O card (`queue-card.blade.php`) tem três linhas:
 
 - nome e tempo de espera, em quatro estados (ok, perto, estourou e respondido), cada um com ícone e número ou texto;
-- prévia (em `ink` com não lidas, em `ink-2` sem) e o selo de não lidas;
+- prévia (em `ink` com não lidas, em `ink-2` sem) e o selo de não lidas; com rascunho guardado no navegador, a prévia vira
+  "Rascunho: ..." (`card-draft.js`). O nome fica em 600 só com não lidas (500 sem);
 - selo de estado, setor, até 2 etiquetas e "+N", cadeado, alarme silenciado e o responsável ("Você" quando é a pessoa).
 
 O card aberto (`aria-current`) fica em `muted` com barra `accent` de 3 px à esquerda. O modo compacto é uma linha só,
 de 44 px,
-e o selo de não lidas continua. Em contêiner estreito o card mostra só o ícone do estado e um "+N" no lugar das etiquetas.
+e o selo de não lidas continua. Pela largura do card: a partir de `@md` (448 px) duas etiquetas e "+N"; de `@xs` (320 px,
+o celular) o estado em texto, uma etiqueta e "+N"; abaixo, só o ícone do estado e um "+N". O ícone do canal no avatar só
+aparece com mais de um canal.
 
 ### Conversa (signature)
 

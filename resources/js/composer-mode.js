@@ -224,6 +224,9 @@ document.addEventListener('alpine:init', () => {
             } catch {
                 // storage bloqueado: o rascunho não persiste
             }
+
+            // O card da Fila mostra o rascunho (card-draft.js).
+            window.dispatchEvent?.(new CustomEvent('draft-changed', { detail: ticketId }));
         },
 
         // Põe o texto no campo e avisa o `wire:model` (evento sintético: não é digitação, não anuncia presença).
