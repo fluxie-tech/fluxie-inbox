@@ -126,6 +126,25 @@ class BackupsRestoreTest extends TestCase
             ->assertSee('Tudo o que foi feito depois de 13/11/2026 10:00 se perde. Isso não pode ser desfeito.');
     }
 
+    /** A conferência abre acima da lista: sem rolar até ela, quem clicou embaixo não vê que algo aconteceu. */
+    public function test_a_conferencia_rola_ate_a_vista_a_cada_escolha(): void
+    {
+        $this->admin->shouldReceive('stored')->andReturn([$this->stored()]);
+        $page = $this->page()->assertDontSeeHtml('x-data="revealOnRender"');
+
+        // A chave muda com a escolha: o painel é recriado e rola de novo.
+        $page->call('chooseBackup', self::NAME)
+            ->assertSeeHtmlInOrder(['wire:key="backups-restore-bucket:'.self::NAME.'"', 'x-data="revealOnRender"', 'tabindex="-1"'])
+            ->call('chooseStored', 'fluxie_antes_202611131000')
+            ->assertSeeHtmlInOrder(['wire:key="backups-restore-fluxie_antes_202611131000"', 'x-data="revealOnRender"', 'tabindex="-1"']);
+    }
+
+    public function test_o_aviso_de_que_nao_deu_para_seguir_tambem_rola_ate_a_vista(): void
+    {
+        $this->page()->call('chooseStored', 'inexistente')
+            ->assertSeeHtmlInOrder(['wire:key="backups-problem"', 'x-data="revealOnRender"']);
+    }
+
     public function test_arquivo_com_prefixo_fluxie_aparece_na_lista_e_abre_a_conferencia(): void
     {
         $name = 'fluxie-2026-11-16-0300-diario.dump';
