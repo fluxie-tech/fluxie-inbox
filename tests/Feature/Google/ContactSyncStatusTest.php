@@ -77,7 +77,7 @@ class ContactSyncStatusTest extends TestCase
             'editado e automático, espelho desatualizado' => [['edited_at' => '2026-12-10 10:00:00', 'google_resource_name' => 'people/c1', 'google_synced_at' => $velho, 'updated_at' => '2026-12-10 10:00:00'], true, false, 'Pendente'],
             'nunca editado e fora do automático, só ligar' => [['google_link_only' => true], false, true, 'Será enviado ao Google depois da primeira edição'],
             'editado e automático, só ligar' => [['edited_at' => '2026-12-10 10:00:00', 'google_link_only' => true], true, true, 'Pendente'],
-            'automático espelhado sem data de sincronização' => [['google_resource_name' => 'people/c1'], true, false, 'Sincronizado em '],
+            'automático espelhado sem data de sincronização' => [['google_resource_name' => 'people/c1'], true, false, 'Ligado ao Google, ainda não sincronizado'],
             'automático espelhado com data' => [['google_resource_name' => 'people/c1', 'google_synced_at' => '2026-12-10 15:30:00'], true, false, 'Sincronizado em {data}'],
         ];
     }

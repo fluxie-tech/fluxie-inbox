@@ -11,6 +11,7 @@ use App\Livewire\Automation\Index as AutomationIndex;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Settings\AutoClose;
 use App\Livewire\Settings\Backups;
+use App\Livewire\Settings\ChannelCard;
 use App\Livewire\Settings\Company;
 use App\Livewire\Settings\GoogleContacts;
 use App\Livewire\Settings\QuickReplies;
@@ -19,6 +20,7 @@ use App\Livewire\Settings\Sectors;
 use App\Livewire\Settings\System;
 use App\Livewire\Settings\Tags;
 use App\Livewire\Settings\Users;
+use App\Models\Channel;
 use App\Models\CloseReason;
 use App\Models\Ticket;
 use App\Models\User;
@@ -35,6 +37,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 use function preg_match;
@@ -68,6 +71,27 @@ class ScreenPermissionTest extends TestCase
             'respostas rápidas' => [QuickReplies::class],
             'usuários' => [Users::class],
         ];
+    }
+
+    public function test_so_admin_abre_o_cartao_do_canal(): void
+    {
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(ChannelCard::class, ['channel' => Channel::factory()->create()])->assertForbidden();
+    }
+
+    #[TestWith(['deleteChannel'])]
+    #[TestWith(['deactivate'])]
+    #[TestWith(['recover'])]
+    public function test_quem_deixou_de_ser_admin_nao_age_no_cartao_ja_aberto(string $action): void
+    {
+        $admin = User::factory()->admin()->create();
+        $channel = Channel::factory()->connected()->create();
+        $card = Livewire::actingAs($admin)->test(ChannelCard::class, ['channel' => $channel]);
+
+        $admin->update(['role' => UserRole::SUPERVISOR]);
+
+        $card->call($action)->assertForbidden();
+        $this->assertTrue($channel->fresh()?->active);
+        Queue::assertNothingPushed();
     }
 
     /** @param  class-string<Component>  $screen */
