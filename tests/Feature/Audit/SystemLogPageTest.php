@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function json_encode;
@@ -155,6 +156,55 @@ class SystemLogPageTest extends TestCase
         DB::table('audit_logs')->delete();
         $this->log('auth.logout');
         $this->page()->assertDontSee('Ver detalhe')->assertSee('saiu do sistema');
+    }
+
+    public function test_periodo_padrao_e_o_invalido_valem_sete_dias(): void
+    {
+        $this->travelTo(now()->setDate(2026, 10, 30)->setTime(12, 0));
+        $this->log('backup.downloaded', 'perto.dump', now()->subDays(7));
+        $this->log('backup.downloaded', 'longe.dump', now()->subDays(8));
+
+        $this->page()->assertSee('perto.dump')->assertDontSee('longe.dump');
+        $this->page()->set('period', 'xyz')->assertSee('perto.dump')->assertDontSee('longe.dump');
+    }
+
+    /** @return array<string, array{string, int, int}> */
+    public static function janelas(): array
+    {
+        return ['7 dias' => ['7', 7, 8], '30 dias' => ['30', 30, 31]];
+    }
+
+    #[DataProvider('janelas')]
+    public function test_o_periodo_inclui_o_ultimo_dia_e_deixa_o_seguinte_de_fora(string $periodo, int $dentro, int $fora): void
+    {
+        $this->travelTo(now()->setDate(2026, 10, 30)->setTime(12, 0));
+        $this->log('backup.downloaded', 'dentro.dump', now()->subDays($dentro));
+        $this->log('backup.downloaded', 'fora.dump', now()->subDays($fora));
+
+        $this->page()->set('period', $periodo)->assertSee('dentro.dump')->assertDontSee('fora.dump');
+    }
+
+    /** @return array<string, array{string, string|int}> */
+    public static function filtros(): array
+    {
+        return ['período' => ['period', '30'], 'grupo' => ['group', 'Backup'], 'usuário' => ['userId', 1]];
+    }
+
+    #[DataProvider('filtros')]
+    public function test_trocar_o_filtro_volta_para_a_primeira_pagina(string $campo, string|int $valor): void
+    {
+        foreach (range(1, 30) as $n) {
+            $this->log('auth.login', null, now()->subMinutes($n));
+        }
+
+        $this->page()->call('gotoPage', 2)->assertSet('paginators.page', 2)->set($campo, $valor)->assertSet('paginators.page', 1);
+    }
+
+    public function test_o_filtro_de_usuario_traz_o_id_de_cada_um(): void
+    {
+        $ana = User::factory()->create(['name' => 'Ana Souza']);
+
+        $this->assertMatchesRegularExpression('/value="'.$ana->id.'"\s+wire:key="'.$ana->id.'"\s*>Ana Souza</', $this->page()->html());
     }
 
     public function test_auditoria_do_sistema_vazia_diz_que_nao_ha_evento(): void
