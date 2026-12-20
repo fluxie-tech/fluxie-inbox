@@ -520,6 +520,10 @@ aparece com mais de um canal.
 - **Compositor** (`partials/composer.blade.php`): alterna Mensagem e Nota privada (em nota o campo fica âmbar inteiro). Tem
   respostas rápidas pelo "/" (`quick-reply-search.js`), menção pelo "@" na nota (`mention-search.js`), emoji, anexo, gravar
   áudio e citação ("Cancelar resposta").
+  - No toque a linha é "+", campo e microfone/Enviar: o "+" junta Anexar, Respostas rápidas, Nota privada (ou Mensagem ao cliente) e,
+    em nota, Mencionar. As abas só aparecem em nota, como a dica e o "Sair da nota"; "Salvar nota" vira ícone.
+  - O campo cresce até 40 % da altura e rola por dentro; a 90 % do limite do servidor aparece o contador ("n / 4096").
+  - O microfone só aparece quando o navegador grava num formato que vira OGG/Opus (`recordableMime`); sem ele, fica o Enviar.
 
 ### Chips
 
