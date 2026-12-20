@@ -3,7 +3,6 @@
 namespace App\Services\Inbox;
 
 use App\Support\BoundedInt;
-use RuntimeException;
 use Throwable;
 
 use function file_get_contents;
@@ -80,18 +79,13 @@ final class ProtoMedia
     {
         try {
             $size = getimagesize($path);
+            $turned = $size !== false && $size[2] === IMAGETYPE_JPEG && self::exifTurned($path);
         } catch (Throwable) {
-            $size = false; // imagem corrompida: sem medida, o envio segue
+            return [null, null]; // imagem corrompida ou ilegível: sem medida, o envio segue
         }
 
         if ($size === false) {
             return [null, null];
-        }
-
-        try {
-            $turned = $size[2] === IMAGETYPE_JPEG && self::exifTurned($path);
-        } catch (Throwable) {
-            $turned = false; // EXIF de ordem desconhecida ou arquivo ilegível: fica a medida crua
         }
 
         return $turned ? self::pair($size[1], $size[0]) : self::pair($size[0], $size[1]);
@@ -132,15 +126,11 @@ final class ProtoMedia
     /** A tag Orientation do primeiro IFD de um TIFF está entre 5 e 8? Falso se o cabeçalho ou a tag não estiverem lá. */
     private static function tiffTurned(string $tiff): bool
     {
-        // Ordem desconhecida (nem II nem MM): lança e o imageFile deixa a medida crua.
-        $short = match (substr($tiff, 0, 2)) {
-            'II' => 'v',
-            'MM' => 'n',
-            default => throw new RuntimeException('ordem de bytes desconhecida'),
-        };
+        $order = substr($tiff, 0, 2);
+        $short = $order === 'II' ? 'v' : 'n';
 
-        // Cabeçalho TIFF: ordem (2 bytes), número mágico 42 (2) e o offset do IFD0 (4), que não é sempre 8.
-        if (self::u16($tiff, $short, 2) !== 42) {
+        // Cabeçalho TIFF: ordem (II ou MM), número mágico 42 (2 bytes) e o offset do IFD0 (4), que não é sempre 8.
+        if (! in_array($order, ['II', 'MM'], true) || self::u16($tiff, $short, 2) !== 42) {
             return false;
         }
 
