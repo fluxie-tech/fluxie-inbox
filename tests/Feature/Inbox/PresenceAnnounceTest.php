@@ -123,6 +123,8 @@ class PresenceAnnounceTest extends TestCase
 
     public function test_a_contagem_dos_avisos_da_conversa_comeca_em_um_e_vence_em_um_dia(): void
     {
+        // No CI o cache é Redis; com o relógio simulado só o array acompanha.
+        config(['cache.default' => 'array']);
         $this->withDefer();
         $ticket = $this->ticketOn(Channel::factory()->connected()->create(['waha_session' => 'main']));
 
