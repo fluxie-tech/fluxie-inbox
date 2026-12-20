@@ -18,14 +18,18 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterval;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_column;
 use function array_fill;
+use function array_filter;
 use function array_values;
+use function count;
 use function range;
+use function str_contains;
 
 class AttendanceReportTest extends TestCase
 {
@@ -561,6 +565,83 @@ class AttendanceReportTest extends TestCase
         $this->assertSame($texto, Index::duration($segundos));
     }
 
+    public function test_resposta_do_instante_final_entra_em_for_e_fica_fora_de_summary_e_traz_o_atendente(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 10:00', '2026-10-30 10:01', $this->ana);
+        $this->waited('2026-10-30 11:00', '2026-10-30 11:02', $this->bia);
+        $from = $this->sp('2026-10-30 10:00');
+        $to = $this->sp('2026-10-30 11:00');
+
+        $report = app(AttendanceReport::class)->for($from, $to, 60);
+
+        $this->assertSame([60 => $this->ana->id, 120 => $this->bia->id], array_column($report['responses'], 'agent_id', 'seconds'));
+        $this->assertSame(2, $report['opened']);
+        $this->assertSame([['name' => 'Comercial', 'count' => 2]], $report['by_sector']);
+        $this->assertSame(['Ana', 'Bia'], array_column($report['by_agent'], 'name'));
+        $this->assertSame(['opened' => 1, 'median_seconds' => 60, 'sla_percent' => 100.0], app(AttendanceReport::class)->summary($from, $to, 60));
+    }
+
+    public function test_resposta_de_ticket_sem_atendente_tem_agent_id_nulo(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 10:30', '2026-10-30 10:33');
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00');
+
+        $this->assertSame([180 => null], array_column($report['responses'], 'agent_id', 'seconds'));
+    }
+
+    public function test_sla_de_1_minuto_cumpre_com_60_s_e_nao_com_61_s_no_cartao_e_no_dia(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 10:00', '2026-10-30 10:01:00');
+        $this->waited('2026-10-30 10:00', '2026-10-30 10:01:01');
+        $from = $this->sp('2026-10-30 00:00');
+        $to = $this->sp('2026-10-30 23:00');
+        $report = app(AttendanceReport::class);
+
+        $this->assertSame(50.0, $report->summary($from, $to, 1)['sla_percent']);
+        $this->assertSame(50.0, $report->dailySla($report->for($from, $to, 1)['responses'], 1, $from, $to)[0]['percent']);
+    }
+
+    /** @return array<string, array{int, int, int, int, int}> */
+    public static function waitingCounts(): array
+    {
+        return [
+            'estourados e perto passam do limite' => [30, 25, 50, 30, 5],
+            'estourados já enchem o limite' => [50, 3, 50, 50, 3],
+            'poucos' => [2, 3, 5, 2, 0],
+        ];
+    }
+
+    #[DataProvider('waitingCounts')]
+    public function test_lista_de_espera_para_em_50_com_estourados_primeiro_e_conta_o_resto(int $overdue, int $near, int $rows, int $overdueRows, int $more): void
+    {
+        $waiting = ['status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subMinutes(30)];
+        Ticket::factory()->count($overdue)->for($this->channel)->create([...$waiting, 'sla_warn_at' => now()->subMinutes(20), 'sla_due_at' => now()->subMinutes(10)]);
+        Ticket::factory()->count($near)->for($this->channel)->create([...$waiting, 'sla_warn_at' => now()->subMinutes(5), 'sla_due_at' => now()->addMinutes(5)]);
+
+        $report = $this->report();
+
+        $this->assertCount($rows, $report['waiting']);
+        $this->assertSame($overdueRows, count(array_filter($report['waiting'], fn (array $row): bool => $row['state'] === 'estourou')));
+        $this->assertSame($more, $report['waiting_more']);
+    }
+
+    public function test_lista_de_espera_carrega_os_contatos_de_uma_vez_por_consulta(): void
+    {
+        $waiting = ['status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subMinutes(30)];
+        Ticket::factory()->count(3)->for($this->channel)->create([...$waiting, 'sla_warn_at' => now()->subMinutes(20), 'sla_due_at' => now()->subMinutes(10)]);
+        Ticket::factory()->count(3)->for($this->channel)->create([...$waiting, 'sla_warn_at' => now()->subMinutes(5), 'sla_due_at' => now()->addMinutes(5)]);
+
+        DB::enableQueryLog();
+        $this->report();
+
+        $contactQueries = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'from "contacts"'));
+        $this->assertCount(2, $contactQueries, 'uma consulta de contatos por lista (estourados e perto), não uma por ticket');
+    }
+
     public function test_so_supervisor_e_admin_abrem_a_pagina(): void
     {
         $this->actingAs(User::factory()->create())->get('/relatorios')->assertForbidden();
@@ -599,6 +680,9 @@ class AttendanceReportTest extends TestCase
             'sem início de espera medido fica fora' => [[...$three, ['a', 15, 3000, ['first_wait_started_at' => null]]], 'a', 180],
             'sem resposta humana (só a Automação) fica fora' => [[...$three, ['a', 15, 3000, ['first_human_reply_at' => null]]], 'a', 180],
             'amostra de 0 s fica fora da mediana' => [[...$three, ['a', 15, 0, []]], 'a', 180],
+            'cinco respostas fora de ordem dão a do meio' => [[['a', 10, 300, []], ['a', 20, 60, []], ['a', 30, 180, []], ['a', 40, 240, []], ['a', 50, 120, []]], 'a', 180],
+            'quatro respostas com soma par dão a média exata' => [[['a', 10, 240, []], ['a', 20, 60, []], ['a', 30, 180, []], ['a', 40, 120, []]], 'a', 150],
+            'quatro respostas com soma ímpar arredondam a metade para cima' => [[['a', 10, 240, []], ['a', 20, 60, []], ['a', 30, 180, []], ['a', 40, 121, []]], 'a', 151],
             'amostra de 0 s não conta para o mínimo' => [[['a', 10, 0, []], ['a', 20, 60, []], ['a', 30, 180, []]], 'a', null],
         ];
     }
