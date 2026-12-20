@@ -13,7 +13,6 @@ use App\Models\User;
 use App\Services\Inbox\HistorySearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 use function array_replace;
@@ -240,8 +239,13 @@ class HistorySearchTest extends TestCase
         $this->assertSame([$a->id], $this->ids(filters: ['contactId' => $a->contact_id]));
     }
 
-    public function test_a_migracao_cria_o_indice_trigrama(): void
+    public function test_o_texto_da_mensagem_e_achado_com_e_sem_acento(): void
     {
-        $this->assertNotNull(DB::selectOne("select indexname from pg_indexes where indexname = 'messages_body_trgm'"));
+        $ticket = $this->closed();
+        $this->say($ticket, 'Segue o orçamento da peça 50%');
+
+        $this->assertSame([$ticket->id], $this->ids('orcamento da PECA'));
+        $this->assertSame([$ticket->id], $this->ids('peça 50%'));
+        $this->assertSame([], $this->ids('orcamento%peca'));
     }
 }

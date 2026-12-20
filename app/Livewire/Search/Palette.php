@@ -6,6 +6,7 @@ use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Search\PaletteActions;
+use App\Support\AccentFold;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\HtmlString;
 use Livewire\Component;
@@ -17,7 +18,6 @@ use function assert;
 use function implode;
 use function is_array;
 use function mb_substr;
-use function preg_quote;
 use function preg_split;
 use function trim;
 
@@ -41,7 +41,7 @@ class Palette extends Component
     public function highlight(string $text): HtmlString
     {
         $term = trim($this->q);
-        $parts = $term === '' ? [$text] : preg_split('/('.preg_quote($term, '/').')/iu', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $parts = $term === '' ? [$text] : preg_split('/('.AccentFold::pattern($term).')/iu', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
         // Só falha por limite do PCRE; o texto vem do banco (UTF-8 válido) e o termo é escapado.
         assert(is_array($parts));
 
