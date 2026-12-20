@@ -4,7 +4,7 @@
 // lógica fica aqui porque o build CSP do Alpine não aceita método dentro do atributo.
 
 import { contextMenuTarget } from './context-menu-rule.js';
-import { copyText, messageTarget, pointInRects, pointRect } from './context-menu-helpers.js';
+import { SWIPE_REPLY_PX, copyText, messageTarget, pointInRects, pointRect, swipeAxis } from './context-menu-helpers.js';
 import { placeBar, placeFloaters, placeMenu } from './menu-placement.js';
 import { shown } from './shown.js';
 
@@ -469,6 +469,51 @@ document.addEventListener('alpine:init', () => {
             if (this.fresh()) {
                 this.inbox().reply(this.target.id);
                 this.focusBubble(this.target.id);
+            }
+        },
+
+        // Deslizar a bolha para a direita responde a ela (toque), como nos apps de mensagem; o menu da bolha continua para quem não desliza.
+        swipe: null,
+
+        swipeStart(event) {
+            const bubble = event.target.closest?.('[data-message-menu]');
+
+            this.swipe = event.touches?.length === 1 && bubble && !event.target.closest('button, a, audio, video, input, textarea')
+                ? { bubble, x: event.touches[0].clientX, y: event.touches[0].clientY, dx: 0, axis: null }
+                : null;
+        },
+
+        swipeMove(event) {
+            const swipe = this.swipe;
+
+            if (swipe === null) {
+                return;
+            }
+
+            const dx = event.touches[0].clientX - swipe.x;
+
+            swipe.axis ??= swipeAxis(dx, event.touches[0].clientY - swipe.y);
+
+            if (swipe.axis === 'x') {
+                swipe.dx = Math.min(Math.max(dx, 0), SWIPE_REPLY_PX * 1.5);
+                swipe.bubble.style.translate = `${swipe.dx}px 0`;
+            }
+        },
+
+        swipeEnd() {
+            const swipe = this.swipe;
+
+            this.swipe = null;
+
+            if (swipe === null) {
+                return;
+            }
+
+            swipe.bubble.style.translate = '';
+
+            if (swipe.dx >= SWIPE_REPLY_PX) {
+                this.target = messageTarget(swipe.bubble.dataset);
+                this.inbox().reply(this.target.id);
             }
         },
 

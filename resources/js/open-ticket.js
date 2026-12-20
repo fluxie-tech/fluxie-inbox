@@ -23,6 +23,9 @@ document.addEventListener('alpine:init', () => {
         // O card clicado cuja troca dentro da transição ainda não rodou.
         opening: null,
 
+        // `{ id, count }` das não lidas do card clicado, para a marca "Novas mensagens".
+        unread: null,
+
         is(id) {
             return this.id === id;
         },
@@ -58,6 +61,9 @@ document.addEventListener('alpine:init', () => {
                 this.id = id;
             }
             if (el.hasAttribute('data-seen-on-open')) el.setAttribute('data-read', '');
+            // Quantas o atendente ainda não tinha lido (o selo do card): a conversa marca "Novas mensagens" na primeira (talk-scroll.js).
+            const count = Number(el.querySelector?.('[data-count-to]')?.dataset.countTo);
+            this.unread = el.hasAttribute('data-seen-on-open') && Number.isInteger(count) ? { id, count } : null;
         },
     });
 });
