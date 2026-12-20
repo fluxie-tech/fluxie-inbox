@@ -4,12 +4,12 @@ namespace App\Services\Inbox;
 
 use function assert;
 use function fopen;
-use function fread;
 use function fseek;
 use function is_array;
 use function is_int;
 use function is_readable;
 use function str_starts_with;
+use function stream_get_contents;
 use function strlen;
 use function substr;
 use function unpack;
@@ -54,16 +54,23 @@ final class Mp4Size
         while (($box = self::boxHeader($handle)) !== null) {
             ['type' => $type, 'size' => $size, 'header' => $header] = $box;
 
-            if ($type === 'moov') {
-                $length = $size === 0 ? self::MAX_MOOV_BYTES : $size - $header;
-
-                return $length > 0 && $length <= self::MAX_MOOV_BYTES ? self::read($handle, $length) : null;
+            // Tamanho 0 é "até o fim do arquivo": no moov vale o teto; noutra caixa, não há moov depois.
+            if ($type === 'moov' && $size === 0) {
+                $size = $header + self::MAX_MOOV_BYTES;
             }
 
-            // Tamanho 0 é "até o fim do arquivo" (sem moov depois); menor que o cabeçalho é arquivo torto.
-            if ($size < $header || fseek($handle, $size - $header, SEEK_CUR) !== 0) {
+            // Menor que o cabeçalho é arquivo torto.
+            if ($size < $header) {
                 return null;
             }
+
+            $length = $size - $header;
+
+            if ($type === 'moov') {
+                return $length <= self::MAX_MOOV_BYTES ? self::read($handle, $length) : null;
+            }
+
+            fseek($handle, $length, SEEK_CUR);
         }
 
         return null;
@@ -150,13 +157,10 @@ final class Mp4Size
         return $value[1];
     }
 
-    /**
-     * @param  resource  $handle
-     * @param  int<1, max>  $length
-     */
+    /** @param  resource  $handle */
     private static function read($handle, int $length): string
     {
-        $bytes = fread($handle, $length);
+        $bytes = stream_get_contents($handle, $length);
 
         return "{$bytes}";
     }
