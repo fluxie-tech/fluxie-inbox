@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use RuntimeException;
@@ -104,7 +105,7 @@ class SaveNoteTest extends TestCase
         $screen->set('draft', 'primeira')->call('saveNote');
         $screen->set('draft', 'segunda')->call('saveNote')->assertHasErrors('draft');
 
-        $this->travel(61)->seconds();
+        RateLimiter::clear('send-message:'.$me->id);
         $screen->call('saveNote')->assertHasNoErrors();
         $this->assertSame(2, TicketNote::query()->count());
     }
