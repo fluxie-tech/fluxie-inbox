@@ -15,6 +15,7 @@
     @if (! $footerHidden) data-conversation-footer @endif
     wire:key="footer-{{ $ticket->id }}-{{ $noteOnly ? 'note' : ($canCompose ? 'reply' : 'read') }}"
     @if ($canCompose)
+        data-limit="{{ \App\Actions\Inbox\SendComposedMessage::MESSAGE_LIMIT }}"
         x-data="composerMode($wire, {{ $ticket->id }}, {{ auth()->id() }}, {{ $noteOnly ? 'true' : 'false' }})"
         x-on:note-from-message.window="addToNote($event.detail)"
         x-on:emoji-insert="insert($event.detail)"
@@ -124,19 +125,23 @@
                         class="hidden"
                         x-ref="picker"
                         aria-label="Escolher arquivos"
-                        accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.mp3,.ogg,.m4a,.mp4"
+                        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.mp3,.ogg,.m4a,.mp4"
                         x-on:change="pickFiles($event)"
                     >
-                    {{-- Linha 1: abas Responder/Nota. Linha 2: ferramentas, campo e mic (vira Enviar com texto ou arquivo). --}}
-                    <div data-testid="composer-modes" class="flex items-center gap-3">
+                    {{-- Linha 1: abas Responder/Nota. Linha 2: ferramentas, campo e mic (vira Enviar com texto ou arquivo).
+                         No toque a linha 1 só aparece em nota (a dica e o "Sair da nota"): a troca de modo fica no menu "+", e o campo ganha a altura. --}}
+                    <div data-testid="composer-modes" class="flex items-center gap-3" x-bind:class="mode === 'reply' ? 'pointer-coarse:hidden' : ''">
                         {{-- Mesmo desenho do controle segmentado do Flux (abas da fila): trilho h-8, opção escolhida em superfície; o modo Nota fica âmbar. --}}
-                        <div class="inline-flex h-8 rounded-lg bg-muted p-[3px]{{ $noteOnly ? ' pointer-coarse:hidden' : '' }}" role="tablist" aria-label="Tipo de envio" x-on:keydown="tabKeys($event)">
+                        <div class="inline-flex h-8 rounded-lg bg-muted p-[3px] pointer-coarse:hidden" role="tablist" aria-label="Tipo de envio" x-on:keydown="tabKeys($event)">
                             <button type="button" role="tab" data-testid="mode-reply" @if ($noteOnly) hidden @endif x-bind:tabindex="mode === 'reply' ? 0 : -1" x-on:click="toggle('reply')" x-bind:aria-selected="mode === 'reply'" x-bind:class="mode === 'reply' ? 'bg-surface text-ink shadow-xs ring-1 ring-line' : 'text-ink-2 hover:text-ink'" class="flex items-center rounded-md px-3 text-sm font-medium whitespace-nowrap">Mensagem</button>
                             <button type="button" role="tab" data-testid="mode-note" x-bind:tabindex="mode === 'note' ? 0 : -1" x-on:click="toggle('note')" x-bind:aria-selected="mode === 'note'" x-bind:class="mode === 'note' ? 'bg-warn-soft text-warn shadow-xs ring-1 ring-warn-line' : 'text-ink-2 hover:text-ink'" class="flex items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap"><flux:icon.lock-closed variant="micro" class="size-3.5" />Nota privada</button>
                         </div>
                         {{-- Dica do modo, à direita do segmentado; em nota fica em warn. --}}
                         <p class="ms-auto min-w-0 truncate text-xs text-ink-3 pointer-coarse:hidden" x-show="mode === 'reply'" x-cloak>Enter envia · Shift+Enter quebra a linha</p>
-                        <p class="ms-auto min-w-0 truncate pointer-coarse:whitespace-normal pointer-coarse:text-end text-xs font-semibold text-warn" x-show="mode === 'note'" x-cloak role="status">Só a equipe vê · @ avisa um colega</p>
+                        <p class="ms-auto min-w-0 truncate pointer-coarse:ms-0 pointer-coarse:flex-1 pointer-coarse:whitespace-normal text-xs font-semibold text-warn" x-show="mode === 'note'" x-cloak role="status">Só a equipe vê · @ avisa um colega</p>
+                        @unless ($noteOnly)
+                            <flux:button type="button" size="sm" variant="subtle" icon="x-mark" class="shrink-0 pointer-fine:hidden" x-show="mode === 'note'" x-cloak x-on:click="toggle('reply')">Sair da nota</flux:button>
+                        @endunless
                     </div>
                     {{-- Coluna larga (@md): uma linha só. Coluna estreita (1280 px com o painel de contato aberto): o campo ocupa a linha de cima e as ferramentas ficam embaixo. --}}
                     {{-- Sem responsável e com colega na conversa, o Assumir da barra libera o campo de Responder; a Nota privada fica sempre à mão, sem assumir. --}}
@@ -146,15 +151,24 @@
                         <flux:button type="button" variant="subtle" icon="face-smile" aria-label="Emoji" title="Emoji" aria-haspopup="dialog" x-bind:aria-expanded="open.toString()" x-on:click="toggle()" />
                         <div x-ref="panel" x-show="open" x-cloak x-transition:enter="transition duration-(--duration-fast) ease-(--ease-out)" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition duration-(--duration-fast) ease-(--ease-out) pointer-events-none" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" role="dialog" aria-label="Seletor de emoji" class="origin-bottom-left absolute bottom-full start-0 z-20 mb-2 overflow-hidden rounded-lg border border-line shadow-lg"></div>
                     </div>
-                    <flux:button type="button" variant="subtle" icon="paper-clip" aria-label="Anexar arquivo" title="Anexar arquivo" x-show="mode === 'reply'" x-on:click="$refs.picker.click()" />
+                    <flux:button type="button" variant="subtle" icon="paper-clip" class="pointer-coarse:hidden" aria-label="Anexar arquivo" title="Anexar arquivo" x-show="mode === 'reply'" x-on:click="$refs.picker.click()" />
 
                     {{-- Só em nota: põe um "@" no cursor e abre a lista de colegas (a mesma do "@" digitado). O mousedown não tira o foco do campo, senão o focusout do form fecharia a lista antes do clique. --}}
-                    <flux:button type="button" variant="subtle" size="sm" icon="at-symbol" aria-label="Mencionar colega" title="Mencionar colega" aria-haspopup="listbox" x-cloak x-show="mode === 'note'" x-bind:aria-expanded="mentionOpen.toString()" x-on:mousedown.prevent x-on:click="mention()" />
+                    <flux:button type="button" variant="subtle" size="sm" icon="at-symbol" class="pointer-coarse:hidden" aria-label="Mencionar colega" title="Mencionar colega" aria-haspopup="listbox" x-cloak x-show="mode === 'note'" x-bind:aria-expanded="mentionOpen.toString()" x-on:mousedown.prevent x-on:click="mention()" />
 
                     <div class="relative" x-on:keydown.escape.window.capture="closeQuickReplies($event)" x-on:click.outside="closeQuickMenu()">
-                        {{-- Coluna muito estreita (celular): o gatilho vira "+", e a lista é a mesma. Ela vem do servidor uma vez; ver resources/js/composer-mode.js. --}}
-                        <flux:button type="button" variant="subtle" icon="bolt" class="@max-sm:hidden" aria-label="Respostas rápidas" title="Respostas rápidas" aria-haspopup="true" x-bind:aria-expanded="quickMenuOpen.toString()" x-on:click="toggleQuickMenu()" />
-                        <flux:button type="button" variant="subtle" icon="plus" class="@sm:hidden" aria-label="Mais ações do compositor" title="Mais ações: respostas rápidas" aria-haspopup="true" x-bind:aria-expanded="quickMenuOpen.toString()" x-on:click="toggleQuickMenu()" />
+                        {{-- No toque e em coluna muito estreita, um "+" só junta anexo, respostas rápidas, a troca de modo e a menção: o campo fica com a largura. A lista de respostas vem do servidor uma vez; ver resources/js/composer-mode.js. --}}
+                        <flux:button type="button" variant="subtle" icon="bolt" class="@max-sm:hidden pointer-coarse:hidden" aria-label="Respostas rápidas" title="Respostas rápidas" aria-haspopup="true" x-bind:aria-expanded="quickMenuOpen.toString()" x-on:click="toggleQuickMenu()" />
+                        <flux:button type="button" variant="subtle" icon="plus" class="@sm:pointer-fine:hidden" aria-label="Mais ações" title="Mais ações" aria-haspopup="menu" x-bind:aria-expanded="moreOpen.toString()" x-on:click="toggleMore()" />
+                        <div data-testid="composer-more" x-show="moreOpen" x-cloak role="menu" aria-label="Mais ações" x-on:keydown.escape.window.capture="closeMoreMenu($event)" class="absolute bottom-full start-0 z-20 mb-2 w-64 max-w-[80vw] overflow-hidden rounded-lg border border-line bg-surface py-1 text-sm shadow-2">
+                            <button type="button" role="menuitem" x-show="mode === 'reply'" x-on:click="moreAttach()" class="flex min-h-11 w-full items-center gap-3 px-3 text-start text-ink hover:bg-muted focus-visible:bg-muted"><flux:icon.paper-clip variant="mini" class="size-5 text-ink-3" />Anexar arquivo</button>
+                            <button type="button" role="menuitem" x-on:click="moreQuick()" class="flex min-h-11 w-full items-center gap-3 px-3 text-start text-ink hover:bg-muted focus-visible:bg-muted"><flux:icon.bolt variant="mini" class="size-5 text-ink-3" />Respostas rápidas</button>
+                            <button type="button" role="menuitem" x-show="mode === 'note'" x-cloak x-on:click="moreMention()" class="flex min-h-11 w-full items-center gap-3 px-3 text-start text-ink hover:bg-muted focus-visible:bg-muted"><flux:icon.at-symbol variant="mini" class="size-5 text-ink-3" />Mencionar colega</button>
+                            @unless ($noteOnly)
+                                <button type="button" role="menuitem" x-show="mode === 'reply'" x-on:click="moreMode()" class="flex min-h-11 w-full items-center gap-3 px-3 text-start text-ink hover:bg-muted focus-visible:bg-muted"><flux:icon.lock-closed variant="mini" class="size-5 text-warn" />Nota privada</button>
+                                <button type="button" role="menuitem" x-show="mode === 'note'" x-cloak x-on:click="moreMode()" class="flex min-h-11 w-full items-center gap-3 px-3 text-start text-ink hover:bg-muted focus-visible:bg-muted"><flux:icon.chat-bubble-left variant="mini" class="size-5 text-ink-3" />Mensagem ao cliente</button>
+                            @endunless
+                        </div>
                         <div data-testid="quick-replies-popover" x-show="quickMenuOpen" x-cloak class="absolute bottom-full start-0 z-20 mb-2 w-72 max-w-[80vw] max-h-80 overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-2">
                             <p class="border-b border-line px-3 py-2 text-xs font-semibold text-ink-2">Respostas rápidas</p>
                             <template x-for="reply in quickList" x-bind:key="reply.id">
@@ -184,18 +198,21 @@
                         </ul>
                         <p class="sr-only" role="status" aria-live="polite" x-text="mentionStatus"></p>
                         {{-- 40 px numa linha, a altura dos botões ao lado (alinhados pela base); cresce sozinho com o texto, sem alça de redimensionar. --}}
-                        <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="placeholder" aria-label="Mensagem" x-bind:aria-label="mode === 'note' ? 'Nota privada' : 'Mensagem'" aria-autocomplete="list" x-bind:aria-controls="listControls" x-bind:aria-activedescendant="listActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:keydown.enter="enter($event, uploading)" />
+                        <flux:textarea wire:model="draft" rows="auto" resize="none" class="max-h-[40dvh] py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="placeholder" aria-label="Mensagem" x-bind:aria-label="mode === 'note' ? 'Nota privada' : 'Mensagem'" aria-autocomplete="list" x-bind:aria-controls="listControls" x-bind:aria-activedescendant="listActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:keydown.enter="enter($event, uploading)" />
+                        {{-- Perto do limite do servidor (90 %): o contador avisa antes do envio; passou, fica em danger. --}}
+                        <p data-testid="composer-counter" x-show="nearLimit" x-cloak x-text="counter" x-bind:class="overLimit ? 'text-danger' : 'text-ink-3'" class="mt-1 text-end text-xs tabular-nums"></p>
                         @error('draft')
                             <p class="mt-1 text-xs text-danger">{{ $message }}</p>
                         @enderror
                     </div>
                     @if ($attachments === [])
-                        <flux:button wire:key="composer-mic" type="button" variant="subtle" icon="microphone" class="@max-md:ms-auto" aria-label="Gravar áudio" title="Gravar áudio" x-show="mode === 'reply' && !filled" x-on:click="$dispatch('voice-start')" />
-                        <flux:button wire:key="composer-send-filled" type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply' && filled" x-bind:disabled="uploading > 0" />
+                        <flux:button wire:key="composer-mic" type="button" variant="subtle" icon="microphone" class="@max-md:ms-auto" aria-label="Gravar áudio" title="Gravar áudio" x-show="mode === 'reply' && !filled && canRecord" x-on:click="$dispatch('voice-start')" />
+                        <flux:button wire:key="composer-send-filled" type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply' && (filled || !canRecord)" x-bind:disabled="uploading > 0 || !filled" />
                     @else
                         <flux:button wire:key="composer-send-attached" type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply'" x-bind:disabled="uploading > 0" />
                     @endif
-                    <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto inline-flex h-10 shrink-0 items-center rounded-lg bg-warn px-4 pointer-coarse:px-3 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
+                    {{-- No toque vira só o ícone (o nome fica para o leitor de tela): o campo da nota ganha a largura. --}}
+                    <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-warn px-4 pointer-coarse:size-11 pointer-coarse:px-0 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0"><flux:icon.check variant="mini" class="size-5 pointer-fine:hidden" /><span class="pointer-coarse:sr-only">Salvar nota</span></button>
                     </div>
                 </form>
             </div>

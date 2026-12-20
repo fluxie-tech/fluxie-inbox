@@ -10,10 +10,17 @@ import { consumeEscape } from './escape-consumer.js';
 import { applyMention, filterMentions, mentionAt, mentionQuery, resolveMentions } from './mention-search.js';
 import { createQuickReplyCache, filterQuickReplies, quickReplyQuery } from './quick-reply-search.js';
 import { isReloadingForVersion } from './reload-marker.js';
+import { recordableMime } from './voice-config.js';
 import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, newSendKey, nextSendKey, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
 
 // Toque (ponteiro grosso): o Enter quebra a linha e o envio é pelo botão; o teclado do celular não tem Shift+Enter. A mesma regra decide o foco ao abrir.
 const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches === true;
+
+// O navegador grava mensagem de voz num formato que vira OGG/Opus: sem isso o microfone não aparece (ver voice-config.js).
+const canRecordVoice = () =>
+    typeof window.MediaRecorder?.isTypeSupported === 'function' &&
+    typeof window.navigator?.mediaDevices?.getUserMedia === 'function' &&
+    recordableMime((type) => window.MediaRecorder.isTypeSupported(type)) !== null;
 
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -65,6 +72,15 @@ document.addEventListener('alpine:init', () => {
         // O campo tem texto não vazio: com ele o mic vira Enviar (ver o form em partials/composer.blade.php).
         filled: false,
 
+        // Caracteres no campo e o limite do servidor (`data-limit` do footer): o contador só aparece perto do limite.
+        count: 0,
+        limit: 4096,
+
+        canRecord: canRecordVoice(),
+
+        // Menu "+" do compositor no toque: Anexar, Respostas rápidas, Nota privada ou Mensagem e, em nota, Mencionar.
+        moreOpen: false,
+
         // O maior id de mensagem na tela quando começou a escrever (ver `anchorFor`): se um colega ou o celular responder depois,
         // o servidor pergunta antes de enviar. Sem texto, sem âncora.
         anchor: null,
@@ -111,6 +127,18 @@ document.addEventListener('alpine:init', () => {
             return isTouch() ? 'Nota privada' : 'Nota privada: só a equipe vê';
         },
 
+        get nearLimit() {
+            return this.count >= Math.floor(this.limit * 0.9);
+        },
+
+        get overLimit() {
+            return this.count > this.limit;
+        },
+
+        get counter() {
+            return `${this.count} / ${this.limit}`;
+        },
+
         get listControls() {
             return this.quickOpen ? 'quick-reply-list' : (this.mode === 'note' ? 'mention-list' : null);
         },
@@ -132,6 +160,7 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             this.footer = this.$el;
+            this.limit = Number(this.$el.dataset?.limit) || this.limit;
             this.$nextTick(() => {
                 // Só volta ao modo nota quem tem rascunho de nota: sem ele, abre em Responder (ninguém salva nota achando que respondeu).
                 const note = this.noteOnly || this.savedMode() === 'note' ? this.load('note') : '';
@@ -190,7 +219,10 @@ document.addEventListener('alpine:init', () => {
         },
 
         sync() {
-            this.filled = (this.field()?.value ?? '').trim() !== '';
+            const value = this.field()?.value ?? '';
+
+            this.filled = value.trim() !== '';
+            this.count = value.length;
         },
 
         // Âncora de acordo com o evento; campo vazio solta a âncora.
@@ -354,6 +386,40 @@ document.addEventListener('alpine:init', () => {
 
         closeQuickMenu() {
             this.quickMenuOpen = false;
+            this.moreOpen = false;
+        },
+
+        toggleMore() {
+            this.moreOpen = !this.moreOpen;
+        },
+
+        // Esc fecha o menu "+" e devolve o foco ao campo.
+        closeMoreMenu(event) {
+            if (consumeEscape(this.moreOpen, event)) {
+                this.moreOpen = false;
+                this.$dispatch('composer-focus');
+            }
+        },
+
+        moreAttach() {
+            this.moreOpen = false;
+            this.footer.querySelector('input[type="file"]')?.click();
+        },
+
+        moreQuick() {
+            this.moreOpen = false;
+            this.toggleQuickMenu();
+        },
+
+        moreMode() {
+            this.moreOpen = false;
+            this.toggle();
+        },
+
+        moreMention() {
+            this.moreOpen = false;
+
+            return this.mention();
         },
 
         // Digitou `/prefixo` (campo inteiro, nos dois modos): abre a lista filtrada aqui. Enviando (Enter antes de a lista chegar), o

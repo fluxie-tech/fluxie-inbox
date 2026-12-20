@@ -8,13 +8,12 @@
 
 import { askConfirm } from './confirm-dialog.js';
 import { anchorFor, newSendKey, visibleMax } from './draft-store.js';
-import { VOICE_BITS_PER_SECOND, VOICE_CONSTRAINTS, voiceFile } from './voice-config.js';
+import { VOICE_BITS_PER_SECOND, VOICE_CONSTRAINTS, recordableMime, voiceFile } from './voice-config.js';
 
 const MAX_SECONDS = 300;
 const MIN_SECONDS = 1;
 const HEARTBEAT_MS = 4000;
 const SEND_ERROR = 'Não foi possível enviar o áudio. Tente de novo.';
-const MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('voiceRecorder', ($wire, ticketId) => ({
@@ -82,7 +81,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            const supported = MIME_CANDIDATES.find((type) => MediaRecorder.isTypeSupported(type));
+            const supported = recordableMime((type) => MediaRecorder.isTypeSupported(type));
 
             // Sem WebM/Opus nem OGG/Opus (Safari) não há como montar o OGG; avisa antes de gravar em vão.
             if (!supported) {

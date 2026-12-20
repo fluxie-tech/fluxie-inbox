@@ -6,6 +6,14 @@
 // automático ligados são o padrão dos navegadores e ajudam voz de atendente em sala com barulho.
 export const VOICE_BITS_PER_SECOND = 32000;
 
+// Formatos que viram OGG/Opus no navegador, na ordem de preferência. O Safari antigo não grava nenhum: lá o microfone nem aparece.
+export const VOICE_MIMES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+
+// O primeiro formato que o navegador grava (`isSupported` é o `MediaRecorder.isTypeSupported`), ou `null`.
+export function recordableMime(isSupported) {
+    return VOICE_MIMES.find((type) => isSupported(type)) ?? null;
+}
+
 export const VOICE_CONSTRAINTS = {
     audio: { channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 }, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
 };

@@ -315,6 +315,11 @@ build e o app os serve de `public/build`, então o navegador não consulta servi
   - Barra superior de 56 px e barra inferior de 68 px mais a área segura do aparelho (`--top-bar-h`, `--bottom-bar-h`).
   - A barra inferior tem Fila, Contatos, Histórico e Mais (`layouts/app/bottom-bar.blade.php`); "Mais" abre uma folha.
   - Inbox em três passos: Fila → conversa (com "Voltar") → detalhes em folha. Com a conversa aberta as duas barras somem.
+  - A Fila e a conversa (`layouts/inbox`, `data-fixed-screen`) cabem exatas na altura visível: o body usa `min-h-dvh` (nunca `100vh`, que no
+    iPhone é a altura com a barra do Safari escondida) e o documento não rola. As listas e as folhas têm `overscroll-behavior: contain`.
+  - App instalado (`viewport-fit=cover`): a barra de cima e o cabeçalho da conversa somam `env(safe-area-inset-top)`. Minha conta mostra
+    como instalar: instrução no Safari do iPhone, botão "Instalar o app" quando o Chrome oferece (`install-tip.js`).
+  - No toque, campo de texto com 14 px ou menos sobe para 16 px (`app.css`): abaixo disso o iPhone dá zoom ao tocar.
 - **Folha (`.sheet`):** abaixo de `lg`, os modais Transferir, Encerrar, Nova conversa e Mais, e o painel de detalhes, descem
   para o rodapé com alça, até 88 % da altura, cantos `xl` em cima e fundo `black/40`. Entre 640 e 1023 px a folha tem no
   máximo 640 px e fica centralizada. No toque, arrastar a alça para baixo a fecha (`sheet-drag.js`). Acima de `lg` é
@@ -512,6 +517,10 @@ e o selo de não lidas continua. Em contêiner estreito o card mostra só o íco
 - **Compositor** (`partials/composer.blade.php`): alterna Mensagem e Nota privada (em nota o campo fica âmbar inteiro). Tem
   respostas rápidas pelo "/" (`quick-reply-search.js`), menção pelo "@" na nota (`mention-search.js`), emoji, anexo, gravar
   áudio e citação ("Cancelar resposta").
+  - No toque a linha é "+", campo e microfone/Enviar: o "+" junta Anexar, Respostas rápidas, Nota privada (ou Mensagem ao cliente) e,
+    em nota, Mencionar. As abas só aparecem em nota, como a dica e o "Sair da nota"; "Salvar nota" vira ícone.
+  - O campo cresce até 40 % da altura e rola por dentro; a 90 % do limite do servidor aparece o contador ("n / 4096").
+  - O microfone só aparece quando o navegador grava num formato que vira OGG/Opus (`recordableMime`); sem ele, fica o Enviar.
 
 ### Chips
 
