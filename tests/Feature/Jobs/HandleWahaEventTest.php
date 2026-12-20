@@ -531,6 +531,8 @@ class HandleWahaEventTest extends TestCase
     /** O aviso é por sessão: outra sessão sem canal avisa de novo, a mesma só depois de uma hora, e o aviso guarda o valor `true`. */
     public function test_aviso_de_sessao_sem_canal_e_por_sessao_e_vale_uma_hora(): void
     {
+        // No CI o cache é Redis; com o relógio simulado só o array acompanha.
+        config(['cache.default' => 'array']);
         $this->freezeTime();
         Log::spy();
         $a = WahaEvent::create(['waha_event_id' => 'evt_a', 'channel_id' => null, 'event' => 'message.any', 'session' => 'sessao-a', 'payload' => [], 'received_at' => now()]);
