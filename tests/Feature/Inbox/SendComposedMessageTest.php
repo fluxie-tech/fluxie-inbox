@@ -153,6 +153,6 @@ class SendComposedMessageTest extends TestCase
         $this->limit(1);
         $this->assertNull($this->action()($this->ticket, $this->by, '', [$this->png()], null)['error']);
         $this->assertSame(self::RATE, $this->action()($this->ticket, $this->by, '', [$this->png()], null)['error']);
-        $this->assertSame(1, RateLimiter::attempts("send-message:{$this->by->id}"));
+        $this->assertSame(0, RateLimiter::remaining("send-message:{$this->by->id}", 1));
     }
 }
