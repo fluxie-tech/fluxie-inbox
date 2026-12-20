@@ -61,15 +61,19 @@
         @endphp
         <span class="relative shrink-0 self-center">
             @include('livewire.inbox.queue-avatar')
-            <span data-testid="card-channel-icon" class="absolute -end-1 -bottom-1 grid size-4 place-items-center rounded-full bg-surface text-ink-2 ring-2 ring-surface">
-                <svg viewBox="0 0 24 24" class="size-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
-                <span class="sr-only">{{ $item->channel->kind->label() }}</span>
-            </span>
+            {{-- O canal no avatar só com mais de um canal (`$showChannel`): com um só, não diz nada. --}}
+            @if ($showChannel)
+                <span data-testid="card-channel-icon" class="absolute -end-1 -bottom-1 grid size-4 place-items-center rounded-full bg-surface text-ink-2 ring-2 ring-surface">
+                    <svg viewBox="0 0 24 24" class="size-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
+                    <span class="sr-only">{{ $item->channel->kind->label() }}</span>
+                </span>
+            @endif
         </span>
 
         <span class="min-w-0 flex-1">
             <span class="flex items-baseline justify-between gap-2">
-                <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title="{{ $item->contact->label() }}">{{ $item->contact->label() }}</span>
+                {{-- Negrito só com mensagem não lida, como no e-mail: a não lida salta sem depender só do selo. --}}
+                <span data-testid="card-name" class="min-w-0 flex-1 truncate text-sm {{ $unread > 0 ? 'font-semibold' : 'font-medium' }} text-ink" title="{{ $item->contact->label() }}">{{ $item->contact->label() }}</span>
                 {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173), nem o cadeado e o alarme silenciado (sem linha 3, eles ficam ao lado do tempo). No confortável as não lidas ficam na linha da prévia e os dois sinais na linha 3. --}}
                 @if ($compact)
                     <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium italic text-accent-content"></span>
@@ -99,9 +103,11 @@
             @unless ($compact)
                 {{-- Linha 2: a prévia em 14 px; em `ink` quando há não lidas, em `ink-2` quando não há. --}}
                 <span data-testid="card-preview" class="mt-0.5 flex min-w-0 items-center gap-2 text-sm {{ $unread > 0 ? 'text-ink' : 'text-ink-2' }}">
-                    <span class="min-w-0 flex-1 truncate">
+                    {{-- Rascunho guardado no navegador para esta conversa (resources/js/card-draft.js): toma o lugar da prévia, como nos apps de mensagem. --}}
+                    <span class="min-w-0 flex-1 truncate" x-data="cardDraft({{ auth()->id() }}, {{ $item->id }})" x-on:draft-changed.window="refresh($event.detail)">
                         <span x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="font-medium italic text-accent-content"></span>
-                        <span x-show="! $store.clientPresence.label({{ $item->id }})">@if (filled($item->preview)){{ \App\Support\WhatsAppText::html((string) $item->preview) }}@else<span data-testid="card-preview-empty" class="text-ink-3">Sem mensagens ainda</span>@endif</span>
+                        <span data-testid="card-draft" x-cloak x-show="hasDraft && ! $store.clientPresence.label({{ $item->id }})"><span class="font-medium text-accent-content">Rascunho:</span> <span x-text="draft"></span></span>
+                        <span x-show="! hasDraft && ! $store.clientPresence.label({{ $item->id }})">@if (filled($item->preview)){{ \App\Support\WhatsAppText::html((string) $item->preview) }}@else<span data-testid="card-preview-empty" class="text-ink-3">Sem mensagens ainda</span>@endif</span>
                     </span>
                     @if ($unread > 0)
                         <x-unread-badge :count="$unread" />
@@ -114,17 +120,23 @@
                     @if ($showSectorChip)
                         <span data-testid="card-sector" class="max-w-40 shrink-0 truncate rounded-xs bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $item->sector->name }}</span>
                     @endif
-                    {{-- Card estreito (abaixo de @md): nenhuma etiqueta à vista, todas viram um "+N" (o selo de estado já ficou só no ícone). --}}
-                    <span class="contents @max-md:hidden">
+                    {{-- Pela largura do card: a partir de @md (448 px) duas etiquetas e "+N"; de @xs (320 px, o celular) uma e "+N"; abaixo, todas viram um "+N" (o selo de estado fica só no ícone). --}}
+                    @php
+                        $chipsFromSecond = $chips->slice(1);
+                    @endphp
+                    <span class="contents @max-xs:hidden">
                         @foreach ($chipsShown as $tag)
-                            <x-tag-chip :tag="$tag" :conversation="$tag->scope === \App\Enums\TagScope::CONVERSA" :data-testid="$tag->scope === \App\Enums\TagScope::CONTATO ? 'card-chip-contact' : 'card-chip-ticket'" />
+                            <x-tag-chip :tag="$tag" :conversation="$tag->scope === \App\Enums\TagScope::CONVERSA" :data-testid="$tag->scope === \App\Enums\TagScope::CONTATO ? 'card-chip-contact' : 'card-chip-ticket'" :class="$loop->first ? '' : '@max-md:hidden'" />
                         @endforeach
                         @if ($chipsRest->isNotEmpty())
-                            <span data-testid="card-tags-more" class="shrink-0 text-xs text-ink-3"><span aria-hidden="true" title="{{ $chipsRest->pluck('name')->join(', ') }}">+{{ $chipsRest->count() }}</span><span class="sr-only">mais etiquetas: {{ $chipsRest->pluck('name')->join(', ') }}</span></span>
+                            <span data-testid="card-tags-more" class="shrink-0 text-xs text-ink-3 @max-md:hidden"><span aria-hidden="true" title="{{ $chipsRest->pluck('name')->join(', ') }}">+{{ $chipsRest->count() }}</span><span class="sr-only">mais etiquetas: {{ $chipsRest->pluck('name')->join(', ') }}</span></span>
+                        @endif
+                        @if ($chipsFromSecond->isNotEmpty())
+                            <span class="shrink-0 text-xs text-ink-3 @md:hidden"><span aria-hidden="true" title="{{ $chipsFromSecond->pluck('name')->join(', ') }}">+{{ $chipsFromSecond->count() }}</span><span class="sr-only">mais etiquetas: {{ $chipsFromSecond->pluck('name')->join(', ') }}</span></span>
                         @endif
                     </span>
                     @if ($chips->isNotEmpty())
-                        <span class="shrink-0 text-xs text-ink-3 @md:hidden"><span aria-hidden="true" title="{{ $chips->pluck('name')->join(', ') }}">+{{ $chips->count() }}</span><span class="sr-only">etiquetas: {{ $chips->pluck('name')->join(', ') }}</span></span>
+                        <span class="shrink-0 text-xs text-ink-3 @xs:hidden"><span aria-hidden="true" title="{{ $chips->pluck('name')->join(', ') }}">+{{ $chips->count() }}</span><span class="sr-only">etiquetas: {{ $chips->pluck('name')->join(', ') }}</span></span>
                     @endif
                     @if ($item->auto_close_paused_at)
                         <x-keep-open-lock />

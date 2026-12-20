@@ -14,7 +14,7 @@
             $oldest = $urgency['oldestSince'];
         @endphp
         {{-- Linha 1: título, urgência em texto (só com alguém esperando) e as ações. O leitor de tela é avisado só quando "fora do SLA" muda; o resto (`aria-live="off"`, a espera sobe sozinha) não é anunciado. --}}
-        <div class="flex items-center justify-between gap-2">
+        <div class="queue-head-row flex items-center justify-between gap-2">
             <div class="urg-row flex min-w-0 flex-1 items-center gap-x-3">
                 {{-- Abaixo de `lg` o título "Fila" já está na barra superior: aqui fica só para o leitor de tela. --}}
                 <h1 class="text-base font-semibold text-ink max-lg:sr-only">Fila</h1>
@@ -38,7 +38,7 @@
             </div>
             <div class="flex shrink-0 items-center gap-1">
                 <livewire:account.queue-density />
-                <flux:button size="sm" variant="primary" icon="pencil-square" class="max-lg:hidden" aria-label="Nova conversa" tooltip="Nova conversa" x-on:click="$dispatch('start-conversation')" />
+                <flux:button size="sm" variant="primary" icon="plus" class="max-lg:hidden" aria-label="Nova conversa" tooltip="Nova conversa" x-on:click="$dispatch('start-conversation')" />
             </div>
         </div>
 
@@ -53,7 +53,7 @@
             $botCount = $tabCounts['automacao'];
             $botLabel = 'Mostrar só os '.$botCount.' na Automação';
         @endphp
-        <div class="mt-2 flex items-center gap-2 lg:mt-3">
+        <div class="queue-head-row mt-2 flex items-center gap-2 lg:mt-3">
             <div class="min-w-0 flex-1" x-data="queueSearch" x-on:keydown.escape="escape">
                 <flux:input data-testid="queue-search-field" size="sm" icon="magnifying-glass" wire:model.live.debounce.300ms="search" aria-label="Buscar por nome, telefone ou protocolo" autocomplete="off" maxlength="100" />
             </div>
@@ -69,14 +69,14 @@
             @endif
 
             @if ($botCount > 0 && in_array($tab, ['todos', 'aguardando'], true))
-                <flux:button size="sm" :variant="$botOn ? 'filled' : 'subtle'" class="shrink-0 tabular-nums" icon="cpu-chip" :aria-label="$botLabel" :title="$botLabel" :aria-pressed="$botOn ? 'true' : 'false'" wire:click="$toggle('bot')" data-testid="queue-bot-filter">{{ $botCount }}</flux:button>
+                <flux:button size="sm" :variant="$botOn ? 'filled' : 'subtle'" class="shrink-0 tabular-nums" icon="cpu-chip" :aria-label="$botLabel" :title="$botLabel" :aria-pressed="$botOn ? 'true' : 'false'" wire:click="$toggle('bot')" data-testid="queue-bot-filter"><span aria-hidden="true">Automação</span> {{ $botCount }}</flux:button>
             @endif
 
             <flux:button size="sm" variant="subtle" class="shrink-0" :icon="$urgent ? 'fire' : 'clock'" :aria-label="$sortLocked ? $sortLabel.'. '.$sortHint : $sortLabel" :title="$sortHint" :disabled="$sortLocked" wire:click="setQueueSort('{{ $urgent ? 'recente' : 'urgente' }}')" data-testid="queue-sort" />
         </div>
 
         @if ($activeTag !== null)
-            <flux:button size="xs" variant="filled" icon="x-mark" class="mt-2 max-w-full" wire:click="$set('tagId', null)" aria-label="Remover filtro: {{ $activeTag->name }}"><span class="truncate">{{ $activeTag->name }}</span></flux:button>
+            <flux:button size="xs" variant="filled" icon="x-mark" class="queue-head-row mt-2 max-w-full" wire:click="$set('tagId', null)" aria-label="Remover filtro: {{ $activeTag->name }}"><span class="truncate">{{ $activeTag->name }}</span></flux:button>
         @endif
 
         <div class="mt-2 lg:mt-3">
@@ -90,12 +90,12 @@
         </div>
     </header>
 
-    {{-- Abaixo de `lg` o "Nova conversa" do cabeçalho some (`hidden`: o leitor de tela vê um só) e este botão flutua acima da barra inferior; a lista reserva o espaço do fim para ele não cobrir o último card. --}}
-    <flux:button size="sm" variant="primary" icon="pencil-square" class="queue-fab lg:hidden" aria-label="Nova conversa" x-on:click="$dispatch('start-conversation')" />
+    {{-- Abaixo de `lg` o "Nova conversa" do cabeçalho some (`hidden`: o leitor de tela vê um só) e este botão flutua acima da barra inferior; a lista reserva o espaço do fim para ele não cobrir o último card, e ele sai do caminho enquanto se rola para baixo (queue-scroll.js). --}}
+    <flux:button size="sm" variant="primary" icon="plus" class="queue-fab lg:hidden" aria-label="Nova conversa" x-on:click="$dispatch('start-conversation')" />
 
     {{-- A lista de antes esmaece (depois de 100 ms, sem piscar em resposta rápida) enquanto a aba, a busca ou um filtro carrega; o leitor de tela é avisado pelo role="status" irmão da lista (fora do aria-busy). O wire:target nomeia as ações: sem ele a lista esmaeceria a cada evento do websocket. --}}
     <p role="status" class="sr-only"><span wire:loading.delay.shorter wire:target="tab,tagId,search,bot,setQueueSort,clearFilters,showOverdue">Atualizando a lista…</span></p>
-    <div class="queue-list relative min-h-0 flex-1 overflow-y-auto" wire:loading.delay.shorter.class="opacity-60" wire:loading.delay.shorter.attr="aria-busy" wire:target="tab,tagId,search,bot,setQueueSort,clearFilters,showOverdue">
+    <div class="queue-list relative min-h-0 flex-1 overflow-y-auto" x-data="queueScroll" x-on:scroll.passive="onScroll()" wire:loading.delay.shorter.class="opacity-60" wire:loading.delay.shorter.attr="aria-busy" wire:target="tab,tagId,search,bot,setQueueSort,clearFilters,showOverdue">
         @php
             $searching = trim($search) !== '';
         @endphp
