@@ -6,7 +6,6 @@ use finfo;
 use Illuminate\Http\UploadedFile;
 
 use function basename;
-use function explode;
 use function file_get_contents;
 use function in_array;
 use function is_file;
@@ -31,6 +30,12 @@ final class AttachmentRules
 
     public const MAX_FILES = 10;
 
+    /** Bytes lidos do começo da gravação para conferir o cabeçalho Ogg/Opus (`OggOpus::isMono` olha até o byte 38). */
+    private const VOICE_HEADER_BYTES = 38;
+
+    /** Algumas versões do libmagic chamam o OGG de `application/ogg`; vale como `audio/ogg`. */
+    private const MIME_ALIASES = ['application/ogg' => 'audio/ogg'];
+
     /**
      * Tipo detectado no conteúdo => extensões aceitas. O libmagic ora chama o `.docx` de zip, o `.doc` de CDFV2 e o
      * `.csv` de texto puro; as extensões amarram cada caso (texto puro só vale como `.csv`).
@@ -54,7 +59,6 @@ final class AttachmentRules
         'application/csv' => ['csv'],
         'audio/mpeg' => ['mp3'],
         'audio/ogg' => ['ogg', 'oga', 'opus'],
-        'application/ogg' => ['ogg', 'oga', 'opus'],
         'audio/mp4' => ['m4a'],
         'audio/x-m4a' => ['m4a'],
         'video/mp4' => ['mp4', 'm4a'],
@@ -68,7 +72,6 @@ final class AttachmentRules
      */
     private const VOICE_TYPES = [
         'audio/ogg' => ['ogg'],
-        'application/ogg' => ['ogg'],
     ];
 
     /** Mensagem de erro em pt-BR, ou `null` quando o arquivo pode ser enviado. */
@@ -86,8 +89,10 @@ final class AttachmentRules
     {
         $name = self::safeName($file->getClientOriginalName());
 
-        // O temporário do Livewire sai do disco (limpeza de 24 h): getRealPath() devolve o caminho mesmo sem o arquivo.
-        if (! $file->isValid() || ! is_file((string) $file->getRealPath())) {
+        // O temporário do Livewire sai do disco (limpeza de 24 h): sem o arquivo, getRealPath() devolve `false` e o caminho fica vazio.
+        $path = "{$file->getRealPath()}";
+
+        if (! $file->isValid() || ! is_file($path)) {
             return "Não foi possível receber o arquivo {$name}.";
         }
 
@@ -101,23 +106,24 @@ final class AttachmentRules
             return "O arquivo {$name} passa de 16 MB.";
         }
 
-        $detected = (new finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath());
-        $mime = is_string($detected) ? strtolower(trim(explode(';', $detected)[0])) : '';
+        // Com FILEINFO_MIME_TYPE o libmagic devolve só o tipo, já em minúsculas e sem parâmetros.
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path) ?: '';
+        $mime = self::MIME_ALIASES[$mime] ?? $mime;
         $ext = strtolower(pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION));
 
-        if (! self::accepts($file, $mime, $ext, $voice)) {
+        if (! self::accepts($path, $mime, $ext, $voice)) {
             return $voice
                 ? "A gravação {$name} não é OGG/Opus mono. Grave de novo no Chrome, Edge ou Firefox."
                 : "O arquivo {$name} não é de um tipo aceito (fotos, PDF, Word, Excel, áudio e vídeo MP4).";
         }
 
-        $kind = self::kind($mime, $ext, $voice);
+        $kind = self::kind($mime, $ext);
 
         return ['mime' => self::normalizedMime($mime, $kind, $ext), 'ext' => $ext, 'kind' => $kind, 'name' => $name];
     }
 
     /** Tipo e extensão combinam; na gravação do microfone o cabeçalho ainda precisa ser Opus mono. */
-    private static function accepts(UploadedFile $file, string $mime, string $ext, bool $voice): bool
+    private static function accepts(string $path, string $mime, string $ext, bool $voice): bool
     {
         $accepted = ($voice ? self::VOICE_TYPES : self::TYPES)[$mime] ?? null;
 
@@ -125,15 +131,15 @@ final class AttachmentRules
             return false;
         }
 
-        return ! $voice || OggOpus::isMono((string) file_get_contents((string) $file->getRealPath(), false, null, 0, 38));
+        return ! $voice || OggOpus::isMono(file_get_contents($path, length: self::VOICE_HEADER_BYTES) ?: '');
     }
 
     /** `image`, `video`, `audio` ou `document`, pelo endpoint que o WAHA exige para cada um. */
-    public static function kind(string $mime, string $ext, bool $voice = false): string
+    private static function kind(string $mime, string $ext): string
     {
         return match (true) {
             str_starts_with($mime, 'image/') => 'image',
-            $voice, str_starts_with($mime, 'audio/'), $mime === 'application/ogg', $ext === 'm4a' => 'audio',
+            str_starts_with($mime, 'audio/'), $ext === 'm4a' => 'audio',
             $mime === 'video/mp4' => 'video',
             default => 'document',
         };
@@ -154,7 +160,7 @@ final class AttachmentRules
     public static function safeName(string $name): string
     {
         $base = basename(str_replace('\\', '/', $name));
-        $base = (string) preg_replace('/[\x00-\x1f\x7f]+/u', '', $base);
+        $base = preg_replace('/[\x00-\x1f\x7f]+/u', '', $base) ?? '';
         $base = trim($base);
 
         if ($base === '' || $base === '.' || $base === '..') {
@@ -168,11 +174,10 @@ final class AttachmentRules
     {
         return match (true) {
             $kind === 'audio' && str_starts_with($mime, 'video/') => 'audio/'.substr($mime, 6),
-            $kind === 'audio' && $mime === 'application/ogg' => 'audio/ogg',
-            $mime === 'application/zip' && $ext === 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            $mime === 'application/zip' && $ext === 'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            in_array($mime, ['application/x-ole-storage', 'application/cdfv2'], true) && $ext === 'doc' => 'application/msword',
-            in_array($mime, ['application/x-ole-storage', 'application/cdfv2'], true) && $ext === 'xls' => 'application/vnd.ms-excel',
+            $mime === 'application/zip' => $ext === 'docx'
+                ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            in_array($mime, ['application/x-ole-storage', 'application/cdfv2'], true) => $ext === 'doc' ? 'application/msword' : 'application/vnd.ms-excel',
             in_array($mime, ['text/plain', 'application/csv'], true) => 'text/csv',
             default => $mime,
         };
