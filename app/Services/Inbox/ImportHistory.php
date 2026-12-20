@@ -75,9 +75,9 @@ class ImportHistory
 
                 if ($message?->wasRecentlyCreated === true) {
                     $messages++;
-                    $tickets[$message->ticket_id] = true;
+                    $tickets[$message->ticket_id] = $message->ticket_id;
                     if ($open) {
-                        $openTickets[$message->ticket_id] = true;
+                        $openTickets[$message->ticket_id] = $message->ticket_id;
                     }
                 }
             }
@@ -93,8 +93,8 @@ class ImportHistory
     }
 
     /**
-     * @param  array<int, true>  $tickets
-     * @param  array<int, true>  $openTickets
+     * @param  array<int, int>  $tickets
+     * @param  array<int, int>  $openTickets
      */
     private function result(int $messages, array $tickets, array $openTickets): RecoveryResult
     {

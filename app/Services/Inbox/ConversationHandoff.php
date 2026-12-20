@@ -21,7 +21,7 @@ final class ConversationHandoff
 
     private const DRAFT = 'inbox-draft';
 
-    public static function flash(string $notice, string $draft, bool $canReply): void
+    private static function flash(string $notice, string $draft, bool $canReply): void
     {
         session()->flash(self::NOTICE, $notice);
 

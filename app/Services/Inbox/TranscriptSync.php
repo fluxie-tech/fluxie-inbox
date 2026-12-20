@@ -58,13 +58,12 @@ final class TranscriptSync
         }
 
         $pages = $this->signed($ticket, $pages);
-        $messages = Message::query()->where('ticket_id', $ticket->id);
-        $newestId = (clone $messages)->latest('id')->first(['id'])->id ?? 0;
+        $newestId = $ticket->messages()->latest('id')->first(['id'])->id ?? 0;
 
         return [
             'state' => [
                 'pages' => $pages, 'nextPage' => $nextPage, 'newestId' => $newestId, 'syncedAt' => $now,
-                'seenUpdates' => $this->seen($messages->where('updated_at', '>=', $now)->get(['id', 'updated_at']), $now),
+                'seenUpdates' => $this->seen($ticket->messages()->where('updated_at', '>=', $now)->get(['id', 'updated_at']), $now),
                 'canReply' => $viewer->can('reply', $ticket), 'day' => $this->today(),
                 'empty' => $newestId === 0 && ! array_filter(array_column($pages, 'notes'), fn (string $signature): bool => $signature !== '0:0'),
             ],
@@ -224,10 +223,13 @@ final class TranscriptSync
         foreach ($messages as $message) {
             $owner = $this->ownerOf($message, $state['pages']);
             $rebuild = $rebuild || ($message->id > $state['newestId'] && $owner !== null && $owner !== $liveId);
-            $notify[] = $owner;
+
+            if ($owner !== null) {
+                $notify[] = $owner;
+            }
         }
 
-        return [$rebuild, $rebuild ? [] : array_values(array_filter($notify, fn (?int $owner): bool => $owner !== null))];
+        return [$rebuild, $rebuild ? [] : $notify];
     }
 
     /**
@@ -268,7 +270,7 @@ final class TranscriptSync
 
         $first = Message::query()->where('ticket_id', $ticketId)
             ->when($from !== null, fn ($q) => $q->whereRaw('(sent_at, id) >= (?::timestamp, ?)', [$from['sent_at'] ?? null, $from['id'] ?? null]))
-            ->orderBy('sent_at')->orderBy('id')->offset(TranscriptQuery::SEAL)->limit(1)->first();
+            ->orderBy('sent_at')->orderBy('id')->offset(TranscriptQuery::SEAL)->first();
 
         if ($first === null) {
             return null;
@@ -294,10 +296,13 @@ final class TranscriptSync
         return array_map(fn (array $page): array => [...$page, ...$signatures[$page['id']]], $pages);
     }
 
-    /** @param  Page  $page */
-    private function signature(array $page): string
+    /**
+     * @param  Page  $page
+     * @return array{string, string}
+     */
+    private function signature(array $page): array
     {
-        return $page['notes'].'/'.($page['events'] ?? '0:0');
+        return [$page['notes'], $page['events'] ?? '0:0'];
     }
 
     /**
