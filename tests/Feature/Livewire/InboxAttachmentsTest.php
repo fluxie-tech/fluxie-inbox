@@ -107,13 +107,16 @@ class InboxAttachmentsTest extends TestCase
     public function test_arquivo_recusado_mostra_o_erro_e_nao_impede_os_validos(): void
     {
         $component = $this->inbox();
-        $this->attach($component, ['programa.exe' => "MZ\x90\x00\x03\x00\x00\x00"]);
+        $component->set('upload', $this->upload('programa.exe', "MZ\x90\x00\x03\x00\x00\x00"));
+        $rejected = $component->get('upload');
+        $component->call('commitUpload', $this->ticket->id);
 
-        $component->assertHasErrors('attachments')->assertCount('attachments', 0);
+        $component->assertHasErrors(['attachments' => 'O arquivo programa.exe não é de um tipo aceito (fotos, PDF, Word, Excel, áudio e vídeo MP4).'])->assertCount('attachments', 0);
+        $this->assertFalse($rejected->exists());
 
         $this->attach($component, ['foto.jpg' => self::JPEG]);
 
-        $component->assertCount('attachments', 1);
+        $component->assertCount('attachments', 1)->assertHasNoErrors();
     }
 
     public function test_erro_inesperado_no_segundo_arquivo_apaga_so_o_ja_enviado_e_mantem_o_resto_na_bandeja(): void
@@ -174,17 +177,22 @@ class InboxAttachmentsTest extends TestCase
             $this->attach($component, ["f{$i}.jpg" => self::JPEG]);
         }
 
-        $this->attach($component, ['onze.jpg' => self::JPEG]);
+        $component->set('upload', $this->upload('onze.jpg', self::JPEG));
+        $eleventh = $component->get('upload');
+        $component->call('commitUpload', $this->ticket->id);
 
-        $component->assertCount('attachments', 10)->assertHasErrors('attachments');
+        $component->assertCount('attachments', 10)->assertHasErrors(['attachments' => 'No máximo 10 arquivos por envio.']);
+        $this->assertFalse($eleventh->exists());
     }
 
     public function test_remover_da_bandeja(): void
     {
         $component = $this->inbox();
         $this->attach($component, ['a.jpg' => self::JPEG, 'b.pdf' => self::PDF]);
+        $removed = $component->get('attachments')[0];
 
         $component->call('removeAttachment', 0);
+        $this->assertFalse($removed->exists());
 
         $component->assertCount('attachments', 1);
         $this->assertSame('b.pdf', $component->get('attachments')[0]->getClientOriginalName());
@@ -201,9 +209,20 @@ class InboxAttachmentsTest extends TestCase
 
     public function test_enviar_sem_texto_e_sem_arquivo_pede_uma_mensagem(): void
     {
-        $this->inbox()->call('send')->assertHasErrors('draft');
+        $this->inbox()->call('send')->assertHasErrors(['draft' => 'Escreva uma mensagem.']);
 
         $this->assertCount(0, $this->sent());
+    }
+
+    public function test_texto_acima_do_limite_e_recusado_com_o_motivo_e_o_limite_vale_no_valor_exato(): void
+    {
+        $component = $this->inbox();
+
+        $component->set('draft', str_repeat('a', 4097))->call('send')->assertHasErrors(['draft' => 'A mensagem passa de 4096 caracteres.']);
+        $this->assertCount(0, $this->sent());
+
+        $component->set('draft', str_repeat('a', 4096))->call('send')->assertHasNoErrors();
+        $this->assertCount(1, $this->sent());
     }
 
     public function test_so_arquivos_sem_texto_enviam_sem_legenda(): void
@@ -271,8 +290,11 @@ class InboxAttachmentsTest extends TestCase
         ]);
 
         $component = $this->inbox();
-        $component->set('upload', $this->upload('foto.jpg', self::JPEG))->call('commitUpload', $other->id);
+        $component->set('upload', $this->upload('foto.jpg', self::JPEG));
+        $stray = $component->get('upload');
+        $component->call('commitUpload', $other->id);
 
-        $component->assertCount('attachments', 0);
+        $component->assertCount('attachments', 0)->assertHasNoErrors();
+        $this->assertFalse($stray->exists());
     }
 }

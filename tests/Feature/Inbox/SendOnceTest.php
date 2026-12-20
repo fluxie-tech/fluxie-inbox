@@ -143,10 +143,14 @@ class SendOnceTest extends TestCase
         $attach($component)->call('send', null, false, 'k-1');
         $this->assertSame(1, $this->sent());
 
-        $component->set('draft', 'oi');
-        $attach($component)->assertCount('attachments', 1)->call('send', null, false, 'k-1');
+        $quoted = Message::factory()->for($this->ticket)->create(['wa_message_id' => 'ORIG1']);
+        $component->set('draft', 'oi')->call('reply', $quoted->id)->assertSet('replyToId', $quoted->id);
+        $attach($component)->assertCount('attachments', 1);
+        $tray = $component->get('attachments')[0];
+        $component->call('send', null, false, 'k-1');
 
-        $component->assertCount('attachments', 0);
+        $component->assertCount('attachments', 0)->assertSet('draft', '')->assertSet('replyToId', null)->assertDispatched('transcript-refresh');
+        $this->assertFalse($tray->exists());
         $this->assertSame(1, $this->sent());
     }
 

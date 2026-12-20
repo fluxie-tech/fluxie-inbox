@@ -13,12 +13,15 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use RuntimeException;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
@@ -47,9 +50,10 @@ class SaveNoteTest extends TestCase
         $ticket = $this->ticket($me);
 
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
-            ->set('draft', 'combinado X')
+            ->set('draft', "  combinado X \n")
             ->call('saveNote')
             ->assertSet('draft', '')
+            ->assertDispatched('transcript-refresh')
             ->assertHasNoErrors();
 
         $this->assertDatabaseHas('ticket_notes', ['ticket_id' => $ticket->id, 'user_id' => $me->id, 'body' => 'combinado X']);
@@ -74,16 +78,77 @@ class SaveNoteTest extends TestCase
         $this->assertSame(['primeira'], TicketNote::query()->where('ticket_id', $ticket->id)->pluck('body')->all());
     }
 
-    public function test_nota_vazia_ou_longa_demais_e_recusada(): void
+    public function test_nota_vazia_ou_longa_demais_e_recusada_com_o_motivo_e_o_limite_vale_no_valor_exato(): void
     {
         $me = User::factory()->create();
         $ticket = $this->ticket($me);
         $screen = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
 
-        $screen->set('draft', '')->call('saveNote')->assertHasErrors('draft');
-        $screen->set('draft', str_repeat('a', 4097))->call('saveNote')->assertHasErrors('draft');
+        $screen->set('draft', '')->call('saveNote')->assertHasErrors(['draft' => 'Escreva a nota.']);
+        $screen->set('draft', " \n ")->call('saveNote')->assertHasErrors(['draft' => 'Escreva a nota.']);
+        $screen->set('draft', str_repeat('a', 4097))->call('saveNote')->assertHasErrors(['draft' => 'A nota passa de 4096 caracteres.']);
 
         $this->assertSame(0, TicketNote::query()->count());
+
+        $screen->set('draft', str_repeat('a', 4096))->call('saveNote')->assertHasNoErrors();
+        $this->assertSame(1, TicketNote::query()->count());
+    }
+
+    public function test_o_erro_de_uma_tentativa_some_na_seguinte(): void
+    {
+        config(['security.send_message_per_minute' => 1]);
+        $me = User::factory()->create();
+        $ticket = $this->ticket($me);
+        $screen = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
+
+        $screen->set('draft', 'primeira')->call('saveNote');
+        $screen->set('draft', 'segunda')->call('saveNote')->assertHasErrors('draft');
+
+        $this->travel(61)->seconds();
+        $screen->call('saveNote')->assertHasNoErrors();
+        $this->assertSame(2, TicketNote::query()->count());
+    }
+
+    public function test_mencoes_vindas_do_navegador_so_valem_se_forem_ids_de_gente_mencionavel(): void
+    {
+        $me = User::factory()->create();
+        $ana = User::factory()->supervisor()->create(['name' => 'Ana']);
+        $ticket = $this->ticket($me);
+
+        Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
+            ->set('draft', 'oi @Ana')
+            ->call('saveNote', ['abc', (string) $ana->id, $ana->id, '0', []])
+            ->assertHasNoErrors();
+
+        $this->assertSame([$ana->id], TicketNote::query()->sole()->mentions);
+    }
+
+    public function test_falha_ao_avisar_o_mencionado_e_registrada_e_a_nota_fica(): void
+    {
+        Exceptions::fake();
+        $this->app->instance(Dispatcher::class, new class implements Dispatcher
+        {
+            public function send($notifiables, $notification): void
+            {
+                throw new RuntimeException('sem aviso');
+            }
+
+            public function sendNow($notifiables, $notification, ?array $channels = null): void
+            {
+                throw new RuntimeException('sem aviso');
+            }
+        });
+        $me = User::factory()->create();
+        $ana = User::factory()->supervisor()->create();
+        $ticket = $this->ticket($me);
+
+        Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
+            ->set('draft', 'oi @Ana')->call('saveNote', [$ana->id])
+            ->assertSet('draft', '')
+            ->assertHasNoErrors();
+
+        $this->assertSame([$ana->id], TicketNote::query()->sole()->mentions);
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'sem aviso');
     }
 
     public function test_nota_em_ticket_encerrado_ou_de_outro_atendente_e_recusada(): void

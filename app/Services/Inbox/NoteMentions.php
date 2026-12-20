@@ -28,7 +28,7 @@ final class NoteMentions
     /**
      * Dos ids vindos do navegador, só os que o servidor confirma como mencionáveis.
      *
-     * @param  list<int>  $ids
+     * @param  list<int|string>  $ids
      * @return list<int>
      */
     public function valid(Ticket $ticket, User $author, array $ids): array
