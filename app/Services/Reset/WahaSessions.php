@@ -9,10 +9,9 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 
-use function array_filter;
 use function array_unique;
-use function array_values;
 use function is_array;
+use function is_string;
 
 /** As sessões do WAHA no zerar: quais são, se o WAHA responde e a desconexão delas. */
 class WahaSessions
@@ -20,10 +19,10 @@ class WahaSessions
     /** As sessões do WAHA dos canais, lidas antes de o banco ser zerado (`list<string>`). */
     public const SESSIONS = 'reset:waha-sessions';
 
-    /** @return list<string> */
+    /** @return array<int, string> */
     public function current(): array
     {
-        return array_values(Channel::query()->whereNotNull('waha_session')->get()->map(fn (Channel $channel): string => $channel->waha_session)->all());
+        return Channel::query()->whereNotNull('waha_session')->get()->map(fn (Channel $channel): string => $channel->waha_session)->all();
     }
 
     public function problem(): ?string
@@ -45,7 +44,7 @@ class WahaSessions
      * As sessões guardadas no começo mais as dos canais de agora (um canal criado depois também sai). O banco pode estar sem a
      * tabela, num `migrate:fresh` interrompido: aí valem só as guardadas.
      *
-     * @return list<string>
+     * @return array<int, string>
      */
     public function toDisconnect(): array
     {
@@ -55,10 +54,10 @@ class WahaSessions
             $current = [];
         }
 
-        return array_values(array_unique([...$this->stored(), ...$current]));
+        return array_unique([...$this->stored(), ...$current]);
     }
 
-    /** @param  list<string>  $sessions */
+    /** @param  array<int, string>  $sessions */
     public function disconnect(array $sessions): void
     {
         foreach ($sessions as $name) {
@@ -75,12 +74,20 @@ class WahaSessions
         }
     }
 
-    /** @return list<string> */
+    /** @return array<int, string> */
     private function stored(): array
     {
         $sessions = Cache::get(self::SESSIONS, []);
 
-        return is_array($sessions) ? array_values(array_filter($sessions, is_string(...))) : [];
+        $names = [];
+
+        foreach (is_array($sessions) ? $sessions : [] as $name) {
+            if (is_string($name)) {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
     }
 
     /** O cliente do WAHA exige um canal: um em memória, só com a sessão, basta. */
