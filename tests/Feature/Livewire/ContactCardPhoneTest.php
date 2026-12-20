@@ -118,14 +118,44 @@ class ContactCardPhoneTest extends TestCase
             ->assertSeeHtml('data-flux-error');
     }
 
-    public function test_cancelar_fecha_o_campo(): void
+    public function test_cancelar_fecha_o_campo_e_abrir_de_novo_limpa_o_erro_anterior(): void
     {
-        $this->card(UserRole::ADMIN)->call('startPhone')->call('cancelPhone')->assertSet('changingPhone', false);
+        $this->fakeCheck(['numberExists' => false]);
+        $card = $this->card(UserRole::ADMIN)->call('startPhone')->set('phone', '16 92222-2222')->call('changePhone')->assertHasErrors('phone');
+
+        $card->call('startPhone')->assertHasNoErrors('phone');
+        $card->call('changePhone')->assertHasErrors('phone');
+        $card->call('cancelPhone')->assertSet('changingPhone', false)->assertHasNoErrors('phone');
+    }
+
+    public function test_sem_informar_somente_leitura_a_ficha_corrige(): void
+    {
+        $this->fakeCheck(['numberExists' => true, 'chatId' => '5516922222222@c.us']);
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(ContactPhone::class, ['contactId' => $this->contact->id])
+            ->call('startPhone')->assertSet('changingPhone', true)
+            ->set('phone', '16 92222-2222')->call('changePhone')
+            ->assertDispatched('contact-saved', contactId: $this->contact->id)
+            ->assertDispatched('contact-phone-saved');
+    }
+
+    public function test_contato_apagado_com_a_ficha_aberta_deixa_o_numero_vazio(): void
+    {
+        $card = $this->card(UserRole::ADMIN)->assertSee('Número do WhatsApp');
+        $this->contact->delete();
+
+        $card->call('$refresh')->assertDontSee('Número do WhatsApp');
     }
 
     public function test_ficha_somente_leitura_nao_mostra_nem_aceita_a_acao(): void
     {
         $this->card(UserRole::ADMIN, readonly: true)->assertDontSee('Corrigir')->call('startPhone')->assertForbidden();
+
+        // Quem pode corrigir (supervisor) também não corrige pela ficha somente leitura, nem chamando a ação direto.
+        $this->fakeCheck(['numberExists' => true, 'chatId' => '5516922222222@c.us']);
+        $this->card(UserRole::SUPERVISOR, readonly: true)->call('startPhone')->assertForbidden();
+        $this->card(UserRole::SUPERVISOR, readonly: true)->set('phone', '16 92222-2222')->call('changePhone')->assertForbidden();
+        $this->assertSame('5516911111111@c.us', $this->contact->fresh()?->wa_id);
     }
 
     public function test_numero_se_rele_quando_o_proprio_contato_muda_por_fora_e_nao_com_o_campo_aberto_ou_outro_contato(): void
@@ -142,8 +172,8 @@ class ContactCardPhoneTest extends TestCase
             ->assertSet('changingPhone', true)
             ->assertSet('phone', '16 94444-4444');
 
-        $card->call('cancelPhone')
-            ->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $this->contact->id])
-            ->assertSee('(16) 93333-3333');
+        $card->call('cancelPhone');
+        $this->contact->update(['wa_id' => '5516955555555@c.us']);
+        $card->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $this->contact->id])->assertSee('(16) 95555-5555');
     }
 }

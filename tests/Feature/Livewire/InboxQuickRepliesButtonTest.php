@@ -60,6 +60,17 @@ class InboxQuickRepliesButtonTest extends TestCase
             && $list[0]['shortcut'] === 'r01' && $list[59]['shortcut'] === 'r60');
     }
 
+    public function test_cada_resposta_chega_com_id_atalho_e_corpo(): void
+    {
+        $ola = QuickReply::query()->create(['shortcut' => 'ola', 'body' => 'Olá']);
+        $bye = QuickReply::query()->create(['shortcut' => 'bye', 'body' => 'Tchau']);
+
+        $this->inbox()->call('quickReplyList')->assertReturned([
+            ['id' => $bye->id, 'shortcut' => 'bye', 'body' => 'Tchau'],
+            ['id' => $ola->id, 'shortcut' => 'ola', 'body' => 'Olá'],
+        ]);
+    }
+
     public function test_lista_vazia_orienta_a_cadastrar(): void
     {
         $this->inbox()->assertSee('Nenhuma resposta rápida. Cadastre em Configuração.');

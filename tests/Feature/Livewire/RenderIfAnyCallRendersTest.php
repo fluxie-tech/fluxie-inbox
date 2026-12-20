@@ -22,8 +22,11 @@ use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_key_exists;
+use function array_map;
 use function str_contains;
 
 /** A regra global: a requisição redesenha se qualquer chamada não pediu `skipRender()` (a mesma do `#[Renderless]`). */
@@ -173,6 +176,40 @@ class RenderIfAnyCallRendersTest extends TestCase
         $this->assertSame([], $uses, 'app/Livewire/Hooks/RenderIfAnyCallRenders.php não conhece #[Json] nem @island: os ganchos de chamada desses recursos rodam antes do gancho e o voto de skip da requisição se perde. Ajuste o gancho antes de usar.');
     }
 
+    /** @param  list<array<string, mixed>>  $calls */
+    #[DataProvider('mapaDeOuvintes')]
+    public function test_o_mapa_de_ouvintes_decide_o_voto_de_cada_chamada(array $calls, bool $renders): void
+    {
+        $screen = Livewire::test(MapsListeners::class);
+
+        $screen->update(calls: array_map(fn (array $call): array => ['params' => [], 'path' => '', ...$call], $calls));
+
+        $this->assertSame($renders, array_key_exists('html', $screen->effects));
+    }
+
+    /**
+     * O Livewire já pula o render quando todas as chamadas são renderless; o gancho decide os casos mistos. Por isso cada caso começa
+     * com uma chamada que pula o render sozinha: sem html só se a chamada seguinte também conta como voto de skip para o gancho.
+     *
+     * @return array<string, array{list<array<string, mixed>>, bool}>
+     */
+    public static function mapaDeOuvintes(): array
+    {
+        $dispatch = fn (string $event): array => ['method' => '__dispatch', 'params' => [$event, []]];
+        $skips = ['method' => 'skipsItself'];
+
+        return [
+            'ouvinte sem chave, renderless' => [[$skips, $dispatch('quiet')], false],
+            'ouvinte com chave e método, renderless' => [[$skips, $dispatch('keyed')], false],
+            'dois ouvintes renderless: o segundo também está no mapa' => [[$skips, $dispatch('quiet'), $dispatch('keyed')], false],
+            'o primeiro ouvinte do evento vale: o da classe renderiza' => [[$skips, $dispatch('both')], true],
+            'um que renderiza entre os renderless' => [[$skips, $dispatch('quiet'), $dispatch('both'), $dispatch('keyed')], true],
+            'primeiro parâmetro de método comum não é evento' => [[$skips, ['method' => 'renders', 'params' => ['quiet']]], true],
+            'metadata renderless vale como voto de skip' => [[$skips, ['method' => 'renders', 'metadata' => ['renderless' => true]]], false],
+            'o mapa é lido uma vez por requisição' => [[$dispatch('shift'), $dispatch('late')], true],
+        ];
+    }
+
     public function test_evento_nas_duas_fontes_usa_o_metodo_que_o_livewire_usa(): void
     {
         $screen = Livewire::test(ListensFromBothSources::class);
@@ -227,5 +264,57 @@ class SkipsRenderOnHydrate extends Component
     public function render(): string
     {
         return '<div>{{ $n }}</div>';
+    }
+}
+
+/** Componente de teste: ouvintes de formas diferentes; o mapa de eventos muda depois do `shift` (modo b). */
+class MapsListeners extends Component
+{
+    public string $mode = 'a';
+
+    /** @return array<array-key, string> */
+    protected function getListeners(): array
+    {
+        return [
+            'quiet',
+            'shift',
+            'both',
+            'keyed' => 'onKeyed',
+            'late' => $this->mode === 'a' ? 'lateRenders' : 'lateQuiet',
+        ];
+    }
+
+    #[Renderless]
+    public function quiet(): void {}
+
+    #[Renderless]
+    public function onKeyed(): void {}
+
+    public function both(): void {}
+
+    #[On('both'), Renderless]
+    public function bothSkips(): void {}
+
+    public function lateRenders(): void {}
+
+    #[Renderless]
+    public function lateQuiet(): void {}
+
+    #[Renderless]
+    public function shift(): void
+    {
+        $this->mode = 'b';
+    }
+
+    public function renders(): void {}
+
+    public function skipsItself(): void
+    {
+        $this->skipRender();
+    }
+
+    public function render(): string
+    {
+        return '<div></div>';
     }
 }

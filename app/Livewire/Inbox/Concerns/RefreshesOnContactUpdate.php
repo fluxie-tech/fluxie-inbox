@@ -7,7 +7,7 @@ use Livewire\Attributes\On;
 
 use function filter_var;
 
-/** Só o ouvinte do `contact.updated`; a regra de "a fila mostra o contato" é do `TicketQueueQuery`. O componente precisa de `user()` e `openTicketIdForContact()` (o ticket que ele mostra aberto). */
+/** Só o ouvinte do `contact.updated`; a regra de "a fila mostra o contato" é do `TicketQueueQuery`. O componente precisa de `user()` e da propriedade `$openTicketId` (o ticket que ele mostra aberto). */
 trait RefreshesOnContactUpdate
 {
     /**
@@ -20,7 +20,7 @@ trait RefreshesOnContactUpdate
     {
         $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
 
-        if ($contactId === false || ! app(TicketQueueQuery::class)->showsContact($this->user(), $contactId, $this->openTicketIdForContact())) {
+        if ($contactId === false || ! app(TicketQueueQuery::class)->showsContact($this->user(), $contactId, $this->openTicketId)) {
             $this->skipRender();
         }
     }

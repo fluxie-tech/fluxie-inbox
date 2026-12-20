@@ -29,6 +29,9 @@ use function sha1;
  */
 class TicketTags extends Component
 {
+    /** Quanto o aviso de remoção fica na tela (ajuste fino). */
+    private const TOAST_MS = 6000;
+
     #[Locked]
     public int $ticketId;
 
@@ -52,7 +55,7 @@ class TicketTags extends Component
     }
 
     /** @return array<string, string> */
-    public function getListeners(): array
+    protected function getListeners(): array
     {
         return ['echo-private:ticket.'.$this->ticketId.',.ticket.updated' => 'refresh'];
     }
@@ -94,7 +97,7 @@ class TicketTags extends Component
         if ($tag !== null) {
             $this->dispatch('tag-removed');
             // O Desfazer reaproveita `addTag`, que só aceita etiqueta da conversa: para outro escopo o aviso não promete o que não cumpre.
-            Flux::toast(text: 'Etiqueta «'.$tag->name.'» removida.', duration: 6000, action: $tag->scope === TagScope::CONVERSA
+            Flux::toast(text: 'Etiqueta «'.$tag->name.'» removida.', duration: self::TOAST_MS, action: $tag->scope === TagScope::CONVERSA
                 ? ['label' => 'Desfazer', 'event' => 'undo-ticket-tag', 'params' => ['ownerId' => $this->ticketId, 'tagId' => $tag->id]]
                 : null);
         }
@@ -113,7 +116,7 @@ class TicketTags extends Component
         // A conversa pode ter sido encerrada depois da remoção: aviso, e não o 403 (modal de erro) do `addTag`. Se ela sumiu ou deixou de ser
         // visível, o painel inteiro já responde 404 (`ticket()`), e nenhum aviso chegaria.
         if ($this->ticket()->status === TicketStatus::ENCERRADO) {
-            Flux::toast(variant: 'warning', text: 'A conversa foi encerrada; a etiqueta não voltou.', duration: 6000);
+            Flux::toast(variant: 'warning', text: 'A conversa foi encerrada; a etiqueta não voltou.', duration: self::TOAST_MS);
 
             return;
         }
@@ -142,7 +145,7 @@ class TicketTags extends Component
         $locked = null;
         $ticket = DB::transaction(function () use ($tag, $tags, &$locked, $type, $apply): ?Ticket {
             // Releitura travada, com o mesmo escopo da busca: quem apaga a etiqueta espera este commit, e a que já foi apagada sai sem erro de chave estrangeira.
-            $locked = (clone $tags)->sharedLock()->find($tag->id);
+            $locked = $tags->sharedLock()->find($tag->id);
 
             if ($locked === null) {
                 return null;
@@ -201,7 +204,7 @@ class TicketTags extends Component
     /** @param  array{applied: Collection<int, Tag>, available: Collection<int, Tag>, editable: bool}  $data */
     private function signatureOf(array $data): string
     {
-        return sha1((string) json_encode([TagList::visible($data['applied']), TagList::visible($data['available']), $data['editable']]));
+        return sha1(json_encode([TagList::visible($data['applied']), TagList::visible($data['available']), $data['editable']], JSON_THROW_ON_ERROR));
     }
 
     public function render(): View

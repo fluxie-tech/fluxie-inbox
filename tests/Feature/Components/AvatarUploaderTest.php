@@ -11,6 +11,7 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 use function getimagesizefromstring;
+use function str_repeat;
 
 /** Componente só de teste: expõe o que a trait entrega. */
 class AvatarReceiver extends Component
@@ -67,7 +68,19 @@ class AvatarUploaderTest extends TestCase
             ->set('photo', UploadedFile::fake()->image('a.png', 800, 500))
             ->call('process')
             ->assertHasNoErrors()
-            ->assertSet('side', 256);
+            ->assertSet('side', 256)
+            ->assertSet('photo', null);
+    }
+
+    public function test_trait_descarta_a_foto_tambem_quando_a_imagem_e_invalida(): void
+    {
+        $corrompida = "\x89PNG\r\n\x1a\n".str_repeat('x', 64);
+
+        Livewire::test(AvatarReceiver::class)
+            ->set('photo', UploadedFile::fake()->createWithContent('a.png', $corrompida))
+            ->call('process')
+            ->assertHasErrors('photo')
+            ->assertSet('photo', null);
     }
 
     public function test_trait_recusa_arquivo_acima_de_1mb(): void
