@@ -37,12 +37,12 @@ class FillContactName
 
         if ($names['agenda'] !== null) {
             $updated = $open->update(['name' => $names['agenda'], 'name_source' => 'agenda']);
-        } elseif ($names['push'] !== null && ($contact->name === null || $contact->name === '')) {
+        } elseif ($names['push'] !== null) {
             $updated = $open->where(fn ($q) => $q->whereNull('name')->orWhere('name', ''))->update(['name' => $names['push']]);
         }
 
         // Update por query não passa pelos ganchos do modelo: o aviso às telas é explícito.
-        if ($updated > 0) {
+        if ($updated !== 0) {
             ContactUpdated::dispatch($contact->id);
         }
     }
@@ -50,7 +50,7 @@ class FillContactName
     /** Enfileira a consulta, no máximo uma vez por dia por contato, enquanto ele não tem nome da agenda e ninguém o editou. */
     public function queueFor(Contact $contact, Channel $channel): void
     {
-        if ($contact->edited_at !== null || in_array($contact->name_source, ['agenda', 'google'], true) || ! Cache::add('contact-name:'.$contact->id, 1, now()->addDay())) {
+        if ($contact->edited_at !== null || in_array($contact->name_source, ['agenda', 'google'], true) || ! Cache::add('contact-name:'.$contact->id, true, now()->addDay())) {
             return;
         }
 

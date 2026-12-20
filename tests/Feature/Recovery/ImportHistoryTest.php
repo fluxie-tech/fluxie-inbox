@@ -8,6 +8,7 @@ use App\Enums\TicketStatus;
 use App\Events\MessageCreated;
 use App\Events\TicketQueued;
 use App\Events\TicketUpdated;
+use App\Jobs\FillContactNameJob;
 use App\Jobs\ResolveMessageMediaJob;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -34,6 +35,7 @@ use Tests\TestCase;
 use function array_filter;
 use function array_merge;
 use function array_values;
+use function is_string;
 use function str_contains;
 
 class ImportHistoryTest extends TestCase
@@ -350,5 +352,42 @@ class ImportHistoryTest extends TestCase
         $this->import([]);
 
         Http::assertSent(fn ($request) => (int) $request['filter.timestamp.gte'] === now()->subDays(30)->getTimestamp());
+    }
+
+    public function test_telefone_do_lid_resolvido_funde_o_contato_e_enfileira_o_nome(): void
+    {
+        Queue::fake();
+        Http::fake(['*/lids/*' => Http::response(['lid' => '123@lid', 'pn' => self::A])]);
+        $contact = Contact::factory()->create(['lid' => '123@lid', 'wa_id' => null]);
+
+        app(ResolveLidPhone::class)($this->channel, '123@lid');
+
+        $this->assertSame(self::A, $contact->fresh()?->wa_id);
+        Queue::assertPushed(FillContactNameJob::class, fn (FillContactNameJob $job): bool => $job->contactId === $contact->id);
+    }
+
+    public function test_lid_que_o_waha_nao_conhece_nao_muda_nada_nem_registra_falha(): void
+    {
+        Queue::fake();
+        Log::spy();
+        Http::fake(['*/lids/*' => Http::response(['message' => 'x'], 404)]);
+        $contact = Contact::factory()->create(['lid' => '123@lid', 'wa_id' => null]);
+
+        app(ResolveLidPhone::class)($this->channel, '123@lid');
+
+        $this->assertNull($contact->fresh()?->wa_id);
+        Log::shouldNotHaveReceived('warning');
+        Queue::assertNotPushed(FillContactNameJob::class);
+    }
+
+    public function test_falha_do_waha_ao_resolver_o_lid_registra_o_canal_o_lid_e_o_erro(): void
+    {
+        Log::spy();
+        Http::fake(['*/lids/*' => Http::response('boom', 500)]);
+        Contact::factory()->create(['lid' => '123@lid', 'wa_id' => null]);
+
+        app(ResolveLidPhone::class)($this->channel, '123@lid');
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => ($context['canal'] ?? null) === $this->channel->id && ($context['lid'] ?? null) === '123@lid' && is_string($context['erro'] ?? null) && $context['erro'] !== '');
     }
 }

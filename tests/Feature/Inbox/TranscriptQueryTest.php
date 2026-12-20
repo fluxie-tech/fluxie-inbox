@@ -9,8 +9,10 @@ use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Inbox\TranscriptQuery;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -169,6 +171,11 @@ class TranscriptQueryTest extends TestCase
 
         $this->assertCount(TranscriptQuery::MAX, $page['messages']);
         $this->assertTrue($page['capped']);
+
+        // No teto nem consulta: sem um "Ver anteriores" a mais.
+        DB::enableQueryLog();
+        $this->assertNull(app(TranscriptQuery::class)->older($this->ticket, $older));
+        $this->assertCount(1, DB::getQueryLog());
     }
 
     private function consulta(): TranscriptQuery
@@ -391,5 +398,57 @@ class TranscriptQueryTest extends TestCase
         TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subSeconds(30)]);
         $lead = $this->consulta()->range($this->admin, $this->ticket->id, $corte, null)['lead'];
         $this->assertSame($antes->created_at->getTimestamp(), $lead['at']->getTimestamp());
+    }
+
+    public function test_sem_anteriores_o_cursor_de_ver_anteriores_e_nulo(): void
+    {
+        $first = Message::factory()->for($this->ticket)->create();
+
+        $this->assertNull($this->consulta()->older($this->ticket, $this->cursorDe($first)));
+    }
+
+    public function test_notas_levam_os_nomes_de_quem_foi_mencionado(): void
+    {
+        [$ana, $beto] = [User::factory()->create(['name' => 'Ana']), User::factory()->create(['name' => 'Beto'])];
+        $notes = [
+            'duas' => TicketNote::factory()->for($this->ticket)->create(['mentions' => [$beto->id, $ana->id]]),
+            'uma' => TicketNote::factory()->for($this->ticket)->create(['mentions' => [$beto->id]]),
+            'nula' => TicketNote::factory()->for($this->ticket)->create(['mentions' => null]),
+            'vazia' => TicketNote::factory()->for($this->ticket)->create(['mentions' => []]),
+        ];
+
+        $range = $this->consulta()->range($this->admin, $this->ticket->id, null, null)['notes'];
+
+        $names = fn (string $key): mixed => $range->firstWhere('id', $notes[$key]->id)?->getRelation('mentionedNames');
+        $this->assertSame(['Ana', 'Beto'], $names('duas'));
+        $this->assertSame(['Beto'], $names('uma'));
+        $this->assertSame([], $names('nula'));
+        $this->assertSame([], $names('vazia'));
+    }
+
+    public function test_lead_e_o_mais_recente_entre_mensagem_nota_e_evento(): void
+    {
+        $t = now()->startOfSecond();
+        $from = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
+        $at = fn (int $minutes): CarbonInterface => $t->copy()->subMinutes($minutes);
+        $lead = fn (): array => $this->consulta()->range($this->admin, $this->ticket->id, $this->cursorDe($from), null)['lead'];
+
+        // Só uma nota antes: sem mensagem, a nota é o lead.
+        $nota = TicketNote::factory()->for($this->ticket)->create(['created_at' => $at(3)]);
+        $this->assertNull($lead()['message']);
+        $this->assertSame($at(3)->getTimestamp(), $lead()['at']->getTimestamp());
+
+        // O evento mais novo que a nota vence; o mais velho perde.
+        $evento = $this->ticketEvent($this->ticket, 'claimed', $at(2));
+        $this->assertSame($at(2)->getTimestamp(), $lead()['at']->getTimestamp());
+        $evento->forceFill(['created_at' => $at(5)])->save();
+        $this->assertSame($at(3)->getTimestamp(), $lead()['at']->getTimestamp());
+
+        // Uma mensagem mais nova que os dois vence; a mais velha perde.
+        $mensagem = Message::factory()->for($this->ticket)->create(['sent_at' => $at(1)]);
+        $this->assertSame($mensagem->id, $lead()['message']?->id);
+        $mensagem->forceFill(['sent_at' => $at(9)])->save();
+        $this->assertNull($lead()['message']);
+        $this->assertSame($nota->created_at->getTimestamp(), $lead()['at']->getTimestamp());
     }
 }
