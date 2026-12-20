@@ -42,8 +42,7 @@ trait RecoversHistory
     public function importNow(): void
     {
         $this->reset('importNotice');
-        $this->validate(['importDays' => ['required', Rule::in([1, 5, 15, 30])]], ['importDays.in' => 'Escolha uma das opções.']);
-        $this->channel->refresh();
+        $this->validate(['importDays' => [Rule::in([1, 5, 15, 30])]], ['importDays.in' => 'Escolha uma das opções.']);
 
         if (! $this->channel->active || ! $this->channel->isConnected()) {
             return;
@@ -64,8 +63,7 @@ trait RecoversHistory
         }
 
         $this->reset('recoverNotice');
-        $this->validate(['recoverHours' => ['required', Rule::in([1, 6, 24, 72])]], ['recoverHours.in' => 'Escolha uma das janelas da lista.']);
-        $this->channel->refresh();
+        $this->validate(['recoverHours' => [Rule::in([1, 6, 24, 72])]], ['recoverHours.in' => 'Escolha uma das janelas da lista.']);
 
         if (! $this->channel->active || ! $this->channel->isConnected()) {
             return;
