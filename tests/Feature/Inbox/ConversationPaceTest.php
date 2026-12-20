@@ -6,6 +6,7 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Services\Inbox\ConversationNotStarted;
 use App\Services\Inbox\ConversationPace;
+use Illuminate\Cache\RateLimiter as CacheRateLimiter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,8 +27,7 @@ class ConversationPaceTest extends TestCase
         parent::setUp();
 
         // No CI o cache é Redis; com o relógio simulado só o array acompanha.
-        config(['cache.default' => 'array']);
-        Cache::clear();
+        RateLimiter::swap(new CacheRateLimiter(Cache::store('array')));
         $this->travelTo(now()->startOfSecond());
         $this->channel = Channel::factory()->create();
         $this->contact = Contact::factory()->create();
