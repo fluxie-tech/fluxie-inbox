@@ -20,6 +20,7 @@ use App\Services\Inbox\OfflineSchedule;
 use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\Presence;
 use App\Services\Inbox\SendTicketMessage;
+use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaRequestException;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,6 +36,7 @@ use RuntimeException;
 use Tests\TestCase;
 
 use function count;
+use function is_string;
 use function preg_match;
 use function preg_quote;
 use function str_contains;
@@ -481,5 +483,69 @@ class PresenceSendTest extends TestCase
         (new GoOfflineJob(999999, 'x'))->handle(app(Presence::class));
 
         $this->addToAssertionCount(1);
+    }
+
+    public function test_sem_dizer_se_digita_a_presenca_mostra_o_digitando(): void
+    {
+        Http::fake(['*' => Http::response([], 201)]);
+        $contact = $this->ticket->contact()->firstOrFail();
+
+        app(Presence::class)->before(new WahaClient($this->channel), $this->ticket, $contact, 'oi');
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/startTyping'));
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/stopTyping'));
+    }
+
+    public function test_o_digitando_do_bot_tem_teto_de_3_segundos_e_o_do_atendente_vai_ate_6(): void
+    {
+        Queue::fake();
+        Http::fake(['*/api/sendText' => Http::sequence()->push(['id' => 'true_x@c.us_1'], 201)->push(['id' => 'true_x@c.us_2'], 201), '*' => Http::response([], 201)]);
+        $longo = str_repeat('x', 500);
+
+        $this->botSays($longo);
+        $this->send($longo);
+
+        Sleep::assertSequence([Sleep::for(3000)->milliseconds(), Sleep::for(6000)->milliseconds()]);
+    }
+
+    public function test_online_que_falha_registra_o_erro_e_e_pedido_de_novo_no_proximo_envio(): void
+    {
+        Queue::fake();
+        Log::spy();
+        Http::fake(['*/api/main/presence' => Http::sequence()->push('boom', 500)->push([], 201), '*/api/sendText' => Http::sequence()->push(['id' => 'true_x@c.us_1'], 201)->push(['id' => 'true_x@c.us_2'], 201), '*' => Http::response([], 201)]);
+
+        $this->send('um');
+        $this->send('dois');
+
+        $online = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/main/presence') && ($r['presence'] ?? null) === 'online');
+        $this->assertCount(2, $online);
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => str_contains($message, 'online') && is_string($context['erro'] ?? null) && $context['erro'] !== '');
+    }
+
+    public function test_atendente_ativo_vale_so_para_o_canal_e_a_conversa_marcados(): void
+    {
+        Queue::fake();
+        $presence = app(Presence::class);
+        $other = Channel::factory()->connected()->create(['waha_session' => 'other']);
+
+        $presence->humanActive($this->channel, self::PEER);
+
+        $this->assertTrue($presence->isHumanActive($this->channel));
+        $this->assertTrue($presence->isHumanActive($this->channel, self::PEER));
+        $this->assertFalse($presence->isHumanActive($this->channel, '5511900000000@c.us'));
+        $this->assertFalse($presence->isHumanActive($other));
+        $this->assertFalse($presence->isHumanActive($other, self::PEER));
+    }
+
+    public function test_visto_sem_marca_guardada_cobre_ate_a_mensagem_de_id_1(): void
+    {
+        // A sequência sai do caminho do id 1, que o teste usa à mão (as linhas dos outros testes foram desfeitas).
+        DB::statement("select setval(pg_get_serial_sequence('messages', 'id'), greatest(1000, (select coalesce(max(id), 0) from messages)))");
+        Message::factory()->for($this->ticket)->create(['id' => 1, 'wa_message_id' => 'IN1', 'direction' => 'in']);
+        Http::fake(['*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
+
+        $this->send();
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/sendSeen') && $r['messageIds'] === ['false_'.self::PEER.'_IN1']);
     }
 }
