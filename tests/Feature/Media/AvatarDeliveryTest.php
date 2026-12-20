@@ -14,8 +14,10 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function basename;
 use function imagecolorallocate;
 use function imagecreatetruecolor;
 use function imagefill;
@@ -23,7 +25,9 @@ use function imagejpeg;
 use function imagepng;
 use function ob_get_clean;
 use function ob_start;
+use function sha1;
 use function str_repeat;
+use function substr;
 
 class AvatarDeliveryTest extends TestCase
 {
@@ -93,13 +97,10 @@ class AvatarDeliveryTest extends TestCase
         $first = $this->actingAs($viewer)->get($user->avatarUrl());
 
         $first->assertOk();
-        $cache = (string) $first->headers->get('Cache-Control');
-        $this->assertStringContainsString('private', $cache);
-        $this->assertStringContainsString('max-age=31536000', $cache);
-        $this->assertStringContainsString('immutable', $cache);
+        $this->assertSame('immutable, max-age=31536000, private', $first->headers->get('Cache-Control'));
 
         $etag = (string) $first->headers->get('ETag');
-        $this->assertNotSame('', $etag);
+        $this->assertSame('"'.basename((string) $user->avatar_path, '.webp').'"', $etag);
         $this->actingAs($viewer)->get($user->avatarUrl(), ['If-None-Match' => $etag])->assertStatus(304);
     }
 
@@ -133,7 +134,26 @@ class AvatarDeliveryTest extends TestCase
         Storage::disk(config()->string('media.disk'))->assertMissing($oldPath);
         Storage::disk(config()->string('media.disk'))->assertExists((string) $user->avatar_path);
         $this->assertNotSame($oldVersion, $user->avatar_version);
-        $this->assertStringStartsWith('avatars/users/', (string) $user->avatar_path);
+        $this->assertMatchesRegularExpression('#^avatars/users/[0-9a-z]{26}\.webp$#', (string) $user->avatar_path);
+    }
+
+    public function test_a_versao_e_o_inicio_do_hash_do_conteudo(): void
+    {
+        $webp = $this->webp();
+        $user = User::factory()->create();
+
+        $user->setAvatar($webp);
+
+        $this->assertSame(substr(sha1($webp), 0, 10), $user->avatar_version);
+    }
+
+    public function test_foto_registrada_sem_objeto_no_disco_devolve_404(): void
+    {
+        $user = User::factory()->create();
+        $user->setAvatar($this->webp());
+        Storage::disk(config()->string('media.disk'))->delete((string) $user->avatar_path);
+
+        $this->actingAs(User::factory()->create())->get($user->avatarUrl())->assertNotFound();
     }
 
     public function test_remover_a_foto_apaga_o_objeto_e_zera_as_colunas(): void
@@ -250,6 +270,81 @@ class AvatarDeliveryTest extends TestCase
         Http::assertNothingSent();
     }
 
+    /** @return array<string, array{int, bool}> */
+    public static function upstreamStatuses(): array
+    {
+        return [
+            '403' => [403, true], '404' => [404, true], '410' => [410, true],
+            '405' => [405, false], '409' => [409, false], '411' => [411, false],
+        ];
+    }
+
+    #[DataProvider('upstreamStatuses')]
+    public function test_so_403_404_e_410_do_cdn_tiram_a_url_vencida_do_contato(int $status, bool $expires): void
+    {
+        Queue::fake();
+        Http::fake(['https://pps.whatsapp.net/*' => Http::response('', $status)]);
+        $contact = Contact::factory()->create(['avatar_url' => 'https://pps.whatsapp.net/v/t61/foto.jpg?sig=1']);
+
+        $this->actingAs(User::factory()->create())->get($contact->avatarUrl())->assertNotFound();
+
+        $this->assertSame($expires ? null : 'https://pps.whatsapp.net/v/t61/foto.jpg?sig=1', $contact->fresh()?->avatar_url);
+    }
+
+    public function test_tipo_do_cdn_com_maiusculas_espacos_e_parametros_e_normalizado(): void
+    {
+        $body = $this->jpeg();
+        Http::fake(['https://pps.whatsapp.net/*' => Http::response($body, 200, ['Content-Type' => 'Image/JPEG ; charset=binary'])]);
+        $contact = Contact::factory()->create(['avatar_url' => 'https://pps.whatsapp.net/v/t61/foto.jpg']);
+
+        $response = $this->actingAs(User::factory()->create())->get($contact->avatarUrl());
+
+        $response->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+    }
+
+    /** @return array<string, array{string, int, array<string, string>, bool}> */
+    public static function upstreamSizes(): array
+    {
+        return [
+            'cabeçalho no teto' => ['pequeno', 200, ['Content-Length' => '2097152'], true],
+            'cabeçalho 1 byte acima' => ['pequeno', 404, ['Content-Length' => '2097153'], false],
+            'cabeçalho ilegível vale pelo corpo' => ['pequeno', 200, ['Content-Length' => 'abc'], true],
+            'corpo no teto' => [str_repeat('a', 2_097_152), 200, [], true],
+            'corpo 1 byte acima' => [str_repeat('a', 2_097_153), 404, [], false],
+        ];
+    }
+
+    /** @param array<string, string> $headers */
+    #[DataProvider('upstreamSizes')]
+    public function test_tamanho_da_foto_do_cdn_vale_nos_dois_lados_do_teto(string $body, int $status, array $headers, bool $served): void
+    {
+        Http::fake(['https://pps.whatsapp.net/*' => Http::response($body, 200, ['Content-Type' => 'image/jpeg', ...$headers])]);
+        $contact = Contact::factory()->create(['avatar_url' => 'https://pps.whatsapp.net/v/t61/foto.jpg']);
+
+        $response = $this->actingAs(User::factory()->create())->get($contact->avatarUrl());
+
+        $response->assertStatus($status);
+        $this->assertSame($served, $response->getContent() === $body);
+    }
+
+    public function test_host_do_cdn_em_maiusculas_e_aceito_mas_usuario_porta_e_http_nao(): void
+    {
+        Http::fake(['*' => Http::response($this->jpeg(), 200, ['Content-Type' => 'image/jpeg'])]);
+        $viewer = User::factory()->create();
+
+        $ok = Contact::factory()->create(['avatar_url' => 'https://PPS.WhatsApp.NET/v/t61/foto.jpg']);
+        $this->actingAs($viewer)->get($ok->avatarUrl())->assertOk();
+        Http::assertSentCount(1);
+
+        foreach (['https://usuario@pps.whatsapp.net/foto.jpg', 'https://pps.whatsapp.net:8443/foto.jpg', 'http://pps.whatsapp.net/foto.jpg'] as $url) {
+            $contact = Contact::factory()->create(['avatar_url' => $url]);
+            $this->actingAs($viewer)->get($contact->avatarUrl())->assertNotFound();
+        }
+
+        Http::assertSentCount(1);
+    }
+
     public function test_etag_fraco_e_lista_de_etags_tambem_dao_304(): void
     {
         $viewer = User::factory()->create();
@@ -272,7 +367,7 @@ class AvatarDeliveryTest extends TestCase
         $this->assertStringContainsString('immutable', (string) $this->get((string) CompanySettings::logoUrl())->headers->get('Cache-Control'));
 
         $semVersao = (string) $this->get(route('logo'))->assertOk()->headers->get('Cache-Control');
-        $this->assertStringContainsString('no-cache', $semVersao);
+        $this->assertSame('no-cache, public', $semVersao);
         $this->assertStringNotContainsString('immutable', $semVersao);
     }
 }

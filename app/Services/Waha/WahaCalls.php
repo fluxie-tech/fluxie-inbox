@@ -16,6 +16,9 @@ class WahaCalls
 {
     use AppliesToWorkingChannels;
 
+    /** O aviso no log quando `apply` falha. */
+    private const FAILURE_MESSAGE = 'Não foi possível aplicar a recusa de ligações no WAHA.';
+
     /** @return bool `true` quando escreveu no WAHA, `false` quando já estava como deveria */
     public function apply(Channel $channel): bool
     {
@@ -67,10 +70,5 @@ class WahaCalls
         $client->check($client->http()->put('/api/apps/'.$id, ['app' => 'calls', 'id' => $id, 'session' => $session, 'config' => $config, 'enabled' => true]));
 
         return true;
-    }
-
-    protected function failureMessage(): string
-    {
-        return 'Não foi possível aplicar a recusa de ligações no WAHA.';
     }
 }

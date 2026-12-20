@@ -44,8 +44,8 @@ class AutoCloseMessages
 
         if ($step === AutoCloseStep::CLOSE) {
             // A despedida sai depois do CloseTicket: grava no evento de encerramento recém-criado que ela foi enviada.
-            $closed = $ticket->events()->where('type', 'closed')->latest('id')->first();
-            $closed?->update(['payload' => [...($closed->payload ?? []), 'farewell' => true]]);
+            $closed = $ticket->events()->where('type', 'closed')->latest('id')->firstOrFail();
+            $closed->update(['payload' => [...($closed->payload ?? []), 'farewell' => true]]);
         }
 
         return true;

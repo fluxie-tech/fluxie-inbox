@@ -30,7 +30,7 @@ class HandOverTicket
         $newSectorId = $to !== null && $to->id !== $ticket->sector_id ? $to->id : null;
 
         // Normalizada uma vez: só espaços vira nulo; `"0"` segue gravada (por isso não é `?:`).
-        $text = trim((string) $note);
+        $text = trim("{$note}");
         $text = $text === '' ? null : $text;
 
         if (! $this->canTake($person, $newSectorId)) {
@@ -50,11 +50,11 @@ class HandOverTicket
             }
 
             // Dono e setor de antes vêm da linha travada, não do modelo recebido (que pode estar velho).
-            $locked = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['id', 'contact_id', 'channel_id', 'status', 'sector_id', 'assigned_user_id']);
-            $wasPending = $locked?->status === TicketStatus::PENDENTE;
+            $locked = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->firstOrFail(['contact_id', 'channel_id', 'status', 'sector_id', 'assigned_user_id']);
+            $wasPending = $locked->status === TicketStatus::PENDENTE;
 
             // Mantendo o setor, vale o setor real do banco: o modelo recebido pode ter ficado velho antes da trava.
-            if ($newSectorId === null && ! $person->canHandleSector($locked?->sector_id)) {
+            if ($newSectorId === null && ! $person->canHandleSector($locked->sector_id)) {
                 return false;
             }
 
@@ -62,7 +62,7 @@ class HandOverTicket
 
             $this->recordChange($changed, $ticket, $actor, $locked, $newSectorId, $person, $text, $wasPending);
 
-            $previousOwner = $locked?->assigned_user_id;
+            $previousOwner = $locked->assigned_user_id;
             $ticket->refresh();
 
             if ($changed) {
@@ -118,7 +118,7 @@ class HandOverTicket
         }
     }
 
-    private function recordChange(bool $changed, Ticket $ticket, User $actor, ?Ticket $locked, ?int $newSectorId, User $person, ?string $note, bool $wasPending): void
+    private function recordChange(bool $changed, Ticket $ticket, User $actor, Ticket $locked, ?int $newSectorId, User $person, ?string $note, bool $wasPending): void
     {
         if ($changed) {
             $this->record($ticket, $actor, $locked, $newSectorId, $person, $note);
@@ -135,17 +135,17 @@ class HandOverTicket
         LiveSessions::abandonByTeam($ticket->id);
     }
 
-    private function record(Ticket $ticket, User $actor, ?Ticket $locked, ?int $newSectorId, User $person, ?string $note): void
+    private function record(Ticket $ticket, User $actor, Ticket $locked, ?int $newSectorId, User $person, ?string $note): void
     {
         $payload = $newSectorId !== null
-            ? ['from_sector' => $locked?->sector_id, 'to_sector' => $newSectorId, 'from_user' => $locked?->assigned_user_id, 'to_user' => $person->id]
-            : ['from_user' => $locked?->assigned_user_id, 'to_user' => $person->id];
+            ? ['from_sector' => $locked->sector_id, 'to_sector' => $newSectorId, 'from_user' => $locked->assigned_user_id, 'to_user' => $person->id]
+            : ['from_user' => $locked->assigned_user_id, 'to_user' => $person->id];
 
         TicketEvent::create([
             'ticket_id' => $ticket->id,
             'type' => $newSectorId !== null ? 'transferred' : 'reassigned',
             'actor_user_id' => $actor->id,
-            'payload' => array_filter([...$payload, 'note' => $note, 'before' => $locked === null ? null : TicketUndoSnapshot::of($locked)], fn ($value) => $value !== null),
+            'payload' => array_filter([...$payload, 'note' => $note, 'before' => TicketUndoSnapshot::of($locked)], fn ($value) => $value !== null),
         ]);
     }
 }

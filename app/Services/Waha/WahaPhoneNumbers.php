@@ -18,6 +18,9 @@ class WahaPhoneNumbers
 {
     use AppliesToWorkingChannels;
 
+    /** O aviso no log quando `apply` falha. */
+    private const FAILURE_MESSAGE = 'Não foi possível aplicar o app de números brasileiros no WAHA.';
+
     private const CONFIG = [
         'strict' => true,
         'lookup' => true,
@@ -60,10 +63,5 @@ class WahaPhoneNumbers
         $client->check($client->http()->put('/api/apps/'.$id, $body));
 
         return true;
-    }
-
-    protected function failureMessage(): string
-    {
-        return 'Não foi possível aplicar o app de números brasileiros no WAHA.';
     }
 }

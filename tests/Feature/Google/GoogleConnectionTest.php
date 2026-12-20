@@ -8,6 +8,8 @@ use App\Models\Contact;
 use App\Models\GoogleConnection;
 use App\Models\User;
 use App\Services\Google\GoogleAccount;
+use App\Services\Google\GooglePeopleException;
+use App\Settings\GoogleSettings;
 use Closure;
 use Database\Factories\GoogleConnectionFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,6 +17,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -24,6 +27,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
+use function count;
 use function is_array;
 use function parse_str;
 use function parse_url;
@@ -41,7 +45,7 @@ class GoogleConnectionTest extends TestCase
         config(['services.google' => ['client_id' => 'cid', 'client_secret' => 'secret', 'redirect' => 'http://localhost/configuracoes/google/callback']]);
     }
 
-    private function connection(array $override = []): GoogleConnection
+    public function connection(array $override = []): GoogleConnection
     {
         return GoogleConnectionFactory::new()->create($override + ['access_token' => 'access-1', 'refresh_token' => 'refresh-1']);
     }
@@ -417,5 +421,185 @@ class GoogleConnectionTest extends TestCase
         Contact::factory()->edited()->create(['google_synced_at' => '2026-12-10 15:30:00', 'updated_at' => '2026-12-10 15:30:00', 'google_resource_name' => 'people/c1']);
         Contact::factory()->edited()->create(['google_synced_at' => '2026-12-09 09:00:00', 'updated_at' => '2026-12-09 09:00:00', 'google_resource_name' => 'people/c2']);
         $tela()->assertSee(Carbon::parse('2026-12-10 15:30:00', 'UTC')->timezone(config('app.display_timezone'))->format('d/m/Y H:i'))->assertDontSee('nenhuma ainda');
+    }
+
+    public function test_conectar_lembra_a_conta_e_grava_a_validade_do_token(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-20 12:00:00'));
+
+        app(GoogleAccount::class)->connect('nova@gmail.com', 'a', 'r', 3600);
+
+        $this->assertSame('nova@gmail.com', GoogleSettings::lastAccountEmail());
+        $this->assertSame(now()->addSeconds(3600)->timestamp, GoogleConnection::query()->firstOrFail()->expires_at->timestamp);
+    }
+
+    public function test_o_ultimo_email_lembrado_vale_mais_que_o_da_conexao_salva(): void
+    {
+        $contact = Contact::factory()->create($this->mirrored());
+        GoogleSettings::rememberAccount('antiga@gmail.com');
+        $this->connection(['account_email' => 'outra@gmail.com']);
+
+        app(GoogleAccount::class)->connect('outra@gmail.com', 'a', 'r', 3600);
+
+        $this->assertNull($contact->refresh()->google_resource_name);
+    }
+
+    public function test_conectar_usa_o_refresh_token_novo_e_sem_ele_guarda_o_antigo(): void
+    {
+        $this->connection();
+
+        app(GoogleAccount::class)->connect('fluxie@gmail.com', 'a', 'refresh-novo', 3600);
+        $this->assertSame('refresh-novo', GoogleConnection::query()->firstOrFail()->refresh_token);
+
+        app(GoogleAccount::class)->connect('fluxie@gmail.com', 'a', null, 3600);
+        $this->assertSame('refresh-novo', GoogleConnection::query()->firstOrFail()->refresh_token);
+    }
+
+    public function test_desconectar_sem_conta_nao_chama_o_google_nem_falha(): void
+    {
+        Http::fake();
+
+        app(GoogleAccount::class)->disconnect();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_revogacao_recusada_registra_o_status_e_aceita_nao_registra(): void
+    {
+        Log::spy();
+        Http::fake(['oauth2.googleapis.com/revoke' => Http::sequence()->push('', 500)->push('', 200)]);
+        $this->connection();
+        app(GoogleAccount::class)->disconnect();
+        Log::shouldHaveReceived('warning')->once()->with(Mockery::type('string'), ['status' => 500]);
+
+        $this->connection();
+        app(GoogleAccount::class)->disconnect();
+        Log::shouldHaveReceived('warning')->once();
+    }
+
+    public function test_revogacao_sem_rede_registra_a_classe_do_erro(): void
+    {
+        Log::spy();
+        Http::fake(['oauth2.googleapis.com/revoke' => fn () => throw new ConnectionException('fora')]);
+        $this->connection();
+
+        app(GoogleAccount::class)->disconnect();
+
+        Log::shouldHaveReceived('warning')->once()->with(Mockery::type('string'), ['exception' => ConnectionException::class]);
+    }
+
+    /** @return array<string, array{int, array<string, string>, GoogleConnectionStatus, string}> */
+    public static function respostasDeErroDoToken(): array
+    {
+        return [
+            '401 é acesso revogado' => [401, ['error' => 'x'], GoogleConnectionStatus::NEEDS_REAUTH, 'invalid_grant'],
+            '400 comum é falha passageira' => [400, ['error' => 'invalid_request'], GoogleConnectionStatus::CONNECTED, 'token_refresh_failed'],
+        ];
+    }
+
+    /** @param array<string, string> $body */
+    #[DataProvider('respostasDeErroDoToken')]
+    public function test_erro_do_token_so_pede_reconexao_quando_o_acesso_foi_revogado(int $status, array $body, GoogleConnectionStatus $expected, string $error): void
+    {
+        Http::fake([self::TOKEN_URL => Http::response($body, $status)]);
+        $this->connection(['expires_at' => now()->subMinute()]);
+
+        $this->assertNull(app(GoogleAccount::class)->accessToken());
+
+        $connection = GoogleConnection::query()->firstOrFail();
+        $this->assertSame($expected, $connection->status);
+        $this->assertSame($error, $connection->last_error);
+    }
+
+    /** @return array<string, array{array<string, mixed>, int}> */
+    public static function validadesDoToken(): array
+    {
+        return [
+            'expires_in do Google' => [['access_token' => 'access-2', 'expires_in' => 3599], 3599],
+            'sem expires_in vale uma hora' => [['access_token' => 'access-2'], 3600],
+            'expires_in que não é número vale uma hora' => [['access_token' => 'access-2', 'expires_in' => 'logo'], 3600],
+        ];
+    }
+
+    /** @param array<string, mixed> $body */
+    #[DataProvider('validadesDoToken')]
+    public function test_token_renovado_vale_pelo_prazo_do_google(array $body, int $seconds): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-20 12:00:00'));
+        Http::fake([self::TOKEN_URL => Http::response($body, 200)]);
+        $this->connection(['expires_at' => now()->subMinute()]);
+
+        app(GoogleAccount::class)->accessToken();
+
+        $this->assertSame(now()->addSeconds($seconds)->timestamp, GoogleConnection::query()->firstOrFail()->expires_at->timestamp);
+    }
+
+    public function test_sem_conta_nao_ha_o_que_marcar_para_reautorizar(): void
+    {
+        app(GoogleAccount::class)->markNeedsReauth('x');
+
+        $this->assertSame(0, GoogleConnection::query()->count());
+    }
+
+    private function unauthorizedThenReturn(): Closure
+    {
+        $calls = [];
+
+        return function (string $token) use (&$calls): string {
+            $calls[] = $token;
+
+            return count($calls) === 1 ? throw new GooglePeopleException('unauthorized') : 'depois com '.$token;
+        };
+    }
+
+    public function test_401_renova_o_token_uma_vez_e_repete_a_chamada(): void
+    {
+        Http::fake([self::TOKEN_URL => Http::response(['access_token' => 'access-2', 'expires_in' => 3600], 200)]);
+        $this->connection();
+
+        $result = app(GoogleAccount::class)->withRenewal('access-1', now()->addMinute(), $this->unauthorizedThenReturn());
+
+        $this->assertSame('depois com access-2', $result);
+    }
+
+    public function test_outro_erro_do_google_nao_renova(): void
+    {
+        Http::fake();
+        $this->connection();
+
+        try {
+            app(GoogleAccount::class)->withRenewal('access-1', now()->addMinute(), fn () => throw new GooglePeopleException('forbidden'));
+            $this->fail('devia lançar');
+        } catch (GooglePeopleException $e) {
+            $this->assertSame('forbidden', $e->reason);
+        }
+
+        Http::assertNothingSent();
+    }
+
+    /** @return array<string, array{Closure, int}> */
+    public static function renovacoesImpossiveis(): array
+    {
+        return [
+            'sem conta' => [fn () => null, 60],
+            'conta que precisa reautorizar' => [fn (self $t) => $t->connection(['status' => GoogleConnectionStatus::NEEDS_REAUTH]), 60],
+            'sem tempo no prazo' => [fn (self $t) => $t->connection(), 14],
+        ];
+    }
+
+    #[DataProvider('renovacoesImpossiveis')]
+    public function test_renovacao_impossivel_vira_unavailable_sem_chamar_o_google(Closure $setup, int $secondsLeft): void
+    {
+        Http::fake();
+        $setup($this);
+
+        try {
+            app(GoogleAccount::class)->withRenewal('access-1', now()->addSeconds($secondsLeft), $this->unauthorizedThenReturn());
+            $this->fail('devia lançar');
+        } catch (GooglePeopleException $e) {
+            $this->assertSame('unavailable', $e->reason);
+        }
+
+        Http::assertNothingSent();
     }
 }

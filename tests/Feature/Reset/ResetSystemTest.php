@@ -16,6 +16,7 @@ use App\Services\Reset\ResetSystem;
 use App\Services\Reset\SessionPurger;
 use App\Services\Reset\WahaSessions;
 use App\Services\Update\OpenUpdate;
+use App\Services\Waha\WahaRequestException;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\Foundation\MaintenanceMode;
@@ -23,6 +24,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -36,7 +38,10 @@ use RuntimeException;
 use Tests\TestCase;
 use Throwable;
 
-use function preg_match;
+use function array_filter;
+use function array_map;
+use function array_values;
+use function str_starts_with;
 use function sys_get_temp_dir;
 use function uniqid;
 
@@ -154,7 +159,7 @@ class ResetSystemTest extends TestCase
 
         $state = app(RestoreProgress::class)->get();
         $this->assertSame('failed', $state['status']);
-        $this->assertStringContainsString('app:reset-system --continue', $state['message']);
+        $this->assertSame('Não foi possível recriar o banco. Para continuar: php artisan app:reset-system --continue', $state['message']);
         $this->down();
         $this->assertTrue($this->service()->canContinue());
         $this->assertTrue(Cache::lock(ResetGuard::LOCK, 5)->get(), 'o lock foi solto');
@@ -255,6 +260,7 @@ class ResetSystemTest extends TestCase
 
     public function test_logout_com_erro_que_nao_e_404_segue_para_apagar_a_sessao(): void
     {
+        Exceptions::fake();
         Http::fake(['*/logout' => Http::response([], 422), '*' => Http::response([], 200)]);
         Cache::forever(WahaSessions::SESSIONS, ['main']);
         $this->maintenance->shouldReceive('enter', 'clearQueues', 'fresh', 'restartWorkers', 'leave');
@@ -265,6 +271,7 @@ class ResetSystemTest extends TestCase
 
         Http::assertSent(fn ($r) => $r->method() === 'DELETE' && $r->url() === 'http://waha.test:3000/api/sessions/main');
         $this->assertSame('done', app(RestoreProgress::class)->get()['status']);
+        Exceptions::assertReported(WahaRequestException::class);
     }
 
     public function test_o_log_final_traz_as_contagens(): void
@@ -282,8 +289,109 @@ class ResetSystemTest extends TestCase
 
         $this->service()->run();
 
-        // Só os números, na ordem canais, mídias, backups: a frase pode mudar.
-        Log::shouldHaveReceived('warning')->withArgs(fn (string $m): bool => preg_match('/\b2\b.*\b2\b.*\b5\b/su', $m) === 1)->once();
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $m, array $context): bool => $context === ['canais' => 2, 'midias' => 2, 'backups' => 5])->once();
+    }
+
+    public function test_erro_inesperado_mostra_so_o_aviso_generico_registra_o_erro_e_deixa_continuar(): void
+    {
+        Exceptions::fake();
+        Http::fake(['*' => Http::response([], 200)]);
+        $this->maintenance->shouldReceive('enter', 'clearQueues');
+        $this->maintenance->shouldReceive('fresh')->andThrow(new RuntimeException('detalhe interno'));
+        $this->admin->shouldReceive('drop');
+        $this->begun();
+
+        try {
+            $this->service()->run();
+            $this->fail('A falha deveria subir.');
+        } catch (RuntimeException) {
+        }
+
+        $this->assertSame('Erro inesperado (RuntimeException). Veja o log do app. Para continuar: php artisan app:reset-system --continue', app(RestoreProgress::class)->get()['message']);
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $m, array $context): bool => $context === ['erro' => 'detalhe interno'])->once();
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'detalhe interno');
+    }
+
+    public function test_run_apaga_todos_os_bancos_guardados_e_em_preparo(): void
+    {
+        Http::fake(['*' => Http::response([], 200)]);
+        $names = ['fluxie_antes_202611121500', 'fluxie_antes_202611121501', 'fluxie_restaurando_202611121500', 'fluxie_restaurando_202611121501'];
+        $databases = fn (string $prefix): array => array_map(fn (string $name): StoredDatabase => new StoredDatabase($name, CarbonImmutable::now(), 1), array_values(array_filter($names, fn (string $name): bool => str_starts_with($name, $prefix))));
+        $this->admin->shouldReceive('stored')->andReturn($databases('fluxie_antes'));
+        $this->admin->shouldReceive('staging')->andReturn($databases('fluxie_restaurando'));
+        $this->maintenance->shouldReceive('enter', 'clearQueues', 'fresh', 'restartWorkers', 'leave');
+        foreach ($names as $name) {
+            $this->admin->shouldReceive('drop')->once()->with($name);
+        }
+        $this->begun();
+
+        $this->service()->run();
+
+        $this->assertSame('done', app(RestoreProgress::class)->get()['status']);
+    }
+
+    public function test_run_nao_repete_a_sessao_que_esta_nos_canais_e_na_lista_guardada_e_ignora_lixo_do_cache(): void
+    {
+        Http::fake(['*' => Http::response([], 200)]);
+        Channel::factory()->create(['waha_session' => 'main']);
+        Cache::forever(WahaSessions::SESSIONS, ['main', 5, null, ['x']]);
+        $this->maintenance->shouldReceive('enter', 'clearQueues', 'fresh', 'restartWorkers', 'leave');
+        $this->admin->shouldReceive('drop');
+        $this->begun();
+
+        $this->service()->run();
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($r) => $r->method() === 'POST' && $r->url() === 'http://waha.test:3000/api/sessions/main/logout');
+        Http::assertSent(fn ($r) => $r->method() === 'DELETE' && $r->url() === 'http://waha.test:3000/api/sessions/main');
+    }
+
+    public function test_run_com_lista_guardada_que_nao_e_lista_nao_chama_o_waha(): void
+    {
+        Http::fake(['*' => Http::response([], 200)]);
+        Cache::forever(WahaSessions::SESSIONS, 'texto');
+        $this->maintenance->shouldReceive('enter', 'clearQueues', 'fresh', 'restartWorkers', 'leave');
+        $this->admin->shouldReceive('drop');
+        $this->begun();
+
+        $this->service()->run();
+
+        Http::assertNothingSent();
+    }
+
+    /** Só vale continuar com o app em manutenção, e com o zerar iniciado ou falho (não o de restauração, nem o em andamento ou concluído). */
+    #[DataProvider('continuacoes')]
+    public function test_can_continue(bool $down, bool $started, string $kind, string $status, bool $expected): void
+    {
+        $progress = app(RestoreProgress::class);
+        $progress->begin('Zerando o sistema', ResetSystem::STEPS, $kind);
+        match ($status) {
+            'failed' => $progress->fail('falhou'),
+            'done' => $progress->finish('feito'),
+            default => null,
+        };
+        if ($started) {
+            Cache::forever(ResetSystem::STARTED, true);
+        }
+        if ($down) {
+            $this->down();
+        }
+
+        $this->assertSame($expected, $this->service()->canContinue());
+    }
+
+    /** @return array<string, array{bool, bool, string, string, bool}> */
+    public static function continuacoes(): array
+    {
+        return [
+            'começou e está em manutenção' => [true, true, 'restore', 'running', true],
+            'começou mas o sistema está no ar' => [false, true, 'reset', 'failed', false],
+            'sem começo, zerar falho em manutenção' => [true, false, 'reset', 'failed', true],
+            'sem começo, zerar falho no ar' => [false, false, 'reset', 'failed', false],
+            'sem começo, zerar em andamento' => [true, false, 'reset', 'running', false],
+            'sem começo, zerar concluído' => [true, false, 'reset', 'done', false],
+            'sem começo, restauração falha' => [true, false, 'restore', 'failed', false],
+        ];
     }
 
     public function test_can_continue_exige_o_sistema_em_manutencao(): void
@@ -380,7 +488,7 @@ class ResetSystemTest extends TestCase
             $backup->release();
         }
 
-        $this->assertStringContainsString('backup em andamento', app(RestoreProgress::class)->get()['message']);
+        $this->assertSame('Há um backup em andamento; espere ele terminar. Espere alguns minutos e rode de novo: php artisan app:reset-system --continue', app(RestoreProgress::class)->get()['message']);
         $this->assertTrue(Cache::lock(ResetGuard::LOCK, 5)->get(), 'o lock da restauração foi solto');
     }
 
@@ -405,16 +513,17 @@ class ResetSystemTest extends TestCase
         File::makeDirectory($tmp.'/sub', recursive: true);
         File::put($tmp.'/dump.sql', 'x');
         File::put($tmp.'/sub/outro.sql', 'x');
+        File::put($tmp.'/.oculto', 'x');
         config(['backup.tmp_path' => $tmp]);
         foreach (['livewire-tmp/dump.sql', 'anexos/a.png', 'raiz.txt'] as $path) {
             Storage::disk('local')->put($path, 'x');
         }
 
         try {
-            $this->assertSame(5, $this->service()->wipeLocalFiles());
+            $this->assertSame(6, $this->service()->wipeLocalFiles());
 
             $this->assertSame([], Storage::disk('local')->allFiles());
-            $this->assertSame([], File::allFiles($tmp));
+            $this->assertSame([], File::allFiles($tmp, hidden: true));
             $this->assertDirectoryExists($tmp);
         } finally {
             File::deleteDirectory($tmp);
@@ -439,7 +548,7 @@ class ResetSystemTest extends TestCase
         $this->service()->start('Ana <ana@x.com>');
 
         $this->assertSame([], Storage::disk('local')->allFiles());
-        Log::shouldHaveReceived('warning')->once();
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $m, array $context): bool => $context === ['por' => 'Ana <ana@x.com>', 'canais' => 0, 'arquivos_locais' => 1])->once();
     }
 
     /**

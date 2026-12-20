@@ -83,6 +83,13 @@ class BusinessSecondsTest extends TestCase
         $this->assertSame('2026-11-03 08:10:00', $this->add('2026-10-31 11:50', 20 * 60));
     }
 
+    public function test_zero_segundo_no_fechamento_exato_vence_na_proxima_abertura(): void
+    {
+        $this->schedule();
+
+        $this->assertSame('2026-10-30 13:00:00', $this->add('2026-10-30 12:00', 0));
+    }
+
     public function test_comeca_na_proxima_abertura_se_esta_fechado(): void
     {
         $this->schedule();
@@ -156,6 +163,8 @@ class BusinessSecondsTest extends TestCase
     {
         $this->schedule();
 
+        $this->assertSame(0, $this->between('2026-11-02 10:00', '2026-10-30 10:00'));
+
         $this->assertSame(0, $this->between('2026-10-30 10:00', '2026-10-30 09:00'));
         $this->assertSame(0, $this->between('2026-10-30 10:00', '2026-10-30 10:00'));
     }
@@ -163,6 +172,8 @@ class BusinessSecondsTest extends TestCase
     public function test_entre_dois_instantes_sem_faixa_e_a_diferenca_simples(): void
     {
         $this->assertSame(3600, $this->between('2026-10-31 23:00', '2026-11-01 00:00'));
+        $this->assertSame(0, $this->between('2026-11-01 00:00', '2026-10-31 23:00'));
+        $this->assertSame(0, $this->between('2026-11-01 00:00', '2026-11-01 00:00'));
     }
 
     public function test_entre_dois_instantes_desfaz_o_add_business_seconds(): void

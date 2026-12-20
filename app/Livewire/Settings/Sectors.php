@@ -15,7 +15,8 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-use function is_numeric;
+use function assert;
+use function is_int;
 use function trim;
 
 /**
@@ -57,11 +58,12 @@ class Sectors extends Component
         }
 
         $last = Sector::query()->max('menu_order');
+        assert($last === null || is_int($last));
 
         try {
             DB::transaction(fn () => Sector::query()->create([
                 'name' => $name,
-                'menu_order' => (is_numeric($last) ? (int) $last : 0) + 1,
+                'menu_order' => ($last ?? 0) + 1,
                 'status' => SectorStatus::ATIVO,
             ]));
         } catch (UniqueConstraintViolationException) {
@@ -78,7 +80,6 @@ class Sectors extends Component
     public function rename(int $id, string $name): bool
     {
         $this->authorize('admin');
-        $this->resetErrorBag();
 
         $sector = Sector::query()->findOrFail($id);
         $name = trim($name);
@@ -105,7 +106,6 @@ class Sectors extends Component
     public function remove(int $id, DeleteSector $delete): void
     {
         $this->authorize('admin');
-        $this->resetErrorBag();
 
         try {
             $delete(Sector::query()->findOrFail($id));
@@ -117,7 +117,6 @@ class Sectors extends Component
     public function setStatus(int $id, string $status): void
     {
         $this->authorize('admin');
-        $this->resetErrorBag();
 
         $sector = Sector::query()->findOrFail($id);
         $new = SectorStatus::tryFrom($status);
@@ -129,13 +128,15 @@ class Sectors extends Component
             return;
         }
 
-        $count = $new === SectorStatus::DESATIVADO ? $sector->openTicketsCount() : 0;
+        if ($new === SectorStatus::DESATIVADO) {
+            $count = $sector->openTicketsCount();
 
-        if ($count > 0) {
-            $this->addError('status.'.$id, 'Há '.$count.($count === 1 ? ' ticket aberto' : ' tickets abertos').' neste setor. Transfira ou encerre antes de desativá-lo.');
-            $this->refusals++;
+            if ($count > 0) {
+                $this->addError('status.'.$id, 'Há '.$count.($count === 1 ? ' ticket aberto' : ' tickets abertos').' neste setor. Transfira ou encerre antes de desativá-lo.');
+                $this->refusals++;
 
-            return;
+                return;
+            }
         }
 
         $sector->update(['status' => $new]);

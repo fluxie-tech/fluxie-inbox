@@ -8,6 +8,7 @@ use App\Enums\TicketStatus;
 use App\Events\MessageCreated;
 use App\Events\TicketQueued;
 use App\Events\TicketUpdated;
+use App\Jobs\FillContactNameJob;
 use App\Jobs\ResolveMessageMediaJob;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -26,12 +27,15 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\ArrangesImportChannel;
 use Tests\TestCase;
 
 use function array_filter;
 use function array_merge;
 use function array_values;
+use function is_string;
 use function str_contains;
 
 class ImportHistoryTest extends TestCase
@@ -233,7 +237,7 @@ class ImportHistoryTest extends TestCase
 
         $this->assertTrue($service->truncated);
         $this->assertLessThan(5, $result->messages);
-        Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, 'teto'))->once();
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => str_contains($message, 'teto') && $context === ['canal' => $this->channel->id, 'teto' => 3])->once();
     }
 
     public function test_o_teto_mantem_as_mensagens_mais_recentes(): void
@@ -280,6 +284,67 @@ class ImportHistoryTest extends TestCase
         $this->assertSame(1, Contact::query()->count());
     }
 
+    /** @return array<string, array{int}> */
+    public static function diasForaDaFaixa(): array
+    {
+        return ['negativo vale zero' => [-3], 'zero fica zero' => [0]];
+    }
+
+    #[DataProvider('diasForaDaFaixa')]
+    public function test_janela_nunca_comeca_antes_de_agora_nem_depois(int $days): void
+    {
+        $this->channel->update(['backfill_days' => $days]);
+
+        $this->import([]);
+
+        Http::assertSent(fn ($request) => (int) $request['filter.timestamp.gte'] === now()->getTimestamp());
+    }
+
+    public function test_ordena_o_chat_pelo_horario_e_nao_pela_ordem_da_listagem(): void
+    {
+        // O WAHA devolve do mais novo para o mais antigo: a última do chat é a resposta da empresa, então o chat não fica aberto.
+        $service = app(ImportHistory::class);
+        Http::fake(['*/api/main/chats/all/messages*' => Http::response([$this->out(self::A, 'A2', now()->subHours(3)), $this->in(self::A, 'A1', now()->subHours(5))], 200)]);
+
+        $service($this->channel);
+
+        $this->assertSame(0, $service->open);
+        $this->assertSame(TicketStatus::ENCERRADO, Ticket::query()->sole()->status);
+    }
+
+    public function test_o_contador_de_abertas_recomeca_a_cada_rodada_mesmo_que_ela_falhe(): void
+    {
+        $this->app->bind(RecoverMessages::class, fn () => new class extends RecoverMessages
+        {
+            public function ingest(Channel $channel, array $data, IngestMode $mode): ?Message
+            {
+                throw new RuntimeException('falha simulada');
+            }
+        });
+        Http::fake(['*/api/main/chats/all/messages*' => Http::response([$this->in(self::B, 'B1', now()->subHours(3))], 200)]);
+        $service = app(ImportHistory::class);
+        $service->open = 7;
+
+        try {
+            $service($this->channel);
+            $this->fail('A falha deveria subir.');
+        } catch (RuntimeException) {
+            // a rodada falhou; o contador não pode ficar com o da anterior
+        }
+
+        $this->assertSame(0, $service->open);
+        $this->assertFalse($service->complete);
+    }
+
+    public function test_grupo_ignorado_na_varredura_loga_o_peer_e_a_origem_da_leitura(): void
+    {
+        Log::spy();
+
+        $this->import([$this->in('120363@g.us', 'G1', now()->subDays(2))]);
+
+        Log::shouldHaveReceived('info')->with('Mensagem do WAHA ignorada (grupo ou broadcast)', ['peer' => '120363@g.us', 'event' => 'import-scan'])->atLeast()->once();
+    }
+
     public function test_a_janela_e_limitada_a_30_dias(): void
     {
         $this->channel->update(['backfill_days' => 100]);
@@ -287,5 +352,42 @@ class ImportHistoryTest extends TestCase
         $this->import([]);
 
         Http::assertSent(fn ($request) => (int) $request['filter.timestamp.gte'] === now()->subDays(30)->getTimestamp());
+    }
+
+    public function test_telefone_do_lid_resolvido_funde_o_contato_e_enfileira_o_nome(): void
+    {
+        Queue::fake();
+        Http::fake(['*/lids/*' => Http::response(['lid' => '123@lid', 'pn' => self::A])]);
+        $contact = Contact::factory()->create(['lid' => '123@lid', 'wa_id' => null]);
+
+        app(ResolveLidPhone::class)($this->channel, '123@lid');
+
+        $this->assertSame(self::A, $contact->fresh()?->wa_id);
+        Queue::assertPushed(FillContactNameJob::class, fn (FillContactNameJob $job): bool => $job->contactId === $contact->id);
+    }
+
+    public function test_lid_que_o_waha_nao_conhece_nao_muda_nada_nem_registra_falha(): void
+    {
+        Queue::fake();
+        Log::spy();
+        Http::fake(['*/lids/*' => Http::response(['message' => 'x'], 404)]);
+        $contact = Contact::factory()->create(['lid' => '123@lid', 'wa_id' => null]);
+
+        app(ResolveLidPhone::class)($this->channel, '123@lid');
+
+        $this->assertNull($contact->fresh()?->wa_id);
+        Log::shouldNotHaveReceived('warning');
+        Queue::assertNotPushed(FillContactNameJob::class);
+    }
+
+    public function test_falha_do_waha_ao_resolver_o_lid_registra_o_canal_o_lid_e_o_erro(): void
+    {
+        Log::spy();
+        Http::fake(['*/lids/*' => Http::response('boom', 500)]);
+        Contact::factory()->create(['lid' => '123@lid', 'wa_id' => null]);
+
+        app(ResolveLidPhone::class)($this->channel, '123@lid');
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => ($context['canal'] ?? null) === $this->channel->id && ($context['lid'] ?? null) === '123@lid' && is_string($context['erro'] ?? null) && $context['erro'] !== '');
     }
 }

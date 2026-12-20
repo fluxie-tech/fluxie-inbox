@@ -3,6 +3,7 @@
 namespace App\Services\Google;
 
 use function array_filter;
+use function array_flip;
 use function array_intersect_key;
 use function array_replace;
 use function in_array;
@@ -55,6 +56,6 @@ final class GoogleOrganization
         $organizations = is_array($person['organizations'] ?? null) ? $person['organizations'] : [];
         $item = is_array($organizations[0] ?? null) ? $organizations[0] : [];
 
-        return array_filter(array_intersect_key($item, ['name' => true, 'title' => true]), fn (mixed $value): bool => is_string($value) && $value !== '');
+        return array_filter(array_intersect_key($item, array_flip(['name', 'title'])), fn (mixed $value): bool => is_string($value) && $value !== '');
     }
 }

@@ -83,4 +83,38 @@ class ImportNowCardTest extends TestCase
             ->assertSee('Importar agora')
             ->assertSeeHtml('data-confirm=');
     }
+
+    public function test_so_as_opcoes_1_5_15_e_30_dias_valem_e_cada_pedido_limpa_o_aviso_anterior(): void
+    {
+        $channel = Channel::factory()->connected()->create();
+        $card = $this->card($channel);
+
+        foreach ([1, 5, 15, 30] as $dias) {
+            $card->set('importDays', $dias)->call('importNow')->assertHasNoErrors()->assertSee('Importação pedida');
+            $this->assertSame($dias, $channel->fresh()?->backfill_days);
+        }
+
+        Queue::assertPushed(ImportHistoryJob::class, 1);
+
+        foreach ([0, 2, 4, 6, 14, 16, 29, 31] as $dias) {
+            $card->set('importDays', $dias)->call('importNow')->assertHasErrors('importDays')->assertSet('importNotice', null);
+        }
+
+        Queue::assertPushed(ImportHistoryJob::class, 1);
+    }
+
+    public function test_pedido_le_o_estado_atual_do_canal(): void
+    {
+        $channel = Channel::factory()->create(['status' => ChannelStatus::STOPPED]);
+        $card = $this->card($channel);
+        $channel->forceFill(['status' => ChannelStatus::WORKING])->save();
+
+        $card->call('importNow')->assertSee('Importação pedida');
+
+        Queue::assertPushed(ImportHistoryJob::class, 1);
+
+        $channel->forceFill(['status' => ChannelStatus::STOPPED])->save();
+        $card->call('importNow')->assertSet('importNotice', null);
+        Queue::assertPushed(ImportHistoryJob::class, 1);
+    }
 }
