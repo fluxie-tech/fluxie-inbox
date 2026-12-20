@@ -8,6 +8,7 @@ use App\Actions\Inbox\TransferTicket;
 use App\Enums\ClosedReason;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
+use App\Events\TicketUpdated;
 use App\Models\BotSession;
 use App\Models\Channel;
 use App\Models\Sector;
@@ -17,6 +18,7 @@ use App\Services\Inbox\RoutingLocks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -157,6 +159,19 @@ class RoutingActionsTest extends TestCase
         $this->assertSame($hidden->id, $ticket->sector_id);
     }
 
+    public function test_transferir_avisa_a_tela_so_quando_moveu(): void
+    {
+        Event::fake([TicketUpdated::class]);
+        $actor = User::factory()->create();
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
+
+        $this->assertTrue((new TransferTicket)($ticket, $actor, $this->financeiro));
+        Event::assertDispatchedTimes(TicketUpdated::class, 1);
+
+        $this->assertFalse((new TransferTicket)($ticket, $actor, $this->financeiro));
+        Event::assertDispatchedTimes(TicketUpdated::class, 1);
+    }
+
     public function test_transferir_nao_muda_nada_quando_ja_esta_no_destino_sem_dono_ou_encerrado(): void
     {
         $actor = User::factory()->create();
@@ -260,6 +275,7 @@ class RoutingActionsTest extends TestCase
 
     public function test_tomar_passa_o_ticket_para_quem_tomou(): void
     {
+        Event::fake([TicketUpdated::class]);
         $colleague = $this->attendant($this->vendas);
         $me = $this->attendant($this->vendas);
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $colleague);
@@ -268,10 +284,13 @@ class RoutingActionsTest extends TestCase
 
         $this->assertSame($me->id, $ticket->assigned_user_id);
         $this->assertSame(['from_user' => $colleague->id, 'to_user' => $me->id], $ticket->events()->where('type', 'taken_over')->sole()->payload);
+        $this->assertSame($me->id, $ticket->events()->where('type', 'taken_over')->sole()->actor_user_id);
+        Event::assertDispatchedTimes(TicketUpdated::class, 1);
     }
 
     public function test_dois_tomando_o_mesmo_ticket_so_o_primeiro_vence(): void
     {
+        Event::fake([TicketUpdated::class]);
         $colleague = $this->attendant($this->vendas);
         [$a, $b] = [$this->attendant($this->vendas), $this->attendant($this->vendas)];
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $colleague);
@@ -282,6 +301,7 @@ class RoutingActionsTest extends TestCase
 
         $this->assertSame($a->id, $ticket->fresh()?->assigned_user_id);
         $this->assertSame(1, $ticket->events()->where('type', 'taken_over')->count());
+        Event::assertDispatchedTimes(TicketUpdated::class, 1);
     }
 
     public function test_encerrar_grava_o_motivo(): void
