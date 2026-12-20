@@ -76,6 +76,12 @@ class ChannelCard extends Component
 
     public ?string $sentMessage = null;
 
+    /** Vale para abrir o cartão e para toda ação dele, as de agora e as que vierem: a rota já exige admin, e esta é a segunda barreira. */
+    public function booted(): void
+    {
+        $this->authorize('admin');
+    }
+
     public function mount(Channel $channel): void
     {
         $this->channel = $channel;

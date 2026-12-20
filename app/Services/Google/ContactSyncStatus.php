@@ -51,7 +51,11 @@ class ContactSyncStatus
 
     private function syncedText(Contact $contact): string
     {
-        return 'Sincronizado em '.$contact->google_synced_at?->timezone(config()->string('app.display_timezone'))->format('d/m/Y H:i');
+        if ($contact->google_synced_at === null) {
+            return 'Ligado ao Google, ainda não sincronizado';
+        }
+
+        return 'Sincronizado em '.$contact->google_synced_at->timezone(config()->string('app.display_timezone'))->format('d/m/Y H:i');
     }
 
     private function isInSync(Contact $contact): bool
