@@ -162,6 +162,43 @@ for (const r of removedRules) {
   if (verdict) flag(verdict, `${atBase(r)} -> ${at(a)}`);
 }
 
+// 1c. phpmd.xml afrouxado: regra ou conjunto retirado, limite maior, exclusão nova, propriedade de regra existente mudada ou
+// baseline. Compara o arquivo inteiro, sem os comentários, porque uma regra comentada também saiu. Limite não escrito vale o
+// padrão do PHPMD 3; sem padrão conhecido aqui, a mudança é apontada.
+const PHPMD_MAX = { CyclomaticComplexity: 10, NPathComplexity: 200, ExcessiveMethodLength: 100, ExcessiveClassLength: 1000, ExcessiveParameterList: 10 };
+const attr = (tag, name) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1] ?? '';
+const phpmdRules = (xml) => {
+  const text = xml.replace(/<!--[\s\S]*?-->/g, '');
+  const rules = new Map();
+  for (const [, tag, body = ''] of text.matchAll(/<rule\b([^>]*?)(?:\/>|>([\s\S]*?)<\/rule>)/g)) {
+    const ref = attr(tag, 'ref');
+    const props = Object.fromEntries([...body.matchAll(/<property\b([^>]*)>/g)].map(([, p]) => [attr(p, 'name'), attr(p, 'value')]));
+    props.maximum ??= PHPMD_MAX[ref.split('/').pop()];
+    rules.set(ref, { props, excludes: [...body.matchAll(/<exclude\b([^>]*)>/g)].map(([, e]) => attr(e, 'name')) });
+  }
+  return { rules, patterns: [...text.matchAll(/<exclude-pattern>([^<]*)</g)].map((m) => m[1].trim()) };
+};
+const phpmdBase = git(['show', `${mergeBase}:phpmd.xml`]);
+if (phpmdBase !== null) {
+  const was = phpmdRules(phpmdBase), now = phpmdRules(existsSync('phpmd.xml') ? readFileSync('phpmd.xml', 'utf8') : '');
+  const loosened = (what) => flag('phpmd-loosened', `phpmd.xml: ${what}`);
+  for (const [ref, b] of was.rules) {
+    const n = now.rules.get(ref);
+    if (!n) { loosened(`${ref} retirada`); continue; }
+    for (const name of n.excludes) if (!b.excludes.includes(name)) loosened(`${name} excluída de ${ref}`);
+    for (const key of new Set([...Object.keys(b.props), ...Object.keys(n.props)])) {
+      const tighter = key === 'maximum' && Number(n.props[key]) <= Number(b.props[key]);
+      if (n.props[key] !== b.props[key] && !tighter) loosened(`${key} de ${ref}`);
+    }
+  }
+  for (const ref of now.rules.keys()) {
+    const at = ref.lastIndexOf('/'), set = was.rules.get(ref.slice(0, at));
+    if (set && !was.rules.has(ref) && !set.excludes.includes(ref.slice(at + 1))) loosened(`${ref} redefinida fora do conjunto`);
+  }
+  for (const p of now.patterns) if (!was.patterns.includes(p)) loosened(`exclude-pattern ${p}`);
+}
+if (added.some((l) => l.file === 'phpmd.baseline.xml')) flag('phpmd-loosened', 'phpmd.baseline.xml');
+
 // Exceção rastreada: uma asserção alterada (o guard a vê como removida) passa quando a tabela "Exceções" do CONSTRAINTS.md tem
 // `| Wn | assertion-removed | arquivo:linha | motivo | dono | validade |`, com a linha numerada como na base e validade
 // (DD/MM/AAAA) ainda não vencida. Linha nova nessa tabela é `new-exception` acima: exige o rótulo regua-aprovada do dono.
@@ -188,7 +225,7 @@ const waive = (rules, why) => {
   for (const f of findings.filter((f) => rules.includes(f.rule))) console.log(`floor-guard: aviso (${why}): [${f.rule}] ${f.where}`);
   findings.splice(0, findings.length, ...findings.filter((f) => !rules.includes(f.rule)));
 };
-if (approved) waive(['rule-removed', 'threshold-removed', 'threshold-loosened', 'threshold-changed', 'new-exception'], 'régua alterada com aprovação do dono');
+if (approved) waive(['rule-removed', 'threshold-removed', 'threshold-loosened', 'threshold-changed', 'new-exception', 'phpmd-loosened'], 'régua alterada com aprovação do dono');
 // Teste pulado (test-made-easier) fica de fora: continua bloqueando mesmo com o rótulo.
 if (testsApproved) waive(['test-deleted', 'assertion-removed'], 'testes alterados com aprovação do dono');
 if (findings.length === 0) { console.log('floor-guard: clean'); process.exit(0); }

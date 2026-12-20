@@ -114,6 +114,7 @@
         "check:task": [
             "@check:fast",
             "@types:check",
+            "@complexity",
             "node .github/scripts/affected-tests.mjs"
         ],
         "check:full": [
