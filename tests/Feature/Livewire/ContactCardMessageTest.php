@@ -99,6 +99,17 @@ class ContactCardMessageTest extends TestCase
         $this->assertSame($before, Contact::query()->count());
     }
 
+    public function test_cartao_com_telefone_invalido_ou_posicao_inexistente_nao_cria_contato_nem_abre_a_janela(): void
+    {
+        $curto = Message::factory()->for($this->ticket)->create(['type' => 'contact', 'body' => 'Contato: Curto (123)', 'wa_message_id' => 'W6']);
+        $before = Contact::query()->count();
+
+        $this->screen()->call('addContact', $curto->id, 0)->assertHasNoErrors()->call('chatWith', $curto->id, 0)->assertHasNoErrors()->assertNotDispatched('start-conversation')
+            ->call('addContact', $this->card->id, 9)->call('chatWith', $this->card->id, 9)->assertNotDispatched('start-conversation');
+
+        $this->assertSame($before, Contact::query()->count());
+    }
+
     public function test_conversar_garante_o_contato_e_abre_a_janela(): void
     {
         $this->screen()->call('chatWith', $this->card->id, 0);

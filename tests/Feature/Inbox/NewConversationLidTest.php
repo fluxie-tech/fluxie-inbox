@@ -16,6 +16,7 @@ use App\Services\Inbox\SendTicketMessage;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -117,6 +118,44 @@ class NewConversationLidTest extends TestCase
         $this->assertNull(Contact::query()->find($lidOnly->id));
         $this->assertSame(self::LID, $existing->fresh()?->lid);
         $this->assertSame($existing->id, $ticket->fresh()?->contact_id);
+    }
+
+    public function test_contato_do_telefone_criado_durante_a_consulta_vence_o_registro_so_de_lid(): void
+    {
+        $lidOnly = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID]);
+        $created = null;
+        Http::fake(function (Request $r) use (&$created) {
+            if (! str_contains($r->url(), 'check-exists')) {
+                return Http::response(['id' => 'true_x_ABC'], 201);
+            }
+
+            $created ??= Contact::factory()->create(['wa_id' => self::PN, 'lid' => null]);
+
+            return Http::response(['numberExists' => true, 'chatId' => self::LID, 'pn' => self::PN]);
+        });
+
+        $contact = $this->typed();
+
+        $this->assertSame($created?->id, $contact->id);
+        $this->assertNull(Contact::query()->find($lidOnly->id));
+        $this->assertSame(self::LID, $contact->fresh()?->lid);
+    }
+
+    public function test_trava_o_lid_e_o_telefone_nas_duas_formas_em_ordem_fixa(): void
+    {
+        $this->fakeLookup(['numberExists' => true, 'chatId' => self::LID, 'pn' => self::PN]);
+        $locks = [];
+        DB::listen(function ($query) use (&$locks): void {
+            if (str_contains($query->sql, 'pg_advisory_xact_lock')) {
+                $locks[] = $query->bindings[0];
+            }
+        });
+
+        $this->typed();
+
+        // A ação trava antes de procurar o contato; a adoção do lid trava de novo as mesmas chaves.
+        $chaves = ['contact:'.self::LID, 'contact:553498688259@c.us', 'contact:5534998688259@c.us'];
+        $this->assertSame([...$chaves, ...$chaves], $locks);
     }
 
     public function test_registro_so_com_lid_ganha_o_telefone_quando_nao_ha_contato_do_telefone(): void

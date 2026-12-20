@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use PDOException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function str_contains;
@@ -52,19 +53,63 @@ class TransferDeadlockRetryTest extends TestCase
         return $ticket;
     }
 
-    private function deadlockOnFirstBotSessionUpdate(): void
+    private function deadlockOnFirstBotSessionUpdate(int $times = 1): void
     {
-        $thrown = false;
+        $thrown = 0;
 
-        DB::beforeExecuting(function (string $query, array $bindings) use (&$thrown): void {
-            if ($thrown || ! str_starts_with($query, 'update "bot_sessions"')) {
+        DB::beforeExecuting(function (string $query, array $bindings) use (&$thrown, $times): void {
+            if ($thrown >= $times || ! str_starts_with($query, 'update "bot_sessions"')) {
                 return;
             }
 
-            $thrown = true;
+            $thrown++;
 
             throw new QueryException('pgsql', $query, $bindings, new PDOException('SQLSTATE[40P01]: Deadlock detected: 7 ERROR:  deadlock detected'));
         });
+    }
+
+    /** @return array<string, array{string}> */
+    public static function acoes(): array
+    {
+        return ['transferir' => ['transferir'], 'entregar' => ['entregar']];
+    }
+
+    private function runAction(string $action, Ticket $ticket): bool
+    {
+        $sector = $ticket->sector()->firstOrFail();
+        if ($action === 'transferir') {
+            return (new TransferTicket)($ticket, null, Sector::factory()->create());
+        }
+
+        $person = User::factory()->create();
+        $person->sectors()->attach($sector);
+
+        return (new HandOverTicket)($ticket, User::factory()->supervisor()->create(), null, $person);
+    }
+
+    #[DataProvider('acoes')]
+    public function test_com_deadlock_nas_duas_primeiras_tentativas_a_terceira_vale(string $action): void
+    {
+        Event::fake([TicketQueued::class]);
+        Notification::fake();
+        User::factory()->supervisor()->create();
+        $this->deadlockOnFirstBotSessionUpdate(2);
+
+        $this->assertTrue($this->runAction($action, $this->pendingTicket(Sector::factory()->create())));
+    }
+
+    #[DataProvider('acoes')]
+    public function test_com_deadlock_nas_tres_tentativas_a_excecao_sobe(string $action): void
+    {
+        Event::fake([TicketQueued::class]);
+        Notification::fake();
+        User::factory()->supervisor()->create();
+        $this->deadlockOnFirstBotSessionUpdate(3);
+        $ticket = $this->pendingTicket(Sector::factory()->create());
+
+        $this->expectException(QueryException::class);
+
+        $this->runAction($action, $ticket);
     }
 
     public function test_transferir_repete_a_transacao_no_deadlock(): void
