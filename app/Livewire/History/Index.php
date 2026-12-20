@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Livewire\History;
 
 use App\Enums\TicketStatus;
@@ -20,8 +22,6 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 use function array_filter;
-use function array_unique;
-use function array_values;
 use function assert;
 use function count;
 use function ctype_digit;
@@ -76,7 +76,7 @@ class Index extends Component
      * Os contatos que a última renderização desenhou (a página da lista). Um contato renomeado para fora do filtro já não está no
      * resultado, mas a linha velha ainda está na tela: este conjunto diz que ela precisa sair.
      *
-     * @var list<int>
+     * @var array<int, int>
      */
     #[Locked]
     public array $shownContactIds = [];
@@ -84,7 +84,7 @@ class Index extends Component
     /**
      * Os tickets da página desenhada: um que foi reaberto deixa o resultado e a linha velha precisa sair.
      *
-     * @var list<int>
+     * @var array<int, int>
      */
     #[Locked]
     public array $shownTicketIds = [];
@@ -114,7 +114,7 @@ class Index extends Component
 
         foreach (['hoje' => 0, '7' => 7, '30' => 30] as $period => $days) {
             if ($this->from === $today->copy()->subDays($days)->toDateString()) {
-                return (string) $period;
+                return "{$period}";
             }
         }
 
@@ -263,8 +263,8 @@ class Index extends Component
         assert($user instanceof User);
 
         $tickets = $this->results()->page(self::PER_PAGE);
-        $this->shownTicketIds = array_values($tickets->getCollection()->map(fn (Ticket $ticket): int => (int) $ticket->id)->all());
-        $this->shownContactIds = array_values(array_unique($tickets->getCollection()->map(fn (Ticket $ticket): int => (int) $ticket->contact_id)->all()));
+        $this->shownTicketIds = $tickets->getCollection()->map(fn (Ticket $ticket): int => $ticket->id)->values()->all();
+        $this->shownContactIds = $tickets->getCollection()->map(fn (Ticket $ticket): int => $ticket->contact_id)->unique()->values()->all();
 
         return view('livewire.history.index', [
             'activeFilters' => $this->activeFilters(),
