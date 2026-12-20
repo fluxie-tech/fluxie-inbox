@@ -29,6 +29,17 @@ class ContactPhotoProxy
 {
     private const MAX_BYTES = 2_097_152;
 
+    /** Lê um byte a mais que o teto, para saber se o corpo passou dele. */
+    private const READ_LIMIT = self::MAX_BYTES + 1;
+
+    /** Ajuste fino: segundos de espera da resposta e da conexão com o CDN. */
+    private const TIMEOUT = 5;
+
+    private const CONNECT_TIMEOUT = 3;
+
+    /** `stream` deixa recusar pelo cabeçalho sem ler o corpo. */
+    private const OPTIONS = ['stream' => true];
+
     private const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
     public function response(Contact $contact): Response
@@ -39,7 +50,7 @@ class ContactPhotoProxy
 
         try {
             // Tempo curto: cada foto da tela prende um worker enquanto espera; `stream` deixa recusar pelo cabeçalho sem ler o corpo.
-            $upstream = Http::timeout(5)->connectTimeout(3)->withoutRedirecting()->withOptions(['stream' => true])->get($url);
+            $upstream = Http::timeout(self::TIMEOUT)->connectTimeout(self::CONNECT_TIMEOUT)->withoutRedirecting()->withOptions(self::OPTIONS)->get($url);
         } catch (Throwable) {
             abort(404);
         }
@@ -48,12 +59,12 @@ class ContactPhotoProxy
             $this->expire($contact);
         }
 
-        $type = strtolower(trim(explode(';', (string) $upstream->header('Content-Type'))[0]));
+        $type = strtolower(trim(explode(';', $upstream->header('Content-Type'))[0]));
 
         abort_unless($upstream->successful() && in_array($type, self::TYPES, true) && (int) $upstream->header('Content-Length') <= self::MAX_BYTES, 404);
 
         // Lê no máximo o teto + 1 byte: um servidor sem Content-Length não faz o corpo inteiro passar pela memória.
-        $body = Utils::copyToString($upstream->toPsrResponse()->getBody(), self::MAX_BYTES + 1);
+        $body = Utils::copyToString($upstream->toPsrResponse()->getBody(), self::READ_LIMIT);
 
         abort_if(strlen($body) > self::MAX_BYTES, 404);
 
