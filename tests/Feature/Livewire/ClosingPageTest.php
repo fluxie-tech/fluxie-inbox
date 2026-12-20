@@ -223,4 +223,56 @@ class ClosingPageTest extends TestCase
         $page->call('toggleSummary', $reason->id, false);
         $this->assertFalse($reason->fresh()?->requires_summary);
     }
+
+    public function test_cada_recusa_sobe_o_contador_e_a_acao_seguinte_limpa_o_erro_anterior(): void
+    {
+        $used = $this->reason('Resolvido');
+        $ticket = Ticket::factory()->create();
+        $ticket->forceFill(['close_reason_id' => $used->id])->save();
+        $free = $this->reason('Cliente pediu');
+        $other = $this->reason('Sem resposta');
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class);
+
+        $page->call('create', 'resolvido')->assertHasErrors('newName')->assertSet('refusals', 1)->assertSet('refocus', 'newName');
+        $page->call('create', 'Novo')->assertHasNoErrors()->assertSet('refusals', 1);
+
+        $page->call('rename', $other->id, 'RESOLVIDO')->assertHasErrors('rename.'.$other->id)->assertSet('refusals', 2)->assertSet('refocus', 'rename.'.$other->id);
+        $page->call('rename', $other->id, 'Sumiu')->assertHasNoErrors()->assertSet('refusals', 2);
+
+        $page->call('remove', $used->id)->assertHasErrors('remove.'.$used->id)->assertSet('refusals', 3);
+        $page->call('remove', $free->id)->assertHasNoErrors()->assertSet('refusals', 3);
+
+        $page->call('setActive', $other->id, false)->call('setActive', $used->id, false);
+        $last = $this->reason('Novo');
+        $page->call('setActive', $last->id, false)->assertHasErrors('active.'.$last->id)->assertSet('refusals', 4);
+        $page->call('setActive', $last->id, true)->assertHasNoErrors()->assertSet('refusals', 4);
+    }
+
+    /** Só os erros de propriedade sobrevivem entre requisições; chamadas juntas na mesma requisição dependem do reset. */
+    public function test_acao_que_da_certo_limpa_o_erro_da_recusa_anterior_na_mesma_requisicao(): void
+    {
+        $used = $this->reason('Resolvido');
+        $ticket = Ticket::factory()->create();
+        $ticket->forceFill(['close_reason_id' => $used->id])->save();
+        $free = $this->reason('Cliente pediu');
+        $other = $this->reason('Sem resposta');
+        $this->actingAs(User::factory()->admin()->create());
+        $save = new SaveCloseReason;
+        $page = new Closing;
+
+        $this->assertFalse($page->rename($other->id, 'RESOLVIDO', $save));
+        $this->assertTrue($page->rename($other->id, 'Sumiu', $save));
+        $this->assertTrue($page->getErrorBag()->isEmpty());
+
+        $page->remove($used->id, $save);
+        $this->assertTrue($page->getErrorBag()->has('remove.'.$used->id));
+        $page->remove($free->id, $save);
+        $this->assertTrue($page->getErrorBag()->isEmpty());
+
+        $page->setActive($other->id, false, $save);
+        $page->setActive($used->id, false, $save);
+        $this->assertTrue($page->getErrorBag()->has('active.'.$used->id));
+        $page->setActive($other->id, true, $save);
+        $this->assertTrue($page->getErrorBag()->isEmpty());
+    }
 }
