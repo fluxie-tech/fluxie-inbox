@@ -62,10 +62,10 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [x] Checkpoint 4.E (20/12/2026): sem parar, por autorização do dono; resultados no plano
 - [x] Onda 5: L1, L2, L6, L7, L8 (#323 a #327)
 - [x] Checkpoint 4.F (20/12/2026): sem parar, por autorização do dono; resultados no plano
-- [ ] 4.3 Gate estendido
+- [x] 4.3 Gate estendido ao `app/` inteiro (run 50615441670, 20/12/2026)
 
 ## Fase 5: README
-- [ ] 5.1 Linha 216: "100 % de linhas, ramos e mutação", com a data e o run
+- [x] 5.1 Linha 216: "100 % de linhas, ramos e mutação", com a data e o run
 
 ## Pendências de outros trabalhos (vindas de `docs/arquivo/2026-12-cobertura-100-e-lid/todo.md`)
 - [x] Tirar a exceção W1 do `CONSTRAINTS.md` (contagem do `AuditAction`, vence em 31/12/2026). PR própria, rótulo `regua-aprovada`.

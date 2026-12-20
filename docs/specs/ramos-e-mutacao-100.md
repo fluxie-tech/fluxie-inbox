@@ -1,6 +1,6 @@
 # Spec delta: ramos e mutação a 100 % — V1
 
-Status: aprovada em 18/12/2026. O plano fica em `tasks/plan.md`, e as tarefas em `tasks/todo.md`.
+Status: implementada em 20/12/2026 (aprovada em 18/12/2026). O plano fica em `tasks/plan.md`, e as tarefas em `tasks/todo.md`.
 Origem: `docs/specs/cobertura-100.md` (linhas a 100 %, implementada). Herda dela os comandos, a estrutura, o estilo, a ordem
 "apagar/reescrever → teste de comportamento → fake do Laravel" e a lista **Nunca**. Aqui só o que muda.
 

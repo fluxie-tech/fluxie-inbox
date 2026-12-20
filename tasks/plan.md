@@ -163,12 +163,12 @@ Roteiro de cada fatia, nesta ordem:
   - Resultado: ramos e mutantes por pasta.
 - [ ] **4.2 Plano próprio**
   - Aceite: as fatias por área, no mesmo roteiro da fase 2, num `ramos-e-mutacao-100-app-plano.md`, revisado pelo dono antes de começar.
-- [ ] **4.3 Gate estendido**
+- [x] **4.3 Gate estendido**
   - Aceite: a rodada agendada mede o `app/` inteiro, e o `CONSTRAINTS.md` também.
 
 ## Fase 5: README
 
-- [ ] **5.1** A linha 216 do README diz "Cobertura | 100 % de linhas, ramos e mutação", com a data e o run.
+- [x] **5.1** A linha 216 do README diz "Cobertura | 100 % de linhas, ramos e mutação", com a data e o run.
 
 ## Riscos e mitigação
 
@@ -186,5 +186,5 @@ Roteiro de cada fatia, nesta ordem:
 |---|---|
 | Spec | aprovada (18/12) |
 | Fases 0 a 3 | concluídas (19/12; detalhe em `tasks/todo.md`) |
-| Fase 4 | medida (4.1); plano próprio aprovado em `docs/specs/ramos-e-mutacao-100-app-plano.md` |
-| Fase 5 | pendente |
+| Fase 4 | concluída (20/12; detalhe em `docs/specs/ramos-e-mutacao-100-app-plano.md`) |
+| Fase 5 | concluída (20/12) |
