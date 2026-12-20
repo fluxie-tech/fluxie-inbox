@@ -328,7 +328,9 @@ class AttendanceReport
 
     private function text(mixed $value): string
     {
-        return is_string($value) ? $value : '';
+        assert(is_string($value));
+
+        return $value;
     }
 
     private function int(mixed $value): int

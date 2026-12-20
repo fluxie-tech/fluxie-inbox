@@ -627,6 +627,9 @@ class ChannelsScreenTest extends TestCase
             $this->assertSame($dias, $channel->fresh()?->backfill_days);
         }
 
+        // Como no navegador: o campo vazio e o clique chegam na mesma requisição.
+        $card->update(calls: [['method' => 'connect', 'params' => [], 'path' => '']], updates: ['backfillDays' => ''])->assertHasErrors(['backfillDays' => 'required']);
+
         // Com a caixa desmarcada o número é ignorado, mesmo fora da faixa.
         $card->set('backfill', false)->set('backfillDays', 99)->call('connect')->assertHasNoErrors();
         $this->assertSame(0, $channel->fresh()?->backfill_days);

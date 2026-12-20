@@ -3,6 +3,7 @@
 namespace App\Livewire\Inbox;
 
 use App\Enums\QueueSort;
+use App\Enums\TagScope;
 use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
 use App\Livewire\Inbox\Concerns\SkipsUnseenTicketEvents;
@@ -43,6 +44,9 @@ class Queue extends Component
     use ForgetsMissingTag;
     use RefreshesOnContactUpdate;
     use SkipsUnseenTicketEvents;
+
+    /** A Fila filtra por etiqueta do contato ou da conversa. */
+    private const FILTER_SCOPES = [TagScope::CONTATO, TagScope::CONVERSA];
 
     private const SEARCH_MAX = 100;
 
@@ -307,7 +311,7 @@ class Queue extends Component
 
         $this->sort = $user->queue_sort->value;
         $this->digest = $this->tab === 'encerrados' ? '' : $this->digestOf($data);
-        $ids = [...$drawn->map(fn (Ticket $t): int => $t->id)->all()];
+        $ids = [...$drawn->map(fn (Ticket $t): int => $t->id)];
 
         // O navegador só desliza a lista com 1 a 20 mudanças; a conta usa os ids que a Fila já tem, sem consulta nova.
         $changes = ListChange::count($this->drawnIds, $ids);

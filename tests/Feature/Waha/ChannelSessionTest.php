@@ -88,6 +88,13 @@ class ChannelSessionTest extends TestCase
         $this->assertSame('ABC', $this->channelSession()->sendTestMessage('5511999998888', 'oi'));
     }
 
+    public function test_sem_id_na_resposta_a_mensagem_conta_como_enviada_sem_id(): void
+    {
+        Http::fake(['*/api/sendText' => Http::response([], 201), '*/presence' => Http::response([])]);
+
+        $this->assertNull($this->channelSession()->sendTestMessage('5511999998888', 'oi'));
+    }
+
     public function test_falha_no_envio_sobe_a_excecao(): void
     {
         Http::fake(['*/api/sendText' => Http::response([], 500)]);

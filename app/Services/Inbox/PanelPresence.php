@@ -67,7 +67,7 @@ class PanelPresence
 
         $client = new WahaClient($channel, self::TIMEOUT_SECONDS);
         $online = $this->presence->onlineKey($channel->id);
-        $goOnline = $on && ! $recording && Cache::add($online, true, Presence::ONLINE_WINDOW_SECONDS);
+        $goOnline = $on && ! $recording && Cache::add($online, '1', Presence::ONLINE_WINDOW_SECONDS);
         $state = $recording ? 'recording' : 'typing';
 
         try {
@@ -78,7 +78,7 @@ class PanelPresence
             $client->setPresence($on ? $state : 'paused', $chatId);
         } catch (ConnectionException $e) {
             // Sem resposta a tempo: o WAHA costuma aplicar mesmo assim, então o `online` fica marcado.
-            Cache::put($slow, true, now()->addSeconds(self::SLOW_PAUSE_SECONDS));
+            Cache::put($slow, '1', now()->addSeconds(self::SLOW_PAUSE_SECONDS));
             Log::warning('Presença do painel sem resposta do WAHA; avisos pausados', ['canal' => $channel->id, 'erro' => $e->getMessage()]);
         } catch (Throwable $e) {
             if ($goOnline) {

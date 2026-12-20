@@ -19,6 +19,7 @@ use App\Jobs\SyncContactPhotoJob;
 use App\Jobs\SyncContactToGoogleJob;
 use App\Models\Message;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -32,32 +33,32 @@ class QueueRoutingTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @return array<string, array{object, string}> */
+    /** @return array<string, array{Closure(): object, string}> O job nasce no teste: só assim a cobertura o liga a ele. */
     public static function rotas(): array
     {
         return [
-            'webhook do WAHA' => [new HandleWahaEvent(1), 'inbound'],
-            'download de midia' => [new ResolveMessageMediaJob(1), 'inbound'],
-            'download de midia em recuperacao' => [new ResolveMessageMediaJob(1, 'media'), 'media'],
-            'recuperacao de mensagens' => [new RecoverMessagesJob(1, CarbonImmutable::now(), CarbonImmutable::now()), 'history'],
-            'confirmacao de queda' => [new ConfirmChannelDownJob(1), 'realtime'],
-            'envio ao cliente' => [new SendTicketMessageJob(1), 'outbound'],
-            'caixa de saida' => [new DrainOutboxJob(1), 'outbound'],
-            'offline' => [new GoOfflineJob(1, 'x'), 'outbound'],
-            'google' => [new SyncContactToGoogleJob(1), 'google'],
-            'foto do contato' => [new SyncContactPhotoJob(1, 1), 'media'],
+            'webhook do WAHA' => [fn () => new HandleWahaEvent(1), 'inbound'],
+            'download de midia' => [fn () => new ResolveMessageMediaJob(1), 'inbound'],
+            'download de midia em recuperacao' => [fn () => new ResolveMessageMediaJob(1, 'media'), 'media'],
+            'recuperacao de mensagens' => [fn () => new RecoverMessagesJob(1, CarbonImmutable::now(), CarbonImmutable::now()), 'history'],
+            'confirmacao de queda' => [fn () => new ConfirmChannelDownJob(1), 'realtime'],
+            'envio ao cliente' => [fn () => new SendTicketMessageJob(1), 'outbound'],
+            'caixa de saida' => [fn () => new DrainOutboxJob(1), 'outbound'],
+            'offline' => [fn () => new GoOfflineJob(1, 'x'), 'outbound'],
+            'google' => [fn () => new SyncContactToGoogleJob(1), 'google'],
+            'foto do contato' => [fn () => new SyncContactPhotoJob(1, 1), 'media'],
             // O Esperar dorme dentro do job: na fila de entrada, seguraria o recebimento de todos os canais.
-            'bot' => [new AdvanceBotSessionJob(1, 1), 'bot'],
-            'nome do contato' => [new FillContactNameJob(1, 1), 'inbound'],
-            'presenca do cliente' => [new HandleClientPresence(1, []), 'realtime'],
-            'janela de presenca' => [new SubscribeClientPresenceJob(1), 'realtime'],
+            'bot' => [fn () => new AdvanceBotSessionJob(1, 1), 'bot'],
+            'nome do contato' => [fn () => new FillContactNameJob(1, 1), 'inbound'],
+            'presenca do cliente' => [fn () => new HandleClientPresence(1, []), 'realtime'],
+            'janela de presenca' => [fn () => new SubscribeClientPresenceJob(1), 'realtime'],
         ];
     }
 
     #[DataProvider('rotas')]
-    public function test_cada_job_vai_para_a_fila_certa(object $job, string $queue): void
+    public function test_cada_job_vai_para_a_fila_certa(Closure $job, string $queue): void
     {
-        $this->assertSame($queue, $job->queue);
+        $this->assertSame($queue, $job()->queue);
     }
 
     public function test_eventos_de_tempo_real_vao_para_a_fila_realtime(): void

@@ -15,7 +15,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rule;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -130,14 +129,13 @@ class Company extends Component
     }
 
     /** @return Collection<int, User> */
-    #[Computed]
-    protected function admins(): Collection
+    private function admins(): Collection
     {
         return User::query()->where('active', true)->where('role', UserRole::ADMIN->value)->orderBy('name')->get(['id', 'name']);
     }
 
     /** Como a assinatura aparece numa mensagem de exemplo, com o nome de quem está editando; desligada, a mensagem sai sem ela. */
-    protected function preview(): HtmlString
+    private function preview(): HtmlString
     {
         $user = auth()->user();
         assert($user instanceof User);
@@ -149,6 +147,6 @@ class Company extends Component
 
     public function render(): View
     {
-        return view('livewire.settings.company');
+        return view('livewire.settings.company', ['admins' => $this->admins(), 'preview' => $this->preview()]);
     }
 }

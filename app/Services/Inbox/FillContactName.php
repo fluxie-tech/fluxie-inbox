@@ -50,7 +50,7 @@ class FillContactName
     /** Enfileira a consulta, no máximo uma vez por dia por contato, enquanto ele não tem nome da agenda e ninguém o editou. */
     public function queueFor(Contact $contact, Channel $channel): void
     {
-        if ($contact->edited_at !== null || in_array($contact->name_source, ['agenda', 'google'], true) || ! Cache::add('contact-name:'.$contact->id, true, now()->addDay())) {
+        if ($contact->edited_at !== null || in_array($contact->name_source, ['agenda', 'google'], true) || ! Cache::add('contact-name:'.$contact->id, '1', now()->addDay())) {
             return;
         }
 

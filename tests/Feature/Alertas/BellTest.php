@@ -489,6 +489,7 @@ class BellTest extends TestCase
         return [
             'desconhecido' => [['kind' => 'novo-tipo'], ['bell', 'accent', 'Alerta', '']],
             'WhatsApp voltou' => [['kind' => 'connection', 'state' => 'up', 'channel_name' => 'Loja'], ['check-circle', 'accent', 'WhatsApp voltou', 'Loja']],
+            'versão nova sem o número não derruba o sino' => [['kind' => 'update', 'state' => 'available'], ['arrow-up-circle', 'accent', 'Versão  disponível', 'Veja Configuração > Sistema']],
             'WhatsApp voltou sem nome' => [['kind' => 'connection', 'state' => 'up'], ['check-circle', 'accent', 'WhatsApp voltou', 'WhatsApp']],
         ];
     }
@@ -511,6 +512,7 @@ class BellTest extends TestCase
 
     public function test_o_item_traz_a_hora_do_alerta(): void
     {
+        $this->freezeSecond();
         $eu = User::factory()->create();
         $this->notifyAt($eu, new ChannelDown(Channel::factory()->create()), now()->subMinutes(5)->toDateTimeString());
         $this->actingAs($eu);

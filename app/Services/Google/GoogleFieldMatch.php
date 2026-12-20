@@ -31,6 +31,6 @@ final class GoogleFieldMatch
     /** O app guarda o nome do Google cortado em 120 caracteres: o corte conta como igual, senão a próxima edição o encurtaria lá. */
     private static function sameName(?string $app, ?string $google): bool
     {
-        return $app === $google || ($app !== null && $google !== null && mb_strlen($app) === 120 && str_starts_with($google, $app));
+        return $app === $google || (mb_strlen("{$app}") === 120 && str_starts_with("{$google}", "{$app}"));
     }
 }

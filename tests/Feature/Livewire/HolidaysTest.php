@@ -260,6 +260,7 @@ class HolidaysTest extends TestCase
             ->assertDontSee('Ribeirão Preto/SP');
 
         $component->set('promptFrom', '2027-12-31')->set('promptTo', '2026-11-26')->assertDontSee('Ribeirão Preto/SP');
+        $component->set('promptFrom', '2026-11-26')->set('promptTo', 'sem data')->assertDontSee('Ribeirão Preto/SP');
         $component->set('promptFrom', '2026-11-26')->set('promptTo', '2026-11-26')->assertSee('Ribeirão Preto/SP');
     }
 

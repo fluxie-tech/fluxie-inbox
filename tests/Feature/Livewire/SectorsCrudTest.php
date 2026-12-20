@@ -72,6 +72,24 @@ class SectorsCrudTest extends TestCase
         $this->assertSame(1, Sector::query()->count());
     }
 
+    /** @return array<string, array{string, list<string>}> ação e o que vai depois do id */
+    public static function acoesNoutroSetor(): array
+    {
+        return ['renomear' => ['rename', ['Compras']], 'apagar' => ['remove', []], 'mudar o estado' => ['setStatus', ['desativado']]];
+    }
+
+    /** @param  list<string>  $args */
+    #[DataProvider('acoesNoutroSetor')]
+    public function test_o_erro_do_nome_novo_some_na_acao_seguinte(string $action, array $args): void
+    {
+        Sector::factory()->create(['name' => 'Vendas']);
+        $other = Sector::factory()->create(['name' => 'Logística']);
+
+        $page = $this->page()->set('newName', 'Vendas')->call('create', 'Vendas')->assertHasErrors('newName');
+
+        $page->call($action, $other->id, ...$args)->assertHasNoErrors();
+    }
+
     public function test_renomear_mantem_vinculos_e_tickets(): void
     {
         $sector = Sector::factory()->create(['name' => 'Antigo']);
