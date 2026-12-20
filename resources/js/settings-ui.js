@@ -4,8 +4,65 @@
 import { centerScrollLeft } from './scroll-center.js';
 import { shown } from './shown.js';
 import { balloonOn, balloonPermission } from './alerts-rules.js';
+import { installTipMode } from './install-tip.js';
+
+// O Chrome avisa uma vez por página que dá para instalar (`beforeinstallprompt`); quase sempre antes de a pessoa abrir Minha conta, então o
+// aviso fica guardado aqui. O `install-ready` acorda a dica que já está na tela.
+let installEvent = null;
+const installChanged = (event) => {
+    installEvent = event?.type === 'beforeinstallprompt' ? event : null;
+    window.dispatchEvent(new CustomEvent('install-ready'));
+};
+window.addEventListener('beforeinstallprompt', installChanged);
+window.addEventListener('appinstalled', installChanged);
 
 document.addEventListener('alpine:init', () => {
+    // Dica de instalar o app (pages/settings/⚡profile.blade.php): instrução no Safari do iPhone, botão no Chrome.
+    window.Alpine.data('installTip', () => ({
+        mode: null,
+
+        init() {
+            this.refresh = this.refresh.bind(this);
+            this.refresh();
+            window.addEventListener('install-ready', this.refresh);
+        },
+
+        destroy() {
+            window.removeEventListener('install-ready', this.refresh);
+        },
+
+        refresh() {
+            this.mode = installTipMode({
+                iosStandalone: window.navigator.standalone,
+                displayStandalone: window.matchMedia('(display-mode: standalone)').matches,
+                canPrompt: installEvent !== null,
+            });
+        },
+
+        async install() {
+            const event = installEvent;
+            if (event === null) {
+                return;
+            }
+
+            installEvent = null;
+            await event.prompt();
+            this.refresh();
+        },
+
+        get shown() {
+            return this.mode !== null;
+        },
+
+        get ios() {
+            return this.mode === 'ios';
+        },
+
+        get prompt() {
+            return this.mode === 'prompt';
+        },
+    }));
+
     // Seletor de arquivo (components/file-picker.blade.php): o botão nativo fala a língua do navegador ("Choose file"); este mostra
     // o rótulo em português e o nome do arquivo escolhido ao lado.
     window.Alpine.data('filePicker', () => ({

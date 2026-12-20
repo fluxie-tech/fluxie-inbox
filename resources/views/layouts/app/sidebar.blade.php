@@ -5,7 +5,7 @@
         {{-- Antes do flux.js: o menu lê o recolhido ao montar (public/js/sidebar-memory.js). --}}
         <script src="{{ asset('js/sidebar-memory.js') }}?v={{ \App\Support\AssetVersion::current() }}"></script>
     </head>
-    <body class="min-h-screen bg-surface">
+    <body class="min-h-dvh bg-surface">
         {{-- Primeiro foco da página: pula a barra lateral (WCAG 2.4.1). --}}
         <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md focus:outline-2 focus:outline-accent-content">Pular para o conteúdo</a>
         {{-- --sidebar-bg: fundo da sidebar, também usado no anel do ponto da Fila (uma só fonte para as duas cores). --}}
