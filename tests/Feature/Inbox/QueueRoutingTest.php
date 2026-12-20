@@ -6,12 +6,15 @@ use App\Events\MessageCreated;
 use App\Jobs\AdvanceBotSessionJob;
 use App\Jobs\ConfirmChannelDownJob;
 use App\Jobs\DrainOutboxJob;
+use App\Jobs\FillContactNameJob;
 use App\Jobs\GoOfflineJob;
+use App\Jobs\HandleClientPresence;
 use App\Jobs\HandleWahaEvent;
 use App\Jobs\ImportHistoryJob;
 use App\Jobs\RecoverMessagesJob;
 use App\Jobs\ResolveMessageMediaJob;
 use App\Jobs\SendTicketMessageJob;
+use App\Jobs\SubscribeClientPresenceJob;
 use App\Jobs\SyncContactPhotoJob;
 use App\Jobs\SyncContactToGoogleJob;
 use App\Models\Message;
@@ -45,6 +48,9 @@ class QueueRoutingTest extends TestCase
             'foto do contato' => [new SyncContactPhotoJob(1, 1), 'media'],
             // O Esperar dorme dentro do job: na fila de entrada, seguraria o recebimento de todos os canais.
             'bot' => [new AdvanceBotSessionJob(1, 1), 'bot'],
+            'nome do contato' => [new FillContactNameJob(1, 1), 'inbound'],
+            'presenca do cliente' => [new HandleClientPresence(1, []), 'realtime'],
+            'janela de presenca' => [new SubscribeClientPresenceJob(1), 'realtime'],
         ];
     }
 
