@@ -86,7 +86,7 @@ class ApplyAck
      */
     private function advances(?DeliveryStatus $current, DeliveryStatus $new): bool
     {
-        $rank = $current?->rank() ?? 0;
+        $rank = ($current ?? DeliveryStatus::QUEUED)->rank();
 
         return $new === DeliveryStatus::FAILED ? $rank <= 1 : $new->rank() > $rank;
     }
