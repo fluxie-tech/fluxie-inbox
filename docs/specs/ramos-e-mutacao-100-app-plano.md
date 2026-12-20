@@ -228,14 +228,13 @@ Os demais nomes novos são códigos, tamanhos de formato ou contas sobre outra c
   requisições separadas o Livewire devolve o valor padrão e esconde a falta da regra.
 - No Windows, a suíte com cache em Redis e 16 processos esgota as portas do sistema (erro 10048): usar `--processes=8`.
 
-### Para o dono decidir
+### Decidido pelo dono (20/12/2026)
 
-1. **"Sincronizado em" sem data:** contato ligado ao Google que nunca sincronizou mostra a frase sem data (`ContactSyncStatus`).
-2. **Permissão nas ações do canal:** `ChannelCard` é protegido pela rota, mas as ações não conferem o papel de novo. Reforçar ou não?
-3. **Identificador do Google com quebra de linha no fim:** é aceito (`PeopleClient::isResourceName`). O valor vem do próprio Google.
-4. **Prévia do SLA:** aceita " 15" e "+15", mas não "015". O salvar faz igual.
-5. **#319 já mesclada:** a correção do dia da semana só muda um pedido forjado, e por isso entrou sem esperar a resposta do dono. O
-   critério vale daqui para a frente?
+1. **"Sincronizado em" sem data:** trocado por "Ligado ao Google, ainda não sincronizado" (#332).
+2. **Permissão nas ações do canal:** `ChannelCard` confere o papel de administrador ao abrir e em cada ação (#332).
+3. **Identificador do Google com quebra de linha no fim:** fica como está; o valor vem do próprio Google.
+4. **Prévia do SLA:** fica como está. No navegador, "015" e "+15" viram "15" sozinhos, então ninguém chega ao caso digitando.
+5. **Correção que só muda um pedido forjado:** pode entrar sem esperar resposta, sempre com aviso ao dono.
 
 Mudaram de comportamento: dia da semana que não é número é recusado ao salvar o expediente (#319; antes virava domingo, e só num pedido
 forjado), e as linhas de log de zerar e de restaurar têm frase fixa, com os dados no contexto.
@@ -257,6 +256,13 @@ A checagem oficial de linhas, no job `tests`, dá 100 %. Os 11 por tempo, 8 erro
 trocado, o teste não passa.
 
 O gate é só semanal: uma PR que crie mutante vivo aparece na segunda-feira seguinte, não na própria PR.
+
+### Conferência no staging (0.12.3-rc.2, 20/12/2026)
+
+Todas as telas abertas no Chrome, sem erro no console. Testados com o WhatsApp conectado: envio de texto, `.doc` e `.xls` no formato
+antigo, nota com Desfazer, etiqueta, número digitado sem o 9, busca, sino, backup, restauração e volta ao banco anterior.
+
+Um defeito achado, anterior a este trabalho: em "Nova conversa" com quem já tinha ticket aberto, o texto digitado às vezes sumia (#333).
 
 ## Tamanho e prazo
 
