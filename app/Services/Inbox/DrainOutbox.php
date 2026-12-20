@@ -42,10 +42,10 @@ class DrainOutbox
         $waiting = $this->waiting($channel)->limit(self::BATCH)->get();
         $started = now();
 
-        foreach ($waiting as $position => $message) {
+        foreach ($waiting as $message) {
             // Um anexo pode levar até 90 s para subir: depois de 10 s de trabalho não se começa outro envio. Se o
             // worker matasse o job no meio de um envio, a linha ainda estaria aguardando e o cliente receberia o arquivo duas vezes.
-            if ($position > 0 && $started->diffInSeconds(now()) > self::TIME_BUDGET_SECONDS) {
+            if ($started->diffInSeconds(now()) > self::TIME_BUDGET_SECONDS) {
                 return true;
             }
 
@@ -72,11 +72,15 @@ class DrainOutbox
     /** Falha as que esperaram demais (ou todas, quando o canal é omitido). */
     public function expire(?Channel $channel = null): void
     {
-        Message::query()
+        $query = Message::query()
             ->where('delivery_status', DeliveryStatus::QUEUED->value)
-            ->where('created_at', '<', now()->subHours(self::EXPIRES_AFTER_HOURS))
-            ->when($channel !== null, fn ($q) => $q->where('channel_id', $channel?->id))
-            ->eachById(fn (Message $message) => $this->status->fail($message, SendFailure::EXPIRED));
+            ->where('created_at', '<', now()->subHours(self::EXPIRES_AFTER_HOURS));
+
+        if ($channel !== null) {
+            $query->where('channel_id', $channel->id);
+        }
+
+        $query->eachById(fn (Message $message) => $this->status->fail($message, SendFailure::EXPIRED));
     }
 
     /** @return Builder<Message> */

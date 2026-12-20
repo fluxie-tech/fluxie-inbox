@@ -14,6 +14,7 @@ use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\WahaEvent;
 use App\Models\Workflow;
+use App\Services\Inbox\AfterHoursReply;
 use App\Services\Inbox\IngestMessage;
 use App\Services\Inbox\SendTicketMessage;
 use App\Settings\SettingStore;
@@ -150,6 +151,51 @@ class AfterHoursReplyTest extends TestCase
         $this->ingest($this->inbound('false_5516997524950@c.us_L1', ['timestamp' => now()->subMinutes($minutosDeAtraso)->timestamp]));
 
         $this->assertSame($respostas, $this->botMessages());
+    }
+
+    /** @return array<string, array{MessageDirection, MessageOrigin}> */
+    public static function mensagensQueNaoSaoDoCliente(): array
+    {
+        return [
+            'saída marcada como contato' => [MessageDirection::OUT, MessageOrigin::CONTATO],
+            'entrada do robô' => [MessageDirection::IN, MessageOrigin::BOT],
+            'entrada do painel' => [MessageDirection::IN, MessageOrigin::PAINEL],
+        ];
+    }
+
+    #[DataProvider('mensagensQueNaoSaoDoCliente')]
+    public function test_so_mensagem_recebida_do_cliente_dispara_o_aviso(MessageDirection $direction, MessageOrigin $origin): void
+    {
+        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
+        $message = Message::factory()->create(['ticket_id' => $ticket->id, 'direction' => $direction, 'origin' => $origin, 'sent_at' => now()]);
+
+        $this->assertNull(app(AfterHoursReply::class)($message));
+        $this->assertSame(0, $ticket->events()->where('type', 'after_hours_reply')->count());
+    }
+
+    /** @return array<string, array{int, int}> */
+    public static function idadeDaMensagem(): array
+    {
+        return ['300 s: ainda recente' => [300, 1], '301 s: já é histórico' => [301, 0]];
+    }
+
+    #[DataProvider('idadeDaMensagem')]
+    public function test_limite_exato_de_cinco_minutos_para_mensagem_recente(int $segundos, int $respostas): void
+    {
+        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
+        $message = Message::factory()->create(['ticket_id' => $ticket->id, 'direction' => MessageDirection::IN, 'origin' => MessageOrigin::CONTATO, 'sent_at' => now()->subSeconds($segundos)]);
+
+        app(AfterHoursReply::class)($message);
+
+        $this->assertSame($respostas, $this->botMessages());
+    }
+
+    public function test_modelo_so_com_espacos_usa_o_texto_padrao(): void
+    {
+        $reply = app(AfterHoursReply::class);
+
+        $this->assertSame($reply->render(null, now()), $reply->render("  \n ", now()));
+        $this->assertStringStartsWith('Olá! Recebemos sua mensagem.', $reply->render('   ', now()));
     }
 
     public function test_cinco_mensagens_seguidas_recebem_uma_unica_resposta(): void

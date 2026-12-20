@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_map;
@@ -198,5 +199,48 @@ class ClientPresenceTest extends TestCase
         $this->apply($this->payload('typing'));
 
         $this->assertSame(0, WahaEvent::count());
+    }
+
+    /** @return array<string, array{array<mixed>, array{chat: string, state: string}|null}> */
+    public static function payloadsDoWaha(): array
+    {
+        $own = fn (string $state): array => ['participant' => self::PEER, 'lastKnownPresence' => $state];
+        $semParticipante = ['lastKnownPresence' => 'typing'];
+
+        return [
+            'digitando' => [['id' => self::PEER, 'presences' => [$own('typing')]], ['chat' => self::PEER, 'state' => 'digitando']],
+            'sem participante vale o próprio chat' => [['id' => self::PEER, 'presences' => [['lastKnownPresence' => 'recording']]], ['chat' => self::PEER, 'state' => 'gravando']],
+            'pula o item de outro participante' => [['id' => self::PEER, 'presences' => [['participant' => '5511900000000@c.us', 'lastKnownPresence' => 'typing'], $own('recording')]], ['chat' => self::PEER, 'state' => 'gravando']],
+            'só o item de outro participante' => [['id' => self::PEER, 'presences' => [['participant' => '5511900000000@c.us', 'lastKnownPresence' => 'typing']]], null],
+            'pula o item que não é lista' => [['id' => self::PEER, 'presences' => ['x', $own('typing')]], ['chat' => self::PEER, 'state' => 'digitando']],
+            'sem item nenhum' => [['id' => self::PEER, 'presences' => []], null],
+            'estado que não é texto' => [['id' => self::PEER, 'presences' => [['participant' => self::PEER, 'lastKnownPresence' => 5]]], null],
+            'item sem estado' => [['id' => self::PEER, 'presences' => [['participant' => self::PEER]]], null],
+            'chat vazio' => [['id' => '', 'presences' => [$semParticipante]], null],
+            'chat que não é texto' => [['id' => 123, 'presences' => [$semParticipante]], null],
+            'sem chat' => [['presences' => [$semParticipante]], null],
+            'presenças que não são lista' => [['id' => self::PEER, 'presences' => 'x'], null],
+        ];
+    }
+
+    /**
+     * @param  array<mixed>  $payload
+     * @param  array{chat: string, state: string}|null  $expected
+     */
+    #[DataProvider('payloadsDoWaha')]
+    public function test_o_payload_do_waha_vira_chat_e_estado_ou_nada(array $payload, ?array $expected): void
+    {
+        $this->assertSame($expected, app(ClientPresence::class)->fromPayload($payload));
+    }
+
+    public function test_states_devolve_todos_os_que_estao_digitando_ou_gravando(): void
+    {
+        $a = $this->ticketFor();
+        $b = $this->ticketFor('5511922220000@c.us');
+        Cache::put('client-presence:'.$a->id, 'digitando', 60);
+        Cache::put('client-presence:'.$b->id, 'gravando', 60);
+
+        $this->assertSame([$a->id => 'digitando', $b->id => 'gravando'], app(ClientPresence::class)->states([$a->id, $b->id]));
+        $this->assertSame([], app(ClientPresence::class)->states([]));
     }
 }

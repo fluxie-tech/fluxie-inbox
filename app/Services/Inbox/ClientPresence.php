@@ -83,10 +83,6 @@ class ClientPresence
      */
     public function states(array $ticketIds): array
     {
-        if ($ticketIds === []) {
-            return [];
-        }
-
         $states = [];
         $found = Cache::many(array_map($this->key(...), $ticketIds));
 
