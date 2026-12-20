@@ -63,6 +63,17 @@ new #[Title('Perfil')] class extends Component {
 <section class="w-full">
     <x-pages::settings.layout route="profile.edit" :heading="__('Profile')" :subheading="__('Update your name and email address')">
         <div class="space-y-5">
+            {{-- Instalado, o app abre em tela cheia, sem a barra do navegador, que encolhe e estica a tela (resources/js/install-tip.js). Some quando já está instalado ou o navegador não instala. --}}
+            <div x-data="installTip" x-show="shown" x-cloak data-test="install-tip">
+                <x-panel title="Instale o app no celular">
+                    <div class="space-y-3 p-4 text-sm text-ink-2">
+                        <p>Instalado, o atendimento abre em tela cheia, como um app, sem a barra do navegador.</p>
+                        <p x-show="ios">No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p>
+                        <flux:button x-show="prompt" type="button" size="sm" variant="primary" icon="arrow-down-tray" x-on:click="install" data-test="install-app">Instalar o app</flux:button>
+                    </div>
+                </x-panel>
+            </div>
+
             <x-panel title="Dados da conta" title-id="profile-title" focusable>
                 <div class="border-b border-line p-4">
                     <x-avatar-uploader model="photo" action="saveAvatar" :current="auth()->user()->avatarUrl()" :name="auth()->user()->name" shape="round" size="2xl">
