@@ -43,6 +43,17 @@ class ClaimAndCloseTest extends TestCase
         $this->assertFalse((new ClaimTicket)($ticket, User::factory()->create()));
     }
 
+    public function test_encerrar_ticket_ja_encerrado_por_outro_devolve_falso_e_atualiza_o_ticket_em_maos(): void
+    {
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO]);
+        $stale = Ticket::query()->findOrFail($ticket->id);
+        (new CloseTicket)($ticket, User::factory()->create());
+
+        $this->assertFalse((new CloseTicket)($stale, User::factory()->create()));
+        $this->assertSame(TicketStatus::ENCERRADO, $stale->status);
+        $this->assertSame(1, $ticket->events()->where('type', 'closed')->count());
+    }
+
     public function test_encerrar_grava_closed_at_e_evento_com_ator(): void
     {
         $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO]);

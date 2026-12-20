@@ -3,6 +3,7 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\DeliveryStatus;
+use App\Events\MessageStatusChanged;
 use App\Jobs\HandleWahaEvent;
 use App\Models\Channel;
 use App\Models\Message;
@@ -13,6 +14,7 @@ use App\Services\Inbox\ApplyAck;
 use App\Support\WaMessageId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -194,6 +196,72 @@ class ApplyAckTest extends TestCase
         $this->assertTrue(app(ApplyAck::class)($this->ack(2, 'true_5516997524950@c.us_EDIT1')));
 
         $this->assertSame(DeliveryStatus::READ, $message->fresh()?->delivery_status);
+    }
+
+    public function test_ack_sem_canal_ou_sem_id_e_ignorado(): void
+    {
+        $message = $this->message();
+
+        $semCanal = $this->ack(2);
+        $semCanal->update(['channel_id' => null]);
+        $this->assertTrue(app(ApplyAck::class)($semCanal->fresh() ?? $semCanal));
+
+        $semId = $this->ack(2);
+        $semId->update(['payload' => ['payload' => ['ack' => 2]]]);
+        $this->assertTrue(app(ApplyAck::class)($semId));
+
+        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
+    }
+
+    public function test_ack_sem_corpo_valido_e_ignorado(): void
+    {
+        $message = $this->message();
+
+        foreach ([[], ['payload' => 'texto']] as $payload) {
+            $event = $this->ack(2);
+            $event->update(['payload' => $payload]);
+
+            $this->assertTrue(app(ApplyAck::class)($event));
+        }
+
+        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
+    }
+
+    public function test_ack_preserva_horarios_ja_gravados(): void
+    {
+        $message = $this->message(DeliveryStatus::DELIVERED);
+        $message->update(['delivered_at' => '2026-01-01 10:00:00', 'read_at' => '2026-01-01 11:00:00']);
+
+        app(ApplyAck::class)($this->ack(3));
+
+        $this->assertSame('2026-01-01 10:00:00', $message->fresh()?->delivered_at?->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-01-01 11:00:00', $message->fresh()?->read_at?->format('Y-m-d H:i:s'));
+    }
+
+    /** @return array<string, array{?DeliveryStatus, int, DeliveryStatus, bool}> estado atual, ack, estado final, se avisou a tela */
+    public static function progressoDoEstado(): array
+    {
+        return [
+            'sem estado recebe enviado' => [null, 1, DeliveryStatus::SENT, true],
+            'sem estado recebe falha' => [null, -1, DeliveryStatus::FAILED, true],
+            'na fila recebe enviado' => [DeliveryStatus::QUEUED, 1, DeliveryStatus::SENT, true],
+            'enviado recebe falha' => [DeliveryStatus::SENT, -1, DeliveryStatus::FAILED, true],
+            'entregue não vira falha' => [DeliveryStatus::DELIVERED, -1, DeliveryStatus::DELIVERED, false],
+            'entregue repetido não avisa de novo' => [DeliveryStatus::DELIVERED, 2, DeliveryStatus::DELIVERED, false],
+            'lido repetido não avisa de novo' => [DeliveryStatus::READ, 3, DeliveryStatus::READ, false],
+        ];
+    }
+
+    #[DataProvider('progressoDoEstado')]
+    public function test_ack_so_avanca_o_estado(?DeliveryStatus $atual, int $code, DeliveryStatus $final, bool $avisou): void
+    {
+        Event::fake([MessageStatusChanged::class]);
+        $message = $this->message($atual);
+
+        app(ApplyAck::class)($this->ack($code));
+
+        $this->assertSame($final, $message->fresh()?->delivery_status);
+        $avisou ? Event::assertDispatched(MessageStatusChanged::class) : Event::assertNotDispatched(MessageStatusChanged::class);
     }
 
     public function test_ack_de_mensagem_inexistente_devolve_false(): void

@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-use function array_map;
+use function assert;
 use function in_array;
 use function is_int;
 use function is_string;
@@ -62,7 +62,7 @@ final class TicketQueueQuery
             'closed' => $this->recentlyClosed($user, $tab, $search),
             // "Digitando…" do cliente guardado no Redis: quem abre a tela, ou ganha um cartão num redesenho, no meio da digitação já o vê
             // (o `queuePresence` semeia de novo quando o atributo muda; os avisos seguintes vêm pelo Reverb).
-            'clientPresence' => app(ClientPresence::class)->states(array_map(intval(...), $list->modelKeys())),
+            'clientPresence' => app(ClientPresence::class)->states($list->modelKeys()),
             'tabCounts' => $this->counts($user),
             'urgency' => $this->urgency($user),
             'showSector' => QueueOverview::showSector($list),
@@ -110,7 +110,11 @@ final class TicketQueueQuery
                 fn (Builder $q) => $q->when(! $searching, fn (Builder $q) => $q->where('status', '<>', TicketStatus::PENDENTE->value))
                     ->when($tab === 'aguardando', fn (Builder $q) => $q->whereIn('status', $searching ? [TicketStatus::AGUARDANDO->value, TicketStatus::PENDENTE->value] : [TicketStatus::AGUARDANDO->value]))
                     ->when($tab === 'meus', fn (Builder $q) => $q->where('assigned_user_id', $user->id)))
-            ->when($tagId !== null, fn (Builder $q) => TicketQueue::withTag($q, (int) $tagId))
+            ->tap(function (Builder $q) use ($tagId): void {
+                if ($tagId !== null) {
+                    TicketQueue::withTag($q, $tagId);
+                }
+            })
             ->tap(fn (Builder $q) => TicketTextSearch::apply($q, $search))
             // Mais urgente: quem espera resposta vem antes (o mais antigo primeiro); quem já foi respondido segue pela última mensagem do cliente.
             // Mais recente: só a última mensagem do cliente.
@@ -138,11 +142,10 @@ final class TicketQueueQuery
             [TicketStatus::AGUARDANDO->value, $user->id, TicketStatus::PENDENTE->value, TicketStatus::PENDENTE->value],
         )->first();
 
-        return [
-            'aguardando' => is_int($row['aguardando'] ?? null) ? $row['aguardando'] : 0,
-            'meus' => is_int($row['meus'] ?? null) ? $row['meus'] : 0,
-            'automacao' => is_int($row['automacao'] ?? null) ? $row['automacao'] : 0,
-        ];
+        // O agregado sem `group by` sempre devolve uma linha, com as três contagens.
+        assert(is_int($row['aguardando']) && is_int($row['meus']) && is_int($row['automacao']));
+
+        return ['aguardando' => $row['aguardando'], 'meus' => $row['meus'], 'automacao' => $row['automacao']];
     }
 
     /**
@@ -157,8 +160,10 @@ final class TicketQueueQuery
             ->selectRaw('count(*) as waiting, min(waiting_since) as oldest')
             ->toBase()->first();
 
+        assert(is_int($row['waiting']));
+
         return [
-            'waiting' => is_int($row['waiting'] ?? null) ? $row['waiting'] : 0,
+            'waiting' => $row['waiting'],
             // A mesma contagem do sino e do selo do menu (AlertRecipients): um número só, sem regra própria.
             'overdue' => app(AlertRecipients::class)->breachedFor($user)->count(),
             'oldestSince' => is_string($row['oldest'] ?? null) ? CarbonImmutable::parse($row['oldest']) : null,

@@ -11,6 +11,7 @@ use App\Enums\ClosedReason;
 use App\Enums\MessageDirection;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
+use App\Events\TicketUpdated;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\Sector;
@@ -18,9 +19,14 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
+use ArrayObject;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function str_contains;
 
 class UndoTicketChangeTest extends TestCase
 {
@@ -122,8 +128,12 @@ class UndoTicketChangeTest extends TestCase
         $original = $this->state($ticket);
         $event = $this->act($action, $ticket);
         $this->travel($wait)->seconds();
+        Event::fake([TicketUpdated::class]);
+        $locks = $this->advisoryLocks();
 
         $this->assertTrue((new UndoTicketChange)($event, $this->owner));
+        Event::assertDispatchedTimes(TicketUpdated::class, 1);
+        $this->assertSame($undoType === 'close_undone' ? ['ticket:'.$ticket->contact_id.':'.$ticket->channel_id] : [], $locks->getArrayCopy());
 
         $this->assertSame($original, $this->state($ticket));
         $undo = $ticket->events()->where('type', $undoType)->sole();
@@ -132,10 +142,75 @@ class UndoTicketChangeTest extends TestCase
         $this->assertNotNull(TicketEvent::query()->find($event->id));
     }
 
+    /** @return ArrayObject<int, string> as chaves das travas consultivas tomadas daqui em diante */
+    private function advisoryLocks(): ArrayObject
+    {
+        $locks = new ArrayObject;
+        DB::listen(function ($query) use ($locks): void {
+            if (str_contains($query->sql, 'pg_advisory_xact_lock')) {
+                $locks->append($query->bindings[0]);
+            }
+        });
+
+        return $locks;
+    }
+
+    public function test_retrato_de_encerramento_devolve_a_data_e_o_motivo_gravados(): void
+    {
+        $ticket = $this->ticket(TicketStatus::ENCERRADO);
+        $closedAt = now()->subDay()->startOfSecond();
+        $before = [
+            'status' => 'em_atendimento', 'sector_id' => $this->vendas->id, 'assigned_user_id' => $this->owner->id, 'last_message_id' => $ticket->messages()->max('id'),
+            'closed_at' => $closedAt->toIso8601String(), 'closed_reason' => 'inatividade', 'close_reason_id' => null, 'close_summary' => 'antigo', 'auto_close_paused_at' => null,
+        ];
+        $event = TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'closed', 'actor_user_id' => $this->owner->id, 'payload' => ['reason' => 'manual', 'before' => $before]]);
+
+        $this->assertTrue((new UndoTicketChange)($event, $this->owner));
+
+        $fresh = $ticket->fresh();
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $fresh?->status);
+        $this->assertTrue($closedAt->equalTo($fresh?->closed_at));
+        $this->assertSame(ClosedReason::INATIVIDADE, $fresh->closed_reason);
+        $this->assertSame('antigo', $fresh->close_summary);
+        $this->assertNull($fresh->auto_close_paused_at);
+    }
+
+    public function test_evento_de_tipo_sem_retrato_nao_se_desfaz_mesmo_do_mesmo_usuario(): void
+    {
+        $ticket = $this->ticket();
+        $before = ['status' => 'em_atendimento', 'sector_id' => $this->vendas->id, 'assigned_user_id' => $this->owner->id, 'last_message_id' => $ticket->messages()->max('id')];
+        $event = TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'tag_added', 'actor_user_id' => $this->owner->id, 'payload' => ['to_user' => $this->owner->id, 'to_sector' => $this->vendas->id, 'before' => $before]]);
+        $state = $this->state($ticket);
+
+        $this->assertFalse((new UndoTicketChange)($event, $this->owner));
+
+        $this->assertSame($state, $this->state($ticket));
+        $this->assertSame(1, $ticket->events()->count());
+    }
+
+    public function test_retrato_sem_mensagem_aceita_ticket_sem_mensagem_e_recusa_qualquer_mensagem_nova(): void
+    {
+        $ticket = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $this->vendas->id]);
+        $first = (new TransferTicket)($ticket, $this->owner, $this->financeiro);
+        $event = $ticket->events()->where('type', 'transferred')->sole();
+
+        $this->assertTrue($first);
+        $this->assertNull($event->payload['before']['last_message_id']);
+        $this->assertTrue((new UndoTicketChange)($event, $this->owner));
+
+        $second = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $this->vendas->id]);
+        (new TransferTicket)($second, $this->owner, $this->financeiro);
+        Message::factory()->create(['ticket_id' => $second->id]);
+
+        $this->assertFalse((new UndoTicketChange)($second->events()->where('type', 'transferred')->sole(), $this->owner));
+    }
+
     /** @return array<string, array{string, string}> */
     public static function recusas(): array
     {
         return [
+            'so o setor mudou, sem evento' => ['transferir', 'setor_mudou_sem_evento'],
+            'status e setor mudaram, sem evento' => ['transferir', 'status_e_setor_mudaram_sem_evento'],
             '61 segundos depois' => ['transferir', 'atrasado'],
             'mensagem nova do cliente no ticket' => ['transferir', 'mensagem_do_cliente'],
             'mensagem que abriu ticket novo depois do encerramento' => ['encerrar', 'ticket_novo'],
@@ -179,12 +254,16 @@ class UndoTicketChangeTest extends TestCase
             'dono_inativo' => $this->owner->update(['active' => false]),
             'reaberto' => (new ReopenTicket)($ticket, $this->owner),
             'ticket_apagado' => $ticket->delete(),
+            'setor_mudou_sem_evento' => Ticket::query()->whereKey($ticket->id)->update(['sector_id' => $this->vendas->id]),
+            'status_e_setor_mudaram_sem_evento' => Ticket::query()->whereKey($ticket->id)->update(['sector_id' => $this->vendas->id, 'status' => TicketStatus::EM_ATENDIMENTO->value]),
             'pendente', 'sem_ator' => null,
         };
         $state = $this->state($ticket);
         $events = $ticket->events()->count();
+        Event::fake([TicketUpdated::class]);
 
         $this->assertFalse((new UndoTicketChange)($event, $by));
+        Event::assertNotDispatched(TicketUpdated::class);
 
         $this->assertSame($state, $this->state($ticket));
         $this->assertSame($events, $ticket->events()->count());

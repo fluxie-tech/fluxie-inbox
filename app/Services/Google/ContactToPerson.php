@@ -67,7 +67,9 @@ class ContactToPerson
      */
     public function hash(array $person): string
     {
-        return hash('sha256', (string) json_encode($this->sorted($person), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $json = json_encode($this->sorted($person), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return hash('sha256', "{$json}");
     }
 
     /** Com como ser achado no Google (telefone do WhatsApp `@c.us` ou e-mail) e editado, ou automático com a chave ligada. */
@@ -106,7 +108,8 @@ class ContactToPerson
     /** O texto limpo, ou `null` se estiver vazio ou tiver caractere de controle. */
     private function text(?string $value, bool $multiline = false): ?string
     {
-        $value = trim((string) preg_replace('/[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', (string) $value));
+        $clean = preg_replace('/[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', "{$value}");
+        $value = trim("{$clean}");
 
         return $value !== '' && NoControlChars::isClean($value, $multiline) ? $value : null;
     }
@@ -121,7 +124,7 @@ class ContactToPerson
 
     private function whatsappDigits(Contact $contact): ?string
     {
-        $waId = (string) $contact->wa_id;
+        $waId = "{$contact->wa_id}";
 
         return str_ends_with($waId, '@c.us') ? preg_replace('/\D/', '', $waId) : null;
     }
@@ -145,12 +148,9 @@ class ContactToPerson
     /** O segundo telefone repete o do WhatsApp se os dígitos batem, com ou sem o 55 que a pessoa não digitou. */
     private function samePhone(string $second, ?string $digits): bool
     {
-        if ($digits === null) {
-            return false;
-        }
-
         $typed = preg_replace('/\D/', '', $second);
-        $normalized = preg_replace('/\D/', '', (string) PhoneFormat::toWaId($second));
+        $waId = PhoneFormat::toWaId($second);
+        $normalized = preg_replace('/\D/', '', "{$waId}");
 
         return $typed === $digits || $normalized === $digits;
     }
@@ -194,10 +194,15 @@ class ContactToPerson
 
         foreach ($contact->urls ?? [] as $url) {
             $url = $this->text($url);
-            $parts = $url === null ? false : parse_url($url);
+
+            if ($url === null) {
+                continue;
+            }
+
+            $parts = parse_url($url);
 
             if (is_array($parts) && in_array($parts['scheme'] ?? '', ['http', 'https'], true) && isset($parts['host']) && ! isset($parts['user']) && ! isset($parts['pass'])) {
-                $urls[] = ['value' => (string) $url];
+                $urls[] = ['value' => $url];
             }
         }
 
