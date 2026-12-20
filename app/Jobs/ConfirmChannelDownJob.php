@@ -24,12 +24,9 @@ class ConfirmChannelDownJob implements ShouldQueue
     {
         $channel = Channel::query()->find($this->channelId);
 
-        if ($channel === null || ! $channel->active || $channel->isConnected()) {
-            return;
-        }
-
         // `down_since` é o início da queda de agora: se for mais novo que a tolerância, este job é de uma queda anterior.
-        if ($channel->down_since === null || $channel->down_since->gt(now()->subSeconds(ChannelAlerts::GRACE_SECONDS))) {
+        // Canal desativado ou de volta a WORKING é barrado no `confirmDown`, que confere isso no banco ao reivindicar o aviso.
+        if ($channel === null || $channel->down_since === null || $channel->down_since->gt(now()->subSeconds(ChannelAlerts::GRACE_SECONDS))) {
             return;
         }
 
