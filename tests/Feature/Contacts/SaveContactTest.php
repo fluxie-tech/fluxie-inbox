@@ -9,6 +9,7 @@ use App\Models\Contact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -35,6 +36,19 @@ class SaveContactTest extends TestCase
         $this->assertNull($fresh?->email);
         $this->assertSame(['https://a.com'], $fresh?->urls);
         $this->assertNotNull($fresh?->edited_at);
+    }
+
+    public function test_valor_que_nao_e_texto_vira_null_e_numero_vira_texto(): void
+    {
+        $contact = Contact::factory()->create(['company' => 'Antiga', 'urls' => ['https://a.com']]);
+
+        app(SaveContact::class)($contact, ['company' => null, 'urls' => null, 'name' => 123, 'notes' => ['x']]);
+
+        $fresh = $contact->fresh();
+        $this->assertNull($fresh?->company);
+        $this->assertNull($fresh?->urls);
+        $this->assertNull($fresh?->notes);
+        $this->assertSame('123', $fresh?->name);
     }
 
     public function test_urls_vazias_viram_null(): void
@@ -134,6 +148,23 @@ class SaveContactTest extends TestCase
         $this->assertFalse($again['created']);
         $this->assertSame('Ana', $again['contact']->fresh()?->name);
         $this->assertSame(1, Contact::query()->count());
+    }
+
+    public function test_criar_tira_os_espacos_do_nome(): void
+    {
+        $this->assertSame('Ana', app(CreateContact::class)('(16) 99752-4950', '  Ana  ')['contact']->name);
+    }
+
+    public function test_criar_com_telefone_invalido_recusa_no_campo_do_telefone(): void
+    {
+        try {
+            app(CreateContact::class)('123', 'Ana');
+            $this->fail('Era esperado ValidationException.');
+        } catch (ValidationException $e) {
+            $this->assertSame(['Telefone inválido: informe o DDD e o número.'], $e->errors()['phone']);
+        }
+
+        $this->assertSame(0, Contact::query()->count());
     }
 
     public function test_celular_com_ou_sem_o_nono_digito_abre_o_mesmo_contato(): void

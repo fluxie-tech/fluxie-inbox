@@ -25,11 +25,14 @@ class AvatarImage
     /** Teto por lado (3000 px custam cerca de 36 MB no GD, com folga no memory_limit padrão): a checagem vem do cabeçalho, antes de decodificar, para uma imagem gigante não estourar a memória. */
     private const MAX_SIDE = 3000;
 
+    /** Ajuste fino da compressão WebP. */
+    private const QUALITY = 82;
+
     private const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
     public function fromUpload(UploadedFile $file, int $size): string
     {
-        return $this->fromBinary((string) $file->get(), $size);
+        return $this->fromBinary("{$file->get()}", $size);
     }
 
     /** @throws InvalidImage */
@@ -55,7 +58,7 @@ class AvatarImage
         }
 
         try {
-            return Image::decodeBinary($bytes)->cover($size, $size)->encodeUsingMediaType('image/webp', quality: 82)->toString();
+            return Image::decodeBinary($bytes)->cover($size, $size)->encodeUsingMediaType('image/webp', quality: self::QUALITY)->toString();
         } catch (Throwable) {
             throw new InvalidImage('Não foi possível ler a imagem. Tente outro arquivo.');
         }

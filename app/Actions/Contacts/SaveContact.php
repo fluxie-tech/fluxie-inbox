@@ -40,7 +40,7 @@ class SaveContact
 
     private function clean(mixed $value): ?string
     {
-        $text = is_scalar($value) ? trim((string) $value) : '';
+        $text = is_scalar($value) ? trim("{$value}") : '';
 
         return $text === '' ? null : $text;
     }

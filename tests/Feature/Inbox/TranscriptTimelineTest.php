@@ -284,4 +284,45 @@ class TranscriptTimelineTest extends TestCase
         $this->assertSame('12:50', $rows[1]->time);
         $this->assertSame(['sent' => '30/11 12:49', 'delivered' => '30/11 12:50', 'read' => '30/11 12:51'], $rows[0]->stamps);
     }
+
+    public function test_mensagens_so_continuam_o_grupo_com_o_mesmo_autor(): void
+    {
+        [$ana, $beto] = [User::factory()->create(), User::factory()->create()];
+        $by = fn (User $user): array => ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $user->id];
+
+        $items = $this->items($this->build([
+            $this->msg('2026-11-30 10:00', $by($ana)),
+            $this->msg('2026-11-30 10:01', $by($beto)),
+            $this->msg('2026-11-30 10:02', $by($beto)),
+        ]));
+
+        $this->assertSame([false, false, true], array_map(fn (TimelineRow $r) => $r->continues, $items));
+    }
+
+    public function test_dia_nota_e_evento_nao_continuam_grupo_nenhum(): void
+    {
+        $rows = $this->build(
+            [$this->msg('2026-11-30 10:00')],
+            [$this->note('2026-11-29 10:00')],
+            events: [$this->event('2026-11-30 11:00')],
+        );
+
+        $this->assertSame(['day', 'note', 'day', 'message', 'event'], array_map(fn (TimelineRow $r) => $r->kind, $rows));
+        $this->assertSame([false, false, false, false, false], array_map(fn (TimelineRow $r) => $r->continues, $rows));
+    }
+
+    public function test_entrega_e_leitura_so_aparecem_nas_enviadas_e_ja_registradas(): void
+    {
+        $at = '2026-11-30 12:49';
+        $out = ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL];
+        $sent = CarbonImmutable::parse($at, self::TZ)->utc();
+
+        $rows = $this->items($this->build([
+            $this->msg($at, $out + ['delivered_at' => null, 'read_at' => null, 'wa_message_id' => 'W1']),
+            $this->msg($at, ['direction' => MessageDirection::IN, 'delivered_at' => $sent, 'read_at' => $sent, 'wa_message_id' => 'W2']),
+        ]));
+
+        $this->assertSame(['sent' => '30/11 12:49', 'delivered' => null, 'read' => null], $rows[0]->stamps);
+        $this->assertSame(['sent' => '30/11 12:49', 'delivered' => null, 'read' => null], $rows[1]->stamps);
+    }
 }

@@ -12,6 +12,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -290,5 +291,23 @@ class ReleaseFeedTest extends TestCase
 
         UpdateSettings::setPanelUrl(null);
         $this->assertNull(UpdateSettings::panelUrl());
+    }
+
+    public function test_o_comando_mostra_o_erro_da_consulta(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('boom'));
+        Artisan::call('app:check-releases');
+        $error = UpdateSettings::lastCheck()['error'] ?? '';
+
+        $this->assertNotSame('', $error);
+        $this->assertStringContainsString($error, Artisan::output());
+    }
+
+    public function test_o_comando_na_consulta_boa_diz_que_concluiu(): void
+    {
+        Http::fake([self::LATEST => Http::response($this->release('v0.2.0'))]);
+        Artisan::call('app:check-releases');
+
+        $this->assertStringContainsString('Releases', Artisan::output());
     }
 }

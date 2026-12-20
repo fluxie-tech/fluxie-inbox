@@ -26,6 +26,6 @@ final class TypingDelay
     {
         $base = self::MIN_MS + mb_strlen($text) * self::PER_CHARACTER_MS;
 
-        return min($max, max(self::MIN_MS, $base + random_int(-self::JITTER_MS, self::JITTER_MS)));
+        return min($max, max(self::MIN_MS, random_int($base - self::JITTER_MS, $base + self::JITTER_MS)));
     }
 }

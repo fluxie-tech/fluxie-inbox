@@ -120,4 +120,22 @@ class AutoCloseCandidatesTest extends TestCase
 
         $this->assertSame([$free->id], $this->ids());
     }
+
+    public function test_so_a_ultima_mensagem_que_conta_decide_e_o_chamado_aparece_uma_vez(): void
+    {
+        $answered = $this->overdue();
+        Message::factory()->create(['ticket_id' => $answered->id, 'direction' => MessageDirection::IN, 'origin' => MessageOrigin::CONTATO, 'sent_at' => now()->subDays(2)]);
+        $twice = $this->overdue();
+        Message::factory()->create(['ticket_id' => $twice->id, 'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'sent_at' => now()->subDays(2)]);
+
+        $this->assertSame([$twice->id], $this->ids());
+    }
+
+    public function test_pendente_vencido_sem_sessao_do_bot_entra_e_encerrado_nao(): void
+    {
+        $pending = $this->overdue(['status' => TicketStatus::PENDENTE]);
+        $this->overdue(['status' => TicketStatus::ENCERRADO]);
+
+        $this->assertSame([$pending->id], $this->ids());
+    }
 }

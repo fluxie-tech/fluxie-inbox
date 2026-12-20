@@ -11,6 +11,8 @@ use App\Policies\TicketPolicy;
 use App\Services\Inbox\RoutingLocks;
 use Illuminate\Support\Facades\DB;
 
+use function assert;
+
 class ReopenTicket
 {
     /**
@@ -24,8 +26,9 @@ class ReopenTicket
             // Ordem de travas da casa (como a ingestão, o Desfazer e o DeleteSector): abertura do par, setor, ticket.
             RoutingLocks::opening($ticket->contact_id, $ticket->channel_id);
 
-            if ($ticket->sector_id !== null && RoutingLocks::receivingSector($ticket->sector_id) === null) {
-                return false;
+            // Só a trava (FOR SHARE) do setor: o DeleteSector espera esta transação. Que o setor ainda receba é regra da policy, abaixo.
+            if ($ticket->sector_id !== null) {
+                RoutingLocks::receivingSector($ticket->sector_id);
             }
 
             $locked = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first();
@@ -48,8 +51,11 @@ class ReopenTicket
 
     private function restart(Ticket $ticket, User $by): void
     {
+        // A policy só deixa reabrir ticket com `closed_at`.
+        assert($ticket->closed_at !== null);
+
         $previous = [
-            'closed_at' => $ticket->closed_at?->utc()->toIso8601String(),
+            'closed_at' => $ticket->closed_at->utc()->toIso8601String(),
             'closed_reason' => $ticket->closed_reason?->value,
             'close_reason_id' => $ticket->close_reason_id,
             'close_summary' => $ticket->close_summary,

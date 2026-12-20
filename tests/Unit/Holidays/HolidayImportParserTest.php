@@ -174,4 +174,85 @@ class HolidayImportParserTest extends TestCase
         $this->assertSame('New Year', $rows[0]->name);
         $this->assertSame(HolidayKind::NACIONAL, $rows[0]->kind);
     }
+
+    public function test_a_profundidade_e_o_numero_de_itens_tem_limite_exato(): void
+    {
+        $sete = $this->parse('['.str_repeat('[', 6).str_repeat(']', 6).']');
+        $this->assertNull($sete['error']);
+        $this->assertCount(1, $sete['rows']);
+
+        $this->assertSame('O arquivo não é uma lista JSON de feriados.', $this->parse('['.str_repeat('[', 7).str_repeat(']', 7).']')['error']);
+
+        $quinhentos = json_encode(array_fill(0, 500, ['data' => '2027-01-01', 'nome' => 'X', 'tipo' => 'nacional']), JSON_THROW_ON_ERROR);
+        $result = $this->parse($quinhentos);
+        $this->assertNull($result['error']);
+        $this->assertCount(500, $result['rows']);
+    }
+
+    public function test_bloco_markdown_vence_os_colchetes_de_fora_e_o_json_pode_ter_varias_linhas(): void
+    {
+        $item = "[\n  {\"data\":\"2027-01-01\",\n\"nome\":\"Ano Novo\",\"tipo\":\"nacional\"}\n]";
+
+        $bloco = $this->parse("Veja [1] e [2]:\n```json\n{$item}\n```\nVeja [3].");
+        $this->assertNull($bloco['error']);
+        $this->assertSame('Ano Novo', $bloco['rows'][0]->name);
+
+        $solto = $this->parse("Segue {$item} pronto.");
+        $this->assertNull($solto['error']);
+        $this->assertSame('Ano Novo', $solto['rows'][0]->name);
+
+        $this->assertSame('O arquivo não é uma lista JSON de feriados.', $this->parse('] lixo [')['error']);
+    }
+
+    public function test_tipo_com_espaco_ou_maiuscula_e_data_com_espaco_sao_aceitos(): void
+    {
+        $rows = $this->parse(json_encode([
+            ['data' => ' 2027-01-01 ', 'nome' => 'A', 'tipo' => ' NACIONAL '],
+            ['data' => '02/01/2027', 'nome' => 'B', 'tipo' => 'Estadual'],
+        ], JSON_THROW_ON_ERROR))['rows'];
+
+        $this->assertNull($rows[0]->error);
+        $this->assertSame('2027-01-01', $rows[0]->date);
+        $this->assertSame(HolidayKind::NACIONAL, $rows[0]->kind);
+        $this->assertSame(HolidayKind::ESTADUAL, $rows[1]->kind);
+    }
+
+    public function test_nome_conta_caracteres_e_nao_bytes_e_o_limite_e_exato(): void
+    {
+        $rows = $this->parse(json_encode([
+            ['data' => '2027-01-01', 'nome' => str_repeat('ã', 120), 'tipo' => 'nacional'],
+            ['data' => '2027-01-02', 'nome' => str_repeat('ã', 121), 'tipo' => 'nacional'],
+        ], JSON_THROW_ON_ERROR))['rows'];
+
+        $this->assertNull($rows[0]->error);
+        $this->assertSame('O nome passa de 120 caracteres.', $rows[1]->error);
+    }
+
+    public function test_chave_em_portugues_vale_mais_que_a_em_ingles_e_valor_que_nao_e_texto_conta_como_vazio(): void
+    {
+        $rows = $this->parse(json_encode([
+            ['data' => '2027-01-01', 'date' => '2027-02-02', 'nome' => 'Portugues', 'name' => 'English', 'tipo' => 'nacional', 'type' => 'estadual'],
+            ['data' => '2027-01-03', 'nome' => 123, 'tipo' => 'nacional'],
+            ['data' => 20270104, 'nome' => 'C', 'tipo' => 'nacional'],
+        ], JSON_THROW_ON_ERROR))['rows'];
+
+        $this->assertSame('2027-01-01', $rows[0]->date);
+        $this->assertSame('Portugues', $rows[0]->name);
+        $this->assertSame(HolidayKind::NACIONAL, $rows[0]->kind);
+        $this->assertSame('Informe o nome do feriado.', $rows[1]->error);
+        $this->assertSame('Data inválida.', $rows[2]->error);
+    }
+
+    public function test_data_repetida_em_formas_diferentes_so_marca_a_segunda_e_a_terceira(): void
+    {
+        $rows = $this->parse(json_encode([
+            ['data' => '2027-01-01', 'nome' => 'A', 'tipo' => 'nacional'],
+            ['data' => '2027-01-02', 'nome' => 'B', 'tipo' => 'nacional'],
+            ['data' => '02/01/2027', 'nome' => 'C', 'tipo' => 'nacional'],
+        ], JSON_THROW_ON_ERROR))['rows'];
+
+        $this->assertNull($rows[0]->error);
+        $this->assertNull($rows[1]->error);
+        $this->assertSame('Data repetida no arquivo.', $rows[2]->error);
+    }
 }

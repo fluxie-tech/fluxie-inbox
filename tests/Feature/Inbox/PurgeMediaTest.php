@@ -257,4 +257,26 @@ class PurgeMediaTest extends TestCase
 
         $this->assertTrue($commands->contains(fn (string $command): bool => str_contains($command, 'app:purge-media')));
     }
+
+    public function test_o_resumo_conta_os_anexos_dos_dois_prazos(): void
+    {
+        $this->attachment('outbound/2026/07/a.pdf', 100);
+        $this->attachment('outbound/2026/07/b.pdf', 100);
+        $this->waiting(20);
+        $this->waiting(20);
+        $this->waiting(20);
+
+        $this->artisan('app:purge-media')
+            ->expectsOutput('Anexos expirados: 2')
+            ->expectsOutput('Anexos sem cópia expirados: 3')
+            ->assertSuccessful();
+    }
+
+    public function test_sem_nada_a_expirar_o_resumo_diz_zero(): void
+    {
+        $this->artisan('app:purge-media')
+            ->expectsOutput('Anexos expirados: 0')
+            ->expectsOutput('Anexos sem cópia expirados: 0')
+            ->assertSuccessful();
+    }
 }

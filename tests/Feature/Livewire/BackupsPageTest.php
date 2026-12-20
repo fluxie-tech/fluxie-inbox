@@ -94,7 +94,8 @@ class BackupsPageTest extends TestCase
         Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->call('runNow')->assertSee('Backup em andamento');
 
         // Fila `history`: o worker dela tem timeout de 900 s; na `default` (120 s) um dump longo mataria o worker inteiro.
-        Queue::assertPushed(QueuedCommand::class, fn (QueuedCommand $job): bool => $job->queue === 'history');
+        Queue::assertPushed(QueuedCommand::class, fn (QueuedCommand $job): bool => $job->queue === 'history'
+            && (fn (): array => $this->data)->call($job) === ['app:backup-database', ['--manual' => true]]);
         $this->assertSame([], Storage::disk('backups')->files());
     }
 

@@ -43,10 +43,6 @@ final class DefaultTags
     /** @return bool true se esta chamada gravou a marca (false: já estava instalado) */
     public static function install(): bool
     {
-        if (self::isLoaded()) {
-            return false;
-        }
-
         return DB::transaction(function (): bool {
             DB::select('select pg_advisory_xact_lock(hashtext(?))', [self::MARK]);
             if (self::isLoaded()) {

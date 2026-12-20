@@ -107,7 +107,35 @@ class SectorsCrudTest extends TestCase
         $this->page()->call('remove', $sector->id)->assertHasNoErrors();
 
         $this->assertSoftDeleted($sector);
-        $this->assertSame(0, $user->sectors()->count());
+        $this->assertSame(0, DB::table('sector_user')->where('sector_id', $sector->id)->count());
+    }
+
+    public function test_a_recusa_lista_todos_os_motivos_na_ordem_e_com_o_texto_da_tela(): void
+    {
+        $sector = Sector::factory()->create();
+        Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'sector_id' => $sector->id, 'status' => TicketStatus::AGUARDANDO]);
+        Workflow::factory()->create(['name' => 'Fluxo A', 'draft' => $this->graphTransferringTo($sector->id)]);
+        Workflow::factory()->create(['name' => 'Fluxo B', 'draft' => $this->graphTransferringTo($sector->id)]);
+        QuickReply::query()->create(['shortcut' => 'oi', 'body' => 'Olá', 'sector_id' => $sector->id]);
+
+        $page = $this->page()->call('remove', $sector->id);
+
+        $this->assertSame(
+            'Não dá para apagar: há 1 ticket aberto neste setor (transfira ou encerre antes); ele é destino de transferência nos fluxos da Automação: Fluxo A, Fluxo B; há respostas rápidas deste setor (mude ou apague em Respostas rápidas).',
+            $page->errors()->first('remove.'.$sector->id),
+        );
+    }
+
+    public function test_bloco_que_nao_e_transferir_com_o_id_do_setor_nao_impede(): void
+    {
+        $sector = Sector::factory()->create();
+        $graph = $this->graphTransferringTo(0);
+        $graph['nodes'][1] = ['id' => 'tr', 'type' => 'mensagem', 'x' => 0, 'y' => 0, 'data' => ['setor_id' => $sector->id, 'texto' => 'oi']];
+        Workflow::factory()->create(['draft' => $graph]);
+
+        $this->page()->call('remove', $sector->id)->assertHasNoErrors();
+
+        $this->assertSoftDeleted($sector);
     }
 
     public function test_apagar_setor_avisa_as_respostas_rapidas(): void
