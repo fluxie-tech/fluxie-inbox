@@ -106,8 +106,70 @@ class HistorySearchTest extends TestCase
     public function test_termo_curto_nao_busca_no_texto(): void
     {
         $this->say($this->closed(), 'ok pode enviar');
+        $this->say($this->closed(), 'ação lenta');
 
         $this->assertSame([], $this->ids('ok'));
+        $this->assertSame([], $this->ids('çã'), 'conta letras, não bytes');
+    }
+
+    public function test_termo_de_tres_letras_ja_busca_no_texto_e_espacos_nas_pontas_nao_contam(): void
+    {
+        $ticket = $this->closed();
+        $this->say($ticket, 'preciso de cotacao');
+        $this->closed();
+
+        $this->assertSame([$ticket->id], $this->ids('cot'));
+        $this->assertSame([$ticket->id], $this->ids('  cotacao  '));
+        $this->assertCount(2, $this->ids('   '), 'só espaços não filtra');
+    }
+
+    public function test_periodo_aberto_nao_corta_o_que_fecha_depois_de_hoje(): void
+    {
+        $future = $this->closed(['closed_at' => now()->addDays(2)]);
+
+        $this->assertSame([$future->id], $this->ids());
+        $this->assertSame([$future->id], $this->ids(filters: ['to' => '']));
+        $this->assertSame([$future->id], $this->ids(filters: ['from' => '']));
+    }
+
+    public function test_resultado_responde_varias_perguntas_sem_acumular_filtros(): void
+    {
+        $a = $this->closed(contactName: 'Ana');
+        $b = $this->closed(contactName: 'Bruno');
+        $results = (new HistorySearch)->results($this->supervisor);
+
+        $this->assertCount(2, $results->page(10)->items());
+        $this->assertTrue($results->hasTicket($a->id));
+        $this->assertTrue($results->hasTicket($b->id));
+        $this->assertTrue($results->hasContact($a->contact_id));
+        $this->assertTrue($results->hasContact($b->contact_id));
+        $this->assertCount(2, $results->page(10)->items());
+    }
+
+    public function test_perguntar_depois_de_abrir_a_segunda_pagina_ainda_acha_o_ticket(): void
+    {
+        $tickets = [$this->closed(), $this->closed(), $this->closed()];
+        request()->merge(['page' => 2]);
+        $results = (new HistorySearch)->results($this->supervisor);
+
+        $this->assertCount(1, $results->page(1)->items());
+        foreach ($tickets as $ticket) {
+            $this->assertTrue($results->hasTicket($ticket->id));
+            $this->assertTrue($results->hasContact($ticket->contact_id));
+        }
+    }
+
+    public function test_opcoes_de_setor_trazem_o_id_e_incluem_o_apagado_que_ja_teve_ticket(): void
+    {
+        $active = Sector::factory()->create(['name' => 'Ativo']);
+        $withTickets = Sector::factory()->create(['name' => 'Antigo']);
+        $this->closed(['sector_id' => $withTickets->id]);
+        $withTickets->delete();
+        Sector::factory()->create(['name' => 'Vazio'])->delete();
+
+        $sectors = (new HistorySearch)->filterChoices()['sectors'];
+
+        $this->assertEqualsCanonicalizing([$active->id, $withTickets->id], $sectors->pluck('id')->all());
     }
 
     public function test_percent_underscore_e_barra_valem_como_texto(): void
