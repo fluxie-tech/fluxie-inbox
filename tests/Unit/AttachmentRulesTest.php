@@ -63,6 +63,7 @@ class AttachmentRulesTest extends TestCase
             'mp3' => "ID3\x03\x00\x00\x00\x00\x00\x00".str_repeat("\xFF\xFB\x90\x00", 64),
             'mp4' => "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom\x00\x00\x00\x08free".str_repeat("\x00", 64),
             'ole' => "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".str_repeat("\x00", 600),
+            'kate' => "OggS\0\x02".str_repeat("\0", 20)."\x01\x1e\x80kate\0\0\0\0".str_repeat("\0", 64),
             'exe' => "MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00\xFF\xFF\x00\x00".str_repeat("\x00", 128),
         ];
     }
@@ -77,6 +78,7 @@ class AttachmentRulesTest extends TestCase
             'pdf' => ['orcamento.pdf', 'pdf', 'application/pdf', 'document'],
             'mp3' => ['audio.mp3', 'mp3', 'audio/mpeg', 'audio'],
             'mp4' => ['video.mp4', 'mp4', 'video/mp4', 'video'],
+            'ogg que o libmagic chama de application/ogg' => ['faixa.ogg', 'kate', 'audio/ogg', 'audio'],
             'm4a vira audio' => ['voz.m4a', 'mp4', 'audio/mp4', 'audio'],
             'doc' => ['contrato.doc', 'ole', 'application/msword', 'document'],
             'xls' => ['planilha.xls', 'ole', 'application/vnd.ms-excel', 'document'],

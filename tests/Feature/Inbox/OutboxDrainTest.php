@@ -4,6 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\ChannelStatus;
 use App\Enums\DeliveryStatus;
+use App\Enums\TicketStatus;
 use App\Jobs\DrainOutboxJob;
 use App\Jobs\HandleWahaEvent;
 use App\Models\Channel;
@@ -14,7 +15,6 @@ use App\Models\WahaEvent;
 use App\Services\Inbox\DrainOutbox;
 use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\SendFailure;
-use App\Services\Inbox\SendTicketMessage;
 use Carbon\Carbon;
 use DateTimeInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -191,13 +191,17 @@ class OutboxDrainTest extends TestCase
         Http::assertNothingSent();
     }
 
+    /** Entregar cancelaria um aviso automático de chamado já encerrado: com o canal parado, ele nem é tentado e segue aguardando. */
     public function test_canal_fora_de_working_nem_tenta_entregar(): void
     {
         $this->channel->update(['status' => ChannelStatus::STOPPED]);
-        $this->queued('espera');
-        $this->mock(SendTicketMessage::class)->shouldNotReceive('deliver');
+        $this->ticket->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->addMinute()]);
+        $aviso = $this->queued('aviso');
+        $aviso->update(['auto_reply' => true]);
 
         $this->assertFalse(app(DrainOutbox::class)($this->channel));
+
+        $this->assertSame(DeliveryStatus::QUEUED, $aviso->fresh()?->delivery_status);
     }
 
     public function test_esvazia_em_lotes_e_se_agenda_de_novo_quando_sobra(): void

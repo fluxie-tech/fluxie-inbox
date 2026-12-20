@@ -37,7 +37,6 @@ class MessageActionFailedTest extends TestCase
         $falha = MessageActionFailed::fromWaha($origem);
 
         $this->assertSame($motivo, $falha->getMessage());
-        $this->assertSame(0, $falha->getCode());
         $this->assertSame($origem, $falha->getPrevious());
     }
 

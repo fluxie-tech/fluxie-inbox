@@ -89,7 +89,7 @@ final class AttachmentRules
     {
         $name = self::safeName($file->getClientOriginalName());
 
-        // O temporário do Livewire sai do disco (limpeza de 24 h): sem o arquivo, getRealPath() devolve `false` e o caminho fica vazio.
+        // O temporário do Livewire sai do disco (limpeza de 24 h): getRealPath() devolve o caminho mesmo sem o arquivo.
         $path = "{$file->getRealPath()}";
 
         if (! $file->isValid() || ! is_file($path)) {
@@ -106,8 +106,9 @@ final class AttachmentRules
             return "O arquivo {$name} passa de 16 MB.";
         }
 
-        // Com FILEINFO_MIME_TYPE o libmagic devolve só o tipo, já em minúsculas e sem parâmetros.
-        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path) ?: '';
+        // Com FILEINFO_MIME_TYPE o libmagic devolve só o tipo, sem parâmetros (o `CDFV2` vem em maiúsculas).
+        $detected = (new finfo(FILEINFO_MIME_TYPE))->file($path);
+        $mime = strtolower("{$detected}");
         $mime = self::MIME_ALIASES[$mime] ?? $mime;
         $ext = strtolower(pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION));
 
@@ -131,7 +132,9 @@ final class AttachmentRules
             return false;
         }
 
-        return ! $voice || OggOpus::isMono(file_get_contents($path, length: self::VOICE_HEADER_BYTES) ?: '');
+        $header = file_get_contents($path, length: self::VOICE_HEADER_BYTES);
+
+        return ! $voice || OggOpus::isMono("{$header}");
     }
 
     /** `image`, `video`, `audio` ou `document`, pelo endpoint que o WAHA exige para cada um. */
