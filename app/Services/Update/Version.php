@@ -8,7 +8,6 @@ use function ctype_digit;
 use function explode;
 use function implode;
 use function preg_match;
-use function strcmp;
 use function strlen;
 use function trim;
 
@@ -57,16 +56,22 @@ final readonly class Version
         return false;
     }
 
-    /** Números sem estouro de int (mais longo vence, igual compara por texto); número antes de texto; texto por strcmp. */
+    /** Números sem estouro de int (mais longo vence, igual compara por texto); número antes de texto; texto por ordem de bytes. */
     private static function identifierGreater(string $a, string $b): bool
     {
         $na = ctype_digit($a);
         $nb = ctype_digit($b);
         if ($na && $nb) {
-            return (strlen($a) <=> strlen($b) ?: strcmp($a, $b)) === 1;
+            return (strlen($a) <=> strlen($b) ?: self::compareText($a, $b)) === 1;
         }
 
-        return $na === $nb ? strcmp($a, $b) === 1 : $nb;
+        return $na === $nb ? self::compareText($a, $b) === 1 : $nb;
+    }
+
+    /** -1, 0 ou 1, sempre como texto: sem a letra na frente, o PHP compararia "1e1" e "10" como números. */
+    private static function compareText(string $a, string $b): int
+    {
+        return "v{$a}" <=> "v{$b}";
     }
 
     public function __toString(): string
