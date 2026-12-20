@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Livewire\Contacts\Index;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -91,7 +92,9 @@ class ContactsIndexTest extends TestCase
 
     public function test_telefone_invalido_mostra_erro(): void
     {
-        $this->page()->set('newPhone', '12')->set('newName', 'Ana')->call('createContact')->assertHasErrors(['newPhone']);
+        $page = $this->page()->set('newPhone', '12')->set('newName', 'Ana')->call('createContact')->assertHasErrors(['newPhone']);
+
+        $this->assertSame('Telefone inválido: informe o DDD e o número.', $page->errors()->first('newPhone'));
 
         $this->assertSame(0, Contact::query()->count());
     }
@@ -110,7 +113,45 @@ class ContactsIndexTest extends TestCase
 
     public function test_novo_contato_exige_nome(): void
     {
-        $this->page()->set('newPhone', '16997524950')->set('newName', '')->call('createContact')->assertHasErrors(['newName']);
+        $page = $this->page()->set('newPhone', '16997524950')->set('newName', '')->call('createContact')->assertHasErrors(['newName' => 'required']);
+
+        $this->assertSame('Informe o nome.', $page->errors()->first('newName'));
+    }
+
+    public function test_novo_contato_exige_telefone(): void
+    {
+        $page = $this->page()->set('newPhone', '')->set('newName', 'Ana')->call('createContact')->assertHasErrors(['newPhone' => 'required']);
+
+        $this->assertSame('Informe o telefone.', $page->errors()->first('newPhone'));
+        $this->assertSame(0, Contact::query()->count());
+    }
+
+    public function test_cadastrar_fecha_o_formulario_e_limpa_os_campos(): void
+    {
+        $this->page()->set('showNew', true)->set('newPhone', '(16) 99752-4950')->set('newName', 'Ana Paula')->call('createContact')
+            ->assertSet('showNew', false)->assertSet('newPhone', '')->assertSet('newName', '');
+    }
+
+    public function test_buscar_ou_filtrar_por_etiqueta_volta_para_a_primeira_pagina(): void
+    {
+        foreach (range(1, 30) as $n) {
+            Contact::factory()->create(['name' => sprintf('Cliente %02d', $n)]);
+        }
+        $tag = Tag::factory()->contato()->create();
+
+        $this->page()->call('gotoPage', 2)->assertSet('paginators.page', 2)->set('search', 'Cliente')->assertSet('paginators.page', 1);
+        $this->page()->call('gotoPage', 2)->set('tagId', $tag->id)->assertSet('paginators.page', 1);
+    }
+
+    public function test_abrir_com_contato_na_url_mostra_a_ficha_e_id_inexistente_e_ignorado(): void
+    {
+        $contact = Contact::factory()->create();
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)->withQueryParams(['contato' => $contact->id])->test(Index::class)
+            ->assertSet('selectedId', $contact->id)->assertSet('showCard', true);
+        Livewire::actingAs($user)->withQueryParams(['contato' => $contact->id + 1000])->test(Index::class)
+            ->assertOk()->assertSet('selectedId', null)->assertSet('showCard', false);
     }
 
     /** @return array<string, array{string, string}> */
