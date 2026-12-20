@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 use function str_contains;
@@ -189,6 +190,27 @@ class FillContactNameTest extends TestCase
         $this->assertSame('Maria', $contact->fresh()?->name);
     }
 
+    public function test_o_job_preenche_o_nome_do_contato_pelo_waha(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => null]);
+        $this->waha('Maria da Loja', null);
+
+        (new FillContactNameJob($contact->id, $this->channel->id))->handle(app(FillContactName::class));
+
+        $this->assertSame('Maria da Loja', $contact->fresh()?->name);
+    }
+
+    public function test_falha_do_waha_no_job_registra_contato_e_erro(): void
+    {
+        Log::spy();
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => 'Maria']);
+        $this->mock(FillContactName::class)->shouldReceive('__invoke')->andThrow(new RuntimeException('WAHA fora do ar'));
+
+        (new FillContactNameJob($contact->id, $this->channel->id))->handle(app(FillContactName::class));
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context === ['contato' => $contact->id, 'erro' => 'WAHA fora do ar']);
+    }
+
     /** @return array<string, array{bool, bool}> */
     public static function ladoApagado(): array
     {
@@ -240,5 +262,57 @@ class FillContactNameTest extends TestCase
         $this->fill($comNome);
 
         Event::assertNotDispatched(ContactUpdated::class);
+    }
+
+    public function test_contato_com_telefone_e_lid_consulta_pelo_telefone(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'lid' => '98765@lid', 'name' => null]);
+        $this->waha('Maria da Loja', null);
+
+        $this->fill($contact);
+
+        Http::assertSent(fn ($request): bool => str_contains(urldecode($request->url()), 'contactId='.self::PHONE));
+    }
+
+    /** @return array<string, array{?string, ?string, ?string}> */
+    public static function semNadaParaGravar(): array
+    {
+        return [
+            'WAHA sem nenhum nome' => [null, null, null],
+            'só push, contato já com nome' => [null, 'Maria', 'Já tinha'],
+        ];
+    }
+
+    #[DataProvider('semNadaParaGravar')]
+    public function test_consulta_que_nao_grava_nada_nao_avisa_as_telas(?string $agenda, ?string $push, ?string $nome): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => $nome]);
+        $this->waha($agenda, $push);
+        Event::fake([ContactUpdated::class]);
+
+        $this->fill($contact);
+
+        Event::assertNotDispatched(ContactUpdated::class);
+        $this->assertSame($nome, $contact->fresh()?->name);
+    }
+
+    public function test_push_name_preenche_nome_vazio(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => '']);
+        $this->waha(null, 'Maria');
+
+        $this->fill($contact);
+
+        $this->assertSame('Maria', $contact->fresh()?->name);
+    }
+
+    public function test_a_consulta_do_dia_fica_marcada_para_o_contato(): void
+    {
+        Queue::fake();
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE]);
+
+        app(FillContactName::class)->queueFor($contact, $this->channel);
+
+        $this->assertTrue(Cache::has('contact-name:'.$contact->id));
     }
 }

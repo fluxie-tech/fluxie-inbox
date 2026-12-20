@@ -29,7 +29,7 @@ class RestoreDatabaseJob implements ShouldQueue
             $restore($this->request);
         } catch (RestoreRejected $e) {
             // Só o lock ocupado chega aqui; o andamento é da outra restauração, então este pedido apenas é descartado.
-            Log::warning('Restauração do banco recusada: '.$e->getMessage());
+            Log::warning('Restauração do banco recusada', ['erro' => $e->getMessage()]);
         }
     }
 }

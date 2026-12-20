@@ -146,6 +146,59 @@ class BusinessHoursTest extends TestCase
         $this->assertTrue($this->hours()->addBusinessSeconds($from, 3600)->equalTo($from), 'nenhuma faixa vista: a conta fica onde começou');
     }
 
+    /** O 366º dia à frente (o último da busca) ainda conta; um dia a mais não. */
+    public function test_busca_alcanca_o_366_dia_a_frente_e_nao_o_367(): void
+    {
+        $this->schedule();
+        $from = $this->sp('2026-12-14 20:00');
+        $rows = [];
+
+        for ($day = $from->startOfDay(), $i = 0; $i < 366; $day = $day->addDay(), $i++) {
+            $rows[] = ['date' => $day->toDateString(), 'name' => 'Recesso', 'kind' => 'manual', 'closes' => true, 'created_at' => now(), 'updated_at' => now()];
+        }
+
+        DB::table('holidays')->insert($rows);
+
+        // O 367º dia seria 2027-12-16; o 366º, 2027-12-15 (quarta), é o primeiro aberto.
+        $this->assertSame('2027-12-15 08:00', $this->hours()->nextOpening($from)?->format('Y-m-d H:i'));
+        $this->assertSame('2027-12-15 09:00', $this->hours()->addBusinessSeconds($from, 3600)->setTimezone('America/Sao_Paulo')->format('Y-m-d H:i'));
+
+        Holiday::create(['date' => '2027-12-15', 'name' => 'Fecha também no 366º dia']);
+
+        $this->assertNull($this->hours()->nextOpening($from));
+        $this->assertTrue($this->hours()->addBusinessSeconds($from, 3600)->equalTo($from));
+    }
+
+    public function test_snapshot_congela_a_copia_e_deixa_o_original_lendo_o_banco(): void
+    {
+        $this->schedule();
+        $original = $this->hours();
+        $copia = $original->snapshot();
+
+        BusinessHour::query()->delete();
+
+        $this->assertTrue($original->isOpen($this->sp('2026-10-30 22:00')), 'sem faixa no banco o original conta como aberto');
+        $this->assertFalse($copia->isOpen($this->sp('2026-10-30 22:00')), 'a cópia guardou as faixas lidas');
+    }
+
+    public function test_resumo_dia_sem_faixa_interrompe_o_trecho_mesmo_com_horario_igual(): void
+    {
+        foreach ([1, 2, 4, 5] as $weekday) {
+            BusinessHour::create(['weekday' => $weekday, 'opens_at' => '09:00', 'closes_at' => '17:00']);
+        }
+
+        $this->assertSame('segunda e terça, das 9h às 17h; quinta e sexta, das 9h às 17h', $this->hours()->summary());
+    }
+
+    public function test_resumo_dias_vizinhos_com_horarios_diferentes_ficam_separados(): void
+    {
+        BusinessHour::create(['weekday' => 1, 'opens_at' => '09:00', 'closes_at' => '17:00']);
+        BusinessHour::create(['weekday' => 2, 'opens_at' => '09:00', 'closes_at' => '17:00']);
+        BusinessHour::create(['weekday' => 3, 'opens_at' => '10:00', 'closes_at' => '17:00']);
+
+        $this->assertSame('segunda e terça, das 9h às 17h; quarta, das 10h às 17h', $this->hours()->summary());
+    }
+
     public function test_resumo_agrupa_dias_iguais(): void
     {
         $this->schedule();

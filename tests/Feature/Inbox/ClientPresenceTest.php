@@ -15,7 +15,9 @@ use App\Services\Inbox\IngestMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_map;
@@ -55,6 +57,17 @@ class ClientPresenceTest extends TestCase
     private function apply(array $payload, ?Channel $channel = null): void
     {
         app()->call([new HandleClientPresence(($channel ?? $this->channel)->id, $payload), 'handle']);
+    }
+
+    /** O payload bruto vai para o log de debug com o canal: é o que a medição no beta lê. */
+    public function test_payload_bruto_vai_para_o_log_de_debug_com_o_canal(): void
+    {
+        Log::spy();
+        $payload = $this->payload('typing');
+
+        $this->apply($payload);
+
+        Log::shouldHaveReceived('debug')->once()->withArgs(fn (string $message, array $context): bool => $context === ['channel_id' => $this->channel->id, 'payload' => $payload]);
     }
 
     public function test_digitando_vira_estado_no_redis_e_evento(): void
@@ -198,5 +211,48 @@ class ClientPresenceTest extends TestCase
         $this->apply($this->payload('typing'));
 
         $this->assertSame(0, WahaEvent::count());
+    }
+
+    /** @return array<string, array{array<mixed>, array{chat: string, state: string}|null}> */
+    public static function payloadsDoWaha(): array
+    {
+        $own = fn (string $state): array => ['participant' => self::PEER, 'lastKnownPresence' => $state];
+        $semParticipante = ['lastKnownPresence' => 'typing'];
+
+        return [
+            'digitando' => [['id' => self::PEER, 'presences' => [$own('typing')]], ['chat' => self::PEER, 'state' => 'digitando']],
+            'sem participante vale o próprio chat' => [['id' => self::PEER, 'presences' => [['lastKnownPresence' => 'recording']]], ['chat' => self::PEER, 'state' => 'gravando']],
+            'pula o item de outro participante' => [['id' => self::PEER, 'presences' => [['participant' => '5511900000000@c.us', 'lastKnownPresence' => 'typing'], $own('recording')]], ['chat' => self::PEER, 'state' => 'gravando']],
+            'só o item de outro participante' => [['id' => self::PEER, 'presences' => [['participant' => '5511900000000@c.us', 'lastKnownPresence' => 'typing']]], null],
+            'pula o item que não é lista' => [['id' => self::PEER, 'presences' => ['x', $own('typing')]], ['chat' => self::PEER, 'state' => 'digitando']],
+            'sem item nenhum' => [['id' => self::PEER, 'presences' => []], null],
+            'estado que não é texto' => [['id' => self::PEER, 'presences' => [['participant' => self::PEER, 'lastKnownPresence' => 5]]], null],
+            'item sem estado' => [['id' => self::PEER, 'presences' => [['participant' => self::PEER]]], null],
+            'chat vazio' => [['id' => '', 'presences' => [$semParticipante]], null],
+            'chat que não é texto' => [['id' => 123, 'presences' => [$semParticipante]], null],
+            'sem chat' => [['presences' => [$semParticipante]], null],
+            'presenças que não são lista' => [['id' => self::PEER, 'presences' => 'x'], null],
+        ];
+    }
+
+    /**
+     * @param  array<mixed>  $payload
+     * @param  array{chat: string, state: string}|null  $expected
+     */
+    #[DataProvider('payloadsDoWaha')]
+    public function test_o_payload_do_waha_vira_chat_e_estado_ou_nada(array $payload, ?array $expected): void
+    {
+        $this->assertSame($expected, app(ClientPresence::class)->fromPayload($payload));
+    }
+
+    public function test_states_devolve_todos_os_que_estao_digitando_ou_gravando(): void
+    {
+        $a = $this->ticketFor();
+        $b = $this->ticketFor('5511922220000@c.us');
+        Cache::put('client-presence:'.$a->id, 'digitando', 60);
+        Cache::put('client-presence:'.$b->id, 'gravando', 60);
+
+        $this->assertSame([$a->id => 'digitando', $b->id => 'gravando'], app(ClientPresence::class)->states([$a->id, $b->id]));
+        $this->assertSame([], app(ClientPresence::class)->states([]));
     }
 }

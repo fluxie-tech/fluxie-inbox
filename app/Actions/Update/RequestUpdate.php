@@ -28,13 +28,13 @@ class RequestUpdate
             return $problem;
         }
 
-        $update = OpenUpdate::start($by, $this->installed->current(), (string) $target);
+        $update = OpenUpdate::start($by, $this->installed->current(), "{$target}");
 
         if ($update === null) {
             return 'Já há uma atualização em andamento.';
         }
 
-        Auditor::record(AuditAction::UpdateRequested, $by, (string) $target);
+        Auditor::record(AuditAction::UpdateRequested, $by, "{$target}");
         ApplyUpdateJob::dispatch($update->id);
 
         return null;

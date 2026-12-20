@@ -13,9 +13,9 @@ use function array_keys;
 use function array_map;
 use function array_push;
 use function array_slice;
-use function array_unique;
 use function array_values;
 use function explode;
+use function floatval;
 use function implode;
 use function is_array;
 use function is_numeric;
@@ -73,24 +73,19 @@ final class SpecialContent
      * @param  array<array-key, mixed>  $data
      * @return array{coordinates: string, name: ?string}|null
      */
-    public static function location(array $data): ?array
+    private static function location(array $data): ?array
     {
-        $location = $data['location'] ?? null;
-
-        if (! is_array($location)) {
-            return null;
-        }
-
+        $location = is_array($data['location'] ?? null) ? $data['location'] : [];
         $lat = $location['latitude'] ?? $location['lat'] ?? $location['degreesLatitude'] ?? null;
         $lng = $location['longitude'] ?? $location['lng'] ?? $location['degreesLongitude'] ?? null;
 
-        if (! is_numeric($lat) || ! is_numeric($lng) || abs((float) $lat) > 90 || abs((float) $lng) > 180) {
+        if (! is_numeric($lat) || ! is_numeric($lng) || abs(floatval($lat)) > 90 || abs(floatval($lng)) > 180) {
             return null;
         }
 
         $label = $location['name'] ?? $location['address'] ?? null;
 
-        return ['coordinates' => round((float) $lat, 6).','.round((float) $lng, 6), 'name' => is_string($label) && $label !== '' ? Str::limit($label, 255, '') : null];
+        return ['coordinates' => round(floatval($lat), 6).','.round(floatval($lng), 6), 'name' => is_string($label) && $label !== '' ? Str::limit($label, 255, '') : null];
     }
 
     /**
@@ -99,7 +94,7 @@ final class SpecialContent
      *
      * @param  array<array-key, mixed>  $data
      */
-    public static function isViewOnce(array $data): bool
+    private static function isViewOnce(array $data): bool
     {
         foreach (self::VIEW_ONCE_FLAGS as $flag) {
             if (data_get($data, '_data.'.$flag) === true) {
@@ -118,7 +113,7 @@ final class SpecialContent
      *
      * @param  array<array-key, mixed>  $data
      */
-    public static function contactSummary(array $data): string
+    private static function contactSummary(array $data): string
     {
         $cards = $data['vCards'] ?? null;
         $lines = [];
@@ -187,7 +182,7 @@ final class SpecialContent
 
         $known = [];
 
-        foreach (Contact::query()->whereIn('wa_id', array_values(array_unique($candidates)))->get(['wa_id']) as $contact) {
+        foreach (Contact::query()->whereIn('wa_id', $candidates)->get(['wa_id']) as $contact) {
             $known[$contact->wa_id] = true;
         }
 
@@ -204,8 +199,8 @@ final class SpecialContent
 
     private static function describe(string $card): string
     {
-        preg_match('/^FN[^:\r\n]*:(.+)$/mi', $card, $name);
-        preg_match_all('/^(?:item\d+\.)?TEL[^:\r\n]*:(.+)$/mi', $card, $phones);
+        preg_match('/^FN[^:\r\n]*:(.+)/mi', $card, $name);
+        preg_match_all('/^(?:item\d+\.)?TEL[^:\r\n]*:(.+)/mi', $card, $phones);
 
         $phoneList = implode(', ', array_map('trim', $phones[1]));
 

@@ -37,6 +37,7 @@ class PauseAutoCloseTest extends TestCase
         $this->assertTrue((new PauseAutoClose)($this->ticket, $this->user, true));
 
         $this->assertNotNull($this->ticket->fresh()?->auto_close_paused_at);
+        $this->assertNotNull($this->ticket->auto_close_paused_at, 'o ticket em mãos sai atualizado');
         $event = $this->ticket->events()->where('type', 'auto_close_paused')->sole();
         $this->assertSame($this->user->id, $event->actor_user_id);
     }

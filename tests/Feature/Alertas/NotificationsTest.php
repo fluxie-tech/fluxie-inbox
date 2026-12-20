@@ -85,7 +85,7 @@ class NotificationsTest extends TestCase
         DatabaseNotification::query()->where('data', 'like', '%"ticket_id":'.$seis->id.'}%')->update(['created_at' => Carbon::now()->subDays(6)]);
         DatabaseNotification::query()->where('data', 'like', '%"ticket_id":'.$oito->id.'}%')->update(['created_at' => Carbon::now()->subDays(8)]);
 
-        $this->artisan('app:purge-notifications')->assertSuccessful();
+        $this->artisan('app:purge-notifications')->expectsOutputToContain('apagadas: 1')->assertSuccessful();
 
         $this->assertSame(2, DatabaseNotification::count());
         $this->assertSame(0, DatabaseNotification::query()->where('data', 'like', '%"ticket_id":'.$oito->id.'}%')->count());

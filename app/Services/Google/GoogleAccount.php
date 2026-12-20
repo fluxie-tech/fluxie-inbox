@@ -23,8 +23,11 @@ class GoogleAccount
 
     private const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
-    /** O tempo limite do refresh: só se renova depois de um 401 com este tempo de sobra. */
+    /** Só se renova depois de um 401 com este tempo de sobra no prazo do envio. */
     private const RENEW_SECONDS = 15;
+
+    /** Tempo limite das chamadas HTTP ao Google (token e revogação). */
+    private const HTTP_TIMEOUT_SECONDS = 15;
 
     /** Renova com folga: um token que vence no meio de uma chamada falharia. */
     private const REFRESH_MARGIN_SECONDS = 60;
@@ -79,7 +82,7 @@ class GoogleAccount
 
         if ($token !== null) {
             try {
-                $response = Http::asForm()->timeout(15)->post(self::REVOKE_URL, ['token' => $token]);
+                $response = Http::asForm()->timeout(self::HTTP_TIMEOUT_SECONDS)->post(self::REVOKE_URL, ['token' => $token]);
 
                 if ($response->failed()) {
                     Log::warning('Google: revogação do acesso recusada.', ['status' => $response->status()]);
@@ -109,7 +112,7 @@ class GoogleAccount
     }
 
     /** Renova o token já, sem olhar a validade: usado quando o Google recusa (401) um token que parecia válido. */
-    public function renew(): ?string
+    private function renew(): ?string
     {
         $connection = $this->current();
 
@@ -157,7 +160,7 @@ class GoogleAccount
         }
 
         try {
-            $response = Http::asForm()->timeout(15)->post(self::TOKEN_URL, [
+            $response = Http::asForm()->timeout(self::HTTP_TIMEOUT_SECONDS)->post(self::TOKEN_URL, [
                 'grant_type' => 'refresh_token',
                 'refresh_token' => $connection->refresh_token,
                 'client_id' => config('services.google.client_id'),

@@ -20,12 +20,14 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 use function explode;
+use function str_contains;
 
 class ChangeContactPhoneTest extends TestCase
 {
@@ -218,6 +220,46 @@ class ChangeContactPhoneTest extends TestCase
 
         $this->assertSame('5516922222222@c.us', $this->contact->fresh()?->wa_id);
         $this->assertSame('111@lid', $this->contact->fresh()?->lid);
+    }
+
+    public function test_mesmo_numero_nao_recusa_por_outro_contato_com_a_variante_dele(): void
+    {
+        $this->contact->update(['wa_id' => '5516992222222@c.us']);
+        Contact::factory()->create(['wa_id' => '551692222222@c.us']);
+        $this->fakeCheck(['numberExists' => true, 'chatId' => '5516992222222@c.us']);
+
+        $this->assertSame($this->contact->id, $this->change('16 99222-2222')->id);
+        $this->assertSame('5516992222222@c.us', $this->contact->fresh()?->wa_id);
+    }
+
+    public function test_trava_o_lid_e_o_telefone_nas_duas_formas_em_ordem_fixa(): void
+    {
+        $this->fakeCheck(['numberExists' => true, 'chatId' => '123@lid', 'pn' => '5516992222222@c.us']);
+        $locks = [];
+        DB::listen(function ($query) use (&$locks): void {
+            if (str_contains($query->sql, 'pg_advisory_xact_lock')) {
+                $locks[] = $query->bindings[0];
+            }
+        });
+
+        $this->change('16 99222-2222');
+
+        $this->assertSame(['contact:123@lid', 'contact:551692222222@c.us', 'contact:5516992222222@c.us'], $locks);
+    }
+
+    public function test_sem_lid_trava_so_o_telefone_nas_duas_formas(): void
+    {
+        $this->fakeCheck(['numberExists' => true, 'chatId' => '5516992222222@c.us']);
+        $locks = [];
+        DB::listen(function ($query) use (&$locks): void {
+            if (str_contains($query->sql, 'pg_advisory_xact_lock')) {
+                $locks[] = $query->bindings[0];
+            }
+        });
+
+        $this->change('16 99222-2222');
+
+        $this->assertSame(['contact:551692222222@c.us', 'contact:5516992222222@c.us'], $locks);
     }
 
     public function test_mesmo_numero_nao_grava_nem_audita(): void

@@ -28,6 +28,7 @@ class ImportHistoryJobTest extends TestCase
         parent::setUp();
 
         $this->freezeTime();
+        config(['cache.default' => 'array']);
     }
 
     public function test_primeira_vez_em_working_com_backfill_dispara_uma_vez(): void
@@ -204,6 +205,9 @@ class ImportHistoryJobTest extends TestCase
         app()->call([$last, 'handle']);
 
         $this->assertNull($last->released);
+        foreach (['messages', 'conversations', 'open'] as $name) {
+            $this->assertFalse(Cache::has("import-totals:{$channel->id}:{$name}"), "o contador {$name} não pode sobrar depois do aviso final");
+        }
         Notification::assertSentTo($user, MessagesRecovered::class, fn (MessagesRecovered $n): bool => $n->toArray($user)['messages'] === 5
             && $n->toArray($user)['conversations'] === 2 && $n->toArray($user)['open'] === 1);
     }
@@ -233,7 +237,7 @@ class ImportHistoryJobTest extends TestCase
     {
         $until = (new ImportHistoryJob(7))->retryUntil();
 
-        $this->assertGreaterThan(now()->addHours(2)->getTimestamp(), $until->getTimestamp());
+        $this->assertSame(now()->addHours(3)->getTimestamp(), $until->getTimestamp());
     }
 
     public function test_e_unico_por_canal_e_vai_para_a_fila_history(): void
@@ -262,5 +266,45 @@ class ImportHistoryJobTest extends TestCase
 
         $this->assertGreaterThan(0, $job->uniqueFor);
         $this->assertLessThanOrEqual(1800, $job->uniqueFor);
+    }
+
+    /** Os contadores de uma importação em andamento valem um dia: passado o dia, a rodada seguinte recomeça do zero. */
+    public function test_contadores_de_rodadas_valem_um_dia(): void
+    {
+        Notification::fake();
+        User::factory()->create();
+        $channel = Channel::factory()->connected()->create();
+        $this->serviceReturns(new RecoveryResult(3, 1), 2, false);
+
+        app()->call([$this->trackedJob($channel->id), 'handle']);
+
+        $this->assertSame(3, Cache::get("import-totals:{$channel->id}:messages"));
+        $this->assertSame(1, Cache::get("import-totals:{$channel->id}:conversations"));
+        $this->assertSame(2, Cache::get("import-totals:{$channel->id}:open"));
+
+        $this->travel(86_399)->seconds();
+        $this->assertSame(3, Cache::get("import-totals:{$channel->id}:messages"));
+
+        $this->travel(1)->seconds();
+        foreach (['messages', 'conversations', 'open'] as $name) {
+            $this->assertNull(Cache::get("import-totals:{$channel->id}:{$name}"));
+        }
+    }
+
+    /** Dois canais importando ao mesmo tempo não misturam os totais. */
+    public function test_totais_de_canais_diferentes_nao_se_misturam(): void
+    {
+        Notification::fake();
+        User::factory()->create();
+        $a = Channel::factory()->connected()->create();
+        $b = Channel::factory()->connected()->create(['waha_session' => 'outra']);
+
+        $this->serviceReturns(new RecoveryResult(3, 1), 1, false);
+        app()->call([$this->trackedJob($a->id), 'handle']);
+        $this->serviceReturns(new RecoveryResult(7, 2), 0, false);
+        app()->call([$this->trackedJob($b->id), 'handle']);
+
+        $this->assertSame(3, Cache::get("import-totals:{$a->id}:messages"));
+        $this->assertSame(7, Cache::get("import-totals:{$b->id}:messages"));
     }
 }

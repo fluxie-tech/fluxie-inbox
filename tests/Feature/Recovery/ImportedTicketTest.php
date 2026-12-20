@@ -3,19 +3,27 @@
 namespace Tests\Feature\Recovery;
 
 use App\Enums\ClosedReason;
+use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
+use App\Models\WahaEvent;
+use App\Services\Inbox\ImportedTicket;
 use App\Services\Inbox\ImportHistory;
+use App\Services\Inbox\IncomingMessage;
 use App\Services\Inbox\IngestMode;
 use App\Services\Inbox\LastInboundMark;
 use App\Services\Inbox\RecoverMessages;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\ArrangesImportChannel;
 use Tests\TestCase;
+
+use function str_contains;
 
 class ImportedTicketTest extends TestCase
 {
@@ -40,6 +48,8 @@ class ImportedTicketTest extends TestCase
     /** @param  list<array<string, mixed>>  $messages */
     private function import(array $messages): void
     {
+        // Um `fake` novo só vale se o anterior sair: o primeiro que casa responde.
+        Http::swap(new HttpFactory);
         Http::fake(['*/api/main/chats/all/messages*' => Http::response($messages, 200)]);
         app(ImportHistory::class)($this->channel);
     }
@@ -109,7 +119,25 @@ class ImportedTicketTest extends TestCase
         $this->import([$this->in('2', $t->addHour())]);
 
         $this->assertSame($ticket->id, Ticket::query()->sole()->id);
+        $this->assertSame(2, Message::query()->where('ticket_id', $ticket->id)->count());
         $this->assertSame(999_999_999, (int) Cache::get('presence-last-in:'.$ticket->id));
+    }
+
+    public function test_pega_a_trava_de_abertura_do_contato_no_canal(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::A]);
+        $incoming = IncomingMessage::fromEvent(new WahaEvent(['waha_event_id' => 'x', 'payload' => ['payload' => $this->in('1', $this->base())], 'received_at' => now()]));
+        $this->assertNotNull($incoming);
+        $locks = [];
+        DB::listen(function ($query) use (&$locks): void {
+            if (str_contains($query->sql, 'pg_advisory_xact_lock')) {
+                $locks[] = $query->bindings;
+            }
+        });
+
+        DB::transaction(fn () => app(ImportedTicket::class)($this->channel, $contact, $incoming));
+
+        $this->assertSame([['ticket:'.$contact->id.':'.$this->channel->id]], $locks);
     }
 
     public function test_reimportar_nao_cria_tickets(): void

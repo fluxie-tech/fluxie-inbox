@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Notification;
 use Throwable;
 
 use function array_map;
-use function is_numeric;
+use function assert;
+use function is_int;
 
 /** A importação inicial do histórico de um canal: roda uma vez, na primeira conexão, na fila `history`. */
 class ImportHistoryJob implements ShouldBeUnique, ShouldQueue
@@ -50,7 +51,7 @@ class ImportHistoryJob implements ShouldBeUnique, ShouldQueue
 
     public function uniqueId(): string
     {
-        return (string) $this->channelId;
+        return "{$this->channelId}";
     }
 
     /** @return array<int, object> */
@@ -95,25 +96,25 @@ class ImportHistoryJob implements ShouldBeUnique, ShouldQueue
      */
     private function accumulate(RecoveryResult $result, int $open): array
     {
-        foreach (['messages' => $result->messages, 'conversations' => $result->conversations, 'open' => $open] as $name => $amount) {
-            Cache::add($this->counter($name), 0, now()->addDay());
-            Cache::increment($this->counter($name), $amount);
-        }
+        return [
+            'messages' => $this->add('messages', $result->messages),
+            'conversations' => $this->add('conversations', $result->conversations),
+            'open' => $this->add('open', $open),
+        ];
+    }
 
-        return ['messages' => $this->total('messages'), 'conversations' => $this->total('conversations'), 'open' => $this->total('open')];
+    private function add(string $name, int $amount): int
+    {
+        Cache::add($this->counter($name), 0, now()->addDay());
+        $total = Cache::increment($this->counter($name), $amount);
+        assert(is_int($total));
+
+        return $total;
     }
 
     private function counter(string $name): string
     {
-        return 'import-totals:'.$this->channelId.':'.$name;
-    }
-
-    private function total(string $name): int
-    {
-        $value = Cache::get($this->counter($name));
-
-        // O Redis devolve o contador como texto ("12"), o cache em memória como inteiro.
-        return is_numeric($value) ? (int) $value : 0;
+        return "import-totals:{$this->channelId}:{$name}";
     }
 
     /**

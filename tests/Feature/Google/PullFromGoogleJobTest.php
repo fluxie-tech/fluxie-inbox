@@ -14,9 +14,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
+use function array_keys;
 use function parse_url;
 use function str_contains;
 use function substr_count;
@@ -247,5 +249,55 @@ class PullFromGoogleJobTest extends TestCase
         $this->assertInstanceOf(ShouldBeUnique::class, $job);
         $this->assertSame('google', $job->queue);
         $this->assertGreaterThan($job->timeout, $job->uniqueFor);
+    }
+
+    public function test_sem_contato_a_ler_nao_pede_token_novo(): void
+    {
+        GoogleConnection::query()->update(['expires_at' => now()->subHour()]);
+        Http::fake();
+
+        $this->runJob();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_so_criados_pelo_app_ou_com_nome_invalido_nao_chamam_a_rede_e_ficam_marcados(): void
+    {
+        $auto = $this->linked('people/c1');
+        $auto->forceFill(['google_auto_at' => now(), 'google_payload_hash' => 'h'])->save();
+        $invalid = $this->linked('contacts/xyz?');
+        Http::fake();
+
+        $this->runJob();
+
+        Http::assertNothingSent();
+        $this->assertNotNull($auto->fresh()?->google_pulled_at);
+        $this->assertNotNull($invalid->fresh()?->google_pulled_at);
+    }
+
+    public function test_so_conta_como_criado_pelo_app_quem_tem_a_marca_e_o_hash(): void
+    {
+        $onlyMark = $this->linked('people/c1');
+        $onlyMark->forceFill(['google_auto_at' => now(), 'google_payload_hash' => null])->save();
+        $onlyHash = $this->linked('people/c2');
+        $onlyHash->forceFill(['google_auto_at' => null, 'google_payload_hash' => 'h'])->save();
+        Http::fake([self::BATCH => Http::response(['responses' => []])]);
+
+        $this->runJob();
+
+        Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'people%2Fc1') && str_contains($r->url(), 'people%2Fc2'));
+        $this->assertNull($onlyMark->fresh()?->google_pulled_at);
+        $this->assertNull($onlyHash->fresh()?->google_pulled_at);
+    }
+
+    public function test_falha_do_google_vai_para_o_log_com_o_motivo(): void
+    {
+        Log::spy();
+        $this->linked('people/c1');
+        Http::fake([self::BATCH => Http::response(['error' => ['status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']]]], 403)]);
+
+        $this->runJob();
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => array_keys($context) === ['reason'] && $context['reason'] === 'insufficient_scope');
     }
 }

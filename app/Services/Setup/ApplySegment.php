@@ -33,21 +33,27 @@ final class ApplySegment
                 return;
             }
 
-            if ($segment === self::DISTRIBUIDORA) {
-                DefaultSectors::install();
-                DefaultTags::install();
-                $this->publishDefaultWorkflow($by);
-                SetupState::setSegment($segment);
-                SetupState::setStep('canal');
+            match ($segment) {
+                self::DISTRIBUIDORA => $this->installDefaults($by),
+                default => $this->markDefaults(),
+            };
 
-                return;
-            }
-
-            SettingStore::put(DefaultSectors::MARK, true, 'bool');
-            SettingStore::put(DefaultTags::MARK, true, 'bool');
             SetupState::setSegment($segment);
             SetupState::setStep('canal');
         });
+    }
+
+    private function installDefaults(User $by): void
+    {
+        DefaultSectors::install();
+        DefaultTags::install();
+        $this->publishDefaultWorkflow($by);
+    }
+
+    private function markDefaults(): void
+    {
+        SettingStore::put(DefaultSectors::MARK, true, 'bool');
+        SettingStore::put(DefaultTags::MARK, true, 'bool');
     }
 
     private function publishDefaultWorkflow(User $by): void

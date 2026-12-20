@@ -27,7 +27,7 @@ class WahaContacts
      */
     public function lookup(string $waId): ?array
     {
-        $phone = (string) preg_replace('/\D/', '', explode('@', $waId)[0]);
+        $phone = preg_replace('/\D/', '', explode('@', $waId)[0]);
 
         $response = $this->client->http()->get('/api/contacts/check-exists', ['phone' => $phone, 'session' => $this->client->sessionName()]);
         $this->client->check($response);
@@ -38,7 +38,7 @@ class WahaContacts
 
         $chatId = $response->json('chatId');
         $pn = $response->json('pn');
-        $pnDigits = is_string($pn) ? (string) preg_replace('/\D/', '', explode('@', $pn)[0]) : '';
+        $pnDigits = is_string($pn) ? preg_replace('/\D/', '', explode('@', $pn)[0]) : '';
 
         return [
             'chatId' => is_string($chatId) && $chatId !== '' ? $chatId : $phone.'@c.us',

@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function range;
@@ -67,5 +68,38 @@ class PurgeAuditLogsCommandTest extends TestCase
     public function test_sem_nada_a_apagar_sai_com_sucesso(): void
     {
         $this->artisan('app:purge-audit-logs')->expectsOutputToContain('Registros de auditoria apagados: 0')->assertSuccessful();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function lotesInvalidos(): array
+    {
+        return ['zero' => ['0'], 'negativo' => ['-5'], 'texto' => ['abc']];
+    }
+
+    #[DataProvider('lotesInvalidos')]
+    public function test_lote_invalido_vira_1_e_ainda_apaga_tudo(string $batch): void
+    {
+        foreach ([1, 2, 3] as $i) {
+            $this->log('velho-{$i}', now()->subDays(400));
+        }
+        DB::enableQueryLog();
+
+        $this->artisan('app:purge-audit-logs', ['--batch' => $batch])->assertSuccessful();
+
+        $sql = collect(DB::getQueryLog())->pluck('query')->implode("\n");
+        $this->assertStringContainsString('limit 1', $sql);
+        $this->assertStringNotContainsString('limit 2', $sql);
+        $this->assertSame(0, AuditLog::query()->count());
+    }
+
+    public function test_lote_exato_nao_deixa_resto(): void
+    {
+        foreach ([1, 2, 3, 4] as $i) {
+            $this->log('velho-{$i}', now()->subDays(400));
+        }
+
+        $this->artisan('app:purge-audit-logs', ['--batch' => 2])->assertSuccessful();
+
+        $this->assertSame(0, AuditLog::query()->count());
     }
 }
