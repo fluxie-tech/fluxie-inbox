@@ -126,6 +126,31 @@ class BackupsRestoreTest extends TestCase
             ->assertSee('Tudo o que foi feito depois de 13/11/2026 10:00 se perde. Isso não pode ser desfeito.');
     }
 
+    /** A conferência abre acima da lista: sem rolar até ela, quem clicou embaixo não vê que algo aconteceu. */
+    public function test_a_conferencia_rola_ate_a_vista_a_cada_escolha(): void
+    {
+        $this->admin->shouldReceive('stored')->andReturn([$this->stored()]);
+        $page = $this->page()->assertDontSeeHtml('x-data="revealOnRender"');
+
+        // A chave muda a cada clique, mesmo na mesma linha: o painel é recriado e rola de novo. Digitar a palavra não o recria.
+        $page->call('chooseBackup', self::NAME)
+            ->assertSeeHtmlInOrder(['wire:key="backups-restore-1"', 'x-data="revealOnRender"', 'tabindex="-1"'])
+            ->call('chooseBackup', self::NAME)
+            ->assertSeeHtml('wire:key="backups-restore-2"')
+            ->set('confirm', 'RESTAURAR')
+            ->assertSeeHtml('wire:key="backups-restore-2"')
+            ->call('chooseStored', 'fluxie_antes_202611131000')
+            ->assertSeeHtml('wire:key="backups-restore-3"');
+    }
+
+    public function test_o_aviso_de_que_nao_deu_para_seguir_tambem_rola_ate_a_vista(): void
+    {
+        $this->page()->call('chooseStored', 'inexistente')
+            ->assertSeeHtmlInOrder(['wire:key="backups-problem-1"', 'x-data="revealOnRender"'])
+            ->call('chooseStored', 'inexistente')
+            ->assertSeeHtml('wire:key="backups-problem-2"');
+    }
+
     public function test_arquivo_com_prefixo_fluxie_aparece_na_lista_e_abre_a_conferencia(): void
     {
         $name = 'fluxie-2026-11-16-0300-diario.dump';
