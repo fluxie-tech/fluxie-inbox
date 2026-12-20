@@ -21,7 +21,7 @@ trait ReceivesAvatar
     public ?TemporaryUploadedFile $photo = null;
 
     /** @throws ValidationException */
-    protected function avatarWebp(int $size): string
+    private function avatarWebp(int $size): string
     {
         $this->validate(
             ['photo' => ['required', 'file', 'mimes:png,jpg,jpeg,webp', 'max:1024']],

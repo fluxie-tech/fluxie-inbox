@@ -149,6 +149,9 @@ class ClosingPageTest extends TestCase
 
         $page->call('move', 999999, 'up');
         $this->assertSame(['Sem resposta', 'Resolvido', 'Cliente pediu'], $names(), 'id que não está na lista não muda nada');
+
+        $page->call('move', 999999, 'down');
+        $this->assertSame(['Sem resposta', 'Resolvido', 'Cliente pediu'], $names(), 'id fora da lista também não desce');
     }
 
     public function test_nome_gravado_por_outro_admin_depois_da_conferencia_vira_nome_repetido(): void
