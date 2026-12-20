@@ -3,7 +3,6 @@
 namespace App\Services\Inbox;
 
 use function assert;
-use function fclose;
 use function fopen;
 use function fread;
 use function fseek;
@@ -33,8 +32,8 @@ final class Mp4Size
             return null;
         }
 
+        // Sem fclose: o PHP fecha o arquivo quando $handle sai de escopo, ao fim desta função.
         $moov = self::moov($handle);
-        fclose($handle);
 
         foreach ($moov === null ? [] : self::children($moov, 'trak') as $trak) {
             foreach (self::children($trak, 'tkhd') as $tkhd) {
