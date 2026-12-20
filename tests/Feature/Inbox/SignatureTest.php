@@ -57,6 +57,12 @@ class SignatureTest extends TestCase
         CompanySettings::save(array_replace(['name' => 'Fluxie Distribuidora', 'signatureEnabled' => true, 'signatureTemplate' => CompanySettings::DEFAULT_TEMPLATE, 'signaturePosition' => 'inicio', 'slaMinutes' => 10], $override));
     }
 
+    public function test_modelo_sem_espacos_nas_pontas_e_vazio_quando_nada_sobra(): void
+    {
+        $this->assertSame('*Jessé:*', Signature::render(" \n*{{atendente}}:* \n ", 'Jessé', 'Comercial', 'Empresa'));
+        $this->assertSame('', Signature::render(" {{setor}} \n", 'Jessé', '', 'Empresa'));
+    }
+
     public function test_assinatura_no_inicio_como_no_chatwoot(): void
     {
         $this->assertSame("*Jessé @ Fluxie Distribuidora:*\nBom dia! Tudo bem?", Signature::apply('Bom dia! Tudo bem?', $this->me, null));

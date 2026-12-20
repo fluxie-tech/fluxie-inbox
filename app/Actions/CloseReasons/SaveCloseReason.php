@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 use function in_array;
-use function mb_strtolower;
 use function trim;
 
 /** Regras dos motivos de encerramento: nome válido e único, sempre um motivo ativo e apagar só o que nunca foi usado. */
@@ -96,13 +95,13 @@ class SaveCloseReason
         ], [
             'name.required' => 'Informe o nome do motivo.',
             'name.max' => 'O nome passa de '.self::NAME_LIMIT.' caracteres.',
-        ], ['name' => 'nome'])->errors()->first('name');
+        ])->errors()->first('name');
 
         if ($error !== '') {
             throw new CloseReasonRejected($error);
         }
 
-        if (CloseReason::query()->whereRaw('lower(name) = ?', [mb_strtolower($name)])->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists()) {
+        if (CloseReason::query()->whereRaw('lower(name) = lower(?)', [$name])->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists()) {
             throw new CloseReasonRejected(self::DUPLICATE);
         }
 

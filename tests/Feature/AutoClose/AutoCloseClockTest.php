@@ -13,7 +13,10 @@ use App\Models\Ticket;
 use App\Services\AutoClose\AutoCloseCandidates;
 use App\Services\AutoClose\AutoCloseClock;
 use App\Services\AutoClose\AutoCloseStep;
+use App\Services\AutoClose\LastCountingMessage;
+use App\Services\Inbox\BusinessHours;
 use App\Settings\AutoCloseSettings;
+use App\Settings\AutoCloseSnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -310,5 +313,16 @@ class AutoCloseClockTest extends TestCase
 
         $this->assertSame(AutoCloseStep::NONE, $this->step($ticket, $warned->addMinutes(29)));
         $this->assertSame(AutoCloseStep::CLOSE, $this->step($ticket, $warned->addMinutes(30)));
+    }
+
+    public function test_usa_os_ajustes_recebidos_e_nao_os_gravados(): void
+    {
+        $ticket = $this->ticket();
+        $sent = $this->at('2026-11-27 10:00');
+        $this->ours($ticket, $sent);
+        $clock = new AutoCloseClock(new BusinessHours, new LastCountingMessage, new AutoCloseSnapshot(true, 60, false, '', 60, false, '', false));
+
+        $this->assertSame(AutoCloseStep::NONE, $clock->step($ticket, $sent->addMinutes(59), true));
+        $this->assertSame(AutoCloseStep::CLOSE, $clock->step($ticket, $sent->addMinutes(60), true));
     }
 }

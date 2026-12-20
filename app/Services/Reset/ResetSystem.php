@@ -27,6 +27,9 @@ class ResetSystem
 
     private const STARTED_HOURS = 24;
 
+    /** O valor guardado em STARTED: só a presença da chave importa (`Cache::has`). */
+    private const MARKER = true;
+
     public function __construct(
         private readonly Maintenance $maintenance,
         private readonly AdminDatabase $admin,
@@ -48,9 +51,9 @@ class ResetSystem
         $sessions = $this->waha->current();
         $files = $this->wipeLocalFiles();
         Cache::forever(WahaSessions::SESSIONS, $sessions);
-        Cache::put(self::STARTED, true, now()->addHours(self::STARTED_HOURS));
+        Cache::put(self::STARTED, self::MARKER, now()->addHours(self::STARTED_HOURS));
         $this->progress->begin('Zerando o sistema', self::STEPS, 'reset');
-        Log::warning('Zerar o sistema pedido por '.$actor.' ('.count($sessions).' canais, '.$files.' arquivos locais apagados).');
+        Log::warning('Zerar o sistema pedido.', ['por' => $actor, 'canais' => count($sessions), 'arquivos_locais' => $files]);
 
         ResetSystemJob::dispatch();
     }
@@ -79,7 +82,7 @@ class ResetSystem
     public function run(): void
     {
         $locks = $this->guard->acquire();
-        $counts = ['mídias' => 0, 'backups' => 0];
+        $media = $backups = null;
         $flushed = false;
         $sessions = $this->waha->toDisconnect();
 
@@ -94,11 +97,11 @@ class ResetSystem
                 $this->maintenance->clearQueues();
                 Sleep::for(30)->seconds();
             });
-            $this->progress->step('reset-media', function () use (&$counts): void {
-                $counts['mídias'] = $this->files->media();
+            $this->progress->step('reset-media', function () use (&$media): void {
+                $media = $this->files->media();
             });
-            $this->progress->step('reset-backups', function () use (&$counts): void {
-                $counts['backups'] = $this->files->backups();
+            $this->progress->step('reset-backups', function () use (&$backups): void {
+                $backups = $this->files->backups();
             });
             $this->progress->step('reset-databases', function (): void {
                 foreach ([...$this->admin->stored(), ...$this->admin->staging()] as $database) {
@@ -120,7 +123,7 @@ class ResetSystem
             });
         } catch (Throwable $e) {
             $this->progress->fail($this->failureMessage($e, $flushed));
-            Log::warning('Zerar o sistema falhou: '.$e->getMessage());
+            Log::warning('Zerar o sistema falhou.', ['erro' => $e->getMessage()]);
             report($e);
 
             throw $e;
@@ -130,7 +133,7 @@ class ResetSystem
 
         $message = 'Sistema zerado. Abra /instalar e use o código da aba Environment do Coolify.';
         $this->progress->finish($message);
-        Log::warning($message.' '.count($sessions).' canais, '.$counts['mídias'].' mídias e '.$counts['backups'].' backups apagados.');
+        Log::warning($message, ['canais' => count($sessions), 'midias' => $media, 'backups' => $backups]);
     }
 
     /** Depois do flush o sistema já voltou ao ar (o estado da manutenção ia no cache) e o `--continue` recusa: o que resta é reiniciar os workers. */

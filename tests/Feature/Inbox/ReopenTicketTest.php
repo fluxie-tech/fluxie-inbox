@@ -24,9 +24,13 @@ use App\Services\Inbox\SlaClock;
 use App\Settings\AutoCloseSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_slice;
+use function str_contains;
 
 class ReopenTicketTest extends TestCase
 {
@@ -142,6 +146,33 @@ class ReopenTicketTest extends TestCase
             'assigned_user_id' => $this->owner->id,
         ]], $event->payload);
         Event::assertDispatched(TicketUpdated::class);
+    }
+
+    public function test_reabre_trava_a_abertura_do_par_e_o_setor_antes_de_reabrir(): void
+    {
+        $ticket = $this->closed();
+        $locks = [];
+        DB::listen(function ($query) use (&$locks): void {
+            if (str_contains($query->sql, 'pg_advisory_xact_lock')) {
+                $locks[] = $query->bindings[0];
+            }
+            if (str_contains($query->sql, 'from "sectors"') && str_contains($query->sql, 'for share')) {
+                $locks[] = 'setor';
+            }
+        });
+
+        $this->assertTrue((new ReopenTicket)($ticket, $this->owner));
+
+        $this->assertSame(['ticket:'.$this->contact->id.':'.$this->channel->id, 'setor'], array_slice($locks, 0, 2));
+    }
+
+    public function test_ticket_encerrado_sem_motivo_registrado_reabre_com_motivo_nulo_no_evento(): void
+    {
+        $ticket = $this->closed(['closed_reason' => null]);
+
+        $this->assertTrue((new ReopenTicket)($ticket, $this->owner));
+
+        $this->assertNull($ticket->events()->where('type', 'reopened')->sole()->payload['previous']['closed_reason']);
     }
 
     /** @return array<string, array{string}> */

@@ -14,7 +14,7 @@ class MessageActionFailed extends RuntimeException
             $e->statusCode === 404 => 'Mensagem não encontrada no WhatsApp.',
             $e->statusCode >= 400 && $e->statusCode < 500 => 'O WhatsApp recusou a ação (talvez a mensagem esteja fora do prazo).',
             default => self::unreachable()->getMessage(),
-        }, 0, $e);
+        }, previous: $e);
     }
 
     /** O WAHA não respondeu (queda ou lentidão): nada aconteceu e dá para tentar de novo. */

@@ -4,6 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\ChannelStatus;
 use App\Enums\DeliveryStatus;
+use App\Enums\TicketStatus;
 use App\Jobs\DrainOutboxJob;
 use App\Jobs\HandleWahaEvent;
 use App\Models\Channel;
@@ -21,6 +22,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\ArrangesOutbox;
 use Tests\TestCase;
 
@@ -182,11 +184,24 @@ class OutboxDrainTest extends TestCase
         $old = $this->queued('velha');
         Message::query()->whereKey($old->id)->update(['created_at' => now()->subHours(25)]);
 
-        app(DrainOutbox::class)($this->channel);
+        $this->assertFalse(app(DrainOutbox::class)($this->channel));
 
         $this->assertSame(DeliveryStatus::QUEUED, $waiting->fresh()?->delivery_status);
         $this->assertSame(SendFailure::EXPIRED, $old->fresh()?->failure_code);
         Http::assertNothingSent();
+    }
+
+    /** Entregar cancelaria um aviso automático de chamado já encerrado: com o canal parado, ele nem é tentado e segue aguardando. */
+    public function test_canal_fora_de_working_nem_tenta_entregar(): void
+    {
+        $this->channel->update(['status' => ChannelStatus::STOPPED]);
+        $this->ticket->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->addMinute()]);
+        $aviso = $this->queued('aviso');
+        $aviso->update(['auto_reply' => true]);
+
+        $this->assertFalse(app(DrainOutbox::class)($this->channel));
+
+        $this->assertSame(DeliveryStatus::QUEUED, $aviso->fresh()?->delivery_status);
     }
 
     public function test_esvazia_em_lotes_e_se_agenda_de_novo_quando_sobra(): void
@@ -262,22 +277,70 @@ class OutboxDrainTest extends TestCase
         (new HandleWahaEvent($event->id))->handle();
     }
 
-    public function test_depois_do_orcamento_de_tempo_nao_comeca_outro_envio_e_pede_nova_rodada(): void
+    /** @return array<string, array{int, bool, DeliveryStatus, int}> segundos gastos no primeiro envio, se pede nova rodada, estado da segunda, envios feitos */
+    public static function tempoGastoNoPrimeiroEnvio(): array
     {
-        $this->fakeWaha(function (Request $r, int $n) {
-            Carbon::setTestNow(now()->addSeconds(DrainOutbox::TIME_BUDGET_SECONDS + 1));
+        $limite = DrainOutbox::TIME_BUDGET_SECONDS;
+
+        return [
+            'no limite exato ainda envia o seguinte' => [$limite, false, DeliveryStatus::SENT, 2],
+            'um segundo além do limite não começa outro' => [$limite + 1, true, DeliveryStatus::QUEUED, 1],
+        ];
+    }
+
+    #[DataProvider('tempoGastoNoPrimeiroEnvio')]
+    public function test_orcamento_de_tempo_vale_no_limite_exato_e_um_segundo_a_mais(int $segundos, bool $pedeNovaRodada, DeliveryStatus $segunda, int $envios): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-10-30 12:00:00'));
+        $this->fakeWaha(function (Request $r, int $n) use ($segundos) {
+            Carbon::setTestNow(now()->addSeconds($n === 1 ? $segundos : 0));
 
             return Http::response(['id' => "true_5516997524950@c.us_ID{$n}"], 201);
         });
         $first = $this->queued('primeira');
         $second = $this->queued('segunda');
 
-        $more = app(DrainOutbox::class)($this->channel);
+        $this->assertSame($pedeNovaRodada, app(DrainOutbox::class)($this->channel));
 
-        $this->assertTrue($more);
         $this->assertSame(DeliveryStatus::SENT, $first->fresh()?->delivery_status);
-        $this->assertSame(DeliveryStatus::QUEUED, $second->fresh()?->delivery_status);
-        $this->assertSame(1, $this->sendTextCount());
+        $this->assertSame($segunda, $second->fresh()?->delivery_status);
+        $this->assertSame($envios, $this->sendTextCount());
+
+        Carbon::setTestNow();
+    }
+
+    public function test_expirar_um_canal_deixa_as_vencidas_dos_outros_canais(): void
+    {
+        $outro = Channel::factory()->create(['waha_session' => 'outro']);
+        $mine = $this->queued('velha daqui');
+        $theirs = Message::factory()->for(Ticket::factory()->for($outro)->create())->create([
+            'channel_id' => $outro->id,
+            'delivery_status' => DeliveryStatus::QUEUED,
+        ]);
+        Message::query()->whereIn('id', [$mine->id, $theirs->id])->update(['created_at' => now()->subHours(DrainOutbox::EXPIRES_AFTER_HOURS + 1)]);
+
+        app(DrainOutbox::class)->expire($this->channel);
+
+        $this->assertSame(DeliveryStatus::FAILED, $mine->fresh()?->delivery_status);
+        $this->assertSame(DeliveryStatus::QUEUED, $theirs->fresh()?->delivery_status);
+
+        app(DrainOutbox::class)->expire();
+
+        $this->assertSame(DeliveryStatus::FAILED, $theirs->fresh()?->delivery_status);
+    }
+
+    public function test_mensagem_de_24_horas_exatas_ainda_nao_expirou(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-10-30 12:00:00'));
+        $limite = $this->queued('no limite');
+        $passou = $this->queued('passou');
+        Message::query()->whereKey($limite->id)->update(['created_at' => now()->subHours(DrainOutbox::EXPIRES_AFTER_HOURS)]);
+        Message::query()->whereKey($passou->id)->update(['created_at' => now()->subHours(DrainOutbox::EXPIRES_AFTER_HOURS)->subSecond()]);
+
+        app(DrainOutbox::class)->expire($this->channel);
+
+        $this->assertSame(DeliveryStatus::QUEUED, $limite->fresh()?->delivery_status);
+        $this->assertSame(DeliveryStatus::FAILED, $passou->fresh()?->delivery_status);
 
         Carbon::setTestNow();
     }

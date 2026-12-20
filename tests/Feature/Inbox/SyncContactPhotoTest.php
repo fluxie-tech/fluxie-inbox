@@ -226,4 +226,24 @@ class SyncContactPhotoTest extends TestCase
         Queue::assertPushed(SyncContactPhotoJob::class, 1);
         Http::assertNothingSent();
     }
+
+    public function test_contato_com_telefone_e_lid_usa_o_telefone(): void
+    {
+        $this->waha(['profilePictureURL' => self::CDN]);
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'lid' => '98765@lid']);
+
+        $this->sync($contact);
+
+        Http::assertSent(fn ($request): bool => str_contains(urldecode($request->url()), 'contactId='.self::PHONE));
+    }
+
+    public function test_a_busca_enfileirada_fica_marcada_para_o_contato(): void
+    {
+        Queue::fake();
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE]);
+
+        app(SyncContactPhoto::class)->queueFor($contact, $this->channel);
+
+        $this->assertTrue(Cache::has('contact-photo:'.$contact->id));
+    }
 }

@@ -9,6 +9,8 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 
+use function assert;
+
 /**
  * O ticket encerrado de importação de uma mensagem: o contato tem vários, separados por pausas de mais de `GAP_HOURS` sem
  * mensagem. A decisão é da própria mensagem (a janela do ticket a alcança ou não), então a importação segue idempotente e
@@ -46,9 +48,12 @@ class ImportedTicket
             ]);
         }
 
+        // A consulta só traz ticket com `closed_at` preenchido.
+        assert($ticket->closed_at !== null);
+
         foreach ($near->skip(1) as $other) {
             Message::query()->where('ticket_id', $other->id)->update(['ticket_id' => $ticket->id]);
-            $ticket->closed_at = $ticket->closed_at?->max($other->closed_at);
+            $ticket->closed_at = $ticket->closed_at->max($other->closed_at);
             $other->delete();
         }
 
@@ -57,7 +62,7 @@ class ImportedTicket
         }
 
         $ticket->opened_at = $ticket->opened_at->min($sentAt);
-        $ticket->closed_at = $ticket->closed_at === null ? $sentAt : $ticket->closed_at->max($sentAt);
+        $ticket->closed_at = $ticket->closed_at->max($sentAt);
         $ticket->save();
 
         return $ticket;
