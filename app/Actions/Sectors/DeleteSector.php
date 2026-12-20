@@ -61,7 +61,6 @@ class DeleteSector
             ->filter(fn (Workflow $workflow): bool => $this->transfersTo($workflow->draft, $sector->id)
                 || ($workflow->latestVersion() !== null && $this->transfersTo($workflow->latestVersion()->graph, $sector->id)))
             ->map(fn (Workflow $workflow): string => $workflow->name)
-            ->values()
             ->all();
 
         return $names;
