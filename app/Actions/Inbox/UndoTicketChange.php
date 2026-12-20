@@ -38,7 +38,7 @@ class UndoTicketChange
             return false;
         }
 
-        $current = Ticket::query()->find($event->ticket_id, ['id', 'contact_id', 'channel_id']);
+        $current = Ticket::query()->find($event->ticket_id, ['contact_id', 'channel_id']);
 
         if ($current === null) {
             return false;
@@ -124,8 +124,9 @@ class UndoTicketChange
             return false;
         }
 
+        $lastMessageId = $this->int($before, 'last_message_id');
         $messages = Message::query()->where('contact_id', $ticket->contact_id)->where('channel_id', $ticket->channel_id)
-            ->where('id', '>', $before['last_message_id'] ?? 0);
+            ->when($lastMessageId !== null, fn ($query) => $query->where('id', '>', $lastMessageId));
 
         if ($messages->exists()) {
             return false;
