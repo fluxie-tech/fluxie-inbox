@@ -22,12 +22,15 @@ use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_fill;
 use function json_encode;
 use function range;
 use function sprintf;
 use function str_contains;
+use function str_repeat;
 
 class ContactCardTest extends TestCase
 {
@@ -78,6 +81,58 @@ class ContactCardTest extends TestCase
         $this->card()->assertSet('form.name', 'Push Name')->assertSet('form.company', 'Acme');
     }
 
+    public function test_a_ficha_traz_todos_os_campos_e_salva_todos(): void
+    {
+        $this->contact->update([
+            'nickname' => 'Mari', 'phone2' => '16 3333-4444', 'email' => 'm@x.com', 'company' => 'Acme', 'job_title' => 'Diretora',
+            'address' => 'Rua A, 1', 'notes' => 'Cliente antiga', 'birthday' => '1990-02-28', 'urls' => ['https://acme.com'],
+        ]);
+        $card = $this->card()
+            ->assertSet('form.nickname', 'Mari')->assertSet('form.phone2', '16 3333-4444')->assertSet('form.email', 'm@x.com')
+            ->assertSet('form.company', 'Acme')->assertSet('form.jobTitle', 'Diretora')->assertSet('form.address', 'Rua A, 1')
+            ->assertSet('form.notes', 'Cliente antiga')->assertSet('form.birthday', '1990-02-28')->assertSet('form.urls', ['https://acme.com']);
+
+        $card->set('form.nickname', 'Mari 2')->set('form.phone2', '16 3333-5555')->set('form.jobTitle', 'Sócia')
+            ->set('form.address', 'Rua B, 2')->set('form.notes', 'Nova nota')->call('save')->assertHasNoErrors();
+
+        $fresh = $this->contact->fresh();
+        $this->assertSame(['Mari 2', '16 3333-5555', 'Sócia', 'Rua B, 2', 'Nova nota'], [$fresh?->nickname, $fresh?->phone2, $fresh?->job_title, $fresh?->address, $fresh?->notes]);
+    }
+
+    public function test_contato_sem_aniversario_nem_sites_abre_o_formulario_vazio(): void
+    {
+        $this->card()->assertSet('form.birthday', '')->assertSet('form.urls', []);
+    }
+
+    public function test_cancelar_a_edicao_volta_ao_que_esta_gravado_e_limpa_os_erros(): void
+    {
+        $this->card()->set('form.name', '')->call('save')->assertHasErrors('form.name')
+            ->call('toggleEdit')->assertHasNoErrors()->assertSet('form.name', 'Push Name');
+    }
+
+    /** @return array<string, array{string, mixed, string}> */
+    public static function camposInvalidos(): array
+    {
+        return [
+            'sem nome' => ['form.name', '', 'Informe o nome.'],
+            'nome com 121 caracteres' => ['form.name', str_repeat('a', 121), 'O nome pode ter até 120 caracteres.'],
+            'e-mail inválido' => ['form.email', 'nao-e-email', 'E-mail inválido.'],
+            'aniversário inválido' => ['form.birthday', '28/02/1990', 'Data de aniversário inválida.'],
+            'sites demais' => ['form.urls', array_fill(0, 6, 'https://a.com'), 'No máximo 5 endereços de site.'],
+            'observações demais' => ['form.notes', str_repeat('a', 4001), 'As observações podem ter até 4000 caracteres.'],
+            'endereço demais' => ['form.address', str_repeat('a', 501), 'O endereço pode ter até 500 caracteres.'],
+        ];
+    }
+
+    #[DataProvider('camposInvalidos')]
+    public function test_campo_invalido_mostra_o_texto_do_erro_e_nao_grava(string $campo, mixed $valor, string $texto): void
+    {
+        $card = $this->card()->set($campo, $valor)->call('save')->assertHasErrors($campo);
+
+        $this->assertSame($texto, $card->errors()->first($campo));
+        $this->assertNull($this->contact->fresh()?->edited_at);
+    }
+
     public function test_mostra_erro_de_validacao_e_nao_grava(): void
     {
         $this->card()->set('form.email', 'nao-e-email')->call('save')->assertHasErrors(['form.email']);
@@ -108,6 +163,13 @@ class ContactCardTest extends TestCase
         }
 
         $card->assertCount('form.urls', 5)->call('removeUrl', 0)->assertCount('form.urls', 4);
+    }
+
+    public function test_remover_um_endereco_de_site_renumera_a_lista(): void
+    {
+        $card = $this->card()->set('form.urls', ['https://a.com', 'https://b.com', 'https://c.com'])->call('removeUrl', 0);
+
+        $this->assertSame(['https://b.com', 'https://c.com'], $card->get('form.urls'));
     }
 
     public function test_o_inbox_mostra_a_ficha_do_contato_do_ticket(): void
@@ -333,13 +395,39 @@ class ContactCardTest extends TestCase
         $this->assertSame('Nome Google', $this->contact->fresh()?->name);
     }
 
+    /** O modal de confirmação é o do próprio contato (um por ficha na tela) e mostra, por campo, o texto antes e depois. */
+    public function test_atualizar_do_google_descreve_cada_mudanca_e_usa_o_modal_do_contato(): void
+    {
+        $this->linkGoogle();
+        $this->contact->forceFill(['urls' => ['https://a.com', 7, 'https://b.com']])->save();
+        $meta = ['metadata' => ['source' => ['type' => 'CONTACT']]];
+        $person = $this->googlePerson('Nome Google') + [
+            'birthdays' => [['date' => ['year' => 1991, 'month' => 3, 'day' => 1]] + $meta],
+            'urls' => [['value' => 'https://c.com'] + $meta, ['value' => 'https://d.com'] + $meta],
+        ];
+        Http::fake(['people.googleapis.com/*' => Http::response($person)]);
+
+        $card = $this->card()->call('previewGoogle')->assertDispatched('modal-show', name: 'google-pull-'.$this->contact->id);
+
+        $this->assertSame([
+            ['label' => 'Nome', 'before' => 'Push Name', 'after' => 'Nome Google'],
+            ['label' => 'Aniversário', 'before' => '(vazio)', 'after' => '01/03/1991'],
+            ['label' => 'Sites', 'before' => 'https://a.com, https://b.com', 'after' => 'https://c.com, https://d.com'],
+        ], $card->get('googleChanges'));
+
+        $card->call('confirmGoogle')->assertDispatched('modal-close', name: 'google-pull-'.$this->contact->id)->assertSet('googleChanges', []);
+
+        $this->contact->forceFill(['urls' => []])->save();
+        $this->assertSame([['label' => 'Sites', 'before' => '(vazio)', 'after' => 'https://c.com, https://d.com']], $this->card()->call('previewGoogle')->get('googleChanges'));
+    }
+
     public function test_atualizar_do_google_avisa_quando_ja_esta_igual_e_nao_abre_o_modal(): void
     {
         $this->linkGoogle();
         Http::fake(['people.googleapis.com/*' => Http::response($this->googlePerson('Push Name'))]);
 
         $this->card()->call('previewGoogle')
-            ->assertDispatched('toast-show', fn (string $name, array $params) => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Já está igual ao Google.'))
+            ->assertDispatched('toast-show', fn (string $name, array $params) => ($params['slots']['text'] ?? null) === 'Já está igual ao Google.' && ($params['duration'] ?? null) === 6000)
             ->assertNotDispatched('modal-show');
     }
 

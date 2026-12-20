@@ -20,8 +20,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function json_encode;
-use function str_contains;
 use function substr_count;
 
 class ContactCardTagsTest extends TestCase
@@ -96,8 +94,9 @@ class ContactCardTagsTest extends TestCase
         $this->contact->tags()->attach(Tag::factory()->contato()->count(ContactTags::MAX_TAGS)->create()->modelKeys());
         $extra = Tag::factory()->contato()->create();
 
-        $this->card()->call('addTag', $extra->id)->assertHasErrors(['tag']);
+        $card = $this->card()->call('addTag', $extra->id)->assertHasErrors(['tag']);
         $this->assertSame(ContactTags::MAX_TAGS, $this->contact->tags()->count());
+        $this->assertSame('Limite de '.ContactTags::MAX_TAGS.' etiquetas por contato.', $card->errors()->first('tag'));
     }
 
     public function test_etiqueta_do_contato_renomeada_aparece_com_o_evento(): void
@@ -253,8 +252,9 @@ class ContactCardTagsTest extends TestCase
 
         $this->card()->call('removeTag', Tag::factory()->contato()->create()->id)->assertNotDispatched('toast-show');
         $this->card()->call('removeTag', $tag->id)
-            ->assertDispatched('toast-show', fn (string $event, array $params): bool => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Etiqueta «Revenda» removida.')
-                && str_contains(json_encode($params), 'undo-contact-tag'));
+            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Etiqueta «Revenda» removida.'
+                && ($params['duration'] ?? null) === 6000
+                && ($params['action'] ?? null) == ['label' => 'Desfazer', 'event' => 'undo-contact-tag', 'params' => ['ownerId' => $this->contact->id, 'tagId' => $tag->id]]);
     }
 
     public function test_desfazer_recoloca_a_etiqueta_do_contato(): void
