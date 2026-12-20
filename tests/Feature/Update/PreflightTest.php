@@ -352,6 +352,17 @@ class PreflightTest extends TestCase
         $this->world['release_compose'] = $stub;
         $this->fakeWorld();
 
+        $this->expectExceptionMessage('docker-compose.yml da Release');
+
+        app(Preflight::class)->releaseCompose($this->target());
+    }
+
+    #[DataProvider('downloadsQueFalham')]
+    public function test_download_do_compose_falhando_diz_a_versao_na_frase_inteira(mixed $stub): void
+    {
+        $this->world['release_compose'] = $stub;
+        $this->fakeWorld();
+
         $this->expectExceptionMessage('Não foi possível baixar o docker-compose.yml da Release 0.2.0.');
 
         app(Preflight::class)->releaseCompose($this->target());

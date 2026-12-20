@@ -255,6 +255,7 @@ class ApplyUpdateTest extends TestCase
         $update = $this->apply();
 
         $this->assertSame(UpdateStatus::Falhou, $update->status);
+        $this->assertStringContainsString('pg_dump saiu com erro.', (string) $update->message);
         $this->assertSame('O backup antes da atualização falhou: pg_dump saiu com erro.', $update->message);
         $this->assertNull($update->backup_file);
         $this->assertNothingChangedBehaviourInCoolify();
@@ -324,10 +325,8 @@ class ApplyUpdateTest extends TestCase
             return $this->backupFile();
         }));
 
-        $update = $this->apply();
-
-        $this->assertSame(UpdateStatus::Falhou, $update->status);
-        $this->assertNull($update->previous_compose); // nem a leitura do Coolify para aplicar chegou a rodar
+        $this->assertSame(UpdateStatus::Falhou, $this->apply()->status);
+        $this->assertNull($this->update->previous_compose); // nem a leitura do Coolify para aplicar chegou a rodar
         $this->assertNothingChangedBehaviourInCoolify();
     }
 

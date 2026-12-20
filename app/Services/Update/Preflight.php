@@ -141,7 +141,7 @@ final class Preflight
         if (is_array($value)) {
             ksort($value);
 
-            return array_map($this->normalized(...), $value);
+            return array_map(fn (mixed $item): mixed => $this->normalized($item), $value);
         }
 
         return match (true) {
@@ -158,7 +158,7 @@ final class Preflight
             $this->coolify->compose();
         } catch (CoolifyException $e) {
             // 200 sem o campo: o token lê o Service mas não o compose.
-            throw $e->status === 200 ? new CoolifyException('O token não tem a permissão read:sensitive no Coolify (o compose não veio).') : $e;
+            throw $e->status === 200 ? new CoolifyException('O token não tem a permissão read:sensitive no Coolify (o compose não veio).', $e->status) : $e;
         }
     }
 
