@@ -213,7 +213,7 @@ A régua completa, com o porquê de cada regra, está no [`CONSTRAINTS.md`](CONS
 | Tipos | PHPStan (Larastan) no nível `max`, com regras de camada (PHPat) |
 | Complexidade | PHPMD com o `phpmd.xml` do projeto |
 | Testes | Suíte toda verde; testes JS verdes |
-| Cobertura | No mínimo 80 % (medido em 97,3 % em 14/12/2026) |
+| Cobertura | 100 % de linhas, ramos e mutação no `app/` inteiro (medido em 20/12/2026, [run 50615441670](https://github.com/fluxie-tech/fluxie-inbox/actions/runs/50615441670)) |
 | Segredos | Nenhum achado no gitleaks, no histórico todo |
 | Dependências | Nada com aviso conhecido; imagem sem falha crítica ou alta com correção publicada |
 | Migrations | Nenhuma destrutiva nova (apagar, renomear, mudar tipo) |

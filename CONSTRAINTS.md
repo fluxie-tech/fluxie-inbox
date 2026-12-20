@@ -1,6 +1,7 @@
 # Constraints
 
-Última revisão: 2026-12-14, Jessé Pasqualin (entrevista `/constraints` do agent-skills). A régua anterior está em `docs/arquivo/2026-12-regua-antiga/`.
+Última revisão: 2026-12-14, Jessé Pasqualin (entrevista `/constraints` do agent-skills). Em 20/12/2026, ramos e mutação passaram dos módulos
+protegidos para o `app/` inteiro. A régua anterior está em `docs/arquivo/2026-12-regua-antiga/`.
 
 Régua de qualidade do projeto. Leia antes de escrever código e não a enfraqueça para uma mudança passar: mudar a régua é decisão do dono,
 num commit próprio. Afrouxar é barulhento (a guarda do piso aponta); apertar é livre.
@@ -54,7 +55,9 @@ Cobertura do que mudou roda no laço local só com pcov (instalado na máquina d
 |---|---|---|---|
 | Cobertura do projeto | 100 % de linhas (CI da PR #253, 15/12/2026) | não pode cair | log do job `tests` |
 | LCP e CLS do login no staging | a gravar na primeira rodada do Lighthouse no CI | não podem crescer | job `dynamic` do `security-scan.yml` |
-| Cobertura de caminhos dos módulos protegidos | 38,21 % (`qualidade-semanal`, run 50438376143, 19/12/2026) | só informa: fica fora da meta (`docs/specs/ramos-e-mutacao-100.md`) | artefato `ramos-*` do job `ramos-relatorio` |
+| Ramos do `app/` inteiro | 100 % (9.601 de 9.601, `qualidade-semanal`, run 50615441670, 20/12/2026) | não pode cair | job `ramos-relatorio` |
+| Mutação do `app/` inteiro | 100 % (17.456 mutantes, nenhum vivo, 11 encerrados por tempo, mesma rodada) | não pode cair | job `mutacao-relatorio` |
+| Cobertura de caminhos do `app/` inteiro | 38,28 % (mesma rodada) | só informa: fica fora da meta (`docs/specs/ramos-e-mutacao-100.md`) | artefato `ramos-*` do job `ramos-relatorio` |
 
 ## Onde cada checagem roda (orçamento)
 

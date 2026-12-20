@@ -2,7 +2,7 @@
 
 **Spec de origem:** `docs/specs/ramos-e-mutacao-100.md`. **Plano geral:** `tasks/plan.md`. **Tarefas:** `tasks/todo.md`.
 **Base por arquivo:** `ramos-e-mutacao-100-app-base.txt`.
-**Status:** aprovado pelo dono em 19/12/2026, com D1 a D3 como propostas. Para em cada checkpoint.
+**Status:** aprovado pelo dono em 19/12/2026, com D1 a D3 como propostas. Concluído em 20/12/2026.
 
 ## O que a medição mostrou
 
@@ -227,9 +227,17 @@ forjado), e as linhas de log de zerar e de restaurar têm frase fixa, com os dad
 
 ## Fechamento
 
-- [ ] **4.3 Gate no `app/` inteiro**
+- [x] **4.3 Gate no `app/` inteiro** (run 50615441670, 20/12/2026, 73 min, 91 jobs verdes)
   - Aceite: a lista padrão do `alvos.sh` vira `app`, a rodada agendada passa verde e o `CONSTRAINTS.md` diz "`app/` inteiro".
-- [ ] **Fase 5** do plano geral: README.
+- [x] **Fase 5** do plano geral: README.
+
+| Métrica | Antes (run 50490712690) | Agora (run 50615441670) |
+|---|---|---|
+| Ramos | 9.605 de 9.822 (97,79 %) | 9.601 de 9.601 |
+| Mutantes | 18.512, com 2.740 vivos e 153 pulados (205 vivos a mais apareceram no checkpoint 4.A) | 17.456, nenhum vivo nem pulado |
+| Por tempo | 106 | 11: 8 laços que não terminam (`ListChange`, `MediaPresentation`), 1 no `FlowValidator` e 2 na restauração do backup |
+
+O gate é só semanal: uma PR que crie mutante vivo aparece na segunda-feira seguinte, não na própria PR.
 
 ## Tamanho e prazo
 
