@@ -62,14 +62,14 @@
     @endif
 
     @if ($problem !== null)
-        <div wire:key="backups-problem" x-data="revealOnRender" role="alert" data-restore-problem class="rounded-xl border border-line bg-surface p-4">
+        <div wire:key="backups-problem-{{ $choices }}" x-data="revealOnRender" role="alert" data-restore-problem class="rounded-xl border border-line bg-surface p-4">
             <x-status-badge tone="danger">Não foi possível seguir</x-status-badge>
             <p class="mt-2 text-sm break-words text-ink-2">{{ $problem }}</p>
         </div>
     @endif
 
     @if ($source !== null || $target !== null)
-        <x-panel wire:key="backups-restore-{{ $source ?? $target }}" x-data="revealOnRender" focusable :title="$target !== null ? 'Voltar para o banco guardado' : 'Conferência antes de restaurar'" title-id="restore-check" role="region" aria-labelledby="restore-check">
+        <x-panel wire:key="backups-restore-{{ $choices }}" x-data="revealOnRender" focusable :title="$target !== null ? 'Voltar para o banco guardado' : 'Conferência antes de restaurar'" title-id="restore-check" role="region" aria-labelledby="restore-check">
             <div class="p-4">
                 <dl class="divide-y divide-line text-sm">
                     <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">{{ $target !== null ? 'Banco' : 'Arquivo' }}</dt><dd class="font-mono break-all text-ink">{{ $info['name'] ?? '' }}</dd></div>

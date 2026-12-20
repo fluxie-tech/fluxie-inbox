@@ -132,17 +132,23 @@ class BackupsRestoreTest extends TestCase
         $this->admin->shouldReceive('stored')->andReturn([$this->stored()]);
         $page = $this->page()->assertDontSeeHtml('x-data="revealOnRender"');
 
-        // A chave muda com a escolha: o painel é recriado e rola de novo.
+        // A chave muda a cada clique, mesmo na mesma linha: o painel é recriado e rola de novo. Digitar a palavra não o recria.
         $page->call('chooseBackup', self::NAME)
-            ->assertSeeHtmlInOrder(['wire:key="backups-restore-bucket:'.self::NAME.'"', 'x-data="revealOnRender"', 'tabindex="-1"'])
+            ->assertSeeHtmlInOrder(['wire:key="backups-restore-1"', 'x-data="revealOnRender"', 'tabindex="-1"'])
+            ->call('chooseBackup', self::NAME)
+            ->assertSeeHtml('wire:key="backups-restore-2"')
+            ->set('confirm', 'RESTAURAR')
+            ->assertSeeHtml('wire:key="backups-restore-2"')
             ->call('chooseStored', 'fluxie_antes_202611131000')
-            ->assertSeeHtmlInOrder(['wire:key="backups-restore-fluxie_antes_202611131000"', 'x-data="revealOnRender"', 'tabindex="-1"']);
+            ->assertSeeHtml('wire:key="backups-restore-3"');
     }
 
     public function test_o_aviso_de_que_nao_deu_para_seguir_tambem_rola_ate_a_vista(): void
     {
         $this->page()->call('chooseStored', 'inexistente')
-            ->assertSeeHtmlInOrder(['wire:key="backups-problem"', 'x-data="revealOnRender"']);
+            ->assertSeeHtmlInOrder(['wire:key="backups-problem-1"', 'x-data="revealOnRender"'])
+            ->call('chooseStored', 'inexistente')
+            ->assertSeeHtml('wire:key="backups-problem-2"');
     }
 
     public function test_arquivo_com_prefixo_fluxie_aparece_na_lista_e_abre_a_conferencia(): void

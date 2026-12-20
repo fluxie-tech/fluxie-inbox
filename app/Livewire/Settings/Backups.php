@@ -37,6 +37,10 @@ class Backups extends Component
     #[Locked]
     public array $info = [];
 
+    /** Quantas vezes uma linha foi escolhida: vai na chave da conferência e do aviso, que assim rolam até a vista a cada clique. */
+    #[Locked]
+    public int $choices = 0;
+
     public string $confirm = '';
 
     public ?string $problem = null;
@@ -131,6 +135,7 @@ class Backups extends Component
         }
 
         $this->reset('source', 'target', 'info', 'confirm', 'problem');
+        $this->choices++;
     }
 
     public function restore(DispatchRestore $dispatch): void
