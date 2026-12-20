@@ -70,8 +70,8 @@
             @endif
 
             {{-- O "Ir para o fim" fica fora da lista que rola (resources/js/talk-scroll.js); `data-ticket` zera o contador ao trocar de conversa. --}}
-            <div wire:key="conversation-talk-wrap" class="relative flex min-h-0 flex-1 flex-col" x-data="talkScroll" data-ticket="{{ $ticket->id }}">
-            <div wire:key="conversation-talk" x-ref="talk" x-on:scroll.passive="onScroll()" class="vt-talk-list flex min-h-0 flex-1 flex-col-reverse overflow-y-auto bg-talk px-2 py-4 sm:px-4">
+            <div wire:key="conversation-talk" class="relative flex min-h-0 flex-1 flex-col" x-data="talkScroll" data-ticket="{{ $ticket->id }}">
+            <div wire:key="conversation-talk-list" x-ref="talk" x-on:scroll.passive="onScroll()" class="vt-talk-list flex min-h-0 flex-1 flex-col-reverse overflow-y-auto bg-talk px-2 py-4 sm:px-4">
                 {{-- Coluna de leitura: a rolagem e a largura ficam na área da conversa, que acompanha a tela. --}}
                 <div data-testid="reading-column" class="flex flex-col-reverse w-full has-[[data-empty-state]]:min-h-full">
                     {{-- Primeiro filho de um `flex-col-reverse` fica no fim da conversa: o "digitando…" do cliente, como uma bolha dele. --}}
