@@ -10,9 +10,8 @@ use App\Services\Inbox\NoteMentions;
 use Livewire\Attributes\Renderless;
 use Throwable;
 
-use function array_map;
-use function array_unique;
-use function array_values;
+use function array_is_list;
+use function assert;
 use function trim;
 
 /**
@@ -30,7 +29,6 @@ trait TakesNotes
         $this->authorize('note', $ticket);
 
         $this->draft = trim($this->draft);
-        $this->resetErrorBag();
         $this->validate(
             ['draft' => ['required', 'string', 'max:'.self::NOTE_LIMIT]],
             ['draft.required' => 'Escreva a nota.', 'draft.max' => 'A nota passa de '.self::NOTE_LIMIT.' caracteres.'],
@@ -43,7 +41,7 @@ trait TakesNotes
         }
 
         $mentions = app(NoteMentions::class);
-        $valid = $mentions->valid($ticket, $this->user(), array_values(array_unique(array_map('intval', $mentionIds))));
+        $valid = $mentions->valid($ticket, $this->user(), $mentionIds);
         $note = TicketNote::create(['ticket_id' => $ticket->id, 'user_id' => $this->user()->id, 'origin' => NoteOrigin::EQUIPE, 'body' => $this->draft, 'mentions' => $valid === [] ? null : $valid]);
         TicketUpdated::dispatch($ticket);
 
@@ -69,6 +67,10 @@ trait TakesNotes
         $ticket = $this->selected();
         $this->authorize('note', $ticket);
 
-        return array_values(app(NoteMentions::class)->candidates($ticket, $this->user())->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name])->all());
+        $list = app(NoteMentions::class)->candidates($ticket, $this->user())->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name])->all();
+        // `get()` devolve as chaves 0, 1, 2…: sem `array_values`, o JSON segue sendo uma lista.
+        assert(array_is_list($list));
+
+        return $list;
     }
 }

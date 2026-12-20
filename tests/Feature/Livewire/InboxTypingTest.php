@@ -7,6 +7,7 @@ use App\Jobs\GoOfflineJob;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Cache\RateLimiter;
@@ -102,6 +103,22 @@ class InboxTypingTest extends TestCase
 
         $typing = Http::recorded(fn (Request $r) => ($r['presence'] ?? null) === 'typing');
         $this->assertCount(20, $typing);
+    }
+
+    public function test_quem_so_ve_o_ticket_leva_403_ao_digitar_e_quem_so_pode_assumir_volta_em_silencio(): void
+    {
+        $viewer = User::factory()->create();
+        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::PENDENTE]);
+
+        Livewire::actingAs($viewer)->test(Inbox::class)->call('typing', true, $this->ticket->id)->assertForbidden();
+        Livewire::actingAs($viewer)->test(Inbox::class)->call('typing', false, $this->ticket->id)->assertOk();
+
+        $sector = Sector::factory()->create();
+        $viewer->sectors()->attach($sector);
+        $this->ticket->update(['status' => TicketStatus::AGUARDANDO, 'sector_id' => $sector->id]);
+
+        Livewire::actingAs($viewer)->test(Inbox::class)->call('typing', true, $this->ticket->id)->assertOk();
+        Http::assertNothingSent();
     }
 
     public function test_quem_nao_pode_responder_nao_manda_presenca(): void

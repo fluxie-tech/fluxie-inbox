@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use Illuminate\Cache\RateLimiter as CacheRateLimiter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -83,6 +84,41 @@ class InboxReactTest extends TestCase
 
         $component->assertSee('rápido demais');
         $this->assertSame(2, $this->reactions());
+    }
+
+    public function test_o_teto_vale_por_usuario_e_so_zera_depois_de_60_segundos(): void
+    {
+        config(['security.message_action_per_minute' => 1, 'cache.default' => 'array']);
+        // O teto vive no cache: no CI ele é o Redis, que não anda com o relógio simulado.
+        $this->app->forgetInstance(CacheRateLimiter::class);
+        RateLimiter::clearResolvedInstance(CacheRateLimiter::class);
+        $this->freezeTime();
+        $colleague = User::factory()->create();
+        $theirs = Ticket::factory()->create([
+            'channel_id' => $this->ticket->channel_id,
+            'contact_id' => Contact::factory()->create()->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $colleague->id,
+        ]);
+        $theirMessage = Message::factory()->for($theirs)->create(['wa_message_id' => 'THEIRS1']);
+        $component = $this->inbox();
+
+        $component->call('react', $this->original->id, '👍');
+        $component->call('react', $this->original->id, '😂')->assertSet('notice', 'Você está agindo rápido demais. Aguarde alguns segundos.');
+        $this->assertSame(1, $this->reactions());
+
+        // Outra pessoa não paga pelo teto desta.
+        Livewire::actingAs($colleague)->test(Inbox::class)->call('select', $theirs->id)->call('react', $theirMessage->id, '🙏');
+        $this->assertSame(2, $this->reactions());
+        $this->actingAs($this->me);
+
+        $this->travel(59)->seconds();
+        $component->call('react', $this->original->id, '😂')->assertSet('notice', 'Você está agindo rápido demais. Aguarde alguns segundos.');
+        $this->assertSame(2, $this->reactions());
+
+        $this->travel(1)->seconds();
+        $component->call('react', $this->original->id, '😂')->assertSet('notice', null);
+        $this->assertSame(3, $this->reactions());
     }
 
     public function test_falha_do_waha_mostra_o_motivo_e_nao_grava_evento(): void
