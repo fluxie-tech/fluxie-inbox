@@ -45,7 +45,7 @@ final class UserActivity
         $uses = [];
         foreach ($ids as $id) {
             $at = $stored[self::key($id)] ?? null;
-            $uses[$id] = is_numeric($at) ? CarbonImmutable::createFromTimestamp((int) $at) : null;
+            $uses[$id] = is_numeric($at) ? CarbonImmutable::createFromTimestamp($at) : null;
         }
 
         return $uses;
