@@ -10,7 +10,6 @@ use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 use function array_filter;
-use function array_is_list;
 use function array_map;
 use function array_values;
 use function is_array;
@@ -85,7 +84,7 @@ final class Preflight
         $latest = UpdateSettings::latest();
         $latestVersion = $latest === null ? null : Version::parse($latest['tag']);
 
-        if ($latest === null || $latestVersion === null || (string) $latestVersion !== (string) $target) {
+        if ($latest === null || (string) $latestVersion !== (string) $target) {
             throw new RuntimeException('Consulte as versões de novo antes de atualizar.');
         }
 
@@ -134,15 +133,13 @@ final class Preflight
     {
         $parsed = Yaml::parse($yaml);
 
-        return is_array($parsed) ? $this->normalized(array_filter($parsed, fn (int|string $key): bool => ! str_starts_with((string) $key, 'x-'), ARRAY_FILTER_USE_KEY)) : $this->normalized($parsed);
+        return is_array($parsed) ? $this->normalized(array_filter($parsed, fn (int|string $key): bool => ! str_starts_with("{$key}", 'x-'), ARRAY_FILTER_USE_KEY)) : $this->normalized($parsed);
     }
 
     private function normalized(mixed $value): mixed
     {
         if (is_array($value)) {
-            if (! array_is_list($value)) {
-                ksort($value);
-            }
+            ksort($value);
 
             return array_map($this->normalized(...), $value);
         }
@@ -161,7 +158,7 @@ final class Preflight
             $this->coolify->compose();
         } catch (CoolifyException $e) {
             // 200 sem o campo: o token lê o Service mas não o compose.
-            throw $e->status === 200 ? new CoolifyException('O token não tem a permissão read:sensitive no Coolify (o compose não veio).', 200) : $e;
+            throw $e->status === 200 ? new CoolifyException('O token não tem a permissão read:sensitive no Coolify (o compose não veio).') : $e;
         }
     }
 
@@ -186,7 +183,7 @@ final class Preflight
             return ['O docker-compose.yml da Release não é um YAML válido.'];
         }
 
-        $app = is_array($parsed) && is_array($parsed['services'] ?? null) ? ($parsed['services']['app'] ?? null) : null;
+        $app = data_get($parsed, 'services.app');
 
         if (! is_array($app)) {
             return ['O docker-compose.yml da Release não tem o serviço app.'];
