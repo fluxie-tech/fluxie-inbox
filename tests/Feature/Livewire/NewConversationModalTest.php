@@ -15,6 +15,7 @@ use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\ConversationHandoff;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -312,17 +313,18 @@ class NewConversationModalTest extends TestCase
             ->assertSet('contactId', null)
             ->assertNotDispatched('modal-show');
 
-        $this->assertStringContainsString('Maria Souza', (string) session('inbox-notice'));
+        $this->assertStringContainsString('Maria Souza', (string) ConversationHandoff::pull($this->agent, $open)['notice']);
     }
 
     public function test_o_aviso_do_desvio_nao_promete_texto_no_campo_quando_nada_foi_digitado(): void
     {
-        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $this->sector->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->agent->id]);
+        $open = Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $this->sector->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->agent->id]);
 
         Livewire::actingAs($this->agent)->test(NewConversation::class)->dispatch('start-conversation', contactId: $this->contact->id);
 
-        $this->assertStringContainsString('Já existe uma conversa aberta com Maria Souza', (string) session('inbox-notice'));
-        $this->assertStringNotContainsString('campo de resposta', (string) session('inbox-notice'));
+        $notice = (string) ConversationHandoff::pull($this->agent, $open)['notice'];
+        $this->assertStringContainsString('Já existe uma conversa aberta com Maria Souza', $notice);
+        $this->assertStringNotContainsString('campo de resposta', $notice);
     }
 
     public function test_com_ticket_aberto_em_dois_canais_vai_ao_mais_recente(): void
@@ -410,7 +412,7 @@ class NewConversationModalTest extends TestCase
         $sector = $sameSector ? $this->sector : Sector::factory()->create(['name' => 'Financeiro']);
         $colleague = User::factory()->create(['name' => 'Carlos Dias']);
         $colleague->sectors()->attach($sector);
-        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $sector->id, 'status' => $status, 'assigned_user_id' => $hasAssignee ? $colleague->id : null]);
+        $open = Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $sector->id, 'status' => $status, 'assigned_user_id' => $hasAssignee ? $colleague->id : null]);
 
         // O ticket abriu depois de a janela abrir (corrida): o `submit` ainda trata o caso. Escolher o contato pela busca (`pick`) não passa pelo desvio do `open`.
         $screen = Livewire::actingAs($user)->test(NewConversation::class)
@@ -425,8 +427,7 @@ class NewConversationModalTest extends TestCase
         if (! $sameSector) {
             $this->assertStringNotContainsString('Carlos', $screen->get('failure'));
         }
-        $this->assertNull(session('inbox-notice'));
-        $this->assertNull(session('inbox-draft'));
+        $this->assertSame(['notice' => null, 'draft' => null], ConversationHandoff::pull($user, $open));
         $this->assertSame(0, Message::query()->count());
     }
 
@@ -440,7 +441,6 @@ class NewConversationModalTest extends TestCase
             ->call('submit')
             ->assertRedirect(route('inbox', ['ticket' => $open->id]));
 
-        $this->assertSame('Posso falar agora?', session('inbox-draft'));
         $this->assertSame(0, Message::query()->count());
 
         Livewire::actingAs($this->agent)->withQueryParams(['ticket' => $open->id])->test(Inbox::class)->assertSet('draft', 'Posso falar agora?');

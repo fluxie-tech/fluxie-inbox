@@ -9,9 +9,12 @@ use App\Models\Contact;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\ConversationHandoff;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
+
+use function str_contains;
 
 class InboxGoBackTest extends TestCase
 {
@@ -57,13 +60,12 @@ class InboxGoBackTest extends TestCase
         $user = User::factory()->admin()->create();
         $ticket = $this->ticket('2026-000812');
         $ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $user->id]);
-        session()->flash('inbox-notice', 'Já existe uma conversa aberta.');
-        session()->flash('inbox-draft', 'Posso falar agora?');
+        ConversationHandoff::flashExisting($user, $ticket, $ticket->contact, 'Posso falar agora?');
 
         Livewire::withQueryParams(['ticket' => $ticket->id])
             ->actingAs($user)->test(Inbox::class)
             ->assertSet('ticketId', $ticket->id)
-            ->assertSet('notice', 'Já existe uma conversa aberta.')
+            ->assertSet('notice', fn (?string $notice): bool => str_contains((string) $notice, 'Sua mensagem está no campo de resposta.'))
             ->assertSet('draft', 'Posso falar agora?');
     }
 
