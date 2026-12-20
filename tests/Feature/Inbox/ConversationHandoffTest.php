@@ -96,6 +96,7 @@ class ConversationHandoffTest extends TestCase
     #[TestWith([60, false])]
     public function test_o_recado_vale_um_minuto(int $seconds, bool $there): void
     {
+        config(['cache.default' => 'array']); // no Redis do CI o prazo corre no relógio de verdade
         $this->freezeSecond();
         $ticket = $this->mine();
         ConversationHandoff::flashExisting($this->me, $ticket, $this->contact, 'Posso falar agora?');
