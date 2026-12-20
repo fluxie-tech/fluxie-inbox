@@ -21,9 +21,8 @@ use function array_key_exists;
 use function array_map;
 use function array_values;
 use function count;
-use function ctype_digit;
+use function filter_var;
 use function intdiv;
-use function is_int;
 use function is_string;
 use function sort;
 use function strcmp;
@@ -120,7 +119,6 @@ class BusinessHoursPage extends Component
         $openDays = array_filter($this->days, fn (mixed $windows, int|string $weekday): bool => $this->isDayOpen((int) $weekday), ARRAY_FILTER_USE_BOTH);
 
         Validator::make(['days' => $openDays], [
-            'days' => ['array'],
             'days.*' => ['array', 'max:'.self::MAX_WINDOWS_PER_DAY],
             'days.*.*.opens' => $time,
             'days.*.*.closes' => $time,
@@ -133,7 +131,7 @@ class BusinessHoursPage extends Component
         $rows = [];
 
         foreach ($openDays as $weekday => $windows) {
-            $this->assertDay((int) $weekday, array_values($windows));
+            $this->assertDay((int) $weekday, $windows);
 
             foreach ($windows as $window) {
                 $rows[] = ['weekday' => (int) $weekday, 'opens_at' => $window['opens'], 'closes_at' => $window['closes']];
@@ -155,18 +153,18 @@ class BusinessHoursPage extends Component
     }
 
     /** Ligado quando o navegador mandou ligado ou, sem o aviso, quando o dia tem faixa. */
-    public function isDayOpen(int $weekday): bool
+    private function isDayOpen(int $weekday): bool
     {
         return (bool) ($this->open[$weekday] ?? ($this->days[$weekday] ?? []) !== []);
     }
 
     /**
      * @param  array<int, array{weekday: int, opens_at: string, closes_at: string}>  $rows
-     * @return list<string>
+     * @return list<array{int, string, string}>
      */
     private function describe(array $rows): array
     {
-        $lines = array_map(fn (array $row): string => $row['weekday'].' '.substr($row['opens_at'], 0, 5).' '.substr($row['closes_at'], 0, 5), $rows);
+        $lines = array_map(fn (array $row): array => [$row['weekday'], substr($row['opens_at'], 0, 5), substr($row['closes_at'], 0, 5)], $rows);
         sort($lines);
 
         return $lines;
@@ -195,7 +193,7 @@ class BusinessHoursPage extends Component
 
     public function saveMessage(): void
     {
-        $this->validate(['afterHoursMessage' => ['nullable', 'string', 'max:1000']], [
+        $this->validate(['afterHoursMessage' => ['max:1000']], [
             'afterHoursMessage.max' => 'O texto passa de 1000 caracteres.',
         ]);
 
@@ -246,22 +244,18 @@ class BusinessHoursPage extends Component
      */
     private function slaPreview(): ?array
     {
-        $minutes = $this->slaMinutes;
+        // O mesmo teste do `integer` de saveSla: o que a prévia aceita é o que o salvar aceita.
+        $minutes = filter_var($this->slaMinutes, FILTER_VALIDATE_INT);
 
-        if (! is_int($minutes) && ! (is_string($minutes) && ctype_digit($minutes))) {
-            return null;
-        }
-
-        $minutes = (int) $minutes;
-
-        if ($minutes < 1 || $minutes > 1440) {
+        if ($minutes === false || $minutes < 1 || $minutes > 1440) {
             return null;
         }
 
         $seconds = SlaClock::warnSeconds($minutes);
-        $label = intdiv($seconds, 60) === 0 ? $seconds.' s' : intdiv($seconds, 60).' min'.($seconds % 60 === 0 ? '' : ' '.($seconds % 60).' s');
+        $whole = intdiv($seconds, 60);
+        $rest = $seconds % 60;
 
-        return ['warn' => $label, 'due' => $minutes.' min'];
+        return ['warn' => trim(($whole === 0 ? '' : "{$whole} min").' '.($rest === 0 ? '' : "{$rest} s")), 'due' => "{$minutes} min"];
     }
 
     public function render(): View

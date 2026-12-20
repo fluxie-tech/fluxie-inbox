@@ -14,11 +14,8 @@ use function is_array;
 use function is_string;
 use function json_decode;
 use function mb_strlen;
-use function mb_strtolower;
 use function preg_match;
-use function strpos;
-use function strrpos;
-use function substr;
+use function strtolower;
 use function trim;
 
 /** Lê o JSON de feriados (puro ou cercado por bloco Markdown) e devolve uma linha por item, com o erro dela quando houver. */
@@ -77,10 +74,7 @@ class HolidayImportParser
             return $block[1];
         }
 
-        $start = strpos($contents, '[');
-        $end = strrpos($contents, ']');
-
-        return $start !== false && $end !== false && $end > $start ? substr($contents, $start, $end - $start + 1) : $contents;
+        return preg_match('/\[.*]/s', $contents, $list) === 1 ? $list[0] : $contents;
     }
 
     /**
@@ -91,7 +85,7 @@ class HolidayImportParser
     {
         $date = $this->parseDate($this->text($item, 'data', 'date'));
         $name = trim($this->text($item, 'nome', 'name'));
-        $kind = HolidayKind::tryFrom(mb_strtolower(trim($this->text($item, 'tipo', 'type'))));
+        $kind = HolidayKind::tryFrom(strtolower(trim($this->text($item, 'tipo', 'type'))));
         $kind = in_array($kind, self::IMPORTABLE, true) ? $kind : null;
 
         $error = match (true) {
@@ -121,7 +115,7 @@ class HolidayImportParser
 
         foreach (['Y-m-d', 'd/m/Y'] as $format) {
             // hasFormat só confere o formato; a volta ao texto igual à entrada recusa 30/02.
-            $date = CarbonImmutable::hasFormat($text, $format) ? CarbonImmutable::createFromFormat('!'.$format, $text) : null;
+            $date = CarbonImmutable::hasFormat($text, $format) ? CarbonImmutable::createFromFormat($format, $text) : null;
 
             if ($date !== null && $date->format($format) === $text) {
                 return $date->toDateString();
@@ -131,7 +125,7 @@ class HolidayImportParser
         return null;
     }
 
-    /** @param  array<string, true>  $seen datas já vistas no arquivo */
+    /** @param  list<string>  $seen datas já vistas no arquivo */
     private function rejectRepeated(HolidayImportRow $row, array &$seen): HolidayImportRow
     {
         // "Vale a primeira" é a primeira linha sem erro: linha com erro não reserva a data.
@@ -139,8 +133,8 @@ class HolidayImportParser
             return $row;
         }
 
-        $repeated = isset($seen[$row->date]);
-        $seen[$row->date] = true;
+        $repeated = in_array($row->date, $seen, true);
+        $seen[] = $row->date;
 
         return $repeated ? $this->withError($row, 'Data repetida no arquivo.') : $row;
     }
