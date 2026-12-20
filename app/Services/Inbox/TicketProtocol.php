@@ -4,8 +4,8 @@ namespace App\Services\Inbox;
 
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
+use function assert;
 use function is_numeric;
 use function sprintf;
 
@@ -28,6 +28,9 @@ final class TicketProtocol
             [$year],
         );
 
-        return sprintf('%d-%06d', $year, is_numeric($last) ? (int) $last : throw new LogicException('Sequência do protocolo sem retorno.'));
+        // O `returning` do upsert sempre devolve a linha do ano.
+        assert(is_numeric($last));
+
+        return sprintf('%d-%06d', $year, $last);
     }
 }

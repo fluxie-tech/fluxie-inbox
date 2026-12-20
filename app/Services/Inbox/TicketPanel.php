@@ -60,7 +60,7 @@ final class TicketPanel
                 : ['required', 'integer', Rule::exists('sectors', 'id')->whereIn('status', SectorStatus::receiving())],
             'transferUserId' => $userId === null
                 ? ['nullable', 'integer']
-                : ['integer', Rule::in(collect($this->people($ticket, $by, $sectorId, keepOwner: true))->flatten()->pluck('id')->all())],
+                : [Rule::in(collect($this->people($ticket, $by, $sectorId, keepOwner: true))->flatten()->pluck('id')->all())],
             'transferNote' => ['nullable', 'string', 'max:500'],
         ];
     }
@@ -98,7 +98,7 @@ final class TicketPanel
     }
 
     /** O motivo ativo pede resumo? Motivo desativado ou desconhecido não pede (a regra do `closeReasonId` o recusa). */
-    public static function requiresSummary(?int $closeReasonId): bool
+    private static function requiresSummary(?int $closeReasonId): bool
     {
         return $closeReasonId !== null && CloseReason::query()->active()->whereKey($closeReasonId)->where('requires_summary', true)->exists();
     }
@@ -131,7 +131,7 @@ final class TicketPanel
     }
 
     /** @return Collection<int, CloseReason> */
-    public function closeReasons(): Collection
+    private function closeReasons(): Collection
     {
         return CloseReason::query()->active()->ordered()->get();
     }
@@ -185,7 +185,7 @@ final class TicketPanel
     }
 
     /** @return Collection<int, Sector> */
-    public function sectors(): Collection
+    private function sectors(): Collection
     {
         return Sector::query()->receivingTickets()->orderBy('menu_order')->get();
     }
@@ -198,7 +198,7 @@ final class TicketPanel
      *
      * @return array{members: Collection<int, User>, supervision: Collection<int, User>}
      */
-    public function people(Ticket $ticket, User $by, ?int $sectorId, bool $keepOwner = false): array
+    private function people(Ticket $ticket, User $by, ?int $sectorId, bool $keepOwner = false): array
     {
         $people = fn (): Builder => User::query()
             ->where('active', true)
