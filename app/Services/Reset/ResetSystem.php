@@ -27,6 +27,9 @@ class ResetSystem
 
     private const STARTED_HOURS = 24;
 
+    /** O valor guardado em STARTED: só a presença da chave importa (`Cache::has`). */
+    private const MARKER = true;
+
     public function __construct(
         private readonly Maintenance $maintenance,
         private readonly AdminDatabase $admin,
@@ -48,7 +51,7 @@ class ResetSystem
         $sessions = $this->waha->current();
         $files = $this->wipeLocalFiles();
         Cache::forever(WahaSessions::SESSIONS, $sessions);
-        Cache::put(self::STARTED, now()->toIso8601String(), now()->addHours(self::STARTED_HOURS));
+        Cache::put(self::STARTED, self::MARKER, now()->addHours(self::STARTED_HOURS));
         $this->progress->begin('Zerando o sistema', self::STEPS, 'reset');
         Log::warning('Zerar o sistema pedido.', ['por' => $actor, 'canais' => count($sessions), 'arquivos_locais' => $files]);
 

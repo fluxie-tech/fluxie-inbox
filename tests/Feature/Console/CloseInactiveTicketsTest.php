@@ -367,6 +367,7 @@ class CloseInactiveTicketsTest extends TestCase
 
     public function test_o_travamento_do_chamado_vale_120_segundos(): void
     {
+        config(['cache.default' => 'array']);
         $ticket = $this->ticket();
         $this->ours($ticket, 25 * 60);
         $busy = [];
