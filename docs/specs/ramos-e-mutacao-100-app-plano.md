@@ -187,9 +187,22 @@ O dono autorizou seguir sem parar nos checkpoints 4.C a 4.F; o que seria mostrad
 As fatias foram medidas juntas: 6.593 mutantes com 14 vivos (run 50586936762), 4.546 com 6 vivos (50595283337) e 667 com 1 vivo
 (50597742005). Os 21 e os ramos que sobraram saíram numa PR só.
 
-Duas revisões independentes leram todas as reescritas à procura de mudança de comportamento. Acharam quatro, todas pequenas e já
-desfeitas com teste: o erro do nome do setor ficava na tela depois de outra ação, o campo de dias da importação vazio e o nome nulo na nova
+Duas revisões independentes leram todas as reescritas à procura de mudança de comportamento. Quatro diferenças pequenas foram
+desfeitas com teste (#328): o erro do nome do setor ficava na tela depois de outra ação, o campo de dias da importação vazio e o nome nulo na nova
 conversa perdiam a recusa certa, e a URL do painel só com espaços era gravada.
+
+Cinco ficaram como estão, porque a entrada não acontece no uso real ou o custo é desprezível:
+
+| Onde | Diferença | Quando aparece |
+|---|---|---|
+| `GooglePhones::phoneKeys` | dois números contam como diferentes | só com quatro zeros a mais na frente (`+00001234567` e `00001234567`) |
+| `ProtoMedia::imageFile` | o erro sobe em vez de virar "sem medida" | o arquivo temporário some entre duas leituras seguidas |
+| `Mp4Size` | segue lendo quando o salto no arquivo falha | MP4 forjado com tamanho absurdo; o laço sempre termina |
+| `BusinessHours::nextOpening` | percorre 367 dias antes de dizer que não há horário | empresa sem expediente cadastrado; cerca de 7 ms por chamada |
+| `ResolveContact::claimLid` | uma consulta a mais | uma vez por contato novo que chega sem telefone |
+
+**Tempo do job `tests` nas PRs:** média de 265 s (47 rodadas, 17 a 19/12) para 281 s (16 rodadas, 20/12), 6 % a mais; mediana de 259 s
+para 265 s. O limite é 10 %. As rodadas variam de 200 a 386 s conforme o servidor do GitHub.
 
 ### Números que viraram constante (D3)
 
@@ -221,6 +234,8 @@ Os demais nomes novos são códigos, tamanhos de formato ou contas sobre outra c
 2. **Permissão nas ações do canal:** `ChannelCard` é protegido pela rota, mas as ações não conferem o papel de novo. Reforçar ou não?
 3. **Identificador do Google com quebra de linha no fim:** é aceito (`PeopleClient::isResourceName`). O valor vem do próprio Google.
 4. **Prévia do SLA:** aceita " 15" e "+15", mas não "015". O salvar faz igual.
+5. **#319 já mesclada:** a correção do dia da semana só muda um pedido forjado, e por isso entrou sem esperar a resposta do dono. O
+   critério vale daqui para a frente?
 
 Mudaram de comportamento: dia da semana que não é número é recusado ao salvar o expediente (#319; antes virava domingo, e só num pedido
 forjado), e as linhas de log de zerar e de restaurar têm frase fixa, com os dados no contexto.
@@ -236,6 +251,10 @@ forjado), e as linhas de log de zerar e de restaurar têm frase fixa, com os dad
 | Ramos | 9.605 de 9.822 (97,79 %) | 9.601 de 9.601 |
 | Mutantes | 18.512, com 2.740 vivos e 153 pulados (205 vivos a mais apareceram no checkpoint 4.A) | 17.456, nenhum vivo nem pulado |
 | Por tempo | 106 | 11: 8 laços que não terminam (`ListChange`, `MediaPresentation`), 1 no `FlowValidator` e 2 na restauração do backup |
+
+O relatório de ramos mostra linhas a 99,96 %: são quatro linhas que só abrem ou fecham um `match` no `Bell.php`, que o Xdebug não marca.
+A checagem oficial de linhas, no job `tests`, dá 100 %. Os 11 por tempo, 8 erros e 1 erro de sintaxe contam como mortos: com o código
+trocado, o teste não passa.
 
 O gate é só semanal: uma PR que crie mutante vivo aparece na segunda-feira seguinte, não na própria PR.
 
