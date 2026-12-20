@@ -19,6 +19,17 @@ export async function copyText(text, { clipboard, legacy }) {
     }
 }
 
+// Deslizar a bolha para responder (toque): o gesto vira horizontal quando anda 10 px mais de lado que para cima, e responde a partir de 64 px.
+export const SWIPE_REPLY_PX = 64;
+
+export function swipeAxis(dx, dy) {
+    if (Math.hypot(dx, dy) < 10) {
+        return null;
+    }
+
+    return dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.5 ? 'x' : 'y';
+}
+
 /** O que a bolha diz ao menu único (`data-*` da tag com `data-message-menu`). Atributo sem valor chega como '': flag é "existe", nunca truthiness. */
 export function messageTarget(dataset) {
     const has = (name) => dataset[name] !== undefined;
