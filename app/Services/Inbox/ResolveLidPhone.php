@@ -28,7 +28,7 @@ class ResolveLidPhone
 
         try {
             $phone = (new WahaContacts(new WahaClient($channel)))->phoneForLid($lid);
-            $digits = $phone === null ? '' : (string) preg_replace('/\D/', '', explode('@', $phone)[0]);
+            $digits = preg_replace('/\D/', '', explode('@', $phone ?? '')[0]);
 
             if ($digits !== '') {
                 $contact = ($this->resolveContact)($lid, $digits.'@s.whatsapp.net');

@@ -54,8 +54,8 @@ final class NewConversationChoices
         $sectors = $this->sectorsFor($user);
 
         return [
-            'channelId' => $latest !== null && $active->contains('id', $latest) ? $latest : ($active->count() === 1 ? $active->first()?->id : null),
-            'sectorId' => $sectors->count() === 1 ? $sectors->first()?->id : null,
+            'channelId' => $latest !== null && $active->contains('id', $latest) ? $latest : ($active->count() === 1 ? $active->firstOrFail()->id : null),
+            'sectorId' => $sectors->count() === 1 ? $sectors->firstOrFail()->id : null,
         ];
     }
 

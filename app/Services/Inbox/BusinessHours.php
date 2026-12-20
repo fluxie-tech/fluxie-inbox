@@ -6,16 +6,16 @@ use App\Models\BusinessHour;
 use App\Models\Holiday;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Carbon\CarbonPeriodImmutable;
 use Illuminate\Support\Arr;
 
 use function abs;
 use function array_fill_keys;
-use function array_key_last;
 use function array_map;
+use function assert;
 use function count;
 use function explode;
 use function implode;
-use function is_string;
 use function max;
 use function sprintf;
 
@@ -79,17 +79,11 @@ class BusinessHours
     public function nextOpening(CarbonInterface $at): ?CarbonImmutable
     {
         $windows = $this->windows();
-
-        if ($windows === []) {
-            return null;
-        }
-
         $local = $this->local($at);
         $holidays = $this->holidays();
 
-        for ($d = 0; $d <= self::LOOKAHEAD_DAYS; $d++) {
-            $day = $local->startOfDay()->addDays($d);
-
+        // Sem nenhuma faixa o laço inteiro passa vazio e devolve `null`.
+        for ($day = $local->startOfDay(), $last = $day->addDays(self::LOOKAHEAD_DAYS); $day <= $last; $day = $day->addDay()) {
             foreach ($this->windowsOn($day, $windows, $holidays) as $window) {
                 $opening = $day->setTimeFromTimeString($window->opens_at);
 
@@ -147,9 +141,7 @@ class BusinessHours
         $left = $seconds;
         $reached = $cursor;
 
-        for ($d = 0; $d <= self::LOOKAHEAD_DAYS; $d++) {
-            $day = $cursor->startOfDay()->addDays($d);
-
+        for ($day = $cursor->startOfDay(), $last = $day->addDays(self::LOOKAHEAD_DAYS); $day <= $last; $day = $day->addDay()) {
             foreach ($this->windowsOn($day, $windows, $holidays) as $window) {
                 $begin = $day->setTimeFromTimeString($window->opens_at)->max($cursor);
                 $end = $day->setTimeFromTimeString($window->closes_at);
@@ -181,20 +173,19 @@ class BusinessHours
         $start = $this->local($from);
         $end = $this->local($to);
 
-        if ($end <= $start) {
-            return 0;
-        }
-
         $windows = $this->windows();
 
         if ($windows === []) {
-            return $end->getTimestamp() - $start->getTimestamp();
+            return max(0, $end->getTimestamp() - $start->getTimestamp());
         }
 
         $holidays = $this->holidays();
         $total = 0;
 
-        for ($day = $start->startOfDay(); $day <= $end; $day = $day->addDay()) {
+        // `$end` antes de `$start` não passa por nenhum dia com tempo positivo: a soma fica em 0.
+        foreach (CarbonPeriodImmutable::create($start->startOfDay(), $end) as $day) {
+            assert($day instanceof CarbonImmutable);
+
             foreach ($this->windowsOn($day, $windows, $holidays) as $window) {
                 $begin = $day->setTimeFromTimeString($window->opens_at)->max($start);
                 $finish = $day->setTimeFromTimeString($window->closes_at)->min($end);
@@ -211,14 +202,15 @@ class BusinessHours
     {
         $windows = $this->windows();
         $runs = [];
-        $previousHadWindows = false;
+        $first = null;
+        $open = null;
 
         // Dias vizinhos com as mesmas faixas viram um trecho; um dia sem faixa interrompe o trecho.
         foreach (self::DISPLAY_ORDER as $weekday) {
             $list = $windows[$weekday] ?? [];
 
             if ($list === []) {
-                $previousHadWindows = false;
+                $first = null;
 
                 continue;
             }
@@ -227,17 +219,14 @@ class BusinessHours
                 fn (BusinessHour $w): string => 'das '.$this->hour($w->opens_at).' às '.$this->hour($w->closes_at),
                 $list,
             ));
-            $last = array_key_last($runs);
 
-            if ($previousHadWindows && $last !== null && $runs[$last]['signature'] === $signature) {
-                $runs[$last]['days'][] = $weekday;
-                $previousHadWindows = true;
-
-                continue;
+            if ($first === null || $signature !== $open) {
+                $first = $weekday;
+                $open = $signature;
+                $runs[$first] = ['signature' => $signature, 'days' => []];
             }
 
-            $runs[] = ['signature' => $signature, 'days' => [$weekday]];
-            $previousHadWindows = true;
+            $runs[$first]['days'][] = $weekday;
         }
 
         return implode('; ', array_map(fn (array $run): string => $this->days($run['days']).', '.$run['signature'], $runs));
@@ -263,7 +252,7 @@ class BusinessHours
     private function holidays(): array
     {
         return $this->holidaysMemo ?? array_fill_keys(
-            Holiday::query()->where('closes', true)->pluck('date')->map(fn (mixed $d): string => $d instanceof CarbonInterface ? $d->toDateString() : (is_string($d) ? $d : ''))->all(),
+            Holiday::query()->where('closes', true)->get()->map(fn (Holiday $holiday): string => $holiday->date->toDateString())->all(),
             true,
         );
     }
@@ -275,7 +264,7 @@ class BusinessHours
      * @param  array<string, true>  $holidays
      * @return list<BusinessHour>
      */
-    private function windowsOn(CarbonImmutable $day, array $windows, array $holidays): array
+    private function windowsOn(CarbonInterface $day, array $windows, array $holidays): array
     {
         return isset($holidays[$day->toDateString()]) ? [] : ($windows[$day->dayOfWeek] ?? []);
     }

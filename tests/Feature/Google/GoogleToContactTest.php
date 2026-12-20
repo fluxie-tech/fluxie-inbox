@@ -198,4 +198,55 @@ class GoogleToContactTest extends TestCase
 
         Event::assertNotDispatched(ContactUpdated::class);
     }
+
+    public function test_nome_e_cortado_em_120_caracteres_e_nao_bytes_depois_de_tirar_os_espacos(): void
+    {
+        $contact = Contact::factory()->create();
+
+        $this->apply($contact, $this->person(new GoogleAgenda(name: '  '.str_repeat('é', 130).'  ')));
+
+        $this->assertSame(str_repeat('é', 120), $contact->fresh()?->name);
+    }
+
+    public function test_nome_do_google_invalido_nao_substitui_o_do_contato(): void
+    {
+        $contact = Contact::factory()->create(['name' => 'Mari']);
+
+        $this->apply($contact, $this->person(new GoogleAgenda(name: "Ana\x00Souza")), true);
+
+        $this->assertSame('Mari', $contact->fresh()?->name);
+        $this->assertNull($contact->fresh()?->name_source);
+    }
+
+    public function test_automatico_preenche_texto_vazio_e_lista_vazia_e_apara_os_espacos(): void
+    {
+        $contact = Contact::factory()->create(['email' => '', 'company' => '', 'urls' => []]);
+        $agenda = new GoogleAgenda(email: ' g@google.com ', company: ' Metal SA ', urls: ['https://metal.com']);
+
+        $this->apply($contact, $this->person($agenda));
+
+        $fresh = $contact->fresh();
+        $this->assertSame(['g@google.com', 'Metal SA', ['https://metal.com']], [$fresh?->email, $fresh?->company, $fresh?->urls]);
+    }
+
+    public function test_apply_devolve_cada_mudanca_e_deixa_o_contato_em_memoria_igual_ao_banco(): void
+    {
+        $contact = Contact::factory()->create(['name' => 'Mari', 'email' => null, 'company' => null]);
+
+        $changes = app(GoogleToContact::class)->apply($contact, $this->person(new GoogleAgenda(name: 'Ana Souza', email: 'g@google.com', company: 'Metal')), false);
+
+        $this->assertSame(['name' => ['Mari', 'Ana Souza'], 'email' => [null, 'g@google.com'], 'company' => [null, 'Metal']], $changes);
+        $this->assertFalse($contact->isDirty());
+        $this->assertSame(['Ana Souza', 'g@google.com'], [$contact->name, $contact->email]);
+    }
+
+    public function test_valor_do_google_so_vale_se_passa_na_regra_do_proprio_campo(): void
+    {
+        $contact = Contact::factory()->create(['urls' => null, 'notes' => null]);
+
+        $this->apply($contact, $this->person(new GoogleAgenda(notes: "ok\x07", urls: ['ftp://x.com', 'https://a.com'])));
+
+        $this->assertNull($contact->fresh()?->notes);
+        $this->assertSame(['https://a.com'], $contact->fresh()?->urls);
+    }
 }

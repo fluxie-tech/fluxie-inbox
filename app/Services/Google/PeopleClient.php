@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Google;
 
 use Carbon\CarbonInterface;
@@ -47,6 +49,13 @@ class PeopleClient
 
     private const WARMUP_WAIT_SECONDS = 3;
 
+    /** Variação aleatória da espera, em milissegundos (de `JITTER_MIN_MS` a `JITTER_MAX_MS`). */
+    private const JITTER_MIN_MS = 0;
+
+    private const NO_JITTER_MS = 0;
+
+    private const JITTER_MAX_MS = 250;
+
     private int $waitedSeconds = 0;
 
     public function __construct(private readonly string $accessToken, private readonly string $account = '', private readonly ?CarbonInterface $deadline = null) {}
@@ -77,7 +86,7 @@ class PeopleClient
     {
         $key = 'google:warmup:'.$this->account;
 
-        if (Cache::has($key)) {
+        if (Cache::get($key) === true) {
             return;
         }
 
@@ -175,38 +184,42 @@ class PeopleClient
      * @param  array<string, mixed>|string  $query
      * @param  array<string, mixed>|null  $body
      */
-    private function request(string $method, string $path, array|string $query, ?array $body = null): Response
+    private function request(string $method, string $path, array|string $query, ?array $body = null, int $attempt = 1): Response
     {
         $isRead = $method === 'GET';
 
-        for ($attempt = 1; ; $attempt++) {
-            $this->assertTimeLeft(self::TIMEOUT_SECONDS, 'unavailable');
+        $this->assertTimeLeft(self::TIMEOUT_SECONDS, 'unavailable');
 
-            try {
-                $response = Http::withToken($this->accessToken)->acceptJson()->timeout(self::TIMEOUT_SECONDS)
-                    ->send($method, self::BASE.$path, array_filter(['query' => $query, 'json' => $body === null ? null : ($body === [] ? (object) [] : $body)], fn ($v) => $v !== null));
-            } catch (ConnectionException) {
-                if (! $isRead || $attempt >= self::MAX_ATTEMPTS) {
-                    throw new GooglePeopleException('unavailable');
-                }
+        $options = ['query' => $query];
 
-                $this->backoff($attempt);
-
-                continue;
-            }
-
-            if ($response->successful()) {
-                return $response;
-            }
-
-            if ($this->shouldRetry($response, $isRead) && $attempt < self::MAX_ATTEMPTS) {
-                $this->wait($response, $attempt);
-
-                continue;
-            }
-
-            throw GooglePeopleException::fromResponse($response);
+        if ($body !== null) {
+            $options['json'] = $body === [] ? (object) [] : $body;
         }
+
+        try {
+            $response = Http::withToken($this->accessToken)->acceptJson()->timeout(self::TIMEOUT_SECONDS)
+                ->send($method, self::BASE.$path, $options);
+        } catch (ConnectionException) {
+            if (! $isRead || $attempt >= self::MAX_ATTEMPTS) {
+                throw new GooglePeopleException('unavailable');
+            }
+
+            $this->backoff($attempt);
+
+            return $this->request($method, $path, $query, $body, $attempt + 1);
+        }
+
+        if ($response->successful()) {
+            return $response;
+        }
+
+        if ($this->shouldRetry($response, $isRead) && $attempt < self::MAX_ATTEMPTS) {
+            $this->wait($response, $attempt);
+
+            return $this->request($method, $path, $query, $body, $attempt + 1);
+        }
+
+        throw GooglePeopleException::fromResponse($response);
     }
 
     private function shouldRetry(Response $response, bool $isRead): bool
@@ -219,8 +232,8 @@ class PeopleClient
         $retryAfter = $response->header('Retry-After');
         $rateLimited = $response->status() === 429;
 
-        if ($rateLimited && ctype_digit($retryAfter) && (int) $retryAfter > 0) {
-            $this->pause(min((int) $retryAfter, self::MAX_BACKOFF_SECONDS), 'rate_limited');
+        if ($rateLimited && ctype_digit($retryAfter) && $retryAfter > 0) {
+            $this->pause(min((int) $retryAfter, self::MAX_BACKOFF_SECONDS), 'rate_limited', self::NO_JITTER_MS);
 
             return;
         }
@@ -231,7 +244,7 @@ class PeopleClient
     /** 1, 2, 4 s (no máximo 30) mais até 250 ms de variação, para duas filas não baterem juntas. */
     private function backoff(int $attempt, string $reason = 'unavailable'): void
     {
-        $this->pause(min(self::MAX_BACKOFF_SECONDS, 2 ** ($attempt - 1)), $reason, random_int(0, 250));
+        $this->pause(min(self::MAX_BACKOFF_SECONDS, 2 ** ($attempt - 1)), $reason, random_int(self::JITTER_MIN_MS, self::JITTER_MAX_MS));
     }
 
     /** Desiste com o motivo dado se o próximo passo (chamada ou espera) passaria do prazo do envio. */
@@ -246,7 +259,7 @@ class PeopleClient
      * Espera, dentro de um orçamento por envio: o job tem tempo limite e, se estourar, o Laravel derruba o processo da fila.
      * Sem orçamento para esperar, desiste com o motivo da falha; a varredura reenvia depois.
      */
-    private function pause(int $seconds, string $reason, int $jitterMs = 0): void
+    private function pause(int $seconds, string $reason, int $jitterMs): void
     {
         $this->assertTimeLeft($seconds, $reason);
 
