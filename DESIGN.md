@@ -506,6 +506,9 @@ e o selo de não lidas continua. Em contêiner estreito o card mostra só o íco
   `bot-soft` com borda `bot`; enviada pelo celular da empresa em `bubble-out` com borda tracejada. A figurinha solta não tem
   fundo. A nota privada é um cartão `warn-soft` com borda `warn-line`, fora do desenho das bolhas.
 - Toda bolha tem hora e, nas da equipe, o tique de enviada, entregue ou lida. O menu da bolha fica sempre à vista no toque.
+- A bolha vai até 75 % da largura e, abaixo de `lg`, até 88 %. O dia é uma pílula `surface` presa ao topo enquanto se rola por
+  ele (`sticky`). Longe do fim (mais de meia tela), aparece o "Ir para o fim" redondo de 44 px no canto, com a contagem das mensagens
+  do cliente que chegaram nesse tempo (`talk-scroll.js`).
 - **Compositor** (`partials/composer.blade.php`): alterna Mensagem e Nota privada (em nota o campo fica âmbar inteiro). Tem
   respostas rápidas pelo "/" (`quick-reply-search.js`), menção pelo "@" na nota (`mention-search.js`), emoji, anexo, gravar
   áudio e citação ("Cancelar resposta").

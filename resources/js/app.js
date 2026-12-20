@@ -59,6 +59,7 @@ import './system-update';
 import './trend-crosshair';
 import './chart-tip';
 import './responsive-placeholder';
+import './talk-scroll';
 import './focus-on-render';
 import './keep-row-focus';
 import './load-error';

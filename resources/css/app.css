@@ -939,6 +939,10 @@ html:has([data-page-layout]) {
         background: var(--bubble-bg);
         --bubble-bg: var(--color-surface);
     }
+    /* No celular a bolha vai a 88 %: a 75 % sobravam uns 190 px de texto, com quebra demais. */
+    @media (width < 64rem) {
+        .bubble { max-width: min(88%, 68ch); }
+    }
     .bubble--out { --bubble-bg: var(--color-bubble-out); }
     .bubble--bot { padding: 2px; border: 1px solid color-mix(in oklab, var(--color-bot) 25%, transparent); --bubble-bg: var(--color-bot-soft); }
     .bubble--outside { padding: 2px; border: 1px dashed var(--color-ink-3); --bubble-bg: var(--color-bubble-out); }
