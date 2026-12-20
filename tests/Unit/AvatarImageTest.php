@@ -17,6 +17,8 @@ use function imagepng;
 use function ob_get_clean;
 use function ob_start;
 use function pack;
+use function str_repeat;
+use function strlen;
 use function substr;
 
 class AvatarImageTest extends TestCase
@@ -106,6 +108,43 @@ class AvatarImageTest extends TestCase
         (new AvatarImage)->fromBinary($this->png(5000, 5000), 256, maxBytes: 5_000_000);
     }
 
+    public function test_limite_padrao_de_1_mb_vale_nos_dois_lados(): void
+    {
+        $png = $this->png(10, 10);
+        $noLimite = $png.str_repeat("\0", 1_048_576 - strlen($png));
+
+        $this->assertSame('image/webp', getimagesizefromstring((new AvatarImage)->fromBinary($noLimite, 64))['mime']);
+
+        try {
+            (new AvatarImage)->fromBinary($noLimite.'x', 64);
+            $this->fail('devia recusar a imagem');
+        } catch (InvalidImage $e) {
+            $this->assertSame('A imagem é maior que o limite de 1 MB.', $e->getMessage());
+        }
+    }
+
+    /** @return array<string, array{int, string}> */
+    public static function limitMessages(): array
+    {
+        return [
+            'meio mega' => [524_288, '0.5'],
+            'um e pouco' => [1_310_719, '1.2'],
+            'um e vinte e cinco' => [1_310_720, '1.3'],
+            'um e vinte e cinco e um byte' => [1_310_721, '1.3'],
+        ];
+    }
+
+    #[DataProvider('limitMessages')]
+    public function test_a_mensagem_do_limite_mostra_os_megabytes_com_uma_casa(int $maxBytes, string $mb): void
+    {
+        try {
+            (new AvatarImage)->fromBinary(str_repeat('a', $maxBytes + 1), 64, $maxBytes);
+            $this->fail('devia recusar a imagem');
+        } catch (InvalidImage $e) {
+            $this->assertSame("A imagem é maior que o limite de {$mb} MB.", $e->getMessage());
+        }
+    }
+
     public function test_extensao_mente_mas_o_conteudo_vale(): void
     {
         $file = UploadedFile::fake()->createWithContent('foto.png', $this->jpeg(300, 200));
@@ -115,12 +154,33 @@ class AvatarImageTest extends TestCase
         $this->assertSame('image/webp', getimagesizefromstring($out)['mime']);
     }
 
-    public function test_lado_acima_de_3000_px_e_recusado_mas_3000_passa(): void
+    /** @return array<string, array{int, int, bool}> */
+    public static function sides(): array
     {
-        $this->assertSame(256, getimagesizefromstring((new AvatarImage)->fromBinary($this->png(3000, 10), 256))[0]);
+        return [
+            'largura 3000' => [3000, 10, true],
+            'altura 3000' => [10, 3000, true],
+            'largura 3001' => [3001, 10, false],
+            'altura 3001' => [10, 3001, false],
+        ];
+    }
 
-        $this->expectException(InvalidImage::class);
+    #[DataProvider('sides')]
+    public function test_lado_acima_de_3000_px_e_recusado_mas_3000_passa(int $width, int $height, bool $passes): void
+    {
+        $bytes = $this->png($width, $height);
 
-        (new AvatarImage)->fromBinary($this->png(3001, 10), 256);
+        if ($passes) {
+            $this->assertSame(256, getimagesizefromstring((new AvatarImage)->fromBinary($bytes, 256))[0]);
+
+            return;
+        }
+
+        try {
+            (new AvatarImage)->fromBinary($bytes, 256);
+            $this->fail('devia recusar a imagem');
+        } catch (InvalidImage $e) {
+            $this->assertSame('A imagem é grande demais (máximo de 3000 pixels por lado).', $e->getMessage());
+        }
     }
 }

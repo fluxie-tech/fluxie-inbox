@@ -11,7 +11,6 @@ use App\Services\Bot\Flow\NodeType;
 use Illuminate\Support\Facades\DB;
 
 use function array_filter;
-use function array_values;
 use function implode;
 
 /**
@@ -42,20 +41,20 @@ class DeleteSector
         QuickRepliesChanged::dispatch();
     }
 
-    /** @return list<string> */
+    /** @return array<int, string> */
     private function reasonsInUse(Sector $sector): array
     {
         $flows = $this->flowsTransferringTo($sector);
         $open = $sector->openTicketsCount();
 
-        return array_values(array_filter([
+        return array_filter([
             $open > 0 ? 'há '.$open.($open === 1 ? ' ticket aberto' : ' tickets abertos').' neste setor (transfira ou encerre antes)' : null,
             $flows === [] ? null : 'ele é destino de transferência nos fluxos da Automação: '.implode(', ', $flows),
             QuickReply::query()->where('sector_id', $sector->id)->exists() ? 'há respostas rápidas deste setor (mude ou apague em Respostas rápidas)' : null,
-        ]));
+        ]);
     }
 
-    /** @return list<string> nomes dos fluxos */
+    /** @return array<int, string> nomes dos fluxos */
     private function flowsTransferringTo(Sector $sector): array
     {
         $names = Workflow::query()->get()
@@ -64,7 +63,7 @@ class DeleteSector
             ->map(fn (Workflow $workflow): string => $workflow->name)
             ->all();
 
-        return array_values($names);
+        return $names;
     }
 
     /** @param  array<string, mixed>  $graph */
@@ -73,7 +72,7 @@ class DeleteSector
         $flow = FlowGraph::fromArray($graph);
 
         foreach ($flow->ids() as $id) {
-            if ($flow->type($id) === NodeType::Transferir && $flow->data($id)->has('setor_id') && $flow->data($id)->int('setor_id') === $sectorId) {
+            if ($flow->type($id) === NodeType::Transferir && $flow->data($id)->int('setor_id') === $sectorId) {
                 return true;
             }
         }

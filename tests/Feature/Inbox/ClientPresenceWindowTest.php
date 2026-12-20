@@ -137,6 +137,15 @@ class ClientPresenceWindowTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_ticket_que_nao_existe_mais_nao_assina_nada(): void
+    {
+        Http::fake();
+
+        app()->call([new SubscribeClientPresenceJob(0), 'handle']);
+
+        Http::assertNothingSent();
+    }
+
     public function test_falha_do_waha_na_assinatura_nao_estoura_o_job(): void
     {
         Http::fake(['*/subscribe' => Http::response(['message' => 'boom'], 500), '*' => Http::response([], 201)]);

@@ -52,8 +52,8 @@ final class HistorySearch
         $appTz = config()->string('app.timezone');
 
         $query
-            ->when($from !== null && $from !== '', fn (Builder $b) => $b->where('closed_at', '>=', CarbonImmutable::parse((string) $from, $tz)->startOfDay()->setTimezone($appTz)))
-            ->when($to !== null && $to !== '', fn (Builder $b) => $b->where('closed_at', '<=', CarbonImmutable::parse((string) $to, $tz)->endOfDay()->setTimezone($appTz)))
+            ->when($from !== null && $from !== '', fn (Builder $b) => $b->where('closed_at', '>=', CarbonImmutable::parse($from, $tz)->startOfDay()->setTimezone($appTz)))
+            ->when($to !== null && $to !== '', fn (Builder $b) => $b->where('closed_at', '<=', CarbonImmutable::parse($to, $tz)->endOfDay()->setTimezone($appTz)))
             ->when($sectorId !== null, fn (Builder $b) => $b->where('sector_id', $sectorId))
             ->when($userId !== null && $user->canSeeAllSectors(), fn (Builder $b) => $b->where('assigned_user_id', $userId))
             ->when($contactId !== null, fn (Builder $b) => $b->where('contact_id', $contactId))

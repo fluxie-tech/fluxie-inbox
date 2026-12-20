@@ -12,6 +12,7 @@ use Database\Factories\GoogleConnectionFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
@@ -194,6 +195,8 @@ class SyncContactToGoogleTest extends TestCase
         $create = $this->sent(':createContact', 'POST');
         $this->assertCount(1, $create);
         $this->assertSame(['names', 'phoneNumbers'], array_keys($create[0]->data()));
+        $this->assertSame([['unstructuredName' => 'Maria Silva']], $create[0]->data()['names']);
+        $this->assertSame([['value' => '+5516997524950']], $create[0]->data()['phoneNumbers']);
         $fresh = $contact->fresh();
         $this->assertSame('people/c9', $fresh?->google_resource_name);
         $this->assertSame(64, strlen((string) $fresh?->google_payload_hash));
@@ -1115,5 +1118,71 @@ class SyncContactToGoogleTest extends TestCase
         $patch = $this->sent(':updateContact', 'PATCH');
         $this->assertCount(2, $patch);
         $this->assertSame([['value' => '+551140002222'], ['value' => self::PHONE]], $patch[1]->data()['phoneNumbers']);
+    }
+
+    public function test_o_aquecimento_da_busca_e_guardado_por_conta_do_google(): void
+    {
+        $this->connect();
+        $this->fakeGoogle();
+
+        $this->sync($this->contact());
+
+        $this->assertTrue(Cache::has('google:warmup:fluxie@gmail.com'));
+    }
+
+    public function test_hash_igual_conclui_o_envio_limpa_o_erro_e_deixa_em_dia(): void
+    {
+        $this->connect();
+        $this->fakeGoogle();
+        $contact = $this->contact(['google_resource_name' => 'people/c1']);
+        $this->sync($contact);
+        Http::fake();
+        $again = $contact->fresh() ?? $contact;
+        $again->forceFill(['google_error' => 'conflict'])->save();
+
+        $this->assertSame('unchanged', $this->sync($again));
+
+        $this->assertNull($contact->fresh()?->google_error);
+        $this->assertSame(0, Contact::query()->pendingGoogle()->count());
+    }
+
+    public function test_falha_que_nao_e_conflito_no_contato_ja_espelhado_nao_tenta_de_novo(): void
+    {
+        $this->connect();
+        $this->fakeGoogle(['patch' => [Http::response(['error' => ['code' => 403, 'status' => 'PERMISSION_DENIED']], 403)]]);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo']);
+
+        $this->assertSame('failed', $this->sync($contact));
+
+        $this->assertCount(1, $this->sent(':updateContact'));
+        $this->assertCount(1, $this->sent('/people/c1', 'GET'));
+        $this->assertSame('forbidden', $contact->fresh()?->google_error);
+    }
+
+    public function test_acha_pelo_email_o_candidato_certo_entre_varios(): void
+    {
+        $this->connect();
+        $certo = $this->person('people/c1', 'E1', self::PHONE, 'maria@silva.com.br');
+        $outro = $this->person('people/c2', 'E2', '+5511999990000', 'outro@x.com');
+        $this->fakeGoogle(['search' => ['maria@silva.com.br' => [$outro, $certo]], 'get' => Http::response($certo, 200)]);
+        $contact = $this->contact(['wa_id' => null, 'lid' => '1@lid', 'email' => 'maria@silva.com.br']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $this->assertSame('people/c1', $contact->fresh()?->google_resource_name);
+    }
+
+    public function test_sem_etag_depois_da_releitura_o_log_traz_as_fontes_da_releitura(): void
+    {
+        Log::spy();
+        $this->connect();
+        $achado = ['resourceName' => 'people/c5', 'metadata' => ['sources' => [['type' => 'PROFILE']]], 'phoneNumbers' => [['value' => self::PHONE, 'canonicalForm' => self::PHONE]]];
+        $relido = ['resourceName' => 'people/c5', 'metadata' => ['sources' => [['type' => 'DOMAIN_CONTACT']]], 'phoneNumbers' => $achado['phoneNumbers']];
+        $this->fakeGoogle(['search' => [self::PHONE => [$achado]], 'get' => [Http::response($achado, 200), Http::response($relido, 200)]]);
+
+        $this->assertSame('failed', $this->sync($this->contact()));
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => str_contains((string) $context['detail'], 'DOMAIN_CONTACT')
+            && ! str_contains((string) $context['detail'], 'PROFILE'));
     }
 }

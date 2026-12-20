@@ -107,4 +107,25 @@ class CheckBackupHealthCommandTest extends TestCase
 
         Notification::assertSentToTimes($this->admin, BackupStale::class, 2);
     }
+
+    public function test_vale_o_mais_novo_quando_o_registro_e_o_bucket_existem(): void
+    {
+        $this->travelTo('2026-11-13 02:15:00');
+        BackupStatus::recordSuccess(); // o registro é o mais novo
+        Storage::disk(config()->string('backup.disk'))->put('fluxie-2026-11-11-0215-diario.dump', 'x'); // o bucket só tem um velho
+        $this->travelTo('2026-11-13 12:00:00');
+
+        $this->artisan('app:check-backup-health')->assertSuccessful();
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_sem_registro_vale_o_arquivo_do_bucket_e_avisa_quando_ele_e_velho(): void
+    {
+        Storage::disk(config()->string('backup.disk'))->put('fluxie-2026-11-11-0215-diario.dump', 'x');
+
+        $this->artisan('app:check-backup-health')->expectsOutputToContain('atrasado')->assertSuccessful();
+
+        Notification::assertSentTo($this->admin, BackupStale::class);
+    }
 }

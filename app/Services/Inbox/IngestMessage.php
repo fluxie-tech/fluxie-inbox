@@ -92,7 +92,7 @@ class IngestMessage
     {
         $newLiveClient = $mode === IngestMode::LIVE && $contact->wasRecentlyCreated;
 
-        if (! $newLiveClient || ! str_ends_with((string) $contact->wa_id, '@c.us') || ! GoogleSettings::autoCreate()) {
+        if (! $newLiveClient || ! str_ends_with($contact->wa_id ?? '', '@c.us') || ! GoogleSettings::autoCreate()) {
             return;
         }
 

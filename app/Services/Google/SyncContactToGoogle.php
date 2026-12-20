@@ -7,9 +7,11 @@ use App\Settings\GoogleSettings;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Log;
 
+use function array_flip;
 use function array_intersect_key;
 use function implode;
 use function in_array;
+use function sprintf;
 
 /**
  * Espelha um contato editado no Google Contatos (só de ida). Devolve `created`, `linked` (só ligado ao que já existia, no envio automático), `updated`, `unchanged`, `skipped` ou `failed`
@@ -36,7 +38,7 @@ class SyncContactToGoogle
         $person = $this->mapper->map($contact);
 
         if ($auto) {
-            $person = array_intersect_key($person, ['names' => true, 'phoneNumbers' => true]);
+            $person = array_intersect_key($person, array_flip(['names', 'phoneNumbers']));
         }
 
         $hash = $this->mapper->hash($person);
@@ -187,7 +189,7 @@ class SyncContactToGoogle
         $fresh = $client->getContact($person->resourceName);
 
         if ($fresh === null || $fresh->etag === '') {
-            throw new GooglePeopleException('invalid_response', null, 'sem etag da fonte CONTACT para atualizar '.$person->resourceName.'; fontes: '.implode(',', $fresh->sources ?? $person->sources));
+            throw new GooglePeopleException('invalid_response', null, sprintf('sem etag da fonte CONTACT para atualizar %s; fontes: %s', $person->resourceName, implode(',', $fresh->sources ?? $person->sources)));
         }
 
         return $fresh;

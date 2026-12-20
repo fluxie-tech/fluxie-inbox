@@ -4,12 +4,14 @@ namespace Tests\Feature\Console;
 
 use App\Services\Backup\Restore\AdminDatabase;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\LocksAdminDatabases;
 use Tests\Concerns\UsesOwnActiveDatabase;
 use Tests\TestCase;
 
+use function substr_count;
 use function time;
 use function touch;
 
@@ -100,7 +102,9 @@ class PurgeOldDatabasesCommandTest extends TestCase
 
     public function test_sem_nada_a_apagar_sai_com_sucesso(): void
     {
-        $this->artisan('app:purge-old-databases')->expectsOutputToContain('0')->assertSuccessful();
+        Artisan::call('app:purge-old-databases');
+
+        $this->assertSame(3, substr_count(Artisan::output(), 'apagados: 0'), 'guardados, órfãos e enviados abandonados, todos em zero');
     }
 
     public function test_apaga_banco_de_restauracao_orfao_com_mais_de_1_dia_e_mantem_o_recente(): void
@@ -109,7 +113,7 @@ class PurgeOldDatabasesCommandTest extends TestCase
         $orphan = $this->make(AdminDatabase::stagingName($active, CarbonImmutable::now()->subDays(2)));
         $recent = $this->make(AdminDatabase::stagingName($active, CarbonImmutable::now()->subHours(2)));
 
-        $this->artisan('app:purge-old-databases')->assertSuccessful();
+        $this->artisan('app:purge-old-databases')->expectsOutputToContain('órfãos apagados: 1')->assertSuccessful();
 
         $this->assertFalse($this->admin->exists($orphan));
         $this->assertTrue($this->admin->exists($recent));
@@ -122,7 +126,7 @@ class PurgeOldDatabasesCommandTest extends TestCase
         Storage::disk('backups')->put('restauracao/novo.dump', 'x');
         touch(Storage::disk('backups')->path('restauracao/velho.dump'), time() - 2 * 86400);
 
-        $this->artisan('app:purge-old-databases')->assertSuccessful();
+        $this->artisan('app:purge-old-databases')->expectsOutputToContain('abandonados apagados: 1')->assertSuccessful();
 
         Storage::disk('backups')->assertMissing('restauracao/velho.dump');
         Storage::disk('backups')->assertExists('restauracao/novo.dump');

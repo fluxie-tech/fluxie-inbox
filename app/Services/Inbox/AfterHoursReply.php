@@ -75,7 +75,7 @@ class AfterHoursReply
     {
         if ($incoming->direction !== MessageDirection::IN
             || $incoming->origin !== MessageOrigin::CONTATO
-            || ! (bool) SettingStore::get('after_hours_enabled', true)
+            || ! SettingStore::get('after_hours_enabled', true)
             || abs(now()->diffInSeconds($freshAt ?? $incoming->sent_at)) > self::FRESH_SECONDS) {
             return null;
         }

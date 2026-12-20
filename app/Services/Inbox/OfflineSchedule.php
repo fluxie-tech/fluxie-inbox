@@ -16,12 +16,15 @@ class OfflineSchedule
     /** Quanto tempo sem envios antes de voltar a "offline". */
     public const OFFLINE_AFTER_SECONDS = 45;
 
+    /** Ajuste fino: o tamanho do token que identifica o agendamento. */
+    private const TOKEN_LENGTH = 16;
+
     /** Folga do token além do atraso do job. */
     private const TOKEN_GRACE_SECONDS = 600;
 
     public function schedule(Channel $channel, ?int $delaySeconds = null): void
     {
-        $token = Str::random(16);
+        $token = Str::random(self::TOKEN_LENGTH);
         $delay = $delaySeconds ?? self::OFFLINE_AFTER_SECONDS;
 
         // O token precisa sobreviver ao atraso do job, senão o `offline` da janela do cliente nunca sai.
