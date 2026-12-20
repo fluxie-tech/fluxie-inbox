@@ -6,6 +6,7 @@ use App\Models\CloseReason;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Support\AccentFold;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -43,7 +44,7 @@ final class HistorySearch
                 if (mb_strlen($q) >= self::MIN_TEXT) {
                     $match->orWhereExists(fn (QueryBuilder $message) => $message->selectRaw('1')->from('messages')
                         ->whereColumn('messages.ticket_id', 'tickets.id')
-                        ->whereRaw('messages.body ilike ?', [$like]));
+                        ->whereRaw(AccentFold::sql('messages.body').' like '.AccentFold::sql('?'), [$like]));
                 }
             });
         }

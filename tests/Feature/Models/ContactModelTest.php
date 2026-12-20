@@ -65,6 +65,29 @@ class ContactModelTest extends TestCase
         $this->assertEqualsCanonicalizing([$maria->id, $semNada->id], Contact::query()->search(" \n ")->pluck('id')->all());
     }
 
+    /** @return array<string, array{array<string, string>, string, bool}> */
+    public static function termosComAcento(): array
+    {
+        return [
+            'nome, digitado sem acento' => [['name' => 'Jessé Pasqualin'], 'jesse', true],
+            'nome, digitado com acento e salvo sem' => [['name' => 'Jesse Lima'], 'JESSÉ', true],
+            'apelido' => [['nickname' => 'Conceição'], 'conceicao', true],
+            'empresa' => [['company' => 'Construções São João'], 'sao joao', true],
+            'porcento vale como texto' => [['name' => 'José 50% off'], 'jose 50%', true],
+            'porcento não é curinga' => [['name' => 'José 50 off'], 'jose 50%', false],
+            'sublinhado não é curinga' => [['name' => 'José'], 'jos_', false],
+        ];
+    }
+
+    /** @param  array<string, string>  $campos */
+    #[DataProvider('termosComAcento')]
+    public function test_busca_ignora_acento_no_nome_apelido_e_empresa(array $campos, string $term, bool $found): void
+    {
+        $contact = Contact::factory()->create(['name' => 'Zed', 'nickname' => null, 'company' => null, 'email' => null, ...$campos]);
+
+        $this->assertSame($found ? [$contact->id] : [], Contact::query()->search($term)->pluck('id')->all());
+    }
+
     /** @return array<string, array{string, bool}> */
     public static function termosDeTelefone(): array
     {
