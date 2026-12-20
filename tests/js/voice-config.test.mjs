@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { VOICE_BITS_PER_SECOND, VOICE_CONSTRAINTS, voiceFile } from '../../resources/js/voice-config.js';
+import { VOICE_BITS_PER_SECOND, VOICE_CONSTRAINTS, recordableMime, voiceFile } from '../../resources/js/voice-config.js';
 
 const webm = new Uint8Array(readFileSync(new URL('./fixtures/voice-live.webm', import.meta.url)));
 
@@ -34,4 +34,10 @@ test('o conversor de áudio não entra estático no bundle de toda página', () 
     const source = readFileSync(new URL('../../resources/js/voice-config.js', import.meta.url), 'utf8');
 
     assert.doesNotMatch(source, /import\s[^;]*from\s+['"]\.\/webm-to-ogg\.js['"]/);
+});
+
+test('recordableMime escolhe o primeiro formato que vira OGG e devolve null no navegador que não grava nenhum', () => {
+    assert.equal(recordableMime(() => true), 'audio/webm;codecs=opus');
+    assert.equal(recordableMime((type) => type === 'audio/ogg;codecs=opus'), 'audio/ogg;codecs=opus');
+    assert.equal(recordableMime((type) => type === 'audio/mp4'), null);
 });
