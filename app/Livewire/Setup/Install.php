@@ -101,8 +101,8 @@ class Install extends Component
 
         Auditor::record(AuditAction::UserCreated, $user, $user->email, ['role' => 'admin'], 'Instalação');
 
+        // O login já troca o id da sessão (`SessionGuard::updateSession`).
         Auth::login($user);
-        session()->regenerate();
 
         $this->redirectRoute('primeiros-passos');
     }
