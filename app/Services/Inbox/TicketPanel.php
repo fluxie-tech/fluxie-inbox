@@ -21,7 +21,6 @@ use Illuminate\Validation\Rule;
 
 use function array_filter;
 use function implode;
-use function is_int;
 
 /**
  * As ações da conversa: os painéis transferir (setor e pessoa) e encerrar (regras de validação, mensagens, listas de opções e a ação de
@@ -122,12 +121,10 @@ final class TicketPanel
     }
 
     /** O evento que a ação acabou de gravar: o último do ticket com este ator (o "Desfazer" do aviso aponta para ele). */
-    private function lastEventId(Ticket $ticket, User $by): ?int
+    private function lastEventId(Ticket $ticket, User $by): int
     {
-        $id = TicketEvent::query()->where('ticket_id', $ticket->id)->where('actor_user_id', $by->id)
-            ->whereIn('type', ['transferred', 'reassigned', 'closed'])->latest('id')->value('id');
-
-        return is_int($id) ? $id : null;
+        return TicketEvent::query()->where('ticket_id', $ticket->id)->where('actor_user_id', $by->id)
+            ->whereIn('type', ['transferred', 'reassigned', 'closed'])->latest('id')->firstOrFail()->id;
     }
 
     /** @return Collection<int, CloseReason> */

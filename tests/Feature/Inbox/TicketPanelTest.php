@@ -119,9 +119,5 @@ class TicketPanelTest extends TestCase
 
         $closed = $this->panel->close($ticket(), $by, $reason->id, '');
         $this->assertSame(TicketEvent::query()->where('type', 'closed')->sole()->id, $closed);
-
-        // Se o evento não está mais lá, não há id para o "Desfazer" apontar.
-        TicketEvent::created(fn (TicketEvent $event) => $event->delete());
-        $this->assertNull($this->panel->close($ticket(), $by, $reason->id, ''));
     }
 }
