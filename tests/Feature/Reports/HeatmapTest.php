@@ -17,6 +17,7 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 use function array_column;
+use function array_fill;
 use function array_map;
 use function preg_match_all;
 use function range;
@@ -60,6 +61,10 @@ class HeatmapTest extends TestCase
 
         $this->assertSame(['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'], array_column($rows, 'day'));
         $this->assertSame([...array_map(fn (int $h): string => $h.'h', range(7, 20)), 'fora'], array_column($rows[0]['cells'], 'hour'));
+
+        foreach ($rows as $row) {
+            $this->assertSame(array_fill(0, 15, 0), array_column($row['cells'], 'count'), 'sem mensagem, toda célula é 0');
+        }
     }
 
     public function test_a_hora_vem_no_fuso_de_exibicao_e_a_madrugada_cai_em_fora_no_dia_anterior(): void
@@ -102,6 +107,7 @@ class HeatmapTest extends TestCase
         $this->assertTrue($this->cell('ter', '9h')['business']);
         $this->assertTrue($this->cell('ter', '11h')['business']);
         $this->assertFalse($this->cell('ter', '12h')['business']);
+        $this->assertTrue($this->cell('ter', '13h')['business'], 'a faixa que abre em ponto marca a própria hora');
         $this->assertTrue($this->cell('ter', '17h')['business']);
         $this->assertFalse($this->cell('ter', '18h')['business']);
         $this->assertFalse($this->cell('qua', '10h')['business']);

@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Enums\ClosedReason;
 use App\Enums\MessageDirection;
 use App\Models\BusinessHour;
+use App\Models\Contact;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Services\Inbox\BusinessHours;
@@ -18,17 +19,16 @@ use function array_any;
 use function array_column;
 use function array_filter;
 use function array_sum;
-use function array_values;
+use function assert;
 use function count;
 use function intdiv;
-use function is_numeric;
+use function is_int;
 use function is_string;
 use function max;
 use function range;
 use function round;
 use function sort;
 use function sprintf;
-use function substr;
 
 /**
  * Números de atendimento e SLA de primeira resposta sobre os tickets abertos no período (a espera da 1ª resposta conta só o
@@ -63,20 +63,20 @@ class AttendanceReport
      */
     public function for(CarbonInterface $from, CarbonInterface $to, int $slaMinutes): array
     {
-        $responses = $this->responses($from, $to);
+        $responses = $this->responses($from, $to, false);
         $seconds = array_column($responses, 'seconds');
         $now = now();
         $overdue = Ticket::query()->slaOverdue($now)->count();
 
         return [
-            'opened' => $this->period($from, $to)->count(),
+            'opened' => $this->period($from, $to, false)->count(),
             'median_seconds' => $this->median($seconds),
             'sla_percent' => $this->slaPercent($seconds, $slaMinutes),
             'responses' => $responses,
             'overdue' => $overdue,
             ...$this->waiting($now, $overdue),
-            'by_sector' => $this->bySector($this->period($from, $to)),
-            'by_agent' => $this->byAgent($this->period($from, $to), $responses, $slaMinutes),
+            'by_sector' => $this->bySector($this->period($from, $to, false)),
+            'by_agent' => $this->byAgent($this->period($from, $to, false), $responses, $slaMinutes),
         ];
     }
 
@@ -98,23 +98,22 @@ class AttendanceReport
 
     /**
      * Uma linha por ticket aberto no período (fora o importado) cuja 1ª resposta humana atendeu uma espera medida: `seconds` é o
-     * tempo de expediente entre o início dessa espera e a resposta. Quem a Tarefa 6, 8 e 9 também consome.
+     * tempo de expediente entre o início dessa espera e a resposta.
      *
      * @return list<Response>
      */
-    public function responses(CarbonInterface $from, CarbonInterface $to, bool $endExclusive = false): array
+    private function responses(CarbonInterface $from, CarbonInterface $to, bool $endExclusive): array
     {
         $hours = $this->hours->snapshot();
         $zone = config()->string('app.timezone');
 
-        return array_values($this->period($from, $to, $endExclusive)->whereNotNull('tickets.first_human_reply_at')->whereNotNull('tickets.first_wait_started_at')
+        return [...$this->period($from, $to, $endExclusive)->whereNotNull('tickets.first_human_reply_at')->whereNotNull('tickets.first_wait_started_at')
             ->get(['tickets.opened_at', 'tickets.assigned_user_id', 'tickets.first_wait_started_at', 'tickets.first_human_reply_at'])
             ->map(fn (object $row): array => [
                 'opened_at' => CarbonImmutable::parse($this->text($row->opened_at), $zone),
-                'agent_id' => is_numeric($row->assigned_user_id) ? (int) $row->assigned_user_id : null,
+                'agent_id' => $row->assigned_user_id === null ? null : $this->int($row->assigned_user_id),
                 'seconds' => $hours->businessSecondsBetween(CarbonImmutable::parse($this->text($row->first_wait_started_at), $zone), CarbonImmutable::parse($this->text($row->first_human_reply_at), $zone)),
-            ])
-            ->all());
+            ])];
     }
 
     /**
@@ -128,14 +127,13 @@ class AttendanceReport
         $hours = $this->hours->snapshot();
         $zone = config()->string('app.timezone');
 
-        $seconds = array_values($this->withoutImported(DB::table('tickets'))
+        $seconds = [...$this->withoutImported(DB::table('tickets'))
             ->whereBetween('tickets.first_human_reply_at', [now()->sub($window), now()])
             ->whereNotNull('tickets.first_wait_started_at')
-            ->when($sector !== null, fn (Builder $q) => $q->where('tickets.sector_id', $sector?->id))
+            ->when($sector, fn (Builder $q, Sector $s) => $q->where('tickets.sector_id', $s->id))
             ->get(['tickets.first_wait_started_at', 'tickets.first_human_reply_at'])
             ->map(fn (object $row): int => $hours->businessSecondsBetween(CarbonImmutable::parse($this->text($row->first_wait_started_at), $zone), CarbonImmutable::parse($this->text($row->first_human_reply_at), $zone)))
-            ->filter(fn (int $s): bool => $s > 0)
-            ->all());
+            ->filter(fn (int $s): bool => $s > 0)];
 
         return count($seconds) < self::MIN_SAMPLES ? null : $this->median($seconds);
     }
@@ -175,21 +173,22 @@ class AttendanceReport
     {
         // `sent_at` é timestamp sem fuso, gravado em `app.timezone`: duas conversões levam ao relógio do fuso de exibição.
         $local = '(messages.sent_at at time zone ? at time zone ?)';
-        $zones = [config()->string('app.timezone'), config()->string('app.display_timezone')];
+        $stored = config()->string('app.timezone');
+        $display = config()->string('app.display_timezone');
 
         $counts = [];
 
         foreach ($this->withoutImported(DB::table('messages')->join('tickets', 'tickets.id', '=', 'messages.ticket_id')
             ->whereBetween('messages.sent_at', [$from, $to])->where('messages.direction', MessageDirection::IN->value))
-            ->selectRaw("extract(dow from $local)::int as dow, extract(hour from $local)::int as hour, count(*) as total", [...$zones, ...$zones])
+            ->selectRaw("extract(dow from $local)::int as dow, extract(hour from $local)::int as hour, count(*) as total", [$stored, $display, $stored, $display])
             ->groupBy('dow', 'hour')->get() as $row) {
             $counts[$this->int($row->dow)][$this->int($row->hour)] = $this->int($row->total);
         }
 
-        // Faixas normalizadas uma vez por dia: [abre, fecha] como 'HH:MM'.
+        // Faixas de cada dia: [abre, fecha] como 'HH:MM:SS' (o formato do banco).
         $windows = BusinessHour::query()->get()->groupBy('weekday')
-            ->map(fn ($day): array => $day->map(fn (BusinessHour $w): array => [substr($w->opens_at, 0, 5), substr($w->closes_at, 0, 5)])->all())->all();
-        $max = 0;
+            ->map(fn ($day): array => $day->map(fn (BusinessHour $w): array => [$w->opens_at, $w->closes_at])->all())->all();
+        $totals = [];
         $rows = [];
 
         foreach (self::HEATMAP_DAYS as $weekday => $day) {
@@ -199,22 +198,22 @@ class AttendanceReport
                 $count = $hour === null
                     ? array_sum(array_filter($counts[$weekday] ?? [], fn (int $h): bool => $h < self::HEATMAP_FIRST_HOUR || $h > self::HEATMAP_LAST_HOUR, ARRAY_FILTER_USE_KEY))
                     : $counts[$weekday][$hour] ?? 0;
-                $max = max($max, $count);
+                $totals[] = $count;
                 $cells[] = [
                     'hour' => $hour === null ? 'fora' : $hour.'h',
                     'count' => $count,
-                    'business' => $hour !== null && array_any($windows[$weekday] ?? [], fn (array $w): bool => $w[0] <= sprintf('%02d:00', $hour) && $w[1] >= sprintf('%02d:00', $hour + 1)),
+                    'business' => $hour !== null && array_any($windows[$weekday] ?? [], fn (array $w): bool => $w[0] <= sprintf('%02d:00:00', $hour) && $w[1] >= sprintf('%02d:00:00', $hour + 1)),
                 ];
             }
 
             $rows[] = ['day' => $day, 'cells' => $cells];
         }
 
-        return ['rows' => $rows, 'max' => $max];
+        return ['rows' => $rows, 'max' => max($totals)];
     }
 
     /** Histórico importado não é atendimento deste sistema: fora dos números. */
-    private function period(CarbonInterface $from, CarbonInterface $to, bool $endExclusive = false): Builder
+    private function period(CarbonInterface $from, CarbonInterface $to, bool $endExclusive): Builder
     {
         return $this->withoutImported(DB::table('tickets')
             ->when($endExclusive, fn (Builder $q) => $q->where('tickets.opened_at', '>=', $from)->where('tickets.opened_at', '<', $to), fn (Builder $q) => $q->whereBetween('tickets.opened_at', [$from, $to])));
@@ -243,9 +242,11 @@ class AttendanceReport
         }
 
         sort($values);
-        $middle = intdiv(count($values), 2);
+        // Os dois do meio (o mesmo valor, se a contagem é ímpar); a média arredonda a metade para cima.
+        $low = $values[intdiv(count($values) - 1, 2)];
+        $high = $values[intdiv(count($values), 2)];
 
-        return (int) round(count($values) % 2 === 1 ? $values[$middle] : ($values[$middle - 1] + $values[$middle]) / 2);
+        return intdiv($low + $high + 1, 2);
     }
 
     /**
@@ -256,13 +257,11 @@ class AttendanceReport
     private function waiting(CarbonInterface $now, int $overdueCount): array
     {
         $near = Ticket::query()->slaNear($now);
-        $total = $overdueCount + (clone $near)->count();
+        $total = $overdueCount + $near->count();
 
         $tickets = Ticket::query()->slaOverdue($now)->with(['contact', 'sector', 'assignee'])->orderBy('sla_due_at')->orderBy('id')->limit(self::WAITING_LIMIT)->get();
 
-        if ($tickets->count() < self::WAITING_LIMIT) {
-            $tickets = $tickets->concat($near->with(['contact', 'sector', 'assignee'])->orderBy('sla_due_at')->orderBy('id')->limit(self::WAITING_LIMIT - $tickets->count())->get());
-        }
+        $tickets = $tickets->concat($near->with(['contact', 'sector', 'assignee'])->orderBy('sla_due_at')->orderBy('id')->limit(self::WAITING_LIMIT - $tickets->count())->get());
 
         // As duas colunas vêm preenchidas pelos escopos; o ticket sem uma delas fica de fora em vez de virar erro de chave.
         $since = $tickets->mapWithKeys(fn (Ticket $ticket): array => [$ticket->id => $ticket->waiting_since])->filter();
@@ -270,8 +269,10 @@ class AttendanceReport
         $rows = [];
 
         foreach ($tickets->only($since->keys()->intersect($due->keys())->all()) as $ticket) {
+            assert($ticket->contact instanceof Contact);
+
             $rows[] = [
-                'contact' => $ticket->contact?->label() ?? '—',
+                'contact' => $ticket->contact->label(),
                 'sector' => $ticket->sector?->name,
                 'agent' => $ticket->assignee?->name,
                 'since' => $since[$ticket->id],
@@ -288,13 +289,12 @@ class AttendanceReport
      */
     private function bySector(Builder $period): array
     {
-        return array_values($period->leftJoin('sectors', 'sectors.id', '=', 'tickets.sector_id')
+        return [...$period->leftJoin('sectors', 'sectors.id', '=', 'tickets.sector_id')
             ->groupBy('sectors.name')
             ->selectRaw("coalesce(sectors.name, 'Fila geral') as name, count(*) as count")
             ->orderByDesc('count')->orderBy('name')
             ->get()
-            ->map(fn (object $row): array => ['name' => $this->text($row->name), 'count' => $this->int($row->count)])
-            ->all());
+            ->map(fn (object $row): array => ['name' => $this->text($row->name), 'count' => $this->int($row->count)])];
     }
 
     /**
@@ -311,7 +311,7 @@ class AttendanceReport
             $secondsByAgent[$response['agent_id']][] = $response['seconds'];
         }
 
-        return array_values($period->join('users', 'users.id', '=', 'tickets.assigned_user_id')
+        return [...$period->join('users', 'users.id', '=', 'tickets.assigned_user_id')
             ->groupBy('users.id', 'users.name')
             ->selectRaw("users.id as id, users.name as name, count(*) as assigned, count(*) filter (where tickets.status = 'encerrado') as closed")
             ->orderByDesc('assigned')->orderBy('users.name')
@@ -323,8 +323,7 @@ class AttendanceReport
                 'closed' => $this->int($row->closed),
                 'median_seconds' => $this->median($secondsByAgent[$this->int($row->id)] ?? []),
                 'sla_percent' => $this->slaPercent($secondsByAgent[$this->int($row->id)] ?? [], $slaMinutes),
-            ])
-            ->all());
+            ])];
     }
 
     private function text(mixed $value): string
@@ -334,6 +333,8 @@ class AttendanceReport
 
     private function int(mixed $value): int
     {
-        return is_numeric($value) ? (int) round((float) $value) : 0;
+        assert(is_int($value));
+
+        return $value;
     }
 }

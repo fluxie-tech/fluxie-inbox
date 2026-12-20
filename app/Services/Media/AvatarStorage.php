@@ -25,7 +25,7 @@ class AvatarStorage
     /** @return array{path: string, version: string} */
     public function store(string $prefix, string $webp): array
     {
-        $path = $prefix.'/'.Str::lower((string) Str::ulid()).'.webp';
+        $path = $prefix.'/'.Str::lower(Str::ulid()->toString()).'.webp';
         MediaDisk::get()->put($path, $webp);
 
         return ['path' => $path, 'version' => substr(sha1($webp), 0, 10)];
