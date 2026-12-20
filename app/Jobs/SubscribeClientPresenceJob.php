@@ -39,7 +39,7 @@ class SubscribeClientPresenceJob implements ShouldQueue
 
     public function handle(Presence $presence): void
     {
-        $ticket = Ticket::query()->with(['channel', 'contact'])->find($this->ticketId);
+        $ticket = Ticket::query()->find($this->ticketId);
 
         if ($ticket === null) {
             return;

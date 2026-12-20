@@ -113,6 +113,17 @@ class ResolveMessageMediaJobTest extends TestCase
         Event::assertDispatched(MessageStatusChanged::class);
     }
 
+    public function test_midia_enviada_por_nos_e_buscada_com_o_id_de_saida(): void
+    {
+        $this->message->update(['direction' => MessageDirection::OUT]);
+        $saida = 'true_'.self::PEER.'_IMG1.jpeg';
+        $this->fakeWaha(['mimetype' => 'image/jpeg'], ["/api/files/main/{$saida}"]);
+
+        (new ResolveMessageMediaJob($this->message->id))->handle();
+
+        $this->assertSame($saida, $this->message->fresh()?->media_ref);
+    }
+
     public function test_acha_o_arquivo_pelo_id_serializado_quando_o_filename_nao_existe(): void
     {
         $this->fakeWaha(['filename' => 'outro.jpeg', 'mimetype' => 'image/jpeg'], ['/api/files/main/'.self::SERIALIZED.'.jpeg']);

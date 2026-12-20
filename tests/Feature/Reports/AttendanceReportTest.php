@@ -512,6 +512,16 @@ class AttendanceReportTest extends TestCase
         $this->assertSame(1, $page->viewData('data')['opened']);
     }
 
+    public function test_periodo_desconhecido_na_url_vale_7_dias(): void
+    {
+        $this->answered(168, 5);
+        $this->answered(178, 5);
+
+        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->set('period', 'xyz');
+
+        $this->assertSame(1, $page->viewData('data')['opened']);
+    }
+
     /** @return array<string, array{int, bool}> */
     public static function batidas(): array
     {
