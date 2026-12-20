@@ -13,13 +13,11 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 use function array_column;
-use function array_fill;
 use function array_fill_keys;
 use function array_flip;
 use function array_intersect_key;
 use function array_map;
 use function array_values;
-use function count;
 use function implode;
 use function json_encode;
 use function min;
@@ -45,6 +43,9 @@ final class TranscriptQuery
 
     /** Os eventos que viram linha central na conversa; o resto (SLA, etiqueta, nota apagada…) fica só na auditoria e no Histórico. */
     public const EVENTS = ['claimed', 'transferred', 'reassigned', 'taken_over', 'closed', 'transfer_undone', 'close_undone', 'reopened'];
+
+    /** Uma mensagem a mais que a página: basta para saber se há anteriores. */
+    private const PEEK = self::PAGE + 1;
 
     private const WITH = ['reactions', 'edits', 'author'];
 
@@ -75,7 +76,7 @@ final class TranscriptQuery
      */
     public function opening(Ticket $ticket): array
     {
-        $latest = $ticket->messages()->select(['id', 'sent_at'])->orderByDesc('sent_at')->orderByDesc('id')->limit(self::PAGE + 1)->get();
+        $latest = $ticket->messages()->select(['id', 'sent_at'])->orderByDesc('sent_at')->orderByDesc('id')->limit(self::PEEK)->get();
 
         $at = fn (int $n): ?array => ($message = $latest->count() > $n ? $latest->get($n - 1) : null) === null ? null : self::cursor($message);
 
@@ -123,7 +124,7 @@ final class TranscriptQuery
         $quoted = [];
 
         foreach ($refs === [] ? [] : $ticket->messages()->whereIn('wa_message_id', $refs)->get(['id', 'wa_message_id']) as $original) {
-            $quoted[(string) $original->wa_message_id] = $original->id;
+            $quoted["{$original->wa_message_id}"] = $original->id;
         }
 
         return ['messages' => $messages, 'notes' => $notes, 'events' => $events, 'lead' => $from === null || ! $withLead ? null : $this->lead($ticket, $from), 'quoted' => $quoted, 'ticket' => $ticket];
@@ -139,7 +140,7 @@ final class TranscriptQuery
         $note = TicketNote::query()->where('ticket_id', $ticket->id)->where('created_at', '<', $from['sent_at'])->orderByDesc('created_at')->orderByDesc('id')->first();
 
         $event = TicketEvent::query()->where('ticket_id', $ticket->id)->whereIn('type', self::EVENTS)->where('created_at', '<', $from['sent_at'])->orderByDesc('created_at')->orderByDesc('id')->first();
-        $system = $event !== null && ($note === null || $event->created_at >= $note->created_at) ? $event : $note;
+        $system = collect([$note, $event])->filter()->sortBy('created_at')->last();
 
         // Na linha do tempo a nota e o evento vêm depois da mensagem do mesmo segundo (e o evento depois da nota), então vencem o empate.
         if ($system !== null && ($message === null || $system->created_at >= $message->sent_at)) {
@@ -184,7 +185,7 @@ final class TranscriptQuery
 
         // Uma linha por página, a partir de um JSON só: a consulta não cresce com o número de páginas nem de eventos.
         $bounds = array_map(fn (array $page): array => ['id' => $page['id'], 'f' => $page['from']['sent_at'] ?? null, 't' => $page['to']['sent_at'] ?? null], $pages);
-        $types = implode(', ', array_fill(0, count(self::EVENTS), '?'));
+        $types = implode(', ', array_fill_keys(self::EVENTS, '?'));
         $rows = DB::select(
             "select p.id, n.total as notes_total, n.newest as notes_newest, e.total as events_total, e.newest as events_newest
              from jsonb_to_recordset(?::jsonb) as p(id int, f timestamp, t timestamp)

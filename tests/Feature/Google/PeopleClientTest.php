@@ -6,6 +6,8 @@ use App\Services\Google\GoogleAgenda;
 use App\Services\Google\GooglePeopleException;
 use App\Services\Google\GooglePerson;
 use App\Services\Google\PeopleClient;
+use Carbon\CarbonInterval;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -15,10 +17,13 @@ use Tests\TestCase;
 
 use function array_keys;
 use function array_map;
+use function count;
+use function mb_check_encoding;
 use function mb_strlen;
 use function parse_str;
 use function parse_url;
 use function range;
+use function round;
 use function str_contains;
 use function str_repeat;
 use function str_starts_with;
@@ -198,6 +203,7 @@ class PeopleClientTest extends TestCase
         $result = $this->client()->batchGet(['people/c1', 'people/c2', 'people/c3']);
 
         $this->assertSame(['people/c1', 'people/c2'], array_keys($result));
+        $this->assertSame('people/c1', $result['people/c1']?->resourceName);
         $this->assertNull($result['people/c2']);
     }
 
@@ -277,6 +283,8 @@ class PeopleClientTest extends TestCase
             '403 com serviço desligado vira api_disabled' => [403, ['status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'SERVICE_DISABLED']]], 'api_disabled'],
             '403 por escopo insuficiente vira insufficient_scope' => [403, ['status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']]], 'insufficient_scope'],
             '403 comum vira forbidden' => [403, ['status' => 'PERMISSION_DENIED'], 'forbidden'],
+            '403 do formato antigo (errors) vira insufficient_scope' => [403, ['errors' => [['reason' => 'insufficientPermissions']]], 'insufficient_scope'],
+            '403 ignora itens que não são lista de campos' => [403, ['details' => ['texto', ['reason' => 'SERVICE_DISABLED']]], 'api_disabled'],
         ];
     }
 
@@ -377,6 +385,249 @@ class PeopleClientTest extends TestCase
         Http::fake(['*' => Http::response(['foo' => 'bar'], 200)]);
 
         $this->failsWith('invalid_response', fn () => $this->client()->createContact([]));
+    }
+
+    private function assertSleptSeconds(int ...$seconds): void
+    {
+        Sleep::assertSleptTimes(count($seconds));
+
+        foreach ($seconds as $s) {
+            Sleep::assertSlept(fn (CarbonInterval $d): bool => $d->totalMilliseconds >= $s * 1000 && $d->totalMilliseconds <= $s * 1000 + 250);
+        }
+    }
+
+    private function assertSleptExactly(int $seconds): void
+    {
+        Sleep::assertSleptTimes(1);
+        Sleep::assertSlept(fn (CarbonInterval $d): bool => (int) round($d->totalMilliseconds) === $seconds * 1000 && $d->totalMilliseconds === (float) ($seconds * 1000));
+    }
+
+    /** @param  array<string, mixed>  $error */
+    private function detailOf(array $error): ?string
+    {
+        Http::fake(['*' => Http::response(['error' => $error], 400)]);
+
+        try {
+            $this->client()->createContact([]);
+        } catch (GooglePeopleException $e) {
+            return $e->detail;
+        }
+
+        $this->fail('Deveria lançar GooglePeopleException.');
+    }
+
+    public function test_detalhe_junta_status_mensagem_e_todos_os_campos_recusados(): void
+    {
+        $detail = $this->detailOf([
+            'status' => 'INVALID_ARGUMENT',
+            'message' => 'bad',
+            'details' => [
+                ['fieldViolations' => [['field' => 'a', 'description' => 'd1'], ['field' => 'b'], 'texto', ['description' => 'sem campo']]],
+                'texto',
+                ['fieldViolations' => 'nao e lista'],
+            ],
+        ]);
+
+        $this->assertSame('INVALID_ARGUMENT: bad [campos: a (d1); b]', $detail);
+    }
+
+    /** @return array<string, array{array<string, mixed>, ?string}> */
+    public static function detalhesSemTexto(): array
+    {
+        return [
+            'só mensagem' => [['message' => 'boom'], 'boom'],
+            'mensagem que não é texto' => [['status' => 'X', 'message' => 123], 'X'],
+            'nada em texto' => [['message' => 123], null],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $error */
+    #[DataProvider('detalhesSemTexto')]
+    public function test_detalhe_ignora_status_e_mensagem_que_nao_sao_texto(array $error, ?string $expected): void
+    {
+        $this->assertSame($expected, $this->detailOf($error));
+    }
+
+    public function test_detalhe_e_cortado_em_500_caracteres_e_nao_parte_letra_acentuada(): void
+    {
+        $detail = (string) $this->detailOf(['message' => str_repeat('é', 600)]);
+
+        $this->assertSame(500, mb_strlen($detail));
+        $this->assertTrue(mb_check_encoding($detail, 'UTF-8'));
+    }
+
+    public function test_a_busca_pede_10_resultados_no_aquecimento_e_na_busca(): void
+    {
+        Http::fake(['*' => Http::response([], 200)]);
+
+        $this->client()->searchContacts('x');
+
+        $sizes = Http::recorded()->map(function (array $pair): string {
+            parse_str((string) parse_url($pair[0]->url(), PHP_URL_QUERY), $query);
+
+            return (string) $query['pageSize'];
+        })->all();
+        $this->assertSame(['10', '10'], $sizes);
+    }
+
+    public function test_a_busca_devolve_so_os_resultados_com_pessoa(): void
+    {
+        Http::fake(['*' => Http::response(['results' => [['sem' => 'pessoa'], ['person' => $this->person('people/c1')], ['person' => $this->person('people/c2')]]], 200)]);
+
+        $found = $this->client()->searchContacts('x');
+
+        $this->assertSame(['people/c1', 'people/c2'], array_map(fn (GooglePerson $p): string => $p->resourceName, $found));
+    }
+
+    public function test_create_contact_pede_os_campos_de_volta_e_manda_corpo_vazio_como_objeto(): void
+    {
+        Http::fake(['*' => Http::response($this->person(), 200)]);
+
+        $this->client()->createContact([]);
+
+        Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'personFields=names,phoneNumbers,emailAddresses,organizations,addresses,biographies,birthdays,urls,metadata')
+            && $r->body() === '{}');
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function nomes(): array
+    {
+        return [
+            'válido' => ['people/c1_x-9', true],
+            'com sufixo' => ['people/c1/x', false],
+            'com prefixo' => ['x/people/c1', false],
+            'sem id' => ['people/', false],
+            'outro recurso' => ['otherContacts/c1', false],
+        ];
+    }
+
+    #[DataProvider('nomes')]
+    public function test_nome_de_recurso_valido(string $name, bool $valid): void
+    {
+        $this->assertSame($valid, PeopleClient::isResourceName($name));
+    }
+
+    public function test_leitura_repete_a_queda_de_rede_com_espera_de_1_2_e_4_segundos_e_desiste_na_quarta(): void
+    {
+        $calls = 0;
+        Http::fake(['*' => function () use (&$calls): never {
+            $calls++;
+
+            throw new ConnectionException('fora');
+        }]);
+
+        $this->failsWith('unavailable', fn () => $this->client()->getContact('people/c1'));
+
+        $this->assertSame(4, $calls);
+        $this->assertSleptSeconds(1, 2, 4);
+    }
+
+    public function test_leitura_segue_depois_de_uma_queda_de_rede(): void
+    {
+        Http::fake(['*' => Http::sequence()->pushFailedConnection()->push($this->person(), 200)]);
+
+        $this->assertSame('people/c1', $this->client()->getContact('people/c1')?->resourceName);
+        $this->assertSleptSeconds(1);
+    }
+
+    public function test_escrita_nao_repete_a_queda_de_rede(): void
+    {
+        $calls = 0;
+        Http::fake(['*' => function () use (&$calls): never {
+            $calls++;
+
+            throw new ConnectionException('fora');
+        }]);
+
+        $this->failsWith('unavailable', fn () => $this->client()->createContact([]));
+
+        $this->assertSame(1, $calls);
+        Sleep::assertNeverSlept();
+    }
+
+    public function test_5xx_em_leitura_recua_1_2_e_4_segundos(): void
+    {
+        Http::fake(['*' => Http::sequence()->push('', 503)->push('', 503)->push('', 503)->push($this->person(), 200)]);
+
+        $this->client()->getContact('people/c1');
+
+        $this->assertSleptSeconds(1, 2, 4);
+    }
+
+    /** @return array<string, array{string, int}> */
+    public static function retryAfterValidos(): array
+    {
+        return ['ao segundo' => ['2', 2], 'limitado a 30' => ['99', 30]];
+    }
+
+    #[DataProvider('retryAfterValidos')]
+    public function test_retry_after_e_respeitado_ao_segundo_e_limitado_a_30(string $header, int $seconds): void
+    {
+        Http::fake(['*' => Http::sequence()->push('', 429, ['Retry-After' => $header])->push($this->person(), 200)]);
+
+        $this->client()->createContact([]);
+
+        $this->assertSleptExactly($seconds);
+    }
+
+    /** @return array<string, array{int, array<string, string>}> */
+    public static function esperasQueIgnoramRetryAfter(): array
+    {
+        return [
+            '429 com Retry-After zero' => [429, ['Retry-After' => '0']],
+            '429 com Retry-After que não é número' => [429, ['Retry-After' => 'amanha']],
+            '503 com Retry-After' => [503, ['Retry-After' => '3']],
+        ];
+    }
+
+    /** @param  array<string, string>  $headers */
+    #[DataProvider('esperasQueIgnoramRetryAfter')]
+    public function test_so_o_retry_after_positivo_de_429_vale_senao_recua_exponencial(int $status, array $headers): void
+    {
+        Http::fake(['*' => Http::sequence()->push('', $status, $headers)->push($this->person(), 200)]);
+
+        $this->client()->getContact('people/c1');
+
+        $this->assertSleptSeconds(1);
+    }
+
+    public function test_esperas_somadas_acima_de_30_segundos_desistem_sem_a_terceira_espera(): void
+    {
+        Http::fake(['*' => Http::response('', 429, ['Retry-After' => '12'])]);
+
+        $this->failsWith('rate_limited', fn () => $this->client()->createContact([]));
+
+        Http::assertSentCount(3);
+        Sleep::assertSleptTimes(2);
+    }
+
+    public function test_orcamento_estourado_em_429_sem_retry_after_desiste_como_rate_limited(): void
+    {
+        Http::fake(['*' => Http::sequence()->push('', 429, ['Retry-After' => '25'])->push('', 429)->push('', 429)->push($this->person(), 200)]);
+
+        $this->failsWith('rate_limited', fn () => $this->client()->createContact([]));
+
+        Http::assertSentCount(3);
+    }
+
+    public function test_orcamento_estourado_em_5xx_desiste_como_unavailable(): void
+    {
+        Http::fake(['*' => Http::sequence()->push('', 429, ['Retry-After' => '28'])->push('', 503)->push('', 503)->push($this->person(), 200)]);
+
+        $this->failsWith('unavailable', fn () => $this->client()->getContact('people/c1'));
+
+        Http::assertSentCount(3);
+    }
+
+    public function test_espera_que_passa_do_prazo_do_envio_desiste_sem_dormir(): void
+    {
+        $this->freezeTime();
+        Http::fake(['*' => Http::sequence()->push('', 429, ['Retry-After' => '20'])->push($this->person(), 200)]);
+
+        $this->failsWith('rate_limited', fn () => (new PeopleClient('tok-123', 'fluxie@gmail.com', now()->addSeconds(15)))->createContact([]));
+
+        Http::assertSentCount(1);
+        Sleep::assertNeverSlept();
     }
 
     public function test_resource_name_fora_do_padrao_nao_chama_a_rede(): void

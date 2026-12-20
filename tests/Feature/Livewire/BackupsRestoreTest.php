@@ -227,7 +227,18 @@ class BackupsRestoreTest extends TestCase
             && $job->request->mode === 'restore'
             && $job->request->source === 'bucket:'.self::NAME
             && $job->request->actor === 'Jessé <jotasx@example.com>');
-        $this->assertTrue(app(RestoreProgress::class)->isRunning());
+        $progress = app(RestoreProgress::class)->get();
+        $this->assertSame('running', $progress['status']);
+        $this->assertSame('Restaurando o banco', $progress['title']);
+        $this->assertSame(['inspect', 'safety', 'restore', 'verify', 'swap', 'migrate', 'resume', 'recover'], array_map(fn (array $step): string => $step['key'], $progress['steps']));
+    }
+
+    public function test_pedido_sem_usuario_despacha_com_ator_desconhecido(): void
+    {
+        $recusa = app(DispatchRestore::class)('restore', 'bucket:'.self::NAME, self::NAME, 'RESTAURAR', null);
+
+        $this->assertNull($recusa);
+        Queue::assertPushed(RestoreDatabaseJob::class, fn (RestoreDatabaseJob $job): bool => $job->request->actor === 'desconhecido');
     }
 
     public function test_pedir_a_restauracao_grava_a_auditoria_so_quando_despacha(): void
@@ -391,6 +402,9 @@ class BackupsRestoreTest extends TestCase
 
         Queue::assertPushed(RestoreDatabaseJob::class, fn (RestoreDatabaseJob $job): bool => $job->request->mode === 'switch'
             && $job->request->source === 'fluxie_antes_202611131000');
+        $progress = app(RestoreProgress::class)->get();
+        $this->assertSame('Voltando para o banco guardado', $progress['title']);
+        $this->assertSame(['swap', 'migrate', 'resume', 'recover'], array_map(fn (array $step): string => $step['key'], $progress['steps']));
     }
 
     public function test_ultima_restauracao_aparece(): void

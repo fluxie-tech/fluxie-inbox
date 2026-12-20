@@ -2,12 +2,16 @@
 
 namespace App\Jobs;
 
+use App\Models\Channel;
+use App\Models\Contact;
 use App\Models\Ticket;
 use App\Services\Inbox\ClientPresence;
 use App\Services\Inbox\Presence;
 use App\Services\Waha\WahaClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+
+use function assert;
 
 /** Abre a janela de presença do cliente deste ticket: online, assinatura do chat e `offline` agendado. Melhor esforço. */
 class SubscribeClientPresenceJob implements ShouldQueue
@@ -35,17 +39,20 @@ class SubscribeClientPresenceJob implements ShouldQueue
 
     public function handle(Presence $presence): void
     {
-        $ticket = Ticket::query()->find($this->ticketId);
-        $channel = $ticket?->channel()->first();
-        $contact = $ticket?->contact()->first();
+        $ticket = Ticket::query()->with(['channel', 'contact'])->find($this->ticketId);
 
-        if ($channel === null || $contact === null || ! $channel->isConnected()) {
+        if ($ticket === null) {
             return;
         }
 
+        // `channel_id` e `contact_id` são obrigatórios e apagam o ticket junto: com o ticket em mãos, os dois existem.
+        $channel = $ticket->channel;
+        $contact = $ticket->contact;
+        assert($channel instanceof Channel && $contact instanceof Contact);
+
         $chatId = $contact->chatId();
 
-        if ($chatId !== '') {
+        if ($channel->isConnected() && $chatId !== '') {
             $presence->openClientWindow(new WahaClient($channel), $channel, $chatId);
         }
     }

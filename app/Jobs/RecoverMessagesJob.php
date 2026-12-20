@@ -46,7 +46,7 @@ class RecoverMessagesJob implements ShouldBeUnique, ShouldQueue
 
     public static function resultKey(int $channelId): string
     {
-        return 'recover-result:'.$channelId;
+        return "recover-result:{$channelId}";
     }
 
     /** Só a rodada manual: o cartão do canal espera este número (também quando o job sai cedo, para não esperar à toa). */
@@ -65,7 +65,7 @@ class RecoverMessagesJob implements ShouldBeUnique, ShouldQueue
 
     public function uniqueId(): string
     {
-        return (string) $this->channelId;
+        return "{$this->channelId}";
     }
 
     /** @return array<int, object> */

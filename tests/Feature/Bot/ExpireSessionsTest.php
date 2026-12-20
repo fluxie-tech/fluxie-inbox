@@ -17,6 +17,7 @@ use App\Services\Bot\BotEngine;
 use App\Services\Bot\LiveSessions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use RuntimeException;
 use Tests\TestCase;
@@ -138,5 +139,33 @@ class ExpireSessionsTest extends TestCase
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->status);
         $this->assertSame($agent->id, $ticket->assigned_user_id);
         $this->assertSame(TicketStatus::AGUARDANDO, $queued->ticket()->first()?->status);
+    }
+
+    public function test_conta_as_encaminhadas_e_solta_a_trava_de_cada_uma(): void
+    {
+        $um = $this->botSession('-2 minutes');
+        $dois = $this->botSession('-1 minute');
+
+        $this->artisan('app:expire-bot-sessions')->expectsOutputToContain('silêncio: 2')->assertSuccessful();
+
+        foreach ([$um, $dois] as $session) {
+            $lock = Cache::lock('bot-ticket-'.$session->ticket_id, 5);
+            $this->assertTrue($lock->get(), 'a trava ficou presa');
+            $lock->release();
+        }
+    }
+
+    public function test_sessao_que_falha_e_reportada_e_solta_a_trava_e_nao_conta(): void
+    {
+        Exceptions::fake();
+        $session = $this->botSession('-1 minute');
+        $this->mock(BotEngine::class)->shouldReceive('handoff')->once()->andThrow(new RuntimeException('falhou'));
+
+        $this->artisan('app:expire-bot-sessions')->expectsOutputToContain('silêncio: 0')->assertSuccessful();
+
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'falhou');
+        $lock = Cache::lock('bot-ticket-'.$session->ticket_id, 5);
+        $this->assertTrue($lock->get(), 'a trava ficou presa');
+        $lock->release();
     }
 }

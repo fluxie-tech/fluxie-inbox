@@ -26,10 +26,6 @@ final class DefaultSectors
     /** @return bool `true` quando gravou algo (criou os setores ou só a marca); `false` se já estava instalado */
     public static function install(): bool
     {
-        if (self::isLoaded()) {
-            return false;
-        }
-
         return DB::transaction(function (): bool {
             // Dois processos (agendador e seeder) podem chegar juntos: o segundo espera e vê a marca do primeiro.
             DB::select('select pg_advisory_xact_lock(hashtext(?))', [self::MARK]);

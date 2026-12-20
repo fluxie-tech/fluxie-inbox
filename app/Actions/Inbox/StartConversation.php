@@ -53,7 +53,7 @@ class StartConversation
             return ['ticket' => $open, 'created' => false];
         }
 
-        $found = $this->number->assertExists((string) $contact->wa_id, $channel);
+        $found = $this->number->assertExists("{$contact->wa_id}", $channel);
 
         if (str_ends_with($found['chatId'], '@lid')) {
             $this->identities->adoptLid($contact, $found['chatId']);
@@ -109,7 +109,7 @@ class StartConversation
             mb_strlen($text) > self::TEXT_LIMIT => 'A mensagem passa de '.self::TEXT_LIMIT.' caracteres.',
             ! $user->active => 'Seu usuário está inativo.',
             ! $channel->active || ! $channel->isConnected() => 'Este canal está desativado ou desconectado do WhatsApp.',
-            ! str_ends_with((string) $contact->wa_id, '@c.us') => 'Este contato não tem telefone: só dá para conversar com quem tem número de WhatsApp.',
+            ! str_ends_with("{$contact->wa_id}", '@c.us') => 'Este contato não tem telefone: só dá para conversar com quem tem número de WhatsApp.',
             ! $sector->status->receivesTickets() || ! $user->canHandleSector($sector->id) => self::SECTOR_REFUSED,
             default => null,
         };

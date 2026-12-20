@@ -8,7 +8,9 @@ use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
+use App\Events\TicketUpdated;
 use App\Jobs\SendTicketMessageJob;
+use App\Jobs\SyncContactPhotoJob;
 use App\Models\BotSession;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -25,6 +27,7 @@ use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
@@ -100,6 +103,7 @@ class StartConversationTest extends TestCase
 
     public function test_cria_ticket_em_atendimento_com_dono_setor_evento_e_mensagem(): void
     {
+        Event::fake([TicketUpdated::class]);
         $result = $this->start();
         $ticket = $result['ticket'];
 
@@ -121,7 +125,10 @@ class StartConversationTest extends TestCase
         $this->assertSame($this->agent->id, $message->author_user_id);
         $this->assertSame('Olá, tudo bem?', $message->body);
 
+        $this->assertSame(['channel_id' => $this->channel->id, 'sector_id' => $this->sector->id], $event->payload);
         Queue::assertPushed(SendTicketMessageJob::class);
+        Queue::assertPushed(SyncContactPhotoJob::class, fn (SyncContactPhotoJob $job): bool => $job->contactId === $this->contact->id);
+        Event::assertDispatched(TicketUpdated::class, fn (TicketUpdated $event): bool => $event->ticketId === $ticket->id);
         $this->assertSame(0, BotSession::query()->count());
     }
 
@@ -173,7 +180,20 @@ class StartConversationTest extends TestCase
     public function test_texto_vazio_ou_longo_demais_nao_cria_nada(): void
     {
         $this->refuses(fn () => $this->start('   '), 'primeira mensagem');
-        $this->refuses(fn () => $this->start(str_repeat('a', 4097)), '4096');
+        $this->refuses(fn () => $this->start(str_repeat('a', 4097)), 'A mensagem passa de 4096 caracteres.');
+    }
+
+    public function test_texto_no_limite_de_4096_caracteres_passa_mesmo_com_acentos(): void
+    {
+        $this->assertTrue($this->start(str_repeat('é', 4096))['created']);
+    }
+
+    public function test_usuario_inativo_nao_cria_nada(): void
+    {
+        $inactive = User::factory()->create(['active' => false]);
+        $inactive->sectors()->attach($this->sector);
+
+        $this->refuses(fn () => $this->start(user: $inactive), 'Seu usuário está inativo.');
     }
 
     public function test_setor_que_nao_recebe_ou_que_o_atendente_nao_cobre_nao_cria_nada(): void

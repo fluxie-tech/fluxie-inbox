@@ -9,6 +9,7 @@ use App\Services\Waha\WahaRequestException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_map;
@@ -93,10 +94,13 @@ class WahaMessagesTest extends TestCase
         $full = array_map(fn (int $i): array => ['id' => "false_x@c.us_{$i}"], range(1, 100));
         Http::fake(['*/api/main/chats/all/messages*' => Http::response($full, 200)]);
         Log::spy();
+        $from = now()->subDay();
+        $to = now();
 
-        iterator_to_array($this->messages()->between(now()->subDay(), now()), false);
+        iterator_to_array($this->messages()->between($from, $to), false);
 
-        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message): bool => str_contains($message, 'teto'));
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => str_contains($message, 'teto')
+            && $context === ['sessao' => 'main', 'de' => $from->getTimestamp(), 'ate' => $to->getTimestamp()]);
     }
 
     public function test_falha_do_waha_lanca_waha_request_exception(): void
@@ -106,5 +110,35 @@ class WahaMessagesTest extends TestCase
         $this->expectException(WahaRequestException::class);
 
         iterator_to_array($this->messages()->between(now()->subDay(), now()), false);
+    }
+
+    public function test_janela_de_um_instante_so_pede_uma_vez(): void
+    {
+        Http::fake(['*/api/main/chats/all/messages*' => Http::response([], 200)]);
+        $at = now();
+
+        iterator_to_array($this->messages()->between($at, $at), false);
+
+        Http::assertSentCount(1);
+    }
+
+    /** @return array<string, array{string, list<array<mixed>>}> */
+    public static function dirtyPages(): array
+    {
+        return [
+            'itens que não são objetos saem' => ['[1,"x",null,{"id":"a"},["l"]]', [['id' => 'a'], []]],
+            'chaves numéricas saem do item' => ['[{"id":"a","0":"x"}]', [['id' => 'a']]],
+            'sem corpo' => ['', []],
+            'texto solto' => ['"texto"', []],
+        ];
+    }
+
+    /** @param  list<array<mixed>>  $expected */
+    #[DataProvider('dirtyPages')]
+    public function test_so_entrega_itens_em_formato_de_objeto(string $body, array $expected): void
+    {
+        Http::fake(['*/api/main/chats/all/messages*' => Http::response($body, 200, ['Content-Type' => 'application/json'])]);
+
+        $this->assertSame($expected, iterator_to_array($this->messages()->between(now()->subDay(), now()), false));
     }
 }

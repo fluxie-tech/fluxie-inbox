@@ -135,7 +135,7 @@ class SystemPageTest extends TestCase
     {
         Queue::fake();
 
-        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->set('confirm', 'atualizar')->call('update');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->set('confirm', 'atualizar')->call('update')->assertSet('problem', 'Digite ATUALIZAR para confirmar.');
 
         $this->assertSame(0, SystemUpdate::query()->count());
         Queue::assertNothingPushed();
@@ -240,7 +240,8 @@ class SystemPageTest extends TestCase
 
         Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->call('askUpdate')->assertSet('confirming', false)->assertSee($problem)
-            ->set('confirm', 'ATUALIZAR')->call('update')->assertSee($problem);
+            ->set('confirm', 'ATUALIZAR')->call('update')->assertSee($problem)
+            ->set('confirm', 'errada')->call('update')->assertSee($problem)->assertDontSee('Digite ATUALIZAR');
 
         $this->assertSame(0, SystemUpdate::query()->count());
         Queue::assertNothingPushed();
