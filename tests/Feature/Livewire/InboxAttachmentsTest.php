@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -296,5 +297,36 @@ class InboxAttachmentsTest extends TestCase
 
         $component->assertCount('attachments', 0)->assertHasNoErrors();
         $this->assertFalse($stray->exists());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function saidasDaConversa(): array
+    {
+        return ['abrir outro ticket' => ['select'], 'voltar para a lista' => ['deselect']];
+    }
+
+    #[DataProvider('saidasDaConversa')]
+    public function test_sair_da_conversa_descarta_anexos_painel_e_erros(string $exit): void
+    {
+        $other = Ticket::factory()->create([
+            'channel_id' => $this->ticket->channel_id,
+            'contact_id' => Contact::factory()->create()->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $this->me->id,
+        ]);
+        $component = $this->inbox();
+        $this->attach($component, ['foto.jpg' => self::JPEG]);
+        $component->assertCount('attachments', 1)->call('openPanel', 'close')->call('close')->assertHasErrors('closeReasonId')->assertSet('panel', 'close');
+
+        $exit === 'select' ? $component->call('select', $other->id) : $component->call('deselect');
+
+        $component->assertCount('attachments', 0)->assertSet('panel', null)->assertHasNoErrors()->assertDispatched('modal-close', name: 'close');
+    }
+
+    public function test_abrir_o_painel_de_novo_limpa_o_erro_da_tentativa_anterior(): void
+    {
+        $component = $this->inbox()->call('openPanel', 'close')->call('close')->assertHasErrors('closeReasonId');
+
+        $component->call('openPanel', 'close')->assertHasNoErrors();
     }
 }

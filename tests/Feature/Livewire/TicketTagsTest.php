@@ -16,13 +16,17 @@ use App\Models\TicketEvent;
 use App\Models\User;
 use App\Support\TicketTimeline;
 use Closure;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_filter;
+use function array_keys;
 use function json_encode;
 use function str_contains;
 
@@ -339,7 +343,7 @@ class TicketTagsTest extends TestCase
         $this->block()->call('removeTag', Tag::factory()->create()->id)->assertNotDispatched('toast-show');
         $this->block()->call('removeTag', $tag->id)
             ->assertDispatched('toast-show', fn (string $event, array $params): bool => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Etiqueta «Urgente» removida.')
-                && str_contains(json_encode($params), 'undo-ticket-tag'));
+                && $params['action'] === ['label' => 'Desfazer', 'event' => 'undo-ticket-tag', 'params' => ['ownerId' => $this->ticket->id, 'tagId' => $tag->id]]);
     }
 
     public function test_desfazer_recoloca_a_etiqueta_e_grava_o_evento(): void
@@ -421,5 +425,52 @@ class TicketTagsTest extends TestCase
         };
 
         $this->assertSame($anima, ($depois->effects['transition']['skip'] ?? false) !== true);
+    }
+
+    public function test_evento_de_outro_ticket_nao_relê_nem_com_etiqueta_nova_e_o_proprio_em_texto_relê(): void
+    {
+        $tela = $this->block();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chegou']));
+        $canal = 'echo-private:ticket.'.$this->ticket->id.',.ticket.updated';
+
+        $queries = [];
+        DB::listen(function (QueryExecuted $query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+        $tela->dispatch($canal, ['ticket_id' => $this->ticket->id + 1])->assertRenderSkipped();
+        $this->assertSame([], $queries, 'evento de outro ticket nem chega ao banco');
+        $tela->dispatch($canal, ['ticket_id' => (string) $this->ticket->id])->assertSee('Chegou');
+    }
+
+    public function test_so_aplicar_trava_o_ticket_e_ler_nunca_trava(): void
+    {
+        $tag = Tag::factory()->create();
+        $locks = [];
+        DB::listen(function (QueryExecuted $query) use (&$locks): void {
+            if (str_contains($query->sql, '"tickets"') && str_contains($query->sql, 'for update')) {
+                $locks[] = $query->sql;
+            }
+        });
+
+        $tela = $this->block()->dispatch('realtime-reconnected');
+        $this->assertSame([], $locks);
+
+        $tela->call('addTag', $tag->id);
+        $this->assertCount(1, $locks);
+    }
+
+    public function test_evento_que_redesenha_le_o_ticket_e_as_etiquetas_uma_vez_so(): void
+    {
+        $tela = $this->block();
+        $this->ticket->tags()->attach(Tag::factory()->create());
+        $count = [];
+        DB::listen(function (QueryExecuted $query) use (&$count): void {
+            $key = $query->sql.json_encode($query->bindings);
+            $count[$key] = ($count[$key] ?? 0) + 1;
+        });
+
+        $tela->dispatch('realtime-reconnected');
+
+        $this->assertSame([], array_keys(array_filter($count, fn (int $n): bool => $n > 1)));
     }
 }

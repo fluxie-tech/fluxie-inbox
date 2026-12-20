@@ -16,6 +16,7 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 
 use function assert;
+use function intval;
 use function is_numeric;
 use function mb_strlen;
 use function mb_substr;
@@ -108,7 +109,7 @@ class NewConversation extends Component
 
     private function asId(int|string|null $value): ?int
     {
-        return is_numeric($value) ? (int) $value : null;
+        return is_numeric($value) ? intval($value) : null;
     }
 
     public function pick(int $id): void
@@ -129,11 +130,10 @@ class NewConversation extends Component
     {
         $this->attempt++;
         $this->failure = null;
-        $this->resetErrorBag();
 
         $this->validate(
             // Nome e telefone com o teto da tela de Contatos (a coluna `name` tem 120).
-            ['channelId' => ['required', 'integer'], 'sectorId' => ['required', 'integer'], 'text' => ['required', 'string', 'max:'.StartConversation::TEXT_LIMIT], 'name' => ['string', 'max:120'], 'phone' => ['string', 'max:32']],
+            ['channelId' => ['required', 'integer'], 'sectorId' => ['required', 'integer'], 'text' => ['required', 'string', 'max:'.StartConversation::TEXT_LIMIT], 'name' => ['max:120'], 'phone' => ['max:32']],
             ['channelId.required' => 'Escolha o canal.', 'sectorId.required' => 'Escolha o setor.', 'text.required' => 'Escreva a primeira mensagem.', 'text.max' => 'A mensagem passa de '.StartConversation::TEXT_LIMIT.' caracteres.', 'name.max' => 'O nome passa de 120 caracteres.', 'phone.max' => 'O telefone passa de 32 caracteres.'],
         );
 

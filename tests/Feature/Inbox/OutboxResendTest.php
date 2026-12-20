@@ -163,7 +163,9 @@ class OutboxResendTest extends TestCase
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->call('resend', $message->id, true)
+            ->assertDispatched('transcript-refresh')
             ->call('resend', $message->id, true)
+            ->assertDispatched('transcript-refresh')
             ->assertSet('notice', null);
 
         Queue::assertPushed(SendTicketMessageJob::class, 1);
@@ -185,7 +187,8 @@ class OutboxResendTest extends TestCase
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->call('resend', $message->id, true)
-            ->assertSet('notice', 'Esta mensagem não pode ser reenviada.');
+            ->assertSet('notice', 'Esta mensagem não pode ser reenviada.')
+            ->assertNotDispatched('transcript-refresh');
 
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
@@ -209,11 +212,12 @@ class OutboxResendTest extends TestCase
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->call('resend', $unknown->id)
             ->assertSee('Confirme antes de tentar de novo')
-            ->assertDispatched('resend-confirmation', messageId: $unknown->id);
+            ->assertDispatched('resend-confirmation', messageId: $unknown->id)
+            ->assertNotDispatched('transcript-refresh');
         Queue::assertNotPushed(SendTicketMessageJob::class);
 
         // O diálogo do navegador devolve o "sim" por este evento: aí sim enfileira.
-        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->dispatch('resend-confirmed', messageId: $unknown->id);
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->dispatch('resend-confirmed', messageId: $unknown->id)->assertDispatched('transcript-refresh');
         Queue::assertPushedOn('outbound', SendTicketMessageJob::class);
     }
 
@@ -223,7 +227,8 @@ class OutboxResendTest extends TestCase
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->call('resend', $expired->id)
-            ->assertNotDispatched('resend-confirmation');
+            ->assertNotDispatched('resend-confirmation')
+            ->assertDispatched('transcript-refresh');
         Queue::assertPushedOn('outbound', SendTicketMessageJob::class);
     }
 

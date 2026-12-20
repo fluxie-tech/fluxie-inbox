@@ -19,7 +19,7 @@ trait MovesRows
      *
      * @param  Builder<TModel>  $ordered  a lista inteira, já na ordem de exibição
      */
-    protected function moveRow(Builder $ordered, string $positionColumn, int $id, string $direction): void
+    private function moveRow(Builder $ordered, string $positionColumn, int $id, string $direction): void
     {
         DB::transaction(function () use ($ordered, $positionColumn, $id, $direction): void {
             $ids = $ordered->lockForUpdate()->pluck('id')->values()->all();

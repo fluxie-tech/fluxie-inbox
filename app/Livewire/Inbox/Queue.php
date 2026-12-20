@@ -19,9 +19,8 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-use function array_map;
-use function array_values;
 use function assert;
+use function compact;
 use function in_array;
 use function mb_substr;
 use function trim;
@@ -49,6 +48,9 @@ class Queue extends Component
 
     /** Mais mudanças que isso no mesmo desenho: a lista inteira troca, e animar tudo só confunde (e pesa). */
     private const MAX_ANIMATED_CHANGES = 20;
+
+    /** Selo do cartão aberto que o responsável já está vendo. */
+    private const NO_UNREAD = 0;
 
     #[Url]
     public string $tab = 'todos';
@@ -105,7 +107,6 @@ class Queue extends Component
     {
         $this->openTicketId = $openTicketId;
         $this->forgetMissingTag();
-        $this->normalizeTab();
     }
 
     /** A aba Pendentes saiu (os pendentes são o grupo "Na automação"): um link ou valor antigo abre Todos. O `#[Url]` hidrata depois do `mount`, então também se confere ao ler. */
@@ -202,22 +203,18 @@ class Queue extends Component
         return $user;
     }
 
-    protected function openTicketIdForContact(): ?int
-    {
-        return $this->openTicketId;
-    }
-
     /**
      * Pula quando nada visível mudou desde o último desenho; a aba Encerrados sempre redesenha. Grava o digest lido: se a requisição
      * redesenha por outra chamada, o `render()` lê os mesmos dados (mesma `$dataKey`) e grava o mesmo digest.
      */
     private function unchanged(): bool
     {
-        if ($this->tab === 'encerrados') {
-            return false;
-        }
+        return $this->tab !== 'encerrados' && $this->remembered($this->digestOf($this->read()));
+    }
 
-        $digest = $this->digestOf($this->read());
+    /** Grava o digest lido e diz se era o mesmo do último desenho. */
+    private function remembered(string $digest): bool
+    {
         $same = $digest === $this->digest;
         $this->digest = $digest;
 
@@ -228,14 +225,14 @@ class Queue extends Component
     private function digestOf(array $data): string
     {
         $user = $this->user();
+        $compact = $user->prefersCompactQueue();
+        $sort = $user->queue_sort->value;
+        $tab = $this->tab;
+        $tagId = $this->tagId;
+        $search = $this->search;
 
-        return QueueDigest::of($data, [
-            'compact' => $user->prefersCompactQueue(),
-            'sort' => $user->queue_sort->value,
-            'tab' => $this->tab,
-            'tagId' => $this->tagId,
-            'search' => $this->search,
-        ]);
+        // `compact()` e não um array com chaves: a chave de um `=>` trocado por `>` ainda mudaria o digest e esconderia o esquecimento da entrada.
+        return QueueDigest::of($data, compact('compact', 'sort', 'tab', 'tagId', 'search'));
     }
 
     /** O botão só vale em Todos e Aguardando; nas outras abas o valor da URL é ignorado. */
@@ -285,7 +282,7 @@ class Queue extends Component
         // custaria um segundo redesenho no `ticket.seen`. Quem só espia vê o número real.
         $open = $this->drawn($data)->first(fn (Ticket $t): bool => $t->id === $this->openTicketId);
         if ($open !== null && in_array($open->assigned_user_id, [null, $user->id], true)) {
-            $open->setAttribute('unread', 0);
+            $open->setAttribute('unread', self::NO_UNREAD);
         }
 
         $this->dataKey = $key;
@@ -310,7 +307,7 @@ class Queue extends Component
 
         $this->sort = $user->queue_sort->value;
         $this->digest = $this->tab === 'encerrados' ? '' : $this->digestOf($data);
-        $ids = array_values(array_map(intval(...), $drawn->modelKeys()));
+        $ids = [...$drawn->map(fn (Ticket $t): int => $t->id)->all()];
 
         // O navegador só desliza a lista com 1 a 20 mudanças; a conta usa os ids que a Fila já tem, sem consulta nova.
         $changes = ListChange::count($this->drawnIds, $ids);
@@ -318,7 +315,7 @@ class Queue extends Component
 
         $this->hasDrawn = true;
         $this->drawnIds = $ids;
-        $this->unreadIds = array_values(array_map(intval(...), $drawn->filter(fn (Ticket $t): bool => $t->getAttribute('unread') > 0)->modelKeys()));
+        $this->unreadIds = [...$drawn->filter(fn (Ticket $t): bool => $t->getAttribute('unread') > 0)->map(fn (Ticket $t): int => $t->id)->all()];
 
         return view('livewire.inbox.queue', [
             ...$data,
