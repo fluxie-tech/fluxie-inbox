@@ -69,8 +69,9 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 
 ## Pendências de outros trabalhos (vindas de `docs/arquivo/2026-12-cobertura-100-e-lid/todo.md`)
 - [x] Tirar a exceção W1 do `CONSTRAINTS.md` (contagem do `AuditAction`, vence em 31/12/2026). PR própria, rótulo `regua-aprovada`.
-- [ ] T7 do LID no staging: nova conversa com número antigo digitado com o 9 envia; contato antigo com o 9 errado volta a receber;
-  correção do número pela ficha. Produção só com pedido do dono.
+- [ ] T7 do LID no staging: nova conversa com número antigo digitado com o 9 envia; contato antigo com o 9 errado volta a receber.
+  Precisa de um número que o WhatsApp registre sem o 9. O inverso (digitado sem o 9, registrado com ele) passou em 20/12/2026, na
+  Nova conversa e na correção pela ficha. Produção só com pedido do dono.
 - [x] Testes intermitentes (19/12/2026):
   - `LiveEffectsTest::test_midia_so_envia_arquivo_da_pasta_bot` e `TranscriptTest::test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio`: já estavam corrigidos (#253).
   - `EngineExtraNodesTest` e `TicketTimelineTest`: só falham com duas execuções ao mesmo tempo no mesmo checkout, que dividem o banco
