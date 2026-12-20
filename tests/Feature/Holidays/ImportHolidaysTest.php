@@ -19,10 +19,10 @@ class ImportHolidaysTest extends TestCase
     public function test_grava_so_as_linhas_boas_e_novas_e_facultativo_nao_fecha(): void
     {
         $rows = [
+            new HolidayImportRow(null, 'Ruim', null, 'Data inválida.', false),
+            new HolidayImportRow('2027-03-01', 'Já existe', HolidayKind::NACIONAL, null, true),
             new HolidayImportRow('2027-01-01', 'Ano Novo', HolidayKind::NACIONAL, null, false),
             new HolidayImportRow('2027-02-10', 'Quarta de Cinzas', HolidayKind::FACULTATIVO, null, false),
-            new HolidayImportRow('2027-03-01', 'Já existe', HolidayKind::NACIONAL, null, true),
-            new HolidayImportRow(null, 'Ruim', null, 'Data inválida.', false),
         ];
 
         $saved = (new ImportHolidays)($rows);
@@ -33,6 +33,18 @@ class ImportHolidaysTest extends TestCase
         $cinzas = Holiday::query()->whereDate('date', '2027-02-10')->firstOrFail();
         $this->assertFalse($cinzas->closes);
         $this->assertSame(HolidayKind::FACULTATIVO, $cinzas->kind);
+    }
+
+    public function test_linha_sem_data_ou_sem_tipo_nao_grava_mesmo_sem_erro_e_nao_para_as_seguintes(): void
+    {
+        $rows = [
+            new HolidayImportRow(null, 'Sem data', HolidayKind::NACIONAL, null, false),
+            new HolidayImportRow('2027-05-01', 'Sem tipo', null, null, false),
+            new HolidayImportRow('2027-01-01', 'Ano Novo', HolidayKind::NACIONAL, null, false),
+        ];
+
+        $this->assertSame(1, (new ImportHolidays)($rows));
+        $this->assertSame(['Ano Novo'], Holiday::query()->pluck('name')->all());
     }
 
     public function test_data_cadastrada_entre_a_previa_e_a_gravacao_e_pulada(): void

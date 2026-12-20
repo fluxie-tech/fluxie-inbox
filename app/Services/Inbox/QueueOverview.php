@@ -38,7 +38,7 @@ final class QueueOverview
 
         $first = $list->search(fn (Ticket $t): bool => $t->waiting_since === null);
 
-        return is_int($first) && $first > 0 ? $list->get($first)?->id : null;
+        return is_int($first) && $first > 0 ? $list[$first]->id : null;
     }
 
     /**

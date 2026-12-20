@@ -38,7 +38,7 @@ class RecoverMessages
 
             if ($message?->wasRecentlyCreated === true) {
                 $messages++;
-                $tickets[$message->ticket_id] = true;
+                $tickets[$message->ticket_id] = $message->ticket_id;
             }
         }
 

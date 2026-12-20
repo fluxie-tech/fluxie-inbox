@@ -103,4 +103,30 @@ class BotLockOrderTest extends TestCase
 
         $this->assertSame(0, BotSession::query()->count());
     }
+
+    /** A fusão trava o contato do telefone, não só o do lid: com ele preso, ela espera. */
+    public function test_a_fusao_espera_o_contato_do_telefone(): void
+    {
+        $phone = Contact::factory()->create();
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => '123@lid']);
+
+        $other = $this->blockingConnection();
+        $other->table('contacts')->where('id', $phone->id)->lock('for no key update')->first();
+
+        $this->assertWaitsOn($other, '"contacts"', fn () => (new MergeLidContact)($phone, $lid), 'A fusão devia esperar o contato do telefone.');
+    }
+
+    /** A sessão do bot do ticket do telefone também é travada antes de qualquer contato. */
+    public function test_a_fusao_espera_a_sessao_do_bot_do_ticket_do_telefone(): void
+    {
+        $phone = Contact::factory()->create();
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => '123@lid']);
+        $ticket = Ticket::factory()->for(Channel::factory())->create(['contact_id' => $phone->id]);
+        $session = BotSession::factory()->create(['ticket_id' => $ticket->id]);
+
+        $bot = $this->blockingConnection();
+        $bot->table('bot_sessions')->where('id', $session->id)->lock('for update')->first();
+
+        $this->assertWaitsOn($bot, 'bot_sessions', fn () => (new MergeLidContact)($phone, $lid), 'A fusão devia esperar a sessão do bot do telefone.');
+    }
 }
