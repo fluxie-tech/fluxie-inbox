@@ -166,7 +166,9 @@ class InboxQueueCardTest extends TestCase
     /** @return iterable<string, array{int, bool, list<string>, ?string}> Etiquetas da conversa, se o contato tem a dele, as que aparecem e os nomes escondidos no "+N". */
     public static function etiquetas(): iterable
     {
-        yield 'duas: sem o mais' => [2, false, ['Alfa', 'Beta'], null];
+        yield 'uma: sem o mais' => [1, false, ['Alfa'], null];
+        // No card do celular (de @xs a @md) só a primeira fica à vista e a segunda vira "+1"; no largo aparecem as duas.
+        yield 'duas: no celular a segunda vira mais 1' => [2, false, ['Alfa', 'Beta'], 'Beta'];
         yield 'três: mais 1' => [3, false, ['Alfa', 'Beta'], 'Cama'];
         yield 'quatro: mais 2 com os nomes' => [4, false, ['Alfa', 'Beta'], 'Cama, Delta'];
         yield 'a do contato vem primeiro e conta no limite' => [3, true, ['Revenda', 'Alfa'], 'Beta, Cama'];
