@@ -16,6 +16,7 @@ use App\Services\Backup\ManualBackupState;
 use App\Services\Backup\Restore\RestoreProgress;
 use App\Services\Backup\RunBackup;
 use App\Services\Update\ApplyUpdate;
+use App\Services\Update\CoolifyException;
 use App\Services\Update\OpenUpdate;
 use App\Settings\UpdateSettings;
 use Carbon\CarbonImmutable;
@@ -23,6 +24,7 @@ use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -49,6 +51,10 @@ class ApplyUpdateTest extends TestCase
 
     private SystemUpdate $update;
 
+    private bool $backupForbidden = false;
+
+    private bool $backupRan = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -66,15 +72,25 @@ class ApplyUpdateTest extends TestCase
         return $this->mock(RunBackup::class, fn (MockInterface $m) => $m->shouldReceive('__invoke')->once()->with(BackupKind::Manual)->andReturn($this->backupFile()));
     }
 
+    /** O backup não pode rodar neste teste; quem confere é o `apply()`, pelo efeito (a exceção do Mockery seria engolida pelo job). */
     private function noBackup(): void
     {
-        $this->mock(RunBackup::class, fn (MockInterface $m) => $m->shouldNotReceive('__invoke'));
+        $this->backupForbidden = true;
+        $this->mock(RunBackup::class, fn (MockInterface $m) => $m->shouldReceive('__invoke')->andReturnUsing(function (): BackupFile {
+            $this->backupRan = true;
+
+            return $this->backupFile();
+        }));
     }
 
     private function apply(): SystemUpdate
     {
         $this->fakeWorld();
         app(ApplyUpdate::class)($this->update);
+
+        if ($this->backupForbidden) {
+            $this->assertFalse($this->backupRan, 'O backup não podia rodar.');
+        }
 
         return $this->update->refresh();
     }
@@ -240,6 +256,7 @@ class ApplyUpdateTest extends TestCase
 
         $this->assertSame(UpdateStatus::Falhou, $update->status);
         $this->assertStringContainsString('pg_dump saiu com erro.', (string) $update->message);
+        $this->assertSame('O backup antes da atualização falhou: pg_dump saiu com erro.', $update->message);
         $this->assertNull($update->backup_file);
         $this->assertNothingChangedBehaviourInCoolify();
         $this->assertNotNull($this->audit(AuditAction::UpdateFailed));
@@ -309,6 +326,7 @@ class ApplyUpdateTest extends TestCase
         }));
 
         $this->assertSame(UpdateStatus::Falhou, $this->apply()->status);
+        $this->assertNull($this->update->previous_compose); // nem a leitura do Coolify para aplicar chegou a rodar
         $this->assertNothingChangedBehaviourInCoolify();
     }
 
@@ -352,6 +370,7 @@ class ApplyUpdateTest extends TestCase
         return [
             'sem conexão ou timeout' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out')],
             'HTTP 502' => [[502, ['message' => 'Bad Gateway']]],
+            'HTTP 500' => [[500, ['message' => 'Internal Server Error']]],
             'HTTP 503' => [[503, ['message' => 'Service Unavailable']]],
         ];
     }
@@ -478,7 +497,86 @@ class ApplyUpdateTest extends TestCase
 
         $this->assertSame(UpdateStatus::Falhou, $update->status);
         $this->assertStringContainsString('docs/deploy.md', (string) $update->message);
+        $this->assertStringContainsString('(O Coolify respondeu com erro interno (HTTP 502).)', (string) $update->message);
         $this->assertNotNull($this->audit(AuditAction::UpdateFailed));
+    }
+
+    public function test_versao_de_destino_que_nao_e_versao_falha_sem_backup_e_sem_chamar_nada(): void
+    {
+        $this->noBackup();
+        $this->update->update(['to_version' => 'torta']);
+
+        $update = $this->apply();
+
+        $this->assertSame(UpdateStatus::Falhou, $update->status);
+        $this->assertSame('A versão de destino não é válida.', $update->message);
+        Http::assertNothingSent();
+    }
+
+    /** @return array<string, array{bool, ?string, string}> */
+    public static function variaveisDeVersaoNoCoolify(): array
+    {
+        return [
+            'ausente' => [false, null, '0.1.0'],
+            'nula' => [true, null, '0.1.0'],
+            'vazia' => [true, '', '0.1.0'],
+            'prendendo outra versão' => [true, '0.0.9', '0.0.9'],
+        ];
+    }
+
+    /** O que a devolução regrava é a variável que o Coolify tinha; só sem valor útil entra a versão que roda. */
+    #[DataProvider('variaveisDeVersaoNoCoolify')]
+    public function test_a_versao_guardada_para_devolver_e_a_variavel_do_coolify_ou_a_que_roda(bool $present, ?string $value, string $expected): void
+    {
+        // O pré-voo grava a variável; a leitura de antes de aplicar é a segunda e é a que vale: aqui o Coolify devolve o que o caso pede.
+        $reads = 0;
+        $this->world['envs_get'] = function (Request $request) use (&$reads, $present, $value) {
+            return ++$reads === 1 ? $this->defaultStub('envs_get', $request) : [200, $present ? [['key' => 'FLUXIE_VERSION', 'value' => $value, 'is_preview' => false]] : []];
+        };
+        $this->backupOk();
+        $this->world['restart'] = [422, ['message' => 'boom']];
+
+        $update = $this->apply();
+
+        $this->assertSame(UpdateStatus::Revertida, $update->status);
+        $this->assertSame($expected, $update->previous_version);
+        $this->assertSame($expected, $this->envs['FLUXIE_VERSION']);
+        $this->assertSame(2, $reads);
+    }
+
+    /** @return array<string, array{?string, ?string, string}> */
+    public static function devolucaoSemOQueGuardar(): array
+    {
+        return [
+            'sem o compose anterior' => [null, '0.1.0', 'O compose anterior não ficou guardado.'],
+            'sem a versão anterior' => ['services: {}', null, 'A versão anterior não ficou guardada.'],
+        ];
+    }
+
+    #[DataProvider('devolucaoSemOQueGuardar')]
+    public function test_devolver_sem_o_que_guardar_fecha_como_falhou_com_o_motivo(?string $compose, ?string $version, string $why): void
+    {
+        $this->update->update(['previous_compose' => $compose, 'previous_version' => $version]);
+        $this->fakeWorld();
+
+        app(ApplyUpdate::class)->revert($this->update, 'o sistema não subiu.');
+
+        $update = $this->update->refresh();
+        $this->assertSame(UpdateStatus::Falhou, $update->status);
+        $this->assertSame("o sistema não subiu. Não foi possível devolver o compose e a versão anteriores ({$why}). Siga a recuperação do docs/deploy.md.", $update->message);
+    }
+
+    public function test_devolver_com_erro_que_nao_e_do_coolify_diz_so_erro_inesperado(): void
+    {
+        $this->update->update(['previous_compose' => 'services: {}', 'previous_version' => '0.1.0']);
+        $this->world['service_patch'] = fn () => throw new RuntimeException('detalhe interno');
+        $this->fakeWorld();
+
+        app(ApplyUpdate::class)->revert($this->update, 'o sistema não subiu.');
+
+        $update = $this->update->refresh();
+        $this->assertSame(UpdateStatus::Falhou, $update->status);
+        $this->assertSame('o sistema não subiu. Não foi possível devolver o compose e a versão anteriores (erro inesperado). Siga a recuperação do docs/deploy.md.', $update->message);
     }
 
     /** @return array<string, array{UpdateStatus}> */
@@ -550,6 +648,7 @@ class ApplyUpdateTest extends TestCase
 
     public function test_desfazer_a_gravacao_que_falha_deixa_falhou_com_a_recuperacao_e_pede_novo_alerta(): void
     {
+        Exceptions::fake();
         $this->backupOk();
         $patches = 0;
         $this->world['service_patch'] = function () use (&$patches): array {
@@ -566,6 +665,7 @@ class ApplyUpdateTest extends TestCase
 
         $this->assertSame(UpdateStatus::Falhou, $update->status);
         $this->assertNull($update->notified_at);
+        Exceptions::assertReported(fn (CoolifyException $e): bool => $e->status === 500);
         $this->assertStringContainsString('docs/deploy.md', (string) $update->message);
         $this->assertSame(1, AuditLog::query()->where('action', AuditAction::UpdateFailed->value)->count());
     }
