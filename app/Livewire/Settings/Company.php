@@ -19,6 +19,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+use function assert;
 use function implode;
 
 #[Title('Empresa')]
@@ -84,7 +85,7 @@ class Company extends Component
         $this->signatureTemplate = CompanySettings::signatureTemplate();
         $this->signaturePosition = CompanySettings::signaturePosition();
         $saved = CompanySettings::accessContactUserId();
-        $this->accessContactUserId = $saved !== null && $this->admins()->contains('id', $saved) ? (string) $saved : '';
+        $this->accessContactUserId = $saved !== null && $this->admins()->contains('id', $saved) ? "{$saved}" : '';
     }
 
     public function save(): void
@@ -93,10 +94,9 @@ class Company extends Component
 
         $this->validate([
             'name' => ['required', 'string', 'max:120'],
-            'signatureEnabled' => ['boolean'],
             'signatureTemplate' => ['required', 'string', 'max:300'],
             'signaturePosition' => ['required', 'in:'.implode(',', CompanySettings::POSITIONS)],
-            'accessContactUserId' => ['nullable', 'integer', Rule::exists('users', 'id')->where('active', true)->where('role', UserRole::ADMIN->value)],
+            'accessContactUserId' => ['integer', Rule::exists('users', 'id')->where('active', true)->where('role', UserRole::ADMIN->value)],
         ], [
             'name.required' => 'Informe o nome da empresa.',
             'name.max' => 'O nome pode ter até 120 caracteres.',
@@ -117,7 +117,7 @@ class Company extends Component
         ]);
 
         if ($contactId !== $before) {
-            Auditor::record(AuditAction::AccessContactUpdated, auth()->user(), $contactId === null ? 'automático' : User::query()->find($contactId)?->name);
+            Auditor::record(AuditAction::AccessContactUpdated, auth()->user(), $contactId === null ? 'automático' : User::query()->findOrFail($contactId)->name);
         }
 
         $this->saved = true;
@@ -131,15 +131,17 @@ class Company extends Component
 
     /** @return Collection<int, User> */
     #[Computed]
-    public function admins(): Collection
+    protected function admins(): Collection
     {
         return User::query()->where('active', true)->where('role', UserRole::ADMIN->value)->orderBy('name')->get(['id', 'name']);
     }
 
     /** Como a assinatura aparece numa mensagem de exemplo, com o nome de quem está editando; desligada, a mensagem sai sem ela. */
-    public function preview(): HtmlString
+    protected function preview(): HtmlString
     {
-        $signature = $this->signatureEnabled ? Signature::render($this->signatureTemplate, (string) auth()->user()?->name, 'Comercial', $this->name) : '';
+        $user = auth()->user();
+        assert($user instanceof User);
+        $signature = $this->signatureEnabled ? Signature::render($this->signatureTemplate, $user->name, 'Comercial', $this->name) : '';
         $sample = 'Bom dia! Tudo bem?';
 
         return WhatsAppText::html($signature === '' ? $sample : Signature::place($sample, $signature, $this->signaturePosition));

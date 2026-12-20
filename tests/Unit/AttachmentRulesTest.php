@@ -11,6 +11,8 @@ use ZipArchive;
 use function file_put_contents;
 use function mb_strlen;
 use function str_repeat;
+use function strlen;
+use function substr;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -61,34 +63,50 @@ class AttachmentRulesTest extends TestCase
             'mp3' => "ID3\x03\x00\x00\x00\x00\x00\x00".str_repeat("\xFF\xFB\x90\x00", 64),
             'mp4' => "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom\x00\x00\x00\x08free".str_repeat("\x00", 64),
             'ole' => "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".str_repeat("\x00", 600),
+            'kate' => "OggS\0\x02".str_repeat("\0", 20)."\x01\x1e\x80kate\0\0\0\0".str_repeat("\0", 64),
             'exe' => "MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00\xFF\xFF\x00\x00".str_repeat("\x00", 128),
         ];
     }
 
-    /** @return array<string, array{string, string, string}> nome, amostra, tipo esperado */
+    /** @return array<string, array{string, string, string, string}> nome, amostra, tipo esperado, categoria esperada */
     public static function aceitos(): array
     {
         return [
-            'jpeg' => ['foto.jpg', 'jpeg', 'image/jpeg'],
-            'jpeg maiusculo' => ['FOTO.JPEG', 'jpeg', 'image/jpeg'],
-            'png' => ['print.png', 'png', 'image/png'],
-            'pdf' => ['orcamento.pdf', 'pdf', 'application/pdf'],
-            'mp3' => ['audio.mp3', 'mp3', 'audio/mpeg'],
-            'mp4' => ['video.mp4', 'mp4', 'video/mp4'],
-            'm4a vira audio' => ['voz.m4a', 'mp4', 'audio/mp4'],
-            'doc' => ['contrato.doc', 'ole', 'application/msword'],
-            'xls' => ['planilha.xls', 'ole', 'application/vnd.ms-excel'],
+            'jpeg' => ['foto.jpg', 'jpeg', 'image/jpeg', 'image'],
+            'jpeg maiusculo' => ['FOTO.JPEG', 'jpeg', 'image/jpeg', 'image'],
+            'png' => ['print.png', 'png', 'image/png', 'image'],
+            'pdf' => ['orcamento.pdf', 'pdf', 'application/pdf', 'document'],
+            'mp3' => ['audio.mp3', 'mp3', 'audio/mpeg', 'audio'],
+            'mp4' => ['video.mp4', 'mp4', 'video/mp4', 'video'],
+            'ogg que o libmagic chama de application/ogg' => ['faixa.ogg', 'kate', 'audio/ogg', 'audio'],
+            'm4a vira audio' => ['voz.m4a', 'mp4', 'audio/mp4', 'audio'],
+            'doc' => ['contrato.doc', 'ole', 'application/msword', 'document'],
+            'xls' => ['planilha.xls', 'ole', 'application/vnd.ms-excel', 'document'],
         ];
     }
 
     #[DataProvider('aceitos')]
-    public function test_aceita_pelo_conteudo_e_pela_extensao_coerente(string $name, string $sample, string $mime): void
+    public function test_aceita_pelo_conteudo_e_pela_extensao_coerente(string $name, string $sample, string $mime, string $kind): void
     {
         $info = AttachmentRules::inspect($this->file($name, self::samples()[$sample]));
 
         $this->assertIsArray($info);
         $this->assertSame($mime, $info['mime']);
+        $this->assertSame($kind, $info['kind']);
         $this->assertNull(AttachmentRules::validate($this->file($name, self::samples()[$sample])));
+    }
+
+    /** O libmagic ora chama o Office de zip genérico: o tipo gravado segue a extensão. */
+    public function test_zip_com_extensao_de_office_recebe_o_tipo_do_office(): void
+    {
+        $docx = AttachmentRules::inspect($this->office('proposta.docx', 'a.txt'));
+        $xlsx = AttachmentRules::inspect($this->office('tabela.xlsx', 'a.txt'));
+
+        $this->assertIsArray($docx);
+        $this->assertSame('application/vnd.openxmlformats-officedocument.wordprocessingml.document', $docx['mime']);
+        $this->assertSame('document', $docx['kind']);
+        $this->assertIsArray($xlsx);
+        $this->assertSame('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $xlsx['mime']);
     }
 
     public function test_docx_xlsx_e_csv(): void
@@ -131,13 +149,31 @@ class AttachmentRulesTest extends TestCase
         $this->assertNotNull(AttachmentRules::validate($this->file('instalar.bat', "@echo off\r\n")));
     }
 
-    public function test_recusa_arquivo_vazio_e_acima_de_16_mb(): void
+    public function test_recusa_arquivo_vazio(): void
     {
-        $this->assertStringContainsString('vazio', (string) AttachmentRules::validate($this->file('vazio.pdf', '')));
+        $this->assertSame('O arquivo vazio.pdf está vazio.', AttachmentRules::validate($this->file('vazio.pdf', '')));
+        $this->assertNull(AttachmentRules::validate($this->file('um-byte.csv', "a;b\n")));
+    }
 
-        $big = $this->file('grande.pdf', self::samples()['pdf'].str_repeat('a', AttachmentRules::MAX_BYTES));
+    /** O limite é de 16 MB: o valor exato passa e um byte a mais não. */
+    public function test_limite_de_16_mb_vale_no_valor_exato_e_um_a_mais(): void
+    {
+        $pdf = self::samples()['pdf'];
 
-        $this->assertStringContainsString('16 MB', (string) AttachmentRules::validate($big));
+        $exato = $this->file('exato.pdf', $pdf.str_repeat('a', AttachmentRules::MAX_BYTES - strlen($pdf)));
+        $umAMais = $this->file('grande.pdf', $pdf.str_repeat('a', AttachmentRules::MAX_BYTES - strlen($pdf) + 1));
+
+        $this->assertNull(AttachmentRules::validate($exato));
+        $this->assertSame('O arquivo grande.pdf passa de 16 MB.', AttachmentRules::validate($umAMais));
+    }
+
+    public function test_gravacao_so_confere_o_cabecalho_nos_primeiros_38_bytes(): void
+    {
+        $cabecalho = OggOpusTest::header();
+
+        // Mono no byte 37 (o último dos 38 lidos) basta; um byte a menos no arquivo não deixa passar.
+        $this->assertNull(AttachmentRules::validate($this->file('v.ogg', substr($cabecalho, 0, 38)), voice: true));
+        $this->assertNotNull(AttachmentRules::validate($this->file('v.ogg', substr($cabecalho, 0, 37)), voice: true));
     }
 
     public function test_upload_interrompido_diz_que_nao_foi_possivel_receber_o_arquivo(): void
@@ -170,6 +206,12 @@ class AttachmentRulesTest extends TestCase
         $this->assertSame('arquivo.pdf', AttachmentRules::safeName("arquivo\x00\x1f.pdf"));
         $this->assertSame('arquivo', AttachmentRules::safeName('..'));
         $this->assertSame(100, mb_strlen(AttachmentRules::safeName(str_repeat('a', 300).'.pdf')));
+        $this->assertSame(str_repeat('ã', 100), AttachmentRules::safeName(str_repeat('ã', 150)));
+        $this->assertSame('foto.pdf', AttachmentRules::safeName("  foto.pdf \t"));
+        $this->assertSame('arquivo', AttachmentRules::safeName('   '));
+        $this->assertSame('foto.pdf', AttachmentRules::safeName('C:\\fakepath\\foto.pdf'));
+        // UTF-8 inválido não passa pelo filtro de controle: o nome vira o genérico.
+        $this->assertSame('arquivo', AttachmentRules::safeName("\xff\xfe.pdf"));
     }
 
     public function test_tipo_pela_extensao_do_mime_gravado(): void

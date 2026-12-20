@@ -34,20 +34,30 @@ final class ApplyUpdate
             return;
         }
 
+        $compose = $this->prepare($update);
+
+        if ($compose !== null && $this->at($update, UpdateStatus::Backup)) {
+            $this->apply($update, $compose);
+        }
+    }
+
+    /** Confere e faz o backup; devolve o compose da Release, ou nulo se a conferência falhou ou o vigia fechou no meio. */
+    private function prepare(SystemUpdate $update): ?string
+    {
         try {
             $compose = $this->checked($update);
             if (! $update->moveTo(UpdateStatus::Backup)) {
-                return; // o vigia fechou no meio
+                return null;
             }
 
             $update->update(['backup_file' => ($this->backup)()]);
         } catch (RuntimeException $e) {
             $this->fail($update, $e->getMessage());
 
-            return;
+            return null;
         }
 
-        $this->at($update, UpdateStatus::Backup) && $this->apply($update, $compose);
+        return $compose;
     }
 
     /** Fecha como `falhou` (só vale para o que ainda não mexeu no Coolify, ou para a devolução que não deu). */
@@ -115,7 +125,9 @@ final class ApplyUpdate
         } catch (Throwable $e) {
             // Qualquer outra falha depois da primeira escrita devolve; o que não é do Coolify é relançado para ser reportado.
             $this->revert($update, $e instanceof CoolifyException ? $e->getMessage() : 'Erro inesperado ao aplicar a atualização.');
-            $e instanceof CoolifyException || throw $e;
+            if (! $e instanceof CoolifyException) {
+                throw $e;
+            }
         }
     }
 
@@ -142,8 +154,7 @@ final class ApplyUpdate
     private function restoreWrites(SystemUpdate $update): void
     {
         try {
-            $this->coolify->putCompose($update->previous_compose ?? throw new CoolifyException('O compose anterior não ficou guardado.'));
-            $this->coolify->setEnv(self::VERSION_KEY, $update->previous_version ?? throw new CoolifyException('A versão anterior não ficou guardada.'));
+            $this->writePrevious($update);
         } catch (Throwable $e) {
             report($e);
             // O Coolify pode ficar com os valores novos: a linha deixa de dizer `revertida` e o vigia avisa de novo.
@@ -156,8 +167,7 @@ final class ApplyUpdate
     public function revert(SystemUpdate $update, string $reason): void
     {
         try {
-            $this->coolify->putCompose($update->previous_compose ?? throw new CoolifyException('O compose anterior não ficou guardado.'));
-            $this->coolify->setEnv(self::VERSION_KEY, $update->previous_version ?? throw new CoolifyException('A versão anterior não ficou guardada.'));
+            $this->writePrevious($update);
         } catch (Throwable $e) {
             $why = $e instanceof CoolifyException ? $e->getMessage() : 'erro inesperado';
             $this->fail($update, "{$reason} Não foi possível devolver o compose e a versão anteriores ({$why}). Siga a recuperação do docs/deploy.md.");
@@ -166,6 +176,13 @@ final class ApplyUpdate
         }
 
         ($this->closer)($update, UpdateStatus::Revertida, "A atualização foi desfeita: {$reason}", AuditAction::UpdateReverted);
+    }
+
+    /** @throws CoolifyException */
+    private function writePrevious(SystemUpdate $update): void
+    {
+        $this->coolify->putCompose($update->previous_compose ?? throw new CoolifyException('O compose anterior não ficou guardado.'));
+        $this->coolify->setEnv(self::VERSION_KEY, $update->previous_version ?? throw new CoolifyException('A versão anterior não ficou guardada.'));
     }
 
     private function at(SystemUpdate $update, UpdateStatus $status): bool

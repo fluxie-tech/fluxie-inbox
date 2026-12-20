@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Feature\Update\FakesUpdateWorld;
 use Tests\TestCase;
 
@@ -210,5 +212,122 @@ class ResetSystemPageTest extends TestCase
         $page->set('resetAgree', true)->set('resetName', 'Dimetal')->set('resetPassword', 'secret-123')->call('resetSystem');
 
         Queue::assertPushed(ResetSystemJob::class, 1);
+    }
+
+    public function test_abrir_o_zerar_limpa_o_que_foi_digitado_antes(): void
+    {
+        $this->reset();
+
+        Livewire::actingAs($this->admin())->test(System::class)
+            ->set('resetAgree', true)
+            ->set('resetName', 'Dimetal')
+            ->set('resetPassword', 'secret-123')
+            ->call('askReset')
+            ->assertSet('resetAgree', false)
+            ->assertSet('resetName', '')
+            ->assertSet('resetPassword', '');
+    }
+
+    public function test_a_senha_digitada_nao_fica_na_tela_depois_de_conferir(): void
+    {
+        $this->reset();
+
+        $this->filled($this->admin(), password: 'errada')->call('resetSystem')->assertSet('resetPassword', '');
+    }
+
+    public function test_limite_de_tentativas_e_por_usuario_dura_60_segundos_e_diz_quanto_esperar(): void
+    {
+        config(['cache.default' => 'array']);
+        $this->freezeTime();
+        $this->reset();
+        $admin = $this->admin();
+        $page = $this->filled($admin, password: 'errada');
+
+        foreach (range(1, 5) as $ignored) {
+            $page->call('resetSystem')->assertSet('resetProblem', 'Senha incorreta.');
+        }
+
+        $page->set('resetPassword', 'secret-123')->call('resetSystem')->assertSet('resetProblem', 'Muitas tentativas. Espere 60 segundos.');
+        $this->assertTrue(RateLimiter::tooManyAttempts('reset-system:'.$admin->id, 5));
+    }
+
+    public function test_senha_certa_zera_as_tentativas_erradas(): void
+    {
+        config(['cache.default' => 'array']);
+        $this->reset(null, 1);
+        $admin = $this->admin();
+        $page = $this->filled($admin, password: 'errada')->call('resetSystem')->call('resetSystem');
+        $this->assertEquals(2, RateLimiter::attempts('reset-system:'.$admin->id));
+
+        $page->set('resetPassword', 'secret-123')->call('resetSystem')->assertRedirect(route('restauracao'));
+
+        $this->assertEquals(0, RateLimiter::attempts('reset-system:'.$admin->id));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function nomesComAcento(): array
+    {
+        return [
+            'empresa em maiúsculas, digitado em minúsculas' => ['AÇÃO', 'ação'],
+            'empresa em minúsculas, digitado em maiúsculas' => ['ação', 'AÇÃO'],
+        ];
+    }
+
+    #[DataProvider('nomesComAcento')]
+    public function test_nome_com_acento_e_aceito_em_qualquer_caixa(string $company, string $typed): void
+    {
+        SettingStore::put('company.name', $company);
+        $this->reset(null, 1);
+
+        $this->filled($this->admin(), $typed)->call('resetSystem')->assertRedirect(route('restauracao'));
+    }
+
+    public function test_o_trinco_solta_quando_o_zerar_e_recusado(): void
+    {
+        $this->reset('Há um backup manual em andamento.');
+
+        $this->filled($this->admin())->call('resetSystem')->assertNoRedirect();
+
+        $this->assertLatchIsFree();
+    }
+
+    public function test_o_trinco_solta_quando_o_zerar_falha(): void
+    {
+        $this->mock(ResetSystem::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('problem')->andReturn(null);
+            $mock->shouldReceive('start')->andThrow(new RuntimeException('falhou'));
+        });
+        $page = $this->filled($this->admin());
+
+        try {
+            $page->call('resetSystem');
+            $this->fail('A falha do zerar tem de subir.');
+        } catch (RuntimeException) {
+            $this->assertLatchIsFree();
+        }
+    }
+
+    public function test_o_trinco_dura_120_segundos(): void
+    {
+        config(['cache.default' => 'array']);
+        $this->freezeTime();
+        $this->mock(ResetSystem::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('problem')->andReturn(null);
+            $mock->shouldReceive('start')->once()->andReturnUsing(function (): void {
+                $this->travel(119)->seconds();
+                $this->assertFalse(Cache::lock('reset-system-dispatch', 1)->get(), 'aos 119 s o trinco ainda vale');
+                $this->travel(1)->seconds();
+                $this->assertLatchIsFree();
+            });
+        });
+
+        $this->filled($this->admin())->call('resetSystem')->assertRedirect(route('restauracao'));
+    }
+
+    private function assertLatchIsFree(): void
+    {
+        $lock = Cache::lock('reset-system-dispatch', 1);
+        $this->assertTrue($lock->get(), 'o trinco do zerar deveria estar solto');
+        $lock->release();
     }
 }

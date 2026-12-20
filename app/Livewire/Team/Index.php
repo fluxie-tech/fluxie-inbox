@@ -17,7 +17,8 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use stdClass;
 
-use function filter_var;
+use function assert;
+use function is_int;
 use function is_string;
 use function trim;
 
@@ -75,10 +76,11 @@ class Index extends Component
             // Pendente (automação) e encerrada ninguém atende: ficam fora da lista de conversas.
             // Sem hidratar modelos (com 2 mil abertos: 205 ms → 13 ms); o rótulo é o de Contact::label().
             'openTickets' => $open->mapWithKeys(function (stdClass $row): array {
+                assert(is_int($row->id));
                 $name = is_string($row->name) ? trim($row->name) : '';
                 $label = $name !== '' ? $name : PhoneFormat::display(is_string($row->wa_id) ? $row->wa_id : null);
 
-                return [(int) filter_var($row->id, FILTER_VALIDATE_INT) => ['protocol' => $row->protocol, 'contact' => $row->contact_id === null ? null : $label]];
+                return [$row->id => ['protocol' => $row->protocol, 'contact' => $label]];
             }),
         ]);
     }

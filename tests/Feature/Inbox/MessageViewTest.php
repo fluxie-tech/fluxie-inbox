@@ -232,6 +232,7 @@ class MessageViewTest extends TestCase
             'áudio' => [$media('audio/ogg'), 'audio'],
             'vídeo' => [$media('video/mp4'), 'video'],
             'documento' => [$media('application/pdf'), 'document'],
+            'arquivo sem tipo informado' => [['type' => 'media', 'body' => '', 'media_mime' => null, 'media_ref' => 'ref'], 'document'],
         ];
     }
 

@@ -355,4 +355,54 @@ class UsersPageTest extends TestCase
 
         $this->assertSame(2, $users->firstWhere('id', $target->id)->open_tickets_count);
     }
+
+    public function test_abrir_o_formulario_abre_limpo_e_salvar_conta_o_envio_fecha_e_limpa(): void
+    {
+        $target = $this->as(UserRole::ATENDENTE);
+        $page = Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)
+            ->assertViewHas('editing', null)
+            ->call('edit', $target->id)
+            ->assertSet('showForm', true)
+            ->assertSet('editingId', $target->id)
+            ->assertViewHas('editing', fn (User $editing): bool => $editing->is($target));
+
+        $page->call('newUser')
+            ->assertSet('showForm', true)
+            ->assertSet('editingId', null)
+            ->assertSet('name', '')
+            ->assertSet('email', '')
+            ->assertViewHas('editing', null);
+
+        // Abrir outra pessoa para editar descarta o erro do formulário anterior.
+        $page->call('save')->assertHasErrors()->call('edit', $target->id)->assertHasNoErrors();
+        $page->call('newUser')->assertSet('attempt', 1)->call('save')->assertHasErrors()->assertSet('attempt', 2)->call('save')->assertSet('attempt', 3);
+
+        $page->set('name', 'Nova Pessoa')->set('email', 'nova@example.com')->set('password', 'senha-boa-123')->call('save')
+            ->assertHasNoErrors()
+            ->assertSet('showForm', false)
+            ->assertSet('name', '')
+            ->assertSet('email', '')
+            ->assertSet('password', '');
+    }
+
+    public function test_o_limite_de_conversas_volta_ao_formulario_como_texto_e_o_vazio_e_sem_limite(): void
+    {
+        $com = User::factory()->create(['max_tickets' => 7]);
+        $sem = User::factory()->create(['max_tickets' => null]);
+        $page = Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class);
+
+        $this->assertSame('7', $page->call('edit', $com->id)->get('maxTickets'));
+        $this->assertSame('', $page->call('edit', $sem->id)->get('maxTickets'));
+
+        $page->set('maxTickets', '12')->call('save')->assertHasNoErrors();
+        $this->assertSame(12, $sem->fresh()?->max_tickets);
+    }
+
+    public function test_cada_papel_so_oferece_os_papeis_que_pode_criar(): void
+    {
+        $papeis = fn (UserRole $role): array => Livewire::actingAs($this->as($role))->test(Users::class)->viewData('roles');
+
+        $this->assertSame([UserRole::ATENDENTE], $papeis(UserRole::SUPERVISOR));
+        $this->assertSame([UserRole::ADMIN, UserRole::SUPERVISOR, UserRole::ATENDENTE], $papeis(UserRole::ADMIN));
+    }
 }

@@ -10,6 +10,7 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Team\UserActivity;
+use App\Settings\CompanySettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -82,13 +83,19 @@ class TeamPageTest extends TestCase
         $pendente = $this->ticket(TicketStatus::PENDENTE);
         $encerrado = $this->ticket(TicketStatus::ENCERRADO);
         $atendendo->contact->update(['name' => null]);
+        $comEspacos = $this->ticket(TicketStatus::AGUARDANDO);
+        DB::table('contacts')->where('id', $comEspacos->contact_id)->update(['name' => '  Ana Silva ']);
+        $semNumero = $this->ticket(TicketStatus::AGUARDANDO);
+        DB::table('contacts')->where('id', $semNumero->contact_id)->update(['name' => '   ', 'wa_id' => null, 'lid' => '123456@lid']);
 
         $tickets = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->viewData('openTickets')->all();
 
-        $this->assertEqualsCanonicalizing([$aguardando->id, $atendendo->id], array_keys($tickets));
+        $this->assertEqualsCanonicalizing([$aguardando->id, $atendendo->id, $comEspacos->id, $semNumero->id], array_keys($tickets));
         $this->assertSame($aguardando->protocol, $tickets[$aguardando->id]['protocol']);
         $this->assertSame($aguardando->contact->label(), $tickets[$aguardando->id]['contact']);
         $this->assertSame($atendendo->contact->fresh()?->label(), $tickets[$atendendo->id]['contact']);
+        $this->assertSame('Ana Silva', $tickets[$comEspacos->id]['contact']);
+        $this->assertSame($semNumero->contact->fresh()?->label(), $tickets[$semNumero->id]['contact']);
         $this->assertArrayNotHasKey($pendente->id, $tickets);
         $this->assertArrayNotHasKey($encerrado->id, $tickets);
     }
@@ -159,8 +166,24 @@ class TeamPageTest extends TestCase
         $reply(40);
         $this->assertSame(100.0, $view->call('$refresh')->viewData('slaToday'));
 
-        $this->travel(61)->seconds();
+        // O limite é de 60 s: aos 59 ainda vale o guardado, aos 60 o relatório roda de novo.
+        $this->travel(59)->seconds();
+        $this->assertSame(100.0, $view->call('$refresh')->viewData('slaToday'));
+
+        $this->travel(1)->seconds();
         $this->assertSame(50.0, $view->call('$refresh')->viewData('slaToday'));
+    }
+
+    public function test_o_relatorio_de_hoje_fica_guardado_por_dia_de_brasilia_e_prazo_de_sla(): void
+    {
+        config(['cache.default' => 'array']);
+        Cache::forgetDriver();
+        $this->travelTo(CarbonImmutable::parse('2026-10-30 15:00:00'));
+        $dia = CarbonImmutable::now(config()->string('app.display_timezone'))->format('Y-m-d');
+        $chave = 'team-today:'.$dia.':'.CompanySettings::slaMinutes();
+        Cache::put($chave, ['sla_percent' => 42.5, 'by_agent' => []], 60);
+
+        $this->assertSame(42.5, Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->viewData('slaToday'));
     }
 
     public function test_cartoes_do_topo_batem_com_a_tabela_a_fila_e_o_relatorio_de_hoje(): void

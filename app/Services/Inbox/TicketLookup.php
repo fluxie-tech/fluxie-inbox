@@ -8,7 +8,6 @@ use App\Models\User;
 
 use function array_filter;
 use function array_slice;
-use function array_values;
 use function is_int;
 
 /** As leituras de ticket "só se o usuário pode vê-lo" da tela de atendimento. */
@@ -54,21 +53,20 @@ final class TicketLookup
 
     /**
      * Dos ids com rascunho guardado no navegador, os de ticket encerrado que o usuário ainda vê (o navegador apaga esses
-     * rascunhos). Só inteiros positivos, até 200: o id vem do navegador.
+     * rascunhos). Só inteiros, até 200: o id vem do navegador (id que não existe não acha ticket).
      *
      * @param  array<mixed>  $ids
      * @return list<int>
      */
     public function closedAmong(User $user, array $ids): array
     {
-        $valid = array_values(array_filter(array_slice($ids, 0, 200), fn ($id): bool => is_int($id) && $id > 0));
+        $valid = array_filter(array_slice($ids, 0, 200), fn ($id): bool => is_int($id));
 
         $closed = Ticket::query()->readableBy($user)
             ->whereIn('id', $valid)
             ->where('status', TicketStatus::ENCERRADO->value)
-            ->get(['id'])
-            ->map(fn (Ticket $ticket): int => $ticket->id);
+            ->get(['id']);
 
-        return array_values($closed->all());
+        return [...$closed->map(fn (Ticket $ticket): int => $ticket->id)];
     }
 }

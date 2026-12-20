@@ -39,7 +39,7 @@ final class TranscriptTimeline
         $known = $this->knownContacts($messages, $readonly);
         $items = $this->ordered($messages, $notes, $events);
         // Os nomes de setor e de pessoa dos eventos vêm de uma consulta por tipo para a lista toda.
-        $sentences = $events === null || $events->isEmpty() ? null : new TicketTimeline($events);
+        $sentences = new TicketTimeline($events ?? new Collection);
 
         $today = CarbonImmutable::instance($now)->setTimezone($tz);
         $rows = [];
@@ -58,7 +58,7 @@ final class TranscriptTimeline
             }
 
             if ($item instanceof TicketEvent) {
-                $rows[] = new TimelineRow('event', $item, sentence: $sentences?->sentence($item), time: $local->format('H:i'));
+                $rows[] = new TimelineRow('event', $item, sentence: $sentences->sentence($item), time: $local->format('H:i'));
                 $previous = null;
 
                 continue;
@@ -104,12 +104,18 @@ final class TranscriptTimeline
     private function messageRow(Message $item, ?Message $previous, string $tz, CarbonInterface $now, ?User $viewer, bool $replies, bool $readonly, array $known): TimelineRow
     {
         $continues = $previous !== null
-            && $this->groupKey($previous) === $this->groupKey($item)
+            && $previous->direction === $item->direction
+            && $previous->origin === $item->origin
+            && $previous->author_user_id === $item->author_user_id
             && $item->sent_at->getTimestamp() - $previous->sent_at->getTimestamp() <= self::GROUP_SECONDS;
 
         $view = new MessageView($item, $continues, $viewer, $replies, $readonly, $now, $known);
-        $stamp = fn (?CarbonInterface $at): ?string => $at?->copy()->timezone($tz)->format('d/m H:i');
-        $stamps = ['sent' => (string) $stamp($item->sent_at), 'delivered' => $view->out ? $stamp($item->delivered_at) : null, 'read' => $view->out ? $stamp($item->read_at) : null];
+        $stamp = fn (CarbonInterface $at): string => $at->copy()->timezone($tz)->format('d/m H:i');
+        $stamps = [
+            'sent' => $stamp($item->sent_at),
+            'delivered' => $view->out && $item->delivered_at !== null ? $stamp($item->delivered_at) : null,
+            'read' => $view->out && $item->read_at !== null ? $stamp($item->read_at) : null,
+        ];
 
         return new TimelineRow('message', $item, continues: $continues, author: $continues ? null : MessageAuthor::label($item, $viewer), view: $view, stamps: $stamps);
     }
@@ -127,11 +133,6 @@ final class TranscriptTimeline
         return $day->year === $now->year
             ? self::WEEKDAYS[$day->dayOfWeek].', '.$day->format('d/m')
             : $day->format('d/m/Y');
-    }
-
-    private function groupKey(Message $message): string
-    {
-        return $message->direction->value.'|'.$message->origin->value.'|'.$message->author_user_id;
     }
 
     /**

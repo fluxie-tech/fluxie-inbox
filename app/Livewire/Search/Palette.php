@@ -13,9 +13,9 @@ use Livewire\Component;
 use function addcslashes;
 use function array_keys;
 use function array_map;
-use function array_values;
 use function assert;
 use function implode;
+use function is_array;
 use function mb_substr;
 use function preg_quote;
 use function preg_split;
@@ -41,7 +41,9 @@ class Palette extends Component
     public function highlight(string $text): HtmlString
     {
         $term = trim($this->q);
-        $parts = $term === '' ? [$text] : (preg_split('/('.preg_quote($term, '/').')/iu', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text]);
+        $parts = $term === '' ? [$text] : preg_split('/('.preg_quote($term, '/').')/iu', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        // Só falha por limite do PCRE; o texto vem do banco (UTF-8 válido) e o termo é escapado.
+        assert(is_array($parts));
 
         return new HtmlString(implode('', array_map(
             fn (string $part, int $i): string => $i % 2 === 1 ? '<b class="rounded-sm bg-accent-soft font-semibold text-ink">'.e($part).'</b>' : e($part),
@@ -50,7 +52,7 @@ class Palette extends Component
         )));
     }
 
-    /** @return array{tickets: list<array{label: string, detail: string, url: string}>, contacts: list<array{label: string, detail: string, url: string}>, actions: list<array{label: string, url?: string, action?: string, phone?: string, ticket?: int}>} */
+    /** @return array{tickets: array<int, array{label: string, detail: string, url: string}>, contacts: array<int, array{label: string, detail: string, url: string}>, actions: list<array{label: string, url?: string, action?: string, phone?: string, ticket?: int}>} */
     public function results(): array
     {
         $user = auth()->user();
@@ -65,22 +67,27 @@ class Palette extends Component
         ];
     }
 
-    /** @return list<array{label: string, detail: string, url: string}> */
+    /** @return array<int, array{label: string, detail: string, url: string}> */
     private function contacts(string $term): array
     {
-        return array_values(Contact::query()->search($term)->orderBy('name')->limit(self::LIMIT)->get()
+        return Contact::query()->search($term)->orderBy('name')->limit(self::LIMIT)->get()
             ->map(fn (Contact $contact) => ['label' => $contact->label(), 'detail' => $contact->phoneLabel(), 'url' => route('contatos', ['contato' => $contact->id])])
-            ->all());
+            ->all();
     }
 
-    /** @return list<array{label: string, detail: string, url: string}> */
+    /** @return array<int, array{label: string, detail: string, url: string}> */
     private function tickets(User $user, string $term): array
     {
         $like = '%'.addcslashes($term, '%_\\').'%';
 
-        return array_values(Ticket::query()->readableBy($user)->whereRaw('protocol ilike ?', [$like])->with('contact')->orderByRaw('lower(protocol) = lower(?) desc', [$term])->latest('opened_at')->limit(self::LIMIT)->get()
-            ->map(fn (Ticket $ticket) => ['label' => (string) $ticket->protocol, 'detail' => $ticket->contact?->label() ?? '', 'url' => route('inbox', ['ticket' => $ticket->id])])
-            ->all());
+        return Ticket::query()->readableBy($user)->whereRaw('protocol ilike ?', [$like])->with('contact')->orderByRaw('lower(protocol) = lower(?) desc', [$term])->latest('opened_at')->limit(self::LIMIT)->get()
+            ->map(function (Ticket $ticket): array {
+                // `tickets.contact_id` é NOT NULL com chave estrangeira: o contato existe sempre.
+                assert($ticket->contact instanceof Contact);
+
+                return ['label' => "{$ticket->protocol}", 'detail' => $ticket->contact->label(), 'url' => route('inbox', ['ticket' => $ticket->id])];
+            })
+            ->all();
     }
 
     public function render(): View

@@ -32,7 +32,7 @@ class ResetSystemJob implements ShouldQueue
             $reset->run();
         } catch (RestoreRejected $e) {
             // Falha de passo ou lock ocupado; o andamento (da falha) já está gravado no `run()`.
-            Log::warning('Zerar o sistema recusado: '.$e->getMessage());
+            Log::warning('Zerar o sistema recusado', ['erro' => $e->getMessage()]);
         }
     }
 
@@ -46,7 +46,10 @@ class ResetSystemJob implements ShouldQueue
             return;
         }
 
-        $e === null || report($e);
+        if ($e !== null) {
+            report($e);
+        }
+
         $progress->fail('O zerar foi interrompido. Para continuar: php artisan app:reset-system --continue');
     }
 }

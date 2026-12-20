@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Http;
 
 use function base64_encode;
 use function filter_var;
-use function is_array;
 use function is_string;
 use function rtrim;
 
@@ -18,6 +17,11 @@ final class Coolify
 {
     /** UUID que nunca existe: a resposta (404 ou 403) prova a permissão `deploy` sem mexer em nada. */
     private const MISSING_UUID = '00000000-nao-existe-0000';
+
+    /** Ajuste fino, em segundos: tempo para conectar ao painel e para ele responder. */
+    private const CONNECT_TIMEOUT = 5;
+
+    private const TIMEOUT = 30;
 
     public function compose(): string
     {
@@ -32,8 +36,11 @@ final class Coolify
         $envs = [];
 
         foreach ((array) $this->send('GET', '/envs')->json() as $env) {
-            if (is_array($env) && is_string($env['key'] ?? null) && ! filter_var($env['is_preview'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-                $envs[$env['key']] = is_string($env['value'] ?? null) ? $env['value'] : null;
+            $key = data_get($env, 'key');
+
+            if (is_string($key) && ! filter_var(data_get($env, 'is_preview', false), FILTER_VALIDATE_BOOLEAN)) {
+                $value = data_get($env, 'value');
+                $envs[$key] = is_string($value) ? $value : null;
             }
         }
 
@@ -102,7 +109,7 @@ final class Coolify
         $url = rtrim($panel, '/')."/api/v1/services/{$uuid}{$path}";
 
         try {
-            return Http::withToken($token)->acceptJson()->asJson()->connectTimeout(5)->timeout(30)
+            return Http::withToken($token)->acceptJson()->asJson()->connectTimeout(self::CONNECT_TIMEOUT)->timeout(self::TIMEOUT)
                 ->send($method, $url, $body === [] ? [] : ['json' => $body]);
         } catch (ConnectionException) {
             // Sem `previous`: a mensagem do cURL pode trazer o cabeçalho com o token.

@@ -34,7 +34,7 @@ class QueueItem extends Component
     private bool $counted = false;
 
     /** @return array<string, string> */
-    public function getListeners(): array
+    protected function getListeners(): array
     {
         return [
             'echo-private:inbox,.ticket.updated' => 'onTicketUpdated',
@@ -72,8 +72,6 @@ class QueueItem extends Component
 
         if ($counts === $this->counts) {
             $this->skipRender();
-
-            return;
         }
 
         $this->counts = $counts;
@@ -118,9 +116,10 @@ class QueueItem extends Component
         // O título da aba (resources/js/tab-title.js) mostra o "(N)" em qualquer tela; só chega aqui quando os números mudaram.
         $this->dispatch('queue-unread', count: $this->counts['unread']);
 
+        // `counts` e `current` são propriedades públicas: o Livewire já as entrega à view.
         // A barra só tem o selo vermelho: o número é o de estourados, nunca o de aguardando (decisão 3).
         return $this->bar
-            ? view('livewire.navigation.queue-item-bar', ['item' => $this->item(), 'badge' => $this->counts['breached'], 'current' => $this->current])
-            : view('livewire.navigation.queue-item', ['item' => $this->item(), 'counts' => $this->counts, 'current' => $this->current]);
+            ? view('livewire.navigation.queue-item-bar', ['item' => $this->item(), 'badge' => $this->counts['breached']])
+            : view('livewire.navigation.queue-item', ['item' => $this->item()]);
     }
 }

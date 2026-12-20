@@ -55,6 +55,18 @@ class ImportIgnoredTest extends TestCase
         $this->assertSame(1, Message::query()->count());
     }
 
+    public function test_mensagem_enviada_pela_empresa_conta_pelo_chat_de_destino_e_sem_chat_e_sem_conteudo(): void
+    {
+        $sent = ['id' => 'true_g_S1', 'from' => '5516999990001@c.us', 'to' => '120363@g.us', 'fromMe' => true, 'body' => 'oi', 'timestamp' => now()->subHours(2)->getTimestamp(), 'hasMedia' => false];
+        $noChat = ['id' => 'true_x_S2', 'fromMe' => true, 'body' => '', 'timestamp' => now()->subHours(2)->getTimestamp(), 'hasMedia' => false];
+        $bare = ['id' => 'x_S3', 'body' => '', 'timestamp' => now()->subHours(2)->getTimestamp(), 'hasMedia' => false];
+        Http::fake(['*/api/main/chats/all/messages*' => Http::response([$sent, $noChat, $bare], 200)]);
+
+        $result = app(ImportHistory::class)($this->channel);
+
+        $this->assertSame(['grupo' => 1, 'sem conteúdo' => 2], $result->ignored);
+    }
+
     public function test_filha_hd_e_duplicata_e_nao_conta_como_ignorada(): void
     {
         $hd = $this->msg('5516997524950@c.us', 'HD', '') + ['hasMedia' => true, '_data' => ['Message' => [

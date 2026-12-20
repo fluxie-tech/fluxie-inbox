@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
+use function array_keys;
+use function is_string;
+
 class RefreshChannelStatusCommandTest extends TestCase
 {
     use RefreshDatabase;
@@ -41,13 +44,14 @@ class RefreshChannelStatusCommandTest extends TestCase
             self::BASE.'a' => Http::response([], 500),
             self::BASE.'b' => Http::response(['status' => 'WORKING']),
         ]);
-        Channel::factory()->create(['waha_session' => 'a', 'status' => ChannelStatus::STOPPED]);
+        $first = Channel::factory()->create(['waha_session' => 'a', 'status' => ChannelStatus::STOPPED]);
         $second = Channel::factory()->create(['waha_session' => 'b', 'status' => ChannelStatus::STOPPED]);
 
         $this->artisan('app:refresh-channel-status')->assertSuccessful();
 
         $this->assertSame(ChannelStatus::WORKING, $second->fresh()->status);
-        Log::shouldHaveReceived('warning')->once();
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => array_keys($context) === ['channel_id', 'error']
+            && $context['channel_id'] === $first->id && is_string($context['error']) && $context['error'] !== '');
     }
 
     public function test_sessao_inexistente_vira_stopped(): void

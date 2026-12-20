@@ -24,7 +24,7 @@ class Banner extends Component
     private bool $counted = false;
 
     /** @return array<string, string> */
-    public function getListeners(): array
+    protected function getListeners(): array
     {
         return [
             'echo-private:inbox,.channel.status' => '$refresh',
@@ -42,8 +42,6 @@ class Banner extends Component
 
         if ($count === $this->breached) {
             $this->skipRender();
-
-            return;
         }
 
         $this->breached = $count;
