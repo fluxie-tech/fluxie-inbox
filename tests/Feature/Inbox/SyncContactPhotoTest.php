@@ -13,10 +13,13 @@ use App\Services\Waha\WahaRequestException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_keys;
+use function is_string;
 use function range;
 use function str_contains;
 use function uniqid;
@@ -168,11 +171,14 @@ class SyncContactPhotoTest extends TestCase
 
     public function test_falha_do_waha_no_job_nao_estoura_e_deixa_para_a_proxima_tentativa(): void
     {
+        Log::spy();
         $this->waha(['message' => 'rate-overlimit'], 429);
         $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'avatar_url' => self::CDN]);
 
         (new SyncContactPhotoJob($contact->id, $this->channel->id))->handle(app(SyncContactPhoto::class));
 
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => array_keys($context) === ['contact_id', 'error']
+            && $context['contact_id'] === $contact->id && is_string($context['error']) && $context['error'] !== '');
         $this->assertNull($contact->fresh()?->avatar_checked_at);
         $this->assertSame(self::CDN, $contact->fresh()?->avatar_url);
     }
@@ -219,5 +225,25 @@ class SyncContactPhotoTest extends TestCase
 
         Queue::assertPushed(SyncContactPhotoJob::class, 1);
         Http::assertNothingSent();
+    }
+
+    public function test_contato_com_telefone_e_lid_usa_o_telefone(): void
+    {
+        $this->waha(['profilePictureURL' => self::CDN]);
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'lid' => '98765@lid']);
+
+        $this->sync($contact);
+
+        Http::assertSent(fn ($request): bool => str_contains(urldecode($request->url()), 'contactId='.self::PHONE));
+    }
+
+    public function test_a_busca_enfileirada_fica_marcada_para_o_contato(): void
+    {
+        Queue::fake();
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE]);
+
+        app(SyncContactPhoto::class)->queueFor($contact, $this->channel);
+
+        $this->assertTrue(Cache::has('contact-photo:'.$contact->id));
     }
 }

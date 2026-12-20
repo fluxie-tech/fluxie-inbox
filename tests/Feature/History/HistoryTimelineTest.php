@@ -17,13 +17,15 @@ use App\Models\User;
 use App\Services\Inbox\HistoryTicketView;
 use App\Support\TicketTimeline;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
 use function array_filter;
 use function array_map;
-use function count;
+use function array_values;
 use function range;
+use function str_contains;
 
 class HistoryTimelineTest extends TestCase
 {
@@ -181,14 +183,68 @@ class HistoryTimelineTest extends TestCase
         foreach (range(0, HistoryTicketView::MESSAGE_LIMIT) as $i) {
             Message::factory()->create(['ticket_id' => $ticket->id, 'sent_at' => $start->copy()->addMinutes($i)]);
         }
-        // A mensagem 0 ficou de fora (são 201): o evento de antes da 1ª carregada some, o de depois aparece.
-        $this->ticketEvent($ticket, 'claimed', $start->copy()->addSeconds(10));
-        $this->ticketEvent($ticket, 'claimed', $start->copy()->addMinutes(100));
+        // A mensagem 0 ficou de fora (são 201): o evento de antes da 1ª carregada some; o da hora exata dela e o de depois aparecem.
+        $this->ticketEvent($ticket, 'claimed', $start->copy()->addSeconds(10), User::factory()->create(['name' => 'Ana']));
+        $this->ticketEvent($ticket, 'claimed', $start->copy()->addMinute(), User::factory()->create(['name' => 'Bia']));
+        $this->ticketEvent($ticket, 'claimed', $start->copy()->addMinutes(100), User::factory()->create(['name' => 'Cris']));
 
         $view = app(HistoryTicketView::class)->for($this->agent, $ticket->id);
 
         $this->assertTrue($view['hasMore']);
-        $this->assertSame(1, count(array_filter($view['conversation'], fn ($row) => $row->kind === 'event')));
+        $this->assertSame(['Bia assumiu', 'Cris assumiu'], array_values(array_map(fn ($row) => $row->sentence, array_filter($view['conversation'], fn ($row) => $row->kind === 'event'))));
+    }
+
+    public function test_com_exatamente_o_limite_de_mensagens_nao_ha_anteriores(): void
+    {
+        $ticket = $this->closed('Joaquim');
+        $start = now()->subDays(2)->startOfMinute();
+        foreach (range(1, HistoryTicketView::MESSAGE_LIMIT) as $i) {
+            Message::factory()->create(['ticket_id' => $ticket->id, 'sent_at' => $start->copy()->addMinutes($i)]);
+        }
+
+        $view = app(HistoryTicketView::class)->for($this->agent, $ticket->id);
+
+        $this->assertFalse($view['hasMore']);
+        $this->assertCount(HistoryTicketView::MESSAGE_LIMIT, $view['quoted']);
+    }
+
+    public function test_sem_ticket_ou_com_ticket_fora_do_historico_nao_ha_anteriores(): void
+    {
+        $open = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $this->sector->id]);
+
+        foreach ([null, $open->id] as $id) {
+            $view = app(HistoryTicketView::class)->for($this->agent, $id);
+
+            $this->assertNull($view['ticket']);
+            $this->assertFalse($view['hasMore']);
+            $this->assertNull($view['closer']);
+        }
+    }
+
+    public function test_quem_encerrou_e_o_autor_do_ultimo_evento_de_encerramento(): void
+    {
+        $ticket = $this->closed('Joaquim');
+        $ana = User::factory()->create(['name' => 'Ana']);
+        $bia = User::factory()->create(['name' => 'Bia']);
+        $this->ticketEvent($ticket, 'closed', now()->subHours(3), $ana);
+        $this->ticketEvent($ticket, 'claimed', now()->subHours(2), $bia);
+
+        $this->assertSame('Ana', app(HistoryTicketView::class)->for($this->agent, $ticket->id)['closer']);
+    }
+
+    public function test_o_ticket_traz_etiquetas_e_reacoes_de_uma_vez(): void
+    {
+        [$ticket] = $this->conversation();
+        Message::query()->where('ticket_id', $ticket->id)->each(fn (Message $m) => $m->reactions()->create(['by' => 'contact', 'emoji' => '👍', 'reacted_at' => now()]));
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+        $view = app(HistoryTicketView::class)->for($this->agent, $ticket->id);
+
+        $this->assertTrue($view['ticket']->contact->relationLoaded('tags'));
+        $this->assertCount(1, array_filter($queries, fn (string $sql) => str_contains($sql, 'message_reactions')));
     }
 
     public function test_ticket_pela_url_de_outro_setor_nao_abre(): void

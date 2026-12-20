@@ -17,6 +17,9 @@ final class GoogleBatch
     /** Códigos gRPC que podem passar sozinhos: cancelado, desconhecido, prazo, esgotado, aborto, indisponível, interno. */
     private const TRANSIENT = [1, 2, 4, 8, 10, 13, 14];
 
+    /** Código gRPC `INTERNAL` (13): resposta ilegível ou 429/5xx do formato antigo; está em `TRANSIENT`. */
+    private const INTERNAL = 13;
+
     /** @return array<string, ?GooglePerson> */
     public static function parse(mixed $responses): array
     {
@@ -25,7 +28,7 @@ final class GoogleBatch
         $named = array_filter(is_array($responses) ? $responses : [], fn (mixed $item): bool => is_array($item) && is_string($item['requestedResourceName'] ?? null));
 
         foreach ($named as $item) {
-            $name = (string) $item['requestedResourceName'];
+            $name = "{$item['requestedResourceName']}";
             $code = self::code($item);
 
             if ($code === 0 && is_array($item['person'] ?? null)) {
@@ -43,7 +46,7 @@ final class GoogleBatch
     }
 
     /**
-     * Resultado de um item como código gRPC: 0 ok, 5 não existe, outro = erro (os de `TRANSIENT` ficam fora do mapa em `parse`, o resto vira `null`). `status` é o campo atual do Google;
+     * Resultado de um item como código gRPC: 0 ok, outro = erro (os de `TRANSIENT` ficam fora do mapa em `parse`, o resto vira `null`). `status` é o campo atual do Google;
      * `httpStatusCode` (obsoleto) só vale quando `status` não vem.
      *
      * @param  array<mixed>  $item
@@ -51,14 +54,15 @@ final class GoogleBatch
     private static function code(array $item): int
     {
         if (is_array($item['status'] ?? null)) {
-            return is_int($item['status']['code'] ?? 0) ? ($item['status']['code'] ?? 0) : 13;
+            $code = $item['status']['code'] ?? 0;
+
+            return is_int($code) ? $code : self::INTERNAL;
         }
 
         return match ($item['httpStatusCode'] ?? 200) {
             200 => 0,
-            404 => 5,
-            429 => 13,
-            default => is_int($item['httpStatusCode']) && $item['httpStatusCode'] < 500 ? 3 : 13,
+            429 => self::INTERNAL,
+            default => is_int($item['httpStatusCode']) && $item['httpStatusCode'] < 500 ? 3 : self::INTERNAL,
         };
     }
 }

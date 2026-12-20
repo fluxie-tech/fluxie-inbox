@@ -131,7 +131,7 @@ final readonly class MessageView
             return $message->media_purged_at !== null ? 'expired' : 'pending';
         }
 
-        $mime = (string) $message->media_mime;
+        $mime = "{$message->media_mime}";
 
         return match (true) {
             $mime === 'image/webp' => 'webp',

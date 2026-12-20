@@ -13,6 +13,7 @@ use App\Services\Backup\RunBackup;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class BackupDatabaseCommandTest extends TestCase
@@ -135,5 +136,43 @@ class BackupDatabaseCommandTest extends TestCase
         $this->mock(RunBackup::class)->shouldNotReceive('__invoke');
 
         $this->artisan('app:backup-database')->expectsOutputToContain('restauração em andamento')->assertSuccessful();
+    }
+
+    /** @return array<string, array{int, string}> */
+    public static function tamanhos(): array
+    {
+        return ['abaixo do meio' => [1_049_999, '1,0'], 'no meio' => [1_050_000, '1,1'], 'milhões' => [12_345_678, '12,3']];
+    }
+
+    #[DataProvider('tamanhos')]
+    public function test_o_tamanho_sai_em_megabytes_de_1_milhao_de_bytes_com_uma_casa(int $bytes, string $mb): void
+    {
+        $file = new BackupFile('dimetal-2026-11-12-0215-diario.dump', BackupKind::Diario, CarbonImmutable::now(), $bytes);
+        $this->mock(RunBackup::class)->shouldReceive('__invoke')->once()->andReturn($file);
+
+        $this->artisan('app:backup-database')->expectsOutputToContain("({$mb} MB)")->assertSuccessful();
+    }
+
+    public function test_diario_que_falha_nao_mexe_no_estado_manual(): void
+    {
+        $this->mock(RunBackup::class)->shouldReceive('__invoke')->once()->andThrow(new DumpFailed('falhou'));
+        $state = new ManualBackupState;
+        $state->markStarted();
+
+        $this->artisan('app:backup-database')->assertFailed();
+
+        $this->assertSame('running', $state->get()['status']);
+    }
+
+    public function test_diario_durante_uma_restauracao_nao_mexe_no_estado_manual(): void
+    {
+        app(RestoreProgress::class)->begin('Restaurando o banco', ['inspect']);
+        $this->mock(RunBackup::class)->shouldNotReceive('__invoke');
+        $state = new ManualBackupState;
+        $state->markStarted();
+
+        $this->artisan('app:backup-database')->assertSuccessful();
+
+        $this->assertSame('running', $state->get()['status']);
     }
 }

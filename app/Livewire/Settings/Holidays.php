@@ -20,6 +20,7 @@ use Livewire\WithFileUploads;
 use function array_column;
 use function array_count_values;
 use function array_map;
+use function assert;
 use function mb_strlen;
 use function mb_strtoupper;
 use function mb_substr;
@@ -125,7 +126,7 @@ class Holidays extends Component
     {
         $this->authorize('admin');
 
-        $this->promptUf = mb_substr(mb_strtoupper((string) preg_replace('/[^\p{L}]/u', '', $this->promptUf)), 0, 2);
+        $this->promptUf = mb_substr(mb_strtoupper(preg_replace('/[^\p{L}]/u', '', $this->promptUf) ?? ''), 0, 2);
     }
 
     public function updatedImportFile(HolidayImportParser $parser): void
@@ -178,8 +179,7 @@ class Holidays extends Component
             return ['error' => 'O arquivo enviado expirou. Envie de novo.', 'rows' => []];
         }
 
-        $this->validate(['importFile' => ['file', 'max:100', 'extensions:json']], [
-            'importFile.file' => 'Envie um arquivo .json de até 100 KB.',
+        $this->validate(['importFile' => ['max:100', 'extensions:json']], [
             'importFile.max' => 'Envie um arquivo .json de até 100 KB.',
             'importFile.extensions' => 'Envie um arquivo .json de até 100 KB.',
         ]);
@@ -187,7 +187,7 @@ class Holidays extends Component
         /** @var list<string> $existing */
         $existing = Holiday::query()->get(['date'])->map(fn (Holiday $holiday) => $holiday->date->format('Y-m-d'))->all();
 
-        return $parser->parse((string) $file->get(), $existing);
+        return $parser->parse("{$file->get()}", $existing);
     }
 
     /** @return array{date: string, weekday: string, name: string, kind: string, kindLabel: string, state: string, status: string} */
@@ -218,7 +218,14 @@ class Holidays extends Component
     /** `Y-m-d` de calendário: a volta ao texto igual à entrada recusa 2026-02-31. */
     private function isDate(string $text): bool
     {
-        return CarbonImmutable::hasFormat($text, 'Y-m-d') && CarbonImmutable::createFromFormat('!Y-m-d', $text)?->format('Y-m-d') === $text;
+        if (! CarbonImmutable::hasFormat($text, 'Y-m-d')) {
+            return false;
+        }
+
+        $date = CarbonImmutable::createFromFormat('!Y-m-d', $text);
+        assert($date instanceof CarbonImmutable);
+
+        return $date->format('Y-m-d') === $text;
     }
 
     public function render(): View

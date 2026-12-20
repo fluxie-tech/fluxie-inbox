@@ -159,7 +159,7 @@ class MergeLidContact
         $source = $waiting[0] ?? null;
         $since = $source?->waiting_since;
 
-        if ($source === null || $since === null || ($survivor->last_outbound_at !== null && $survivor->last_outbound_at->gte($since))) {
+        if ($since === null || ($survivor->last_outbound_at !== null && $survivor->last_outbound_at->gte($since))) {
             return array_fill_keys($columns, null);
         }
 

@@ -30,7 +30,9 @@ class ApplyUpdateJob implements ShouldQueue
     {
         $update = SystemUpdate::query()->find($this->updateId);
 
-        $update === null || $apply($update);
+        if ($update !== null) {
+            $apply($update);
+        }
     }
 
     /** Só fecha o que ainda não mexeu no Coolify; de `aplicando` em diante o vigia decide (devolve ou espera o boot). */

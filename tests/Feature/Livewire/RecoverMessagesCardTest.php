@@ -122,7 +122,7 @@ class RecoverMessagesCardTest extends TestCase
     {
         $channel = Channel::factory()->connected()->create();
 
-        $this->card($channel)->set('recoverHours', 5)->call('recover')->assertHasErrors(['recoverHours']);
+        $this->card($channel)->set('recoverHours', 5)->call('recover')->assertHasErrors(['recoverHours'])->assertSee('Escolha uma das janelas da lista.');
 
         Queue::assertNotPushed(RecoverMessagesJob::class);
     }
@@ -147,5 +147,54 @@ class RecoverMessagesCardTest extends TestCase
         $card->call('recover')->assertSet('recoverAskedAt', $asked);
 
         Queue::assertPushed(RecoverMessagesJob::class, 1);
+    }
+
+    public function test_so_as_janelas_da_lista_valem_e_cada_pedido_limpa_o_aviso_anterior(): void
+    {
+        $channel = Channel::factory()->connected()->create();
+        $card = $this->card($channel);
+
+        foreach ([1, 6, 24, 72] as $horas) {
+            $card->set('recoverHours', $horas)->call('recover')->assertHasNoErrors()->assertSee('Recuperação pedida');
+
+            // O job deixa o resultado (o Redis devolve texto) e o aviso de "pedida" dá lugar ao de conclusão.
+            Cache::put(RecoverMessagesJob::resultKey($channel->id), '2', 600);
+            $card->call('checkRecoverResult')->assertSet('recoverPending', false)->assertSee('Recuperação concluída');
+        }
+
+        Queue::assertPushed(RecoverMessagesJob::class, 1);
+
+        foreach ([0, 2, 5, 7, 23, 25, 71, 73] as $horas) {
+            $card->set('recoverHours', $horas)->call('recover')->assertHasErrors('recoverHours')->assertSet('recoverNotice', null);
+        }
+
+        Queue::assertPushed(RecoverMessagesJob::class, 1);
+    }
+
+    public function test_pedido_lê_o_estado_atual_do_canal_e_o_resultado_zero_fecha_a_espera(): void
+    {
+        $channel = Channel::factory()->create(['status' => ChannelStatus::STOPPED]);
+        $card = $this->card($channel);
+        $channel->forceFill(['status' => ChannelStatus::WORKING])->save();
+
+        $card->call('recover')->assertSet('recoverPending', true);
+        Queue::assertPushed(RecoverMessagesJob::class, 1);
+
+        Cache::put(RecoverMessagesJob::resultKey($channel->id), '0', 600);
+        $card->call('checkRecoverResult')->assertSet('recoverPending', false)->assertSee('Nenhuma mensagem nova para recuperar.');
+
+        // Canal que caiu depois: o pedido não despacha e o aviso anterior some.
+        $channel->forceFill(['status' => ChannelStatus::STOPPED])->save();
+        $card->call('recover')->assertSet('recoverNotice', null)->assertSet('recoverPending', false);
+        Queue::assertPushed(RecoverMessagesJob::class, 1);
+    }
+
+    public function test_no_segundo_120_a_espera_acaba(): void
+    {
+        $card = $this->card(Channel::factory()->connected()->create())->call('recover');
+
+        $this->travelTo(now()->addSeconds(120));
+
+        $card->call('checkRecoverResult')->assertSet('recoverPending', false)->assertSee('Sem resposta da recuperação ainda.');
     }
 }

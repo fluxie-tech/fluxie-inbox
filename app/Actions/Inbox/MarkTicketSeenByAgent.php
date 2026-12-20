@@ -9,7 +9,8 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\Presence;
 
-use function is_numeric;
+use function assert;
+use function is_int;
 
 /**
  * O atendente viu a conversa: zera as não lidas da Fila. Só vale para o responsável do ticket (ou para quem abre um ticket sem
@@ -28,10 +29,11 @@ class MarkTicketSeenByAgent
         // A marca é o id da última mensagem do cliente lida AGORA: o que chegar depois tem id maior e segue não lido (sem corrida,
         // nem com duas mensagens no mesmo segundo). Sem mensagem do cliente depois da marca não há o que zerar: nada de gravar
         // nem de avisar a Fila. `$announce` falso: quem chama já avisa a Fila por outro evento (o `MessageCreated`).
-        $max = $ticket->messages()->where('direction', MessageDirection::IN->value)->max('id');
-        $latestId = is_numeric($max) ? (int) $max : null;
+        $latestId = $ticket->messages()->where('direction', MessageDirection::IN->value)->max('id');
+        assert($latestId === null || is_int($latestId));
+        $seenId = $ticket->agent_seen_message_id;
 
-        if ($ticket->agent_seen_at !== null && ($latestId === null || $latestId <= ($ticket->agent_seen_message_id ?? 0))) {
+        if ($ticket->agent_seen_at !== null && ($latestId === null || ($seenId !== null && $latestId <= $seenId))) {
             return false;
         }
 

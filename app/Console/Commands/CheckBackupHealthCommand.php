@@ -29,7 +29,8 @@ class CheckBackupHealthCommand extends Command
         // aviso não disparar antes de o primeiro diário ter a chance de rodar.
         $recorded = BackupStatus::lastSuccessAt();
         $inBucket = $this->newestInBucket($catalog);
-        $reference = ($recorded !== null && $inBucket !== null ? max($recorded, $inBucket) : $recorded ?? $inBucket) ?? $this->firstCheck();
+        // `max` com `null` devolve o outro valor (e `null` só quando os dois faltam).
+        $reference = max($recorded, $inBucket) ?? $this->firstCheck();
 
         if ($reference->gt(now()->subHours(config()->integer('backup.stale_hours')))) {
             return self::SUCCESS;
@@ -52,7 +53,9 @@ class CheckBackupHealthCommand extends Command
     private function newestInBucket(BackupCatalog $catalog): ?CarbonImmutable
     {
         try {
-            return ($catalog->all()[0] ?? null)?->createdAt;
+            $files = $catalog->all();
+
+            return $files === [] ? null : $files[0]->createdAt;
         } catch (Throwable) {
             return null;
         }

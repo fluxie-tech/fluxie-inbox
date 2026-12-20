@@ -644,9 +644,11 @@ class RestoreDatabaseTest extends TestCase
         $restore = $this->mock(RestoreDatabase::class);
         $restore->shouldReceive('__invoke')->andThrow(new RestoreRejected('Já há uma restauração em andamento.'));
 
+        Log::spy();
+
         (new RestoreDatabaseJob($this->request()))->handle($restore);
 
-        $this->addToAssertionCount(1);
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context === ['erro' => 'Já há uma restauração em andamento.']);
     }
 
     public function test_o_lock_e_liberado_ao_terminar_com_ou_sem_erro(): void
