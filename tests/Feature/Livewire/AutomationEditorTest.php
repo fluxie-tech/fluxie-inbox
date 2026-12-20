@@ -113,6 +113,13 @@ class AutomationEditorTest extends TestCase
         $this->assertFalse($page->get('result')['unpublished']);
     }
 
+    public function test_editor_entrega_a_configuracao_do_canvas_junto_com_o_estado(): void
+    {
+        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow]);
+
+        $this->assertEquals([...app(EditorConfig::class)->for($this->workflow), 'state' => 'Rascunho', 'unpublished' => false], $page->viewData('config'));
+    }
+
     public function test_editor_entrega_as_variaveis_embutidas_para_o_botao_inserir_variavel(): void
     {
         $this->assertSame(array_keys(Vars::BUILTIN), array_column(app(EditorConfig::class)->for($this->workflow)['variables'], 'key'));

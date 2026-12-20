@@ -45,7 +45,7 @@ class PrepareMediaCommandTest extends TestCase
         $mock = new MockHandler([new Result([])]);
         $this->s3Disk($mock);
 
-        $this->artisan('app:prepare-media')->assertSuccessful();
+        $this->artisan('app:prepare-media')->expectsOutputToContain('fluxie-beta-media')->assertSuccessful();
 
         $this->assertSame('HeadBucket', $mock->getLastCommand()?->getName());
     }
@@ -80,7 +80,7 @@ class PrepareMediaCommandTest extends TestCase
         $mock = new MockHandler([new Result([])]);
         $this->s3BackupDisk($mock);
 
-        $this->artisan('app:prepare-media')->assertSuccessful();
+        $this->artisan('app:prepare-media')->expectsOutputToContain('fluxie-beta-backups')->assertSuccessful();
 
         $this->assertSame('HeadBucket', $mock->getLastCommand()?->getName());
     }

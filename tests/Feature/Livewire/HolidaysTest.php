@@ -337,4 +337,81 @@ class HolidaysTest extends TestCase
         $this->assertSame(1, Holiday::query()->count());
         $this->assertTrue($holiday->refresh()->closes);
     }
+
+    public function test_cadastro_apara_o_nome_limpa_o_formulario_e_recusa_tipo_com_a_mensagem_certa(): void
+    {
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
+            ->set('holidayDate', '2026-12-25')->set('holidayName', 'Natal')->set('holidayKind', 'feriadao')
+            ->call('addHoliday')
+            ->assertHasErrors(['holidayKind' => 'Escolha o tipo do feriado.']);
+
+        $component->set('holidayName', '  Padroeira  ')->set('holidayKind', 'municipal')
+            ->call('addHoliday')
+            ->assertHasNoErrors()
+            ->assertSet('holidayDate', '')
+            ->assertSet('holidayName', '')
+            ->assertSet('holidayKind', 'manual');
+
+        $this->assertSame('Padroeira', Holiday::query()->sole()->name);
+    }
+
+    public function test_uf_do_prompt_vira_maiuscula_com_letras_acentuadas_e_texto_quebrado_vira_vazio(): void
+    {
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
+            ->set('promptUf', 'çãx')
+            ->assertSet('promptUf', 'ÇÃ');
+
+        $this->actingAs(User::factory()->admin()->create());
+        $forged = new Holidays;
+        $forged->promptUf = "\xB1\xB1";
+        $forged->updatedPromptUf();
+
+        $this->assertSame('', $forged->promptUf);
+    }
+
+    public function test_prompt_conta_caracteres_e_nao_bytes_e_pede_cidade(): void
+    {
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
+            ->set('promptCity', str_repeat('Ã', 50))
+            ->set('promptUf', 'çã')
+            ->set('promptFrom', '2026-11-26')
+            ->set('promptTo', '2027-12-31')
+            ->assertSee(str_repeat('Ã', 50).'/ÇÃ');
+
+        $component->set('promptCity', '   ')->assertSet('promptCity', '   ');
+        $this->assertNull($component->viewData('prompt'));
+    }
+
+    public function test_importar_arquivo_ruim_descarta_o_arquivo_e_mostra_o_erro(): void
+    {
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
+            ->set('importFile', UploadedFile::fake()->createWithContent('f.json', 'isto não é json'))
+            ->call('import')
+            ->assertSet('importFile', null)
+            ->assertSet('imported', null)
+            ->assertSet('importError', 'O arquivo não é uma lista JSON de feriados.');
+
+        $this->assertSame(0, Holiday::query()->count());
+    }
+
+    public function test_previa_traz_data_dia_da_semana_tipo_e_situacao_de_cada_linha(): void
+    {
+        Holiday::create(['date' => '2026-12-24', 'name' => 'Véspera', 'kind' => HolidayKind::MANUAL, 'closes' => true]);
+        $json = json_encode([
+            ['data' => '2026-12-25', 'nome' => 'Natal', 'tipo' => 'nacional'],
+            ['data' => '2026-12-24', 'nome' => 'Véspera', 'tipo' => 'facultativo'],
+            ['data' => '2026-12-26', 'nome' => 'Sábado', 'tipo' => 'manual'],
+            ['data' => 'xx', 'nome' => 'Quebrado', 'tipo' => 'nacional'],
+        ], JSON_THROW_ON_ERROR);
+
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
+            ->set('importFile', UploadedFile::fake()->createWithContent('feriados.json', $json));
+
+        $this->assertSame([
+            ['date' => '25/12/2026', 'weekday' => 'sex', 'name' => 'Natal', 'kind' => 'nacional', 'kindLabel' => HolidayKind::NACIONAL->label(), 'state' => 'new', 'status' => 'Novo'],
+            ['date' => '24/12/2026', 'weekday' => 'qui', 'name' => 'Véspera', 'kind' => 'facultativo', 'kindLabel' => HolidayKind::FACULTATIVO->label(), 'state' => 'exists', 'status' => 'Já cadastrado'],
+            ['date' => '26/12/2026', 'weekday' => 'sáb', 'name' => 'Sábado', 'kind' => '', 'kindLabel' => '', 'state' => 'error', 'status' => 'Tipo desconhecido (use nacional, estadual, municipal ou facultativo).'],
+            ['date' => '—', 'weekday' => '', 'name' => 'Quebrado', 'kind' => 'nacional', 'kindLabel' => HolidayKind::NACIONAL->label(), 'state' => 'error', 'status' => 'Data inválida.'],
+        ], $component->get('preview'));
+    }
 }

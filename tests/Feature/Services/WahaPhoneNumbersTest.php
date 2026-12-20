@@ -146,4 +146,36 @@ class WahaPhoneNumbersTest extends TestCase
         Http::assertSent(fn (Request $r) => $r->method() === 'GET' && str_contains($r->url(), '/api/apps'));
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/start'));
     }
+
+    public function test_listagem_sem_corpo_cria_o_app(): void
+    {
+        Http::fake(['*/api/apps*' => Http::sequence()->push('', 200)->push([], 201)]);
+
+        $this->assertTrue((new WahaPhoneNumbers)->apply($this->channel()));
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST');
+    }
+
+    public function test_config_que_nao_e_um_objeto_vira_put(): void
+    {
+        $app = $this->app('main');
+        $app['config'] = 'texto';
+        Http::fake(['*/api/apps*' => Http::sequence()->push([$app], 200)->push([], 200)]);
+
+        $this->assertTrue((new WahaPhoneNumbers)->apply($this->channel()));
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && $r['config'] === self::CONFIG);
+    }
+
+    public function test_falha_no_apply_quietly_loga_o_canal_e_o_erro(): void
+    {
+        $channel = $this->channel();
+        Http::fake(['*' => Http::response('erro', 500)]);
+        Log::spy();
+
+        (new WahaPhoneNumbers)->applyQuietly($channel);
+        (new WahaPhoneNumbers)->applyAll();
+
+        Log::shouldHaveReceived('warning')->twice()->withArgs(fn (string $message, array $context): bool => $context === ['channel' => $channel->id, 'error' => 'WAHA respondeu 500: erro']);
+    }
 }

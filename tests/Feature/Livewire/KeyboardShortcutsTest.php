@@ -37,4 +37,9 @@ class KeyboardShortcutsTest extends TestCase
 
         Livewire::actingAs($user)->test(KeyboardShortcuts::class)->assertSet('enabled', false);
     }
+
+    public function test_sem_usuario_os_atalhos_abrem_ligados(): void
+    {
+        Livewire::test(KeyboardShortcuts::class)->assertSet('enabled', true);
+    }
 }

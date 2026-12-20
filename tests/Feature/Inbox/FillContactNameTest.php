@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 use function str_contains;
@@ -187,6 +188,27 @@ class FillContactNameTest extends TestCase
         (new FillContactNameJob($contact->id, $this->channel->id))->handle(app(FillContactName::class));
 
         $this->assertSame('Maria', $contact->fresh()?->name);
+    }
+
+    public function test_o_job_preenche_o_nome_do_contato_pelo_waha(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => null]);
+        $this->waha('Maria da Loja', null);
+
+        (new FillContactNameJob($contact->id, $this->channel->id))->handle(app(FillContactName::class));
+
+        $this->assertSame('Maria da Loja', $contact->fresh()?->name);
+    }
+
+    public function test_falha_do_waha_no_job_registra_contato_e_erro(): void
+    {
+        Log::spy();
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => 'Maria']);
+        $this->mock(FillContactName::class)->shouldReceive('__invoke')->andThrow(new RuntimeException('WAHA fora do ar'));
+
+        (new FillContactNameJob($contact->id, $this->channel->id))->handle(app(FillContactName::class));
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context === ['contato' => $contact->id, 'erro' => 'WAHA fora do ar']);
     }
 
     /** @return array<string, array{bool, bool}> */

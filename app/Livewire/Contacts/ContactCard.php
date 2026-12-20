@@ -18,15 +18,15 @@ use Livewire\Component;
 
 use function array_filter;
 use function array_key_exists;
+use function array_reverse;
 use function array_values;
 use function assert;
 use function count;
-use function date;
+use function explode;
 use function filter_var;
 use function implode;
 use function is_array;
 use function is_string;
-use function strtotime;
 
 /** Ficha editável do contato: vive no painel do inbox e na tela Contatos. */
 class ContactCard extends Component
@@ -36,6 +36,9 @@ class ContactCard extends Component
         'name' => 'Nome', 'phone2' => 'Outro telefone', 'email' => 'E-mail', 'company' => 'Empresa', 'job_title' => 'Cargo',
         'address' => 'Endereço', 'notes' => 'Observações', 'birthday' => 'Aniversário', 'urls' => 'Sites',
     ];
+
+    /** Quanto os avisos da ficha ficam na tela (ms): ajuste fino de leitura. */
+    private const TOAST_MS = 6000;
 
     /** @var list<array{label: string, before: string, after: string}> o que o Google mudaria, para o modal de confirmação */
     public array $googleChanges = [];
@@ -133,7 +136,7 @@ class ContactCard extends Component
             default => 'Não foi possível falar com o Google agora. Nada foi alterado.',
         };
 
-        Flux::toast(text: $text, duration: 6000);
+        Flux::toast(text: $text, duration: self::TOAST_MS);
     }
 
     /**
@@ -143,7 +146,7 @@ class ContactCard extends Component
     private function describeChanges(array $changes): array
     {
         $show = fn (mixed $value, string $field): string => match (true) {
-            $field === 'birthday' && is_string($value) && $value !== '' => date('d/m/Y', (int) strtotime($value)),
+            $field === 'birthday' && is_string($value) && $value !== '' => implode('/', array_reverse(explode('-', $value))),
             is_array($value) && $value !== [] => implode(', ', array_filter($value, 'is_string')),
             is_string($value) && $value !== '' => $value,
             default => '(vazio)',
@@ -173,12 +176,7 @@ class ContactCard extends Component
 
         if ($result === ContactTags::LIMIT) {
             $this->addError('tag', 'Limite de '.ContactTags::MAX_TAGS.' etiquetas por contato.');
-
-            return;
-        }
-
-        if ($result === ContactTags::ADDED) {
-            $this->resetErrorBag('tag');
+        } elseif ($result === ContactTags::ADDED) {
             $this->dispatch('tags-changed');
         }
     }
@@ -189,14 +187,13 @@ class ContactCard extends Component
 
         $this->moveChips = true;
         $result = $tags->remove($this->contact(), $tagId);
-        $this->resetErrorBag('tag');
 
         if ($result['removed']) {
             $this->dispatch('tags-changed');
             $this->dispatch('tag-removed');
 
             if ($result['name'] !== null) {
-                Flux::toast(text: 'Etiqueta «'.$result['name'].'» removida.', duration: 6000, action: [
+                Flux::toast(text: 'Etiqueta «'.$result['name'].'» removida.', duration: self::TOAST_MS, action: [
                     'label' => 'Desfazer', 'event' => 'undo-contact-tag', 'params' => ['ownerId' => $this->contactId, 'tagId' => $tagId],
                 ]);
             }
@@ -236,7 +233,7 @@ class ContactCard extends Component
      *
      * @return array<string, string>
      */
-    public function getListeners(): array
+    protected function getListeners(): array
     {
         return ['echo-private:inbox,.ticket.updated' => 'refresh', 'contact-phone-saved' => '$refresh'];
     }

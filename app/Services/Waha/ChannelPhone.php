@@ -27,7 +27,7 @@ class ChannelPhone
 
         // `5516…:12@s.whatsapp.net` traz o dispositivo depois dos dois pontos.
         $user = explode(':', explode('@', $meId)[0])[0];
-        $digits = (string) preg_replace('/\D/', '', $user);
+        $digits = preg_replace('/\D/', '', $user);
 
         return $digits === '' ? null : $digits;
     }
@@ -40,7 +40,7 @@ class ChannelPhone
             return;
         }
 
-        $current = $channel->phone === null ? null : (string) preg_replace('/\D/', '', $channel->phone);
+        $current = $channel->phone === null ? null : preg_replace('/\D/', '', $channel->phone);
 
         if ($current === $digits) {
             // Mesmo número gravado de outro jeito (formatado): só normaliza, sem avisar.
