@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 use function array_map;
+use function array_unique;
 use function in_array;
 use function mb_substr;
 use function preg_match;
@@ -111,7 +112,7 @@ class ResolveContact
     public function lockIdentities(string $from, ?string $waId): void
     {
         $phones = $waId === null ? [] : array_map(fn (string $id): string => 'contact:'.$id, PhoneFormat::variants($waId));
-        $keys = ['contact:'.$from, ...$phones];
+        $keys = array_unique(['contact:'.$from, ...$phones]);
         sort($keys);
 
         foreach ($keys as $key) {
