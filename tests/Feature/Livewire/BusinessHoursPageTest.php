@@ -212,16 +212,23 @@ class BusinessHoursPageTest extends TestCase
         $this->assertArrayNotHasKey(9, $component->get('days'));
     }
 
-    public function test_dia_da_semana_inventado_e_recusado_ao_salvar_e_nada_e_gravado(): void
+    /** @return array<string, array{int|string}> */
+    public static function diasInventados(): array
+    {
+        return ['número fora da semana' => [9], 'texto no lugar do número' => ['abc']];
+    }
+
+    #[DataProvider('diasInventados')]
+    public function test_dia_da_semana_inventado_e_recusado_ao_salvar_e_nada_e_gravado(int|string $dia): void
     {
         BusinessHour::create(['weekday' => 1, 'opens_at' => '08:00', 'closes_at' => '12:00']);
 
         $page = Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)
-            ->set('days', [9 => [['opens' => '08:00', 'closes' => '12:00']]])
+            ->set('days', [0 => [['opens' => '13:00', 'closes' => '14:00']], $dia => [['opens' => '08:00', 'closes' => '12:00']]])
             ->call('saveHours')
-            ->assertHasErrors('days.9');
+            ->assertHasErrors("days.{$dia}");
 
-        $this->assertSame('Dia da semana inválido.', $page->errors()->first('days.9'));
+        $this->assertSame('Dia da semana inválido.', $page->errors()->first("days.{$dia}"));
 
         $this->assertSame([1], BusinessHour::query()->pluck('weekday')->all());
     }
@@ -308,6 +315,24 @@ class BusinessHoursPageTest extends TestCase
     {
         Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)->set('slaTargetPercent', $target)->call('saveSla')
             ->assertHasErrors(['slaTargetPercent'])->assertSee('A meta vai de 1 a 100%.');
+    }
+
+    public function test_so_admin_salva_o_horario_e_o_texto_automatico(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $page = new BusinessHoursPage;
+        $page->days = [1 => [['opens' => '08:00', 'closes' => '12:00']]];
+        $page->afterHoursMessage = 'Voltamos amanhã.';
+
+        foreach (['saveHours', 'saveMessage'] as $action) {
+            try {
+                $page->{$action}();
+                $this->fail('O supervisor não deveria salvar.');
+            } catch (AuthorizationException) {
+                $this->assertSame(0, BusinessHour::query()->count());
+                $this->assertNull(SettingStore::get('after_hours_message'));
+            }
+        }
     }
 
     public function test_so_admin_salva_o_sla(): void
@@ -408,6 +433,7 @@ class BusinessHoursPageTest extends TestCase
 
     public function test_dia_que_nao_e_lista_e_recusado_sem_quebrar(): void
     {
+        $this->actingAs(User::factory()->admin()->create());
         $page = new BusinessHoursPage;
         $page->days = [1 => 'abc'];
 
