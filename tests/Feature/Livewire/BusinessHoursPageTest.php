@@ -2,18 +2,22 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\AuditAction;
 use App\Livewire\Settings\BusinessHoursPage;
 use App\Livewire\Settings\Holidays;
+use App\Models\AuditLog;
 use App\Models\BusinessHour;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use App\Settings\SettingStore;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_keys;
 use function range;
 use function str_repeat;
 use function substr;
@@ -331,5 +335,256 @@ class BusinessHoursPageTest extends TestCase
     {
         Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)->set($field, $value)->call('saveSla')
             ->assertHasErrors([$field])->assertSee($field === 'slaMinutes' ? 'O SLA vai de 1 a 1440 minutos.' : 'A meta vai de 1 a 100%.');
+    }
+
+    public function test_abre_com_os_dias_ligados_e_a_resposta_automatica_ligada_por_padrao(): void
+    {
+        $this->diaComAlmoco(1);
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)
+            ->assertSet('open', [1 => true])
+            ->assertSet('afterHoursEnabled', true);
+
+        SettingStore::put('after_hours_enabled', false, 'boolean');
+        Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)->assertSet('afterHoursEnabled', false);
+
+        SettingStore::put('after_hours_enabled', null);
+        Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)->assertSet('afterHoursEnabled', false);
+    }
+
+    public function test_faixa_nova_traz_o_expediente_da_manha_e_tirar_uma_reindexa_a_lista(): void
+    {
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)
+            ->call('addWindow', 2)->call('addWindow', 2)->call('addWindow', 2);
+
+        $this->assertSame(['opens' => '08:00', 'closes' => '12:00'], $component->get('days')[2][0]);
+
+        $component->call('removeWindow', 2, 0);
+        $this->assertSame([0, 1], array_keys($component->get('days')[2]));
+    }
+
+    public function test_salvar_tira_os_erros_da_tentativa_anterior(): void
+    {
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)
+            ->set('days', [1 => [['opens' => '18:00', 'closes' => '08:00']]])
+            ->call('saveHours')
+            ->assertHasErrors('days.1');
+
+        $component->set('days', [1 => [['opens' => '08:00', 'closes' => '18:00']]])
+            ->call('saveHours')
+            ->assertHasNoErrors();
+    }
+
+    /** @return array<string, array{array<int, mixed>, string, string}> */
+    public static function diasMalFormados(): array
+    {
+        $janela = ['opens' => '08:00', 'closes' => '09:00'];
+
+        return [
+            'horário vazio' => [[1 => [['opens' => '', 'closes' => '12:00']]], 'days.1.0.opens', 'Use horários no formato HH:MM.'],
+            'horário nulo' => [[1 => [['opens' => '08:00', 'closes' => null]]], 'days.1.0.closes', 'Use horários no formato HH:MM.'],
+            'horário sem a chave' => [[1 => [['opens' => '08:00']]], 'days.1.0.closes', 'Use horários no formato HH:MM.'],
+            'cinco faixas no dia' => [[1 => [$janela, $janela, $janela, $janela, $janela]], 'days.1', 'No máximo 4 faixas por dia.'],
+        ];
+    }
+
+    /** @param array<int, mixed> $days */
+    #[DataProvider('diasMalFormados')]
+    public function test_dia_ou_faixa_mal_formados_dao_o_erro_do_campo_e_nao_gravam(array $days, string $field, string $message): void
+    {
+        $this->diaComAlmoco(2);
+
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)
+            ->set('days', $days)
+            ->call('saveHours')
+            ->assertHasErrors($field);
+
+        if ($message !== '') {
+            $this->assertSame($message, $page->errors()->first($field));
+        }
+
+        $this->assertSame([[2, '08:00', '12:00'], [2, '13:00', '18:00']], $this->faixas());
+    }
+
+    public function test_dia_que_nao_e_lista_e_recusado_sem_quebrar(): void
+    {
+        $page = new BusinessHoursPage;
+        $page->days = [1 => 'abc'];
+
+        try {
+            $page->saveHours();
+            $this->fail('Gravou um dia que não é lista.');
+        } catch (ValidationException $e) {
+            $this->assertSame(['days.1'], array_keys($e->errors()));
+        }
+
+        $this->assertSame([], $this->faixas());
+    }
+
+    public function test_quatro_faixas_no_dia_gravam_e_faixas_coladas_ou_fora_de_ordem_tambem(): void
+    {
+        Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)
+            ->set('days', [
+                1 => [['opens' => '06:00', 'closes' => '07:00'], ['opens' => '08:00', 'closes' => '09:00'], ['opens' => '10:00', 'closes' => '11:00'], ['opens' => '12:00', 'closes' => '13:00']],
+                2 => [['opens' => '13:00', 'closes' => '18:00'], ['opens' => '08:00', 'closes' => '12:00'], ['opens' => '12:00', 'closes' => '12:30']],
+            ])
+            ->call('saveHours')
+            ->assertHasNoErrors();
+
+        $this->assertCount(7, $this->faixas());
+        $this->assertSame([2, '08:00', '12:00'], $this->faixas()[4]);
+    }
+
+    public function test_salvar_mostra_o_aviso_de_cada_bloco(): void
+    {
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class);
+
+        $page->call('saveHours')->assertSee('Horário salvo.');
+        $page->set('slaMinutes', 15)->call('saveSla')->assertSee('Prazo de primeira resposta salvo.');
+        $page->call('saveMessage')->assertSee('Resposta automática salva.');
+    }
+
+    public function test_texto_da_resposta_automatica_longo_mostra_a_mensagem_e_o_limite_e_mil(): void
+    {
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)
+            ->set('afterHoursMessage', str_repeat('a', 1001))
+            ->call('saveMessage')
+            ->assertSee('O texto passa de 1000 caracteres.');
+
+        $page->set('afterHoursMessage', str_repeat('a', 1000))->call('saveMessage')->assertHasNoErrors();
+        $this->assertSame(str_repeat('a', 1000), SettingStore::get('after_hours_message'));
+    }
+
+    /** @return array<string, array{list<array{int, string, string}>, array<int, list<array{opens: string, closes: string}>>}> */
+    public static function mudancasDeFaixa(): array
+    {
+        $banco = [[1, '08:00', '12:00'], [1, '13:00', '18:00']];
+
+        return [
+            'só o dia' => [[[1, '08:00', '12:00']], [2 => [['opens' => '08:00', 'closes' => '12:00']]]],
+            'abre em outra hora' => [[[1, '08:00', '12:00']], [1 => [['opens' => '09:00', 'closes' => '12:00']]]],
+            'abre em outro minuto' => [[[1, '08:00', '12:00']], [1 => [['opens' => '08:05', 'closes' => '12:00']]]],
+            'fecha em outra hora' => [[[1, '08:00', '12:00']], [1 => [['opens' => '08:00', 'closes' => '11:00']]]],
+            'fecha em outro minuto' => [[[1, '08:00', '12:00']], [1 => [['opens' => '08:00', 'closes' => '12:05']]]],
+            'só a segunda faixa' => [$banco, [1 => [['opens' => '08:00', 'closes' => '12:00'], ['opens' => '13:00', 'closes' => '19:00']]]],
+        ];
+    }
+
+    /**
+     * @param  list<array{int, string, string}>  $banco
+     * @param  array<int, list<array{opens: string, closes: string}>>  $days
+     */
+    #[DataProvider('mudancasDeFaixa')]
+    public function test_qualquer_diferenca_nas_faixas_e_gravada(array $banco, array $days): void
+    {
+        foreach ($banco as [$weekday, $opens, $closes]) {
+            BusinessHour::create(['weekday' => $weekday, 'opens_at' => $opens, 'closes_at' => $closes]);
+        }
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)
+            ->set('days', $days)
+            ->call('saveHours')
+            ->assertHasNoErrors();
+
+        $esperado = [];
+        foreach ($days as $weekday => $windows) {
+            foreach ($windows as $window) {
+                $esperado[] = [$weekday, $window['opens'], $window['closes']];
+            }
+        }
+
+        $this->assertSame($esperado, $this->faixas());
+    }
+
+    public function test_salvar_sem_mudar_nada_nao_regrava_mesmo_com_o_banco_em_outra_ordem(): void
+    {
+        BusinessHour::create(['weekday' => 2, 'opens_at' => '09:00', 'closes_at' => '17:00']);
+        BusinessHour::create(['weekday' => 1, 'opens_at' => '08:00', 'closes_at' => '12:00']);
+        $ids = BusinessHour::query()->orderBy('id')->pluck('id')->all();
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)->call('saveHours')->assertHasNoErrors();
+
+        $this->assertSame($ids, BusinessHour::query()->orderBy('id')->pluck('id')->all());
+    }
+
+    public function test_valor_estranho_no_interruptor_do_dia_nao_derruba_o_salvar(): void
+    {
+        Livewire::actingAs(User::factory()->admin()->create())->test(BusinessHoursPage::class)
+            ->set('days', [1 => [['opens' => '08:00', 'closes' => '12:00']]])
+            ->set('open', [1 => ['x']])
+            ->call('saveHours')
+            ->assertHasNoErrors();
+
+        $this->assertSame([[1, '08:00', '12:00']], $this->faixas());
+    }
+
+    /** @return array<string, array{int|string|null, ?array{warn: string, due: string}}> */
+    public static function previasDoSla(): array
+    {
+        return [
+            'zero' => [0, null],
+            'um' => [1, ['warn' => '48 s', 'due' => '1 min']],
+            'dois' => [2, ['warn' => '1 min 36 s', 'due' => '2 min']],
+            'dez' => [10, ['warn' => '8 min', 'due' => '10 min']],
+            'setenta e cinco' => [75, ['warn' => '60 min', 'due' => '75 min']],
+            'o limite' => [1440, ['warn' => '1152 min', 'due' => '1440 min']],
+            'acima do limite' => [1441, null],
+            'texto de dígitos' => ['15', ['warn' => '12 min', 'due' => '15 min']],
+            'negativo' => ['-5', null],
+            'texto' => ['abc', null],
+            'dígitos e letras' => ['12abc', null],
+            'decimal' => ['1.5', null],
+            'vazio' => ['', null],
+            'nulo' => [null, null],
+        ];
+    }
+
+    /** @param ?array{warn: string, due: string} $esperado */
+    #[DataProvider('previasDoSla')]
+    public function test_previa_do_sla_exata_para_cada_entrada(int|string|null $digitado, ?array $esperado): void
+    {
+        $page = new BusinessHoursPage;
+        $page->slaMinutes = $digitado;
+
+        $this->actingAs(User::factory()->admin()->create());
+        $view = $page->render();
+
+        $this->assertSame($esperado, $view->getData()['slaPreview']);
+    }
+
+    public function test_sla_digitado_como_texto_e_gravado_como_numero(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $page = new BusinessHoursPage;
+        $page->slaMinutes = '15';
+        $page->slaTargetPercent = '85';
+        $page->saveSla();
+
+        $this->assertSame(15, CompanySettings::slaMinutes());
+        $this->assertSame(85, CompanySettings::slaTargetPercent());
+        $this->assertSame(['minutos' => 15, 'meta' => 85], AuditLog::query()->where('action', AuditAction::SlaUpdated)->sole()->detail);
+    }
+
+    public function test_sla_vazio_ou_nulo_e_recusado_sem_gravar_zero(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        foreach (['slaMinutes', 'slaTargetPercent'] as $field) {
+            foreach (['', null] as $empty) {
+                $page = new BusinessHoursPage;
+                $page->slaMinutes = 15;
+                $page->slaTargetPercent = 85;
+                $page->$field = $empty;
+
+                try {
+                    $page->saveSla();
+                    $this->fail("Salvou com {$field} vazio.");
+                } catch (ValidationException $e) {
+                    $this->assertSame([$field], array_keys($e->errors()));
+                }
+            }
+        }
+
+        $this->assertSame(0, AuditLog::query()->where('action', AuditAction::SlaUpdated)->count());
     }
 }
