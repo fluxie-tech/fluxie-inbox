@@ -26,7 +26,7 @@ final class LastInboundMark
                 $current = Cache::get(self::key($ticketId));
 
                 // Jobs do mesmo ticket podem terminar fora de ordem: a marca só sobe.
-                if (! is_numeric($current) || $messageId > (int) $current) {
+                if (! is_numeric($current) || $messageId > $current) {
                     Cache::put(self::key($ticketId), $messageId, now()->addDay());
                 }
             });
@@ -56,7 +56,7 @@ final class LastInboundMark
     {
         $mark = Cache::get(self::key($ticketId));
 
-        if (is_numeric($mark) && (int) $mark <= $seenUpTo) {
+        if (is_numeric($mark) && $mark <= $seenUpTo) {
             return new Collection;
         }
 

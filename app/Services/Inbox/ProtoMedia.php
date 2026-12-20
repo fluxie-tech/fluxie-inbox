@@ -3,7 +3,6 @@
 namespace App\Services\Inbox;
 
 use App\Support\BoundedInt;
-use RuntimeException;
 use Throwable;
 
 use function file_get_contents;
@@ -13,7 +12,6 @@ use function is_array;
 use function is_scalar;
 use function min;
 use function ord;
-use function str_starts_with;
 use function strlen;
 use function substr;
 use function ucfirst;
@@ -81,90 +79,81 @@ final class ProtoMedia
     {
         try {
             $size = getimagesize($path);
+            $turned = $size !== false && $size[2] === IMAGETYPE_JPEG && self::exifTurned($path);
         } catch (Throwable) {
-            $size = false; // imagem corrompida: sem medida, o envio segue
+            return [null, null]; // imagem corrompida ou ilegível: sem medida, o envio segue
         }
 
         if ($size === false) {
             return [null, null];
         }
 
-        try {
-            $orientation = self::exifOrientation($path);
-        } catch (Throwable) {
-            $orientation = 0; // EXIF truncado ou torto: fica a medida crua
-        }
-
-        // Foto em pé do celular grava deitada com a orientação no EXIF (5 a 8 giram 90 graus): a caixa usa o lado já girado.
-        return in_array($orientation, [5, 6, 7, 8], true) ? self::pair($size[1], $size[0]) : self::pair($size[0], $size[1]);
+        return $turned ? self::pair($size[1], $size[0]) : self::pair($size[0], $size[1]);
     }
 
     /**
-     * Orientação (tag 0x0112) do APP1/Exif de um JPEG, lida à mão porque a imagem Docker não tem a extensão exif; 0 se faltar ou
-     * qualquer leitura falhar.
+     * Foto em pé do celular grava deitada com a orientação (tag 0x0112 do APP1/Exif) de 5 a 8, que giram 90 graus: o JPEG diz se a
+     * caixa de exibição troca os lados. Lido à mão porque a imagem Docker não tem a extensão exif; falso se faltar ou se o dado
+     * acabar antes do esperado (byte que falta lê como zero, e zero nunca chega a uma orientação).
      */
-    private static function exifOrientation(string $path): int
+    private static function exifTurned(string $path): bool
     {
-        $head = file_get_contents($path, false, null, 0, 65536);
-
-        if ($head === false || ! str_starts_with($head, "\xFF\xD8")) {
-            return 0;
-        }
+        $head = file_get_contents($path, length: 65536);
+        $head = "{$head}";
 
         // Anda pelos segmentos (marcador FF xx, tamanho de 2 bytes) até achar o APP1 com "Exif"; o SOS (DA) encerra os metadados.
         for ($at = 2; ($head[$at] ?? '') === "\xFF" && ($head[$at + 1] ?? "\xDA") !== "\xDA"; $at += 2 + self::u16($head, 'n', $at + 2)) {
             if ($head[$at + 1] === "\xE1" && substr($head, $at + 4, 6) === "Exif\x00\x00") {
-                $length = self::u16($head, 'n', $at + 2);
+                $end = $at + 2 + self::u16($head, 'n', $at + 2);
 
-                // Segmento menor que o cabeçalho "Exif" ou que declara mais bytes do que o arquivo tem: EXIF torto, medida crua.
-                return $length < 8 || $at + 2 + $length > strlen($head) ? 0 : self::tiffOrientation(substr($head, $at + 10, $length - 8));
+                // Segmento que declara mais bytes do que o arquivo tem: EXIF torto, medida crua.
+                return $end <= strlen($head) && self::tiffTurned(substr(substr($head, 0, $end), $at + 10));
             }
         }
 
-        return 0;
+        return false;
     }
 
-    /** Inteiro de 16 bits em `$at`; lança se o dado acabou antes (quem chama trata como EXIF ilegível). */
+    /** Inteiro de 16 bits em `$at` ('v' é little-endian, 'n' big-endian); o que passa do fim lê como zero. */
     private static function u16(string $data, string $format, int $at): int
     {
-        $bytes = substr($data, $at, 2);
+        $first = ord($data[$at] ?? "\x00");
+        $second = ord($data[$at + 1] ?? "\x00");
 
-        if (strlen($bytes) < 2) {
-            throw new RuntimeException('leitura além do fim');
-        }
-
-        // 'v' é little-endian, 'n' big-endian.
-        return $format === 'v' ? ord($bytes[1]) * 256 + ord($bytes[0]) : ord($bytes[0]) * 256 + ord($bytes[1]);
+        return $format === 'v' ? $second * 256 + $first : $first * 256 + $second;
     }
 
-    /** Lê a tag Orientation do primeiro IFD de um TIFF; 0 se o cabeçalho ou a tag não estiverem lá. */
-    private static function tiffOrientation(string $tiff): int
+    /** A tag Orientation do primeiro IFD de um TIFF está entre 5 e 8? Falso se o cabeçalho ou a tag não estiverem lá. */
+    private static function tiffTurned(string $tiff): bool
     {
-        $short = match (substr($tiff, 0, 2)) {
-            'II' => 'v',
-            'MM' => 'n',
-            default => null,
-        };
+        $order = substr($tiff, 0, 2);
+        $short = $order === 'II' ? 'v' : 'n';
 
-        // Cabeçalho TIFF: ordem (2 bytes), número mágico 42 (2) e o offset do IFD0 (4), que não é sempre 8.
-        if ($short === null || self::u16($tiff, $short, 2) !== 42) {
-            return 0;
+        // Cabeçalho TIFF: ordem (II ou MM), número mágico 42 (2 bytes) e o offset do IFD0 (4), que não é sempre 8.
+        if (! in_array($order, ['II', 'MM'], true) || self::u16($tiff, $short, 2) !== 42) {
+            return false;
         }
 
-        $high = self::u16($tiff, $short, $short === 'v' ? 6 : 4);
-        $low = self::u16($tiff, $short, $short === 'v' ? 4 : 6);
-        $ifd = $high * 65536 + $low;
-        $count = self::u16($tiff, $short, $ifd); // fora do buffer lança: medida crua
+        $first = self::u16($tiff, $short, 4);
+        $second = self::u16($tiff, $short, 6);
+        [$high, $ifd] = $short === 'v' ? [$second, $first] : [$first, $second];
+
+        // O EXIF cabe em 64 KB: offset com a parte alta diferente de zero cai fora do dado.
+        if ($high !== 0) {
+            return false;
+        }
+
+        $count = self::u16($tiff, $short, $ifd);
 
         for ($i = 0; $i < min($count, 64); $i++) {
             $entry = substr($tiff, $ifd + 2 + 12 * $i, 12);
 
             if (strlen($entry) === 12 && self::u16($entry, $short, 0) === 0x0112) {
-                return self::u16($entry, $short, 8);
+                return in_array(self::u16($entry, $short, 8), [5, 6, 7, 8], true);
             }
         }
 
-        return 0;
+        return false;
     }
 
     /**
