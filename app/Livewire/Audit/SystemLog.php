@@ -13,8 +13,6 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 use function array_filter;
-use function array_key_exists;
-use function array_map;
 use function in_array;
 
 /** A auditoria do sistema (acesso, usuários, backup e restauração, configurações), só para o admin. A de tickets é `Audit\Index`. */
@@ -57,11 +55,10 @@ class SystemLog extends Component
     public function render(): View
     {
         $now = CarbonImmutable::now(config()->string('app.display_timezone'));
-        $period = array_key_exists($this->period, Index::PERIODS) ? $this->period : '7';
-        $since = $period === 'hoje' ? $now->startOfDay() : $now->subDays((int) $period)->startOfDay();
+        $since = $now->subDays(Index::DAYS[$this->period] ?? 7)->startOfDay();
 
         $actions = in_array($this->group, AuditAction::groups(), true)
-            ? array_map(fn (AuditAction $action): string => $action->value, array_filter(AuditAction::cases(), fn (AuditAction $action): bool => $action->group() === $this->group))
+            ? array_filter(AuditAction::cases(), fn (AuditAction $action): bool => $action->group() === $this->group)
             : null;
 
         return view('livewire.audit.system-log', [

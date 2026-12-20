@@ -3,6 +3,7 @@
 namespace Tests\Feature\Reports;
 
 use App\Actions\Inbox\ReopenTicket;
+use App\Console\Commands\CheckSlaCommand;
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Livewire\Reports\Index;
@@ -16,6 +17,7 @@ use App\Services\Reports\AttendanceReport;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterval;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,6 +28,7 @@ use function array_fill;
 use function array_filter;
 use function array_values;
 use function count;
+use function range;
 use function str_contains;
 
 class AttendanceReportTest extends TestCase
@@ -431,6 +434,135 @@ class AttendanceReportTest extends TestCase
 
         $this->assertSame(1, $page->viewData('data')['opened']);
         $this->assertSame([null, null, null], array_values($page->viewData('notes')));
+    }
+
+    public function test_o_periodo_anterior_tem_o_tamanho_do_atual(): void
+    {
+        // Os 7 dias vão de 00h de Brasília de 23/10 até agora (7 dias e 9 h): o anterior começa 15/10 às 18h UTC.
+        $this->answered(24, 5);
+        $this->answered(30, 5);
+        $this->answered(192, 5);
+        $this->answered(400, 5);
+
+        $this->assertSame('+100 % sobre os 7 dias anteriores', $this->notesFor()['opened']['text']);
+    }
+
+    /** @return array<string, array{int, int, string}> */
+    public static function arredondamentos(): array
+    {
+        return [
+            'sobe 33,3' => [4, 3, '+33 %'],
+            'sobe 66,7' => [5, 3, '+67 %'],
+            'cai 33,3' => [2, 3, '−33 %'],
+            'cai 66,7' => [1, 3, '−67 %'],
+        ];
+    }
+
+    #[DataProvider('arredondamentos')]
+    public function test_a_variacao_em_porcentagem_arredonda_para_o_inteiro_mais_proximo(int $atual, int $anterior, string $texto): void
+    {
+        foreach (range(1, $atual) as $n) {
+            $this->answered(24 + $n, 5);
+        }
+        foreach (range(1, $anterior) as $n) {
+            $this->answered(190 + $n, 5);
+        }
+
+        $this->assertSame("{$texto} sobre os 7 dias anteriores", $this->notesFor()['opened']['text']);
+    }
+
+    public function test_os_pontos_de_sla_arredondam_para_o_inteiro_mais_proximo(): void
+    {
+        // Atual 8 de 11 cumprem (72,7%); anterior 7 de 10 (70,0%): 2,7 pontos viram 3.
+        foreach ([...array_fill(0, 8, 5), 20, 20, 20] as $n => $minutes) {
+            $this->answered(24 + $n, $minutes);
+        }
+        foreach ([...array_fill(0, 7, 5), 20, 20, 20] as $n => $minutes) {
+            $this->answered(192 + $n, $minutes);
+        }
+
+        $this->assertSame('+3 pontos sobre os 7 dias anteriores', $this->notesFor()['sla']['text']);
+    }
+
+    public function test_hoje_sem_diferenca_diz_igual_a_ontem_ate_agora(): void
+    {
+        $this->answered(2, 10);
+        $this->answered(26, 10);
+
+        $notes = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->set('period', 'hoje')->viewData('notes');
+
+        $this->assertSame(array_fill(0, 3, 'igual a ontem até agora'), array_column($notes, 'text'));
+    }
+
+    /** @return array<string, array{string, int, int}> */
+    public static function janelasDeDias(): array
+    {
+        return ['7 dias' => ['7', 168, 178], '30 dias' => ['30', 720, 744]];
+    }
+
+    #[DataProvider('janelasDeDias')]
+    public function test_o_periodo_conta_desde_a_meia_noite_do_primeiro_dia(string $period, int $dentro, int $fora): void
+    {
+        // Agora é 09h em Brasília: o 1º dia do período começa à meia-noite de lá (7 dias: 177 h atrás; 30 dias: 729 h).
+        $this->answered($dentro, 5);
+        $this->answered($fora, 5);
+
+        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->set('period', $period);
+
+        $this->assertSame(1, $page->viewData('data')['opened']);
+    }
+
+    /** @return array<string, array{int, bool}> */
+    public static function batidas(): array
+    {
+        return [
+            'agora' => [0, false],
+            'exatamente 3 minutos' => [180, false],
+            '3 minutos e 1 segundo' => [181, true],
+            'mais de uma hora' => [3600, true],
+        ];
+    }
+
+    #[DataProvider('batidas')]
+    public function test_aviso_de_rotina_parada_depois_de_tres_minutos_sem_batida(int $segundos, bool $parada): void
+    {
+        config(['cache.default' => 'array']);
+        Cache::forever(CheckSlaCommand::HEARTBEAT, now()->getTimestamp() - $segundos);
+        $supervisor = User::factory()->supervisor()->create();
+
+        $this->assertSame($parada, Livewire::actingAs($supervisor)->test(Index::class)->viewData('schedulerStale'));
+
+        // O Redis devolve o número como texto.
+        Cache::forever(CheckSlaCommand::HEARTBEAT, (string) (now()->getTimestamp() - $segundos));
+
+        $this->assertSame($parada, Livewire::actingAs($supervisor)->test(Index::class)->viewData('schedulerStale'));
+    }
+
+    public function test_sem_batida_a_rotina_conta_como_parada(): void
+    {
+        config(['cache.default' => 'array']);
+        Cache::forget(CheckSlaCommand::HEARTBEAT);
+
+        $this->assertTrue(Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('schedulerStale'));
+    }
+
+    /** @return array<string, array{int|null, string}> */
+    public static function duracoes(): array
+    {
+        return [
+            'sem dado' => [null, '—'],
+            'zero' => [0, '0 min 0 s'],
+            'menos de um minuto' => [59, '0 min 59 s'],
+            'um minuto' => [60, '1 min 0 s'],
+            'minutos e segundos' => [192, '3 min 12 s'],
+            'quase uma hora' => [3540, '59 min 0 s'],
+        ];
+    }
+
+    #[DataProvider('duracoes')]
+    public function test_duracao_em_minutos_e_segundos_ou_travessao(?int $segundos, string $texto): void
+    {
+        $this->assertSame($texto, Index::duration($segundos));
     }
 
     public function test_resposta_do_instante_final_entra_em_for_e_fica_fora_de_summary_e_traz_o_atendente(): void

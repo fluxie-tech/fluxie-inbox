@@ -14,8 +14,10 @@ use App\Models\User;
 use App\Support\Navigation;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_map;
@@ -167,6 +169,72 @@ class AuditPageTest extends TestCase
         $this->event('closed', null, ['reason' => 'manual', 'summary' => 'Resolvido na hora']);
 
         $this->page()->assertDontSee('Ver detalhe')->assertSee('Resolvido na hora');
+    }
+
+    public function test_periodo_padrao_e_o_invalido_valem_sete_dias(): void
+    {
+        $this->travelTo('2026-10-30 12:00:00');
+        $perto = Sector::factory()->create(['name' => 'Setor Perto']);
+        $longe = Sector::factory()->create(['name' => 'Setor Longe']);
+        $this->event('transferred', null, ['to_sector' => $perto->id], now()->subDays(7));
+        $this->event('transferred', null, ['to_sector' => $longe->id], now()->subDays(8));
+
+        $this->page()->assertSee('Setor Perto')->assertDontSee('Setor Longe');
+        $this->page()->set('period', 'xyz')->assertSee('Setor Perto')->assertDontSee('Setor Longe');
+    }
+
+    /** @return array<string, array{string, int, int}> */
+    public static function janelas(): array
+    {
+        return ['7 dias' => ['7', 7, 8], '30 dias' => ['30', 30, 31]];
+    }
+
+    #[DataProvider('janelas')]
+    public function test_o_periodo_inclui_o_ultimo_dia_e_deixa_o_seguinte_de_fora(string $periodo, int $dentro, int $fora): void
+    {
+        $this->travelTo('2026-10-30 12:00:00');
+        $a = Sector::factory()->create(['name' => 'Setor Dentro']);
+        $b = Sector::factory()->create(['name' => 'Setor Fora']);
+        $this->event('transferred', null, ['to_sector' => $a->id], now()->subDays($dentro));
+        $this->event('transferred', null, ['to_sector' => $b->id], now()->subDays($fora));
+
+        $this->page()->set('period', $periodo)->assertSee('Setor Dentro')->assertDontSee('Setor Fora');
+    }
+
+    /** @return array<string, array{string, string|int}> */
+    public static function filtros(): array
+    {
+        return ['período' => ['period', '30'], 'usuário' => ['userId', 1], 'ação' => ['type', 'closed']];
+    }
+
+    #[DataProvider('filtros')]
+    public function test_trocar_o_filtro_volta_para_a_primeira_pagina(string $campo, string|int $valor): void
+    {
+        $ticket = Ticket::factory()->for($this->channel ??= Channel::factory()->create())->create();
+        foreach (range(1, 30) as $n) {
+            $this->event('opened', null, null, now()->subMinutes($n), $ticket);
+        }
+
+        $this->page()->call('gotoPage', 2)->assertSet('paginators.page', 2)->set($campo, $valor)->assertSet('paginators.page', 1);
+    }
+
+    public function test_os_filtros_trazem_o_id_do_usuario_e_a_acao_com_a_inicial_maiuscula(): void
+    {
+        $ana = User::factory()->create(['name' => 'Ana Atendente']);
+
+        $this->assertMatchesRegularExpression('/value="'.$ana->id.'"\s+wire:key="'.$ana->id.'"\s*>Ana Atendente</', $this->page()->html());
+        $this->page()->assertSee('Abriu o ticket')->assertSee('Enviou uma mensagem');
+    }
+
+    public function test_a_lista_carrega_ticket_e_autor_sem_carga_preguicosa(): void
+    {
+        $this->event('closed', User::factory()->create());
+        $this->event('claimed', User::factory()->create());
+        Log::spy();
+
+        $this->page()->assertSee('assumiu');
+
+        Log::shouldNotHaveReceived('warning');
     }
 
     public function test_auditoria_vazia_diz_que_nao_ha_evento(): void

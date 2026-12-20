@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Livewire\Reports;
 
 use App\Console\Commands\CheckSlaCommand;
@@ -25,6 +27,9 @@ class Index extends Component
 {
     public const PERIODS = ['hoje' => 'Hoje', '7' => '7 dias', '30' => '30 dias'];
 
+    /** Quantos dias para trás cada período olha ("hoje" é só o dia de hoje). */
+    private const DAYS = ['hoje' => 0, '7' => 7, '30' => 30];
+
     #[Url]
     public string $period = '7';
 
@@ -38,7 +43,7 @@ class Index extends Component
         $period = array_key_exists($this->period, self::PERIODS) ? $this->period : '7';
         // "Hoje" é o dia de Brasília; o banco guarda em `app.timezone` e o construtor de consultas não converte o fuso.
         $now = CarbonImmutable::now(config()->string('app.display_timezone'));
-        $from = $period === 'hoje' ? $now->startOfDay() : $now->subDays((int) $period)->startOfDay();
+        $from = $now->subDays(self::DAYS[$period])->startOfDay();
 
         $zone = config()->string('app.timezone');
         $sla = CompanySettings::slaMinutes();
@@ -74,7 +79,7 @@ class Index extends Component
         $points = $data['sla_percent'] === null || $previous['sla_percent'] === null ? null : (int) round($data['sla_percent'] - $previous['sla_percent']);
 
         return [
-            'opened' => $previous['opened'] > 0 ? $relative($data['opened'], $previous['opened']) : null,
+            'opened' => $relative($data['opened'], $previous['opened']),
             'median' => $relative($data['median_seconds'], $previous['median_seconds']),
             'sla' => $points === null ? null : self::change($points, abs($points) === 1 ? ' ponto' : ' pontos', $label),
         ];
@@ -87,12 +92,14 @@ class Index extends Component
      */
     private static function change(int $delta, string $unit, string $label): array
     {
-        $text = $delta > 0 ? "+{$delta}" : '−'.abs($delta);
+        $direction = [1 => 'up', -1 => 'down', 0 => null][$delta <=> 0];
 
-        // $label vem com o artigo ("os 7 dias anteriores", "ontem até agora"): "sobre os ..." com diferença, "aos ..." / "a ..." sem ela.
-        $same = 'igual '.(str_starts_with($label, 'os ') ? 'aos '.substr($label, 3) : 'a '.$label);
+        if ($direction === null) {
+            // $label vem com o artigo ("os 7 dias anteriores", "ontem até agora"): "sobre os ..." com diferença, "aos ..." / "a ..." sem ela.
+            return ['text' => 'igual '.(str_starts_with($label, 'os ') ? 'aos '.substr($label, 3) : 'a '.$label), 'direction' => null];
+        }
 
-        return ['text' => $delta === 0 ? $same : $text.$unit.' sobre '.$label, 'direction' => $delta === 0 ? null : ($delta > 0 ? 'up' : 'down')];
+        return ['text' => ($direction === 'up' ? "+{$delta}" : '−'.abs($delta)).$unit.' sobre '.$label, 'direction' => $direction];
     }
 
     /** A rotina de SLA grava a batida a cada minuto; sem batida nos últimos 3 minutos (ou nunca), os alertas podem estar parados. */
@@ -101,7 +108,7 @@ class Index extends Component
         $beat = Cache::get(CheckSlaCommand::HEARTBEAT);
 
         // O Redis guarda número sem serializar e o devolve como texto: aceita `"1793…"` além de `1793…`.
-        return ! is_numeric($beat) || now()->getTimestamp() - (int) $beat > 180;
+        return ! is_numeric($beat) || now()->getTimestamp() - $beat > 180;
     }
 
     /** "3 min 12 s", ou um traço quando não há dado. */

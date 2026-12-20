@@ -13,7 +13,6 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-use function array_key_exists;
 use function array_map;
 
 #[Title('Auditoria')]
@@ -22,6 +21,9 @@ class Index extends Component
     use WithPagination;
 
     public const PERIODS = ['hoje' => 'Hoje', '7' => '7 dias', '30' => '30 dias'];
+
+    /** Quantos dias para trás cada período olha ("hoje" é só o dia de hoje); período desconhecido vale 7. */
+    public const DAYS = ['hoje' => 0, '7' => 7, '30' => 30];
 
     private const PER_PAGE = 25;
 
@@ -57,8 +59,7 @@ class Index extends Component
     public function render(): View
     {
         $now = CarbonImmutable::now(config()->string('app.display_timezone'));
-        $period = array_key_exists($this->period, self::PERIODS) ? $this->period : '7';
-        $since = $period === 'hoje' ? $now->startOfDay() : $now->subDays((int) $period)->startOfDay();
+        $since = $now->subDays(self::DAYS[$this->period] ?? 7)->startOfDay();
 
         $events = TicketEvent::query()
             ->with(['ticket', 'actor'])

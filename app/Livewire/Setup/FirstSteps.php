@@ -5,6 +5,7 @@ namespace App\Livewire\Setup;
 use App\Actions\Setup\CreateSetupChannel;
 use App\Livewire\Concerns\ReceivesAvatar;
 use App\Models\Channel;
+use App\Models\User;
 use App\Services\Media\AvatarImage;
 use App\Services\Setup\ApplySegment;
 use App\Services\Setup\SetupState;
@@ -14,6 +15,8 @@ use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Component;
+
+use function assert;
 
 /** Os três passos do admin recém-criado: empresa, segmento e canal. Concluir leva à fila. */
 #[Layout('layouts::auth')]
@@ -78,7 +81,9 @@ class FirstSteps extends Component
             return;
         }
 
-        $user = auth()->user() ?? abort(403);
+        // O `guard()` já barrou quem não é admin logado.
+        $user = auth()->user();
+        assert($user instanceof User);
 
         try {
             app(ApplySegment::class)($segment, $user);
