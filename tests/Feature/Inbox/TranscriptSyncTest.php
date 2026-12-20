@@ -150,6 +150,7 @@ class TranscriptSyncTest extends TestCase
 
         $this->assertTrue($result['render']);
         $this->assertCount(3, $result['state']['pages']);
+        $this->assertSame(4, $result['state']['nextPage']);
         $this->assertSame([], $result['notify']);
     }
 
@@ -266,6 +267,98 @@ class TranscriptSyncTest extends TestCase
         $this->assertSame([], $opened['state']['seenUpdates']);
         $this->assertFalse($opened['state']['canReply']);
         $this->assertTrue($opened['state']['empty']);
+        $this->assertSame(0, $opened['newestNoteId']);
+    }
+
+    public function test_status_grava_a_versao_vista_e_nao_pede_render(): void
+    {
+        $result = $this->decide($this->state(), ['type' => 'message.status', 'message_id' => $this->old[0]->id]);
+
+        $this->assertSame([$this->old[0]->id => $this->old[0]->updated_at?->format('Y-m-d H:i:s')], $result['state']['seenUpdates']);
+        $this->assertFalse($result['render']);
+    }
+
+    public function test_mensagem_exatamente_no_cursor_pertence_a_pagina_que_comeca_nele(): void
+    {
+        // old[5] é o corte: fecha a selada (exclusive) e abre a viva (inclusive).
+        Message::query()->whereKey($this->old[5]->id)->update(['updated_at' => now()]);
+
+        $this->assertSame([2], $this->decide($this->state())['notify']);
+    }
+
+    public function test_mensagem_vista_na_ultima_sincronizacao_nao_avisa_de_novo(): void
+    {
+        $newest = $this->old[7];
+        Message::query()->whereKey($newest->id)->update(['updated_at' => now()]);
+        $state = $this->state();
+        $state['seenUpdates'] = [$newest->id => now()->format('Y-m-d H:i:s')];
+
+        $this->assertSame([], $this->decide($state)['notify']);
+    }
+
+    public function test_mensagem_mexida_com_o_id_do_newest_fora_da_viva_avisa_sem_reconstruir(): void
+    {
+        // old[7] é o newestId do estado, mas foi enviada (sent_at) antes do corte: cai na selada.
+        Message::query()->whereKey($this->old[7]->id)->update(['sent_at' => $this->old[1]->sent_at->copy()->addSecond(), 'updated_at' => now()]);
+
+        $result = $this->decide($this->state());
+
+        $this->assertSame([1], $result['notify']);
+        $this->assertFalse($result['render']);
+        $this->assertSame([1, 2], array_column($result['state']['pages'], 'id'));
+    }
+
+    public function test_mensagem_antes_da_pagina_mais_antiga_nao_avisa_ninguem(): void
+    {
+        $state = $this->state();
+        $state['pages'][0]['from'] = TranscriptQuery::cursor($this->old[2]);
+        Message::query()->whereKey($this->old[0]->id)->update(['updated_at' => now()]);
+
+        $this->assertSame([], $this->decide($state)['notify']);
+    }
+
+    public function test_pagina_avisada_pela_mensagem_e_pela_nota_avisa_uma_vez_so(): void
+    {
+        Message::query()->whereKey($this->old[0]->id)->update(['updated_at' => now()]);
+        TicketNote::factory()->create(['ticket_id' => $this->ticket->id, 'created_at' => $this->old[1]->sent_at]);
+
+        // A página 1 vem do delta e da assinatura; a 2 vem de a assinatura da 1 ter mudado.
+        $this->assertSame([1, 2], $this->decide($this->state())['notify']);
+    }
+
+    public function test_reconstruir_nao_avisa_as_paginas_remontadas_nem_com_todos(): void
+    {
+        Message::factory()->for($this->ticket)->create(['sent_at' => $this->old[1]->sent_at->copy()->addSeconds(5)]);
+
+        $result = $this->decide($this->state(), all: true);
+
+        $this->assertSame([3, 4], array_column($result['state']['pages'], 'id'));
+        $this->assertSame([], $result['notify']);
+        $this->assertTrue($result['render']);
+    }
+
+    public function test_mensagem_sem_horario_de_atualizacao_novo_e_avisada_sem_quebrar(): void
+    {
+        $nova = Message::factory()->for($this->ticket)->create(['sent_at' => now()]);
+        Message::query()->whereKey($nova->id)->update(['updated_at' => null]);
+
+        $result = $this->decide($this->state());
+
+        $this->assertSame([2], $result['notify']);
+        $this->assertSame([], $result['state']['seenUpdates']);
+    }
+
+    public function test_abrir_guarda_todas_as_mensagens_mexidas_agora_e_nota_zero_sem_notas(): void
+    {
+        $moved = [
+            Message::factory()->for($this->ticket)->create(['sent_at' => now()->subMinute(), 'updated_at' => now()]),
+            Message::factory()->for($this->ticket)->create(['sent_at' => now()->subSeconds(30), 'updated_at' => now()]),
+        ];
+
+        $opened = app(TranscriptSync::class)->open($this->me, $this->ticket);
+
+        $stamp = now()->format('Y-m-d H:i:s');
+        $this->assertEqualsCanonicalizing([$moved[0]->id => $stamp, $moved[1]->id => $stamp], $opened['state']['seenUpdates']);
         $this->assertSame(0, $opened['newestNoteId']);
     }
 }

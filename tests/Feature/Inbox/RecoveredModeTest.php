@@ -20,6 +20,7 @@ use App\Services\Inbox\IngestMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_merge;
@@ -120,6 +121,36 @@ class RecoveredModeTest extends TestCase
 
         $this->assertSame(TicketStatus::AGUARDANDO, Ticket::query()->sole()->status);
         Queue::assertNotPushed(AdvanceBotSessionJob::class);
+    }
+
+    /** @return array<string, array{int, TicketStatus}> */
+    public static function atrasosNoLimiteDe30Min(): array
+    {
+        return [
+            'exatamente 30 min ainda é cliente esperando' => [1800, TicketStatus::PENDENTE],
+            '1 s a mais já é histórico' => [1801, TicketStatus::AGUARDANDO],
+        ];
+    }
+
+    #[DataProvider('atrasosNoLimiteDe30Min')]
+    public function test_o_limite_de_30_min_de_atraso_da_mensagem_ao_vivo_vale_inclusive(int $segundos, TicketStatus $status): void
+    {
+        $this->withWorkflow();
+
+        $this->ingest('LIM1', $segundos, [], 'live');
+
+        $this->assertSame($status, Ticket::query()->sole()->status);
+    }
+
+    public function test_resposta_ao_vivo_muito_atrasada_avanca_o_bot_do_mesmo_jeito(): void
+    {
+        $this->withWorkflow();
+        $this->ingest('OLD1', 0, [], 'live');
+        Queue::fake();
+
+        $this->ingest('OLD2', 3600, [], 'live');
+
+        Queue::assertPushed(AdvanceBotSessionJob::class);
     }
 
     public function test_recuperada_nao_dispara_message_created_mas_atualiza_o_ticket(): void

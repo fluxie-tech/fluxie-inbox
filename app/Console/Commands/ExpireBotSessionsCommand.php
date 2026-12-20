@@ -10,6 +10,12 @@ use Throwable;
 
 class ExpireBotSessionsCommand extends Command
 {
+    /** Ajuste fino: quantas sessões vêm do banco por vez; o resultado não depende disto. */
+    private const CHUNK = 100;
+
+    /** Só cobre um processo que morra com a trava na mão; no caminho normal ela é solta logo depois. */
+    private const LOCK_SECONDS = 120;
+
     protected $signature = 'app:expire-bot-sessions';
 
     protected $description = 'Encaminha à fila padrão os clientes que ficaram sem responder ao bot além do prazo';
@@ -19,9 +25,9 @@ class ExpireBotSessionsCommand extends Command
         $done = 0;
 
         // Por id (e não por página): cada sessão tratada sai do filtro, e a paginação por deslocamento pularia as seguintes.
-        BotSession::query()->active()->where('expires_at', '<=', now())->lazyById(100)->each(function (BotSession $session) use ($engine, &$done): void {
+        BotSession::query()->active()->where('expires_at', '<=', now())->lazyById(self::CHUNK)->each(function (BotSession $session) use ($engine, &$done): void {
             // Não corre contra uma resposta que o job do bot está processando agora.
-            $lock = Cache::lock('bot-ticket-'.$session->ticket_id, 120);
+            $lock = Cache::lock('bot-ticket-'.$session->ticket_id, self::LOCK_SECONDS);
 
             if (! $lock->get()) {
                 return;
@@ -33,9 +39,9 @@ class ExpireBotSessionsCommand extends Command
             } catch (Throwable $exception) {
                 // Uma sessão quebrada não segura as seguintes; ela volta na próxima rodada.
                 report($exception);
-            } finally {
-                $lock->release();
             }
+
+            $lock->release();
         });
 
         $this->info("Sessões encaminhadas por silêncio: {$done}");

@@ -9,6 +9,7 @@ use App\Models\Workflow;
 use App\Services\Bot\DefaultWorkflow;
 use App\Services\Bot\InvalidFlowException;
 use App\Services\Bot\WorkflowPublisher;
+use App\Services\Bot\WorkflowTemplates;
 use App\Services\Setup\ApplySegment;
 use App\Services\Setup\DefaultSectors;
 use App\Services\Setup\DefaultTags;
@@ -91,5 +92,42 @@ class ApplySegmentTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         app(ApplySegment::class)('outro', User::factory()->admin()->create());
+    }
+
+    public function test_segmento_desconhecido_e_recusado_mesmo_com_um_segmento_ja_aplicado(): void
+    {
+        $admin = User::factory()->admin()->create();
+        app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
+
+        try {
+            app(ApplySegment::class)('outro', $admin);
+            $this->fail('Esperava InvalidArgumentException.');
+        } catch (InvalidArgumentException) {
+        }
+
+        $this->assertSame('em_branco', SetupState::segment());
+    }
+
+    public function test_segmento_ja_aplicado_nao_muda_com_outra_escolha(): void
+    {
+        $admin = User::factory()->admin()->create();
+        app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
+
+        app(ApplySegment::class)(ApplySegment::DISTRIBUIDORA, $admin);
+
+        $this->assertSame('em_branco', SetupState::segment());
+        $this->assertSame(0, Sector::query()->count());
+        $this->assertSame(0, Workflow::query()->count());
+    }
+
+    public function test_atendimento_padrao_que_ja_existe_e_aproveitado_e_nao_duplicado(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $existing = app(WorkflowPublisher::class)->create(DefaultWorkflow::NAME, $admin, WorkflowTemplates::STANDARD);
+
+        app(ApplySegment::class)(ApplySegment::DISTRIBUIDORA, $admin);
+
+        $this->assertSame([$existing->id], Workflow::query()->pluck('id')->all());
+        $this->assertSame(1, $existing->versions()->count());
     }
 }

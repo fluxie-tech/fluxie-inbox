@@ -7,6 +7,7 @@ use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Redis\Connections\PredisConnection;
 use Illuminate\Session\CacheBasedSessionHandler;
 
+use function assert;
 use function is_array;
 use function is_scalar;
 use function is_string;
@@ -24,6 +25,12 @@ use function version_compare;
  */
 class SessionPurger
 {
+    /** O SCAN varre tudo em páginas de cerca de mil chaves. */
+    private const SCAN = ['match' => '*', 'count' => 1000];
+
+    /** A resposta do SCAN quando não há primeira página (`false`): cursor de fim e nenhuma chave. */
+    private const NO_PAGE = ['0', []];
+
     /** @return int quantas sessões foram apagadas */
     public function purge(): int
     {
@@ -36,8 +43,12 @@ class SessionPurger
         }
 
         $redis = $store->connection();
+        $version = phpversion('redis');
 
-        return $redis instanceof PhpRedisConnection || $redis instanceof PredisConnection ? $this->purgeRedis($redis, $store->getPrefix(), (string) phpversion('redis')) : 0;
+        // O Laravel só entrega Redis por phpredis ou Predis (e os de cluster herdam deles).
+        assert($redis instanceof PhpRedisConnection || $redis instanceof PredisConnection);
+
+        return $this->purgeRedis($redis, $store->getPrefix(), "{$version}");
     }
 
     /**
@@ -52,19 +63,17 @@ class SessionPurger
         $cursor = $this->initialCursor($redis, $phpredisVersion);
 
         do {
-            $page = $redis->scan($cursor, ['match' => '*', 'count' => 1000]);
-
             // `false` é a primeira página vazia: nada a varrer.
-            if (! is_array($page)) {
-                break;
-            }
-
-            [$cursor, $keys] = $page;
+            $page = $redis->scan($cursor, self::SCAN);
+            [$cursor, $keys] = is_array($page) ? $page : self::NO_PAGE;
 
             foreach (is_array($keys) ? $keys : [] as $key) {
                 $session = $this->sessionKey($key, $clientPrefix, $pattern);
-                $session === null || $redis->del($session);
-                $count += $session === null ? 0 : 1;
+
+                if ($session !== null) {
+                    $redis->del($session);
+                    $count++;
+                }
             }
         } while (is_scalar($cursor) && (string) $cursor !== '0');
 
@@ -80,12 +89,9 @@ class SessionPurger
     /** A chave sem o prefixo do cliente se for de sessão, ou `null` (lock, fila, outro). */
     private function sessionKey(mixed $key, string $clientPrefix, string $pattern): ?string
     {
-        if (! is_string($key)) {
-            return null;
-        }
+        $plain = is_string($key) ? $key : '';
+        $plain = $clientPrefix !== '' && str_starts_with($plain, $clientPrefix) ? substr($plain, strlen($clientPrefix)) : $plain;
 
-        $key = $clientPrefix !== '' && str_starts_with($key, $clientPrefix) ? substr($key, strlen($clientPrefix)) : $key;
-
-        return preg_match($pattern, $key) === 1 ? $key : null;
+        return preg_match($pattern, $plain) === 1 ? $plain : null;
     }
 }

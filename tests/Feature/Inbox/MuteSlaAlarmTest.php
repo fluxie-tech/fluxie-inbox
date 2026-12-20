@@ -4,16 +4,19 @@ namespace Tests\Feature\Inbox;
 
 use App\Actions\Inbox\MuteSlaAlarm;
 use App\Enums\TicketStatus;
+use App\Events\TicketUpdated;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Alerts\AlertRecipients;
 use App\Services\Inbox\SlaClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -64,6 +67,37 @@ class MuteSlaAlarmTest extends TestCase
         $this->assertSame(0, $this->alarms($this->supervisor));
         $this->assertSame(0, $this->alarms($this->owner));
         $this->assertSame($this->owner->id, $ticket->events()->where('type', 'sla_alarm_muted')->sole()->actor_user_id);
+    }
+
+    public function test_silenciar_e_religar_avisa_a_tela_uma_vez_e_deixa_o_ticket_em_maos_atualizado(): void
+    {
+        Event::fake([TicketUpdated::class]);
+        $ticket = $this->breached();
+
+        $this->assertTrue((new MuteSlaAlarm)($ticket, $this->owner, true));
+        $this->assertTrue($ticket->isSlaAlarmMuted());
+        Event::assertDispatchedTimes(TicketUpdated::class, 1);
+
+        $this->assertTrue((new MuteSlaAlarm)($ticket, $this->owner, false));
+        $this->assertFalse($ticket->isSlaAlarmMuted());
+        Event::assertDispatchedTimes(TicketUpdated::class, 2);
+    }
+
+    public function test_pedir_o_estado_em_que_ja_esta_ou_com_ticket_encerrado_ou_apagado_nao_muda_nem_avisa(): void
+    {
+        Event::fake([TicketUpdated::class]);
+        $notMuted = $this->breached();
+        $closed = $this->breached(['status' => TicketStatus::ENCERRADO]);
+        $deleted = $this->breached();
+        Ticket::query()->whereKey($deleted->id)->delete();
+
+        $this->assertFalse((new MuteSlaAlarm)($notMuted, $this->owner, false));
+        $this->assertFalse((new MuteSlaAlarm)($closed, $this->owner, true));
+        $this->assertFalse((new MuteSlaAlarm)($deleted, $this->owner, true));
+
+        $this->assertNull($closed->fresh()?->sla_alarm_muted_at);
+        $this->assertSame(0, TicketEvent::query()->count());
+        Event::assertNotDispatched(TicketUpdated::class);
     }
 
     public function test_nao_silencia_antes_de_estourar(): void

@@ -7,6 +7,7 @@ use App\Events\AlertsRead;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Support\RecoverySummary;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
@@ -14,8 +15,10 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
+use function assert;
+use function count;
 use function in_array;
-use function is_numeric;
+use function is_int;
 use function is_string;
 
 /** O sino do menu: os alertas guardados dos últimos 7 dias, com contador de não lidos. */
@@ -39,7 +42,7 @@ class Bell extends Component
     public bool $watching = false;
 
     /** @return array<string, string> */
-    public function getListeners(): array
+    protected function getListeners(): array
     {
         return [
             'echo-private:users.'.Auth::id().',.Illuminate\\Notifications\\Events\\BroadcastNotificationCreated' => 'received',
@@ -57,21 +60,21 @@ class Bell extends Component
     }
 
     /** Marca como lido e, no SLA, também os outros do mesmo ticket (a lista mostra só o mais recente por ticket). */
-    private function read(DatabaseNotification $notification): void
+    private function read(User $user, DatabaseNotification $notification): void
     {
-        $changed = $notification->read_at === null ? 1 : 0;
+        $changed = $notification->read_at === null ? [$notification] : [];
         $notification->markAsRead();
 
         $ticketId = $this->slaTicketId($notification);
 
         if ($ticketId > 0) {
-            $siblings = Auth::user()?->unreadNotifications()->get()
+            $siblings = $user->unreadNotifications()->get()
                 ->filter(fn (DatabaseNotification $other): bool => $this->slaTicketId($other) === $ticketId)
                 ->each(fn (DatabaseNotification $other) => $other->markAsRead());
-            $changed += $siblings?->count() ?? 0;
+            $changed = [...$changed, ...$siblings->all()];
         }
 
-        AlertsRead::ifChanged($changed);
+        AlertsRead::ifChanged(count($changed));
     }
 
     /** O ticket de um alerta de SLA (aviso ou estouro); 0 nos demais alertas. */
@@ -90,7 +93,7 @@ class Bell extends Component
             return;
         }
 
-        $this->read($notification);
+        $this->read($user, $notification);
 
         $ticketId = $this->ticketId($notification->data);
 
@@ -101,7 +104,11 @@ class Bell extends Component
 
     public function markAllRead(): void
     {
-        AlertsRead::ifChanged(Auth::user()?->unreadNotifications()->update(['read_at' => now()]) ?? 0);
+        $unread = Auth::user()?->unreadNotifications();
+
+        if ($unread !== null) {
+            AlertsRead::ifChanged($unread->update(['read_at' => now()]));
+        }
     }
 
     /** O sino ficou aberto o bastante: tudo vira lido (o contador zera), e o destaque dos que eram novos fica até fechar. */
@@ -162,14 +169,10 @@ class Bell extends Component
         $seen = [];
         $items = $all->filter(function (DatabaseNotification $n) use (&$seen): bool {
             $ticketId = $this->slaTicketId($n);
+            $keep = $ticketId === 0 || ! in_array($ticketId, $seen, true);
+            $seen[] = $ticketId;
 
-            if ($ticketId === 0 || ! isset($seen[$ticketId])) {
-                $seen[$ticketId] = true;
-
-                return true;
-            }
-
-            return false;
+            return $keep;
         })->take(self::LIMIT)->values();
 
         $ids = $items->map(fn (DatabaseNotification $n): int => $this->ticketId($n->data))->filter()->unique()->values()->all();
@@ -188,7 +191,7 @@ class Bell extends Component
     /** O selo: um por ticket de SLA (como a lista) e um por alerta dos demais, sobre todos os não lidos, sem janela. */
     private function unreadCount(User $user): int
     {
-        $unread = $user->unreadNotifications()->get(['id', 'data']);
+        $unread = $user->unreadNotifications()->get(['data']);
         $slaTickets = $unread->map(fn (DatabaseNotification $n): int => $this->slaTicketId($n))->filter()->unique()->count();
 
         return $slaTickets + $unread->filter(fn (DatabaseNotification $n): bool => $this->slaTicketId($n) === 0)->count();
@@ -199,7 +202,7 @@ class Bell extends Component
     {
         $id = $data['ticket_id'] ?? null;
 
-        return is_numeric($id) ? (int) $id : 0;
+        return is_int($id) ? $id : 0;
     }
 
     /**
@@ -209,6 +212,8 @@ class Bell extends Component
     private function present(DatabaseNotification $n, Collection $tickets): array
     {
         $data = $n->data;
+        // Só entram na lista os criados nos últimos 7 dias (filtro do render): nunca nulo aqui.
+        assert($n->created_at instanceof CarbonImmutable);
         $ticket = $tickets->get($this->ticketId($data));
         $detail = $ticket !== null ? 'Ticket '.($ticket->protocol ?? '#'.$ticket->id) : '';
         $state = $data['state'] ?? '';
@@ -242,9 +247,9 @@ class Bell extends Component
             'title' => $title,
             'detail' => $detail,
             'unread' => $n->read_at === null || in_array($n->id, $this->held, true),
-            'time' => $n->created_at?->diffForHumans() ?? '',
+            'time' => $n->created_at->diffForHumans(),
             // O instante exato: o navegador recalcula o "há N minutos" (o texto do servidor congela até a próxima releitura).
-            'at' => $n->created_at?->toIso8601String() ?? '',
+            'at' => $n->created_at->toIso8601String(),
         ];
     }
 }

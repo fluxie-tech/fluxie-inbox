@@ -211,4 +211,101 @@ class AutoClosePageTest extends TestCase
         $page->set('warnEnabled', true)->set('warnMessage', '')->call('save')->assertHasErrors('warnMessage');
         $page->set('warnEnabled', false)->set('warnMessage', str_repeat('a', 501))->call('save')->assertHasErrors('warnMessage');
     }
+
+    public function test_reabertura_chegando_como_texto_e_gravada_como_numero(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $component = new AutoClose;
+        $component->reopenHours = '48';
+        $component->save();
+
+        $this->assertSame(48, AutoCloseSettings::reopenHours());
+    }
+
+    public function test_campos_de_tempo_vazios_trazem_a_mensagem_de_cada_faixa(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        foreach ([
+            ['idleMinutes', 'idleMinutes', 'O tempo vai de 15 minutos a 30 dias.'],
+            ['afterWarnMinutes', 'afterWarnMinutes', 'A espera vai de 15 minutos a 7 dias.'],
+            ['reopenHours', 'reopenHours', 'Use de 0 a 168 horas.'],
+        ] as [$field, $error, $message]) {
+            foreach (['', null] as $empty) {
+                $component = new AutoClose;
+                $component->$field = $empty;
+
+                try {
+                    $component->save();
+                    $this->fail("Salvou com {$field} vazio.");
+                } catch (ValidationException $e) {
+                    $this->assertSame([$error => [$message]], $e->errors());
+                }
+            }
+        }
+
+        $this->assertSame(24, AutoCloseSettings::reopenHours());
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function temposInvalidos(): array
+    {
+        return [
+            'minutos em texto' => [['idleHours' => 1, 'idleMinutes' => 'abc'], 'idleMinutes'],
+            'horas em texto' => [['idleHours' => 'abc', 'idleMinutes' => 30], 'idleMinutes'],
+            'horas negativas com total na faixa' => [['idleHours' => -1, 'idleMinutes' => 1500], 'idleMinutes'],
+            'minutos em -1 com total na faixa' => [['idleHours' => 1, 'idleMinutes' => -1], 'idleMinutes'],
+            'minutos negativos com total na faixa' => [['idleHours' => 25, 'idleMinutes' => -60], 'idleMinutes'],
+            'espera: horas negativas com total na faixa' => [['afterWarnHours' => -1, 'afterWarnMinutes' => 75], 'afterWarnMinutes'],
+            'espera: minutos negativos com total na faixa' => [['afterWarnHours' => 2, 'afterWarnMinutes' => -60], 'afterWarnMinutes'],
+        ];
+    }
+
+    /** @param array<string, mixed> $values */
+    #[DataProvider('temposInvalidos')]
+    public function test_tempo_negativo_ou_em_texto_e_recusado_mesmo_com_total_na_faixa(array $values, string $error): void
+    {
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class);
+
+        foreach ($values as $field => $value) {
+            $page->set($field, $value);
+        }
+
+        $page->call('save')->assertHasErrors([$error]);
+
+        $this->assertSame(1440, AutoCloseSettings::idleMinutes());
+        $this->assertSame(60, AutoCloseSettings::closeAfterWarnMinutes());
+    }
+
+    public function test_texto_da_despedida_longo_traz_a_mensagem_dele_e_texto_so_de_espacos_grava_o_padrao(): void
+    {
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class)
+            ->set('farewellMessage', str_repeat('a', 501))
+            ->call('save')
+            ->assertHasErrors(['farewellMessage'])
+            ->assertSee('O texto passa de 500 caracteres.');
+
+        $this->assertSame(AutoCloseSettings::DEFAULT_FAREWELL, AutoCloseSettings::farewellMessage());
+
+        $page->set('farewellMessage', str_repeat('a', 500))->call('save')->assertHasNoErrors();
+        $this->assertSame(str_repeat('a', 500), AutoCloseSettings::farewellMessage());
+
+        $page->set('warnMessage', '   ')->set('farewellMessage', '   ')->call('save')->assertHasNoErrors();
+        $this->assertSame(AutoCloseSettings::DEFAULT_WARN, AutoCloseSettings::warnMessage());
+        $this->assertSame(AutoCloseSettings::DEFAULT_FAREWELL, AutoCloseSettings::farewellMessage());
+
+        $page->set('farewellMessage', 'Até logo, {{nome}}.')->call('save')->assertHasNoErrors();
+        $this->assertSame('Até logo, {{nome}}.', AutoCloseSettings::farewellMessage());
+    }
+
+    public function test_tempos_gravados_voltam_separados_em_horas_e_minutos(): void
+    {
+        AutoCloseSettings::save(['idle_minutes' => 3540, 'close_after_warn_minutes' => 150]);
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class)
+            ->assertSet('idleHours', 59)
+            ->assertSet('idleMinutes', 0)
+            ->assertSet('afterWarnHours', 2)
+            ->assertSet('afterWarnMinutes', 30);
+    }
 }

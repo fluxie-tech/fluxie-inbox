@@ -4,6 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\NoteOrigin;
 use App\Enums\TicketStatus;
+use App\Events\TicketUpdated;
 use App\Jobs\SendTicketMessageJob;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Transcript;
@@ -13,8 +14,10 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
+use App\Services\Inbox\TicketNoteTrash;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
@@ -238,5 +241,23 @@ class SaveNoteTest extends TestCase
         $this->casco($autor, $ticket)->call('restoreNote', $token);
 
         $this->assertSame(0, TicketNote::query()->where('ticket_id', $ticket->id)->count());
+    }
+
+    public function test_apagar_e_desfazer_gravam_a_nota_no_evento_e_avisam_o_painel(): void
+    {
+        [$autor, $ticket, $note] = $this->noteOf();
+        Event::fake([TicketUpdated::class]);
+        $trash = new TicketNoteTrash;
+
+        $token = $trash->delete($note, $autor);
+
+        Event::assertDispatchedTimes(TicketUpdated::class, 1);
+        $this->assertSame(['note_id' => $note->id], TicketEvent::query()->where('type', 'note_deleted')->sole()->payload);
+
+        $this->assertTrue($trash->restore($autor, $ticket->id, $token));
+
+        Event::assertDispatchedTimes(TicketUpdated::class, 2);
+        $restored = TicketNote::query()->where('ticket_id', $ticket->id)->sole();
+        $this->assertSame(['note_id' => $restored->id], TicketEvent::query()->where('type', 'note_restored')->sole()->payload);
     }
 }

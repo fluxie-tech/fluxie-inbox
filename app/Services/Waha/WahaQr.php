@@ -40,7 +40,7 @@ class WahaQr
             ->withHeaders(['Accept' => 'image/png'])
             ->get($this->path(), ['format' => 'image']);
 
-        if ($response->failed() || ! str_starts_with((string) $response->header('Content-Type'), 'image/')) {
+        if ($response->failed() || ! str_starts_with($response->header('Content-Type'), 'image/')) {
             return null;
         }
 

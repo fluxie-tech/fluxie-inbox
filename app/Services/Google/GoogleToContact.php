@@ -9,13 +9,13 @@ use App\Support\PhoneFormat;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
-use function array_filter;
+use function array_flip;
+use function array_intersect_key;
 use function array_slice;
 use function in_array;
 use function is_string;
 use function mb_substr;
 use function sprintf;
-use function str_starts_with;
 use function trim;
 
 /**
@@ -92,7 +92,7 @@ class GoogleToContact
      */
     private function namePlan(Contact $contact, GooglePerson $person, bool $overwrite): array
     {
-        $name = mb_substr(trim((string) $person->name), 0, self::NAME_LIMIT);
+        $name = mb_substr(trim("{$person->name}"), 0, self::NAME_LIMIT);
 
         if ($name === '' || ! $this->valid('name', $name) || (! $overwrite && $contact->edited_at !== null)) {
             return [[], []];
@@ -134,7 +134,7 @@ class GoogleToContact
 
     private function secondPhone(Contact $contact, GooglePerson $person): ?string
     {
-        $variants = PhoneFormat::variants((string) $contact->wa_id);
+        $variants = PhoneFormat::variants("{$contact->wa_id}");
 
         foreach ($person->phoneEntries as $entry) {
             $waId = PhoneFormat::toWaId($entry['value']);
@@ -170,7 +170,7 @@ class GoogleToContact
     private function valid(string $key, mixed $value): bool
     {
         $rules = ContactFieldRules::all();
-        $subset = array_filter($rules, fn (string $rule): bool => $rule === $key || str_starts_with($rule, $key.'.'), ARRAY_FILTER_USE_KEY);
+        $subset = array_intersect_key($rules, array_flip([$key, "{$key}.*"]));
 
         return ! Validator::make([$key => $value], $subset)->fails();
     }

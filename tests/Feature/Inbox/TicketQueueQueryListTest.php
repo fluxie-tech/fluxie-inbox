@@ -10,6 +10,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\TicketQueueQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -84,5 +85,42 @@ class TicketQueueQueryListTest extends TestCase
         $expected = fn (array $names): array => $sorted(array_map(fn (string $name): int => $this->ids[$name], $names));
 
         $this->assertSame($expected($list), $sorted($data['list']->modelKeys()));
+    }
+
+    public function test_busca_so_com_espacos_nao_traz_a_automacao(): void
+    {
+        $data = app(TicketQueueQuery::class)->queue($this->me, 'todos', null, '   ', $this->me->queue_sort);
+
+        $this->assertNotContains($this->ids['pendente'], $data['list']->modelKeys());
+        $this->assertContains($this->ids['aguardando'], $data['list']->modelKeys());
+    }
+
+    public function test_busca_na_aba_aguardando_traz_os_aguardando_e_a_automacao_que_casam(): void
+    {
+        $this->make('zef', TicketStatus::AGUARDANDO, $this->mine, 'Zeferino Dois');
+
+        $data = app(TicketQueueQuery::class)->queue($this->me, 'aguardando', null, 'Zeferino', $this->me->queue_sort);
+
+        $this->assertEqualsCanonicalizing([$this->ids['pendente'], $this->ids['zef']], $data['list']->modelKeys());
+    }
+
+    public function test_encerrados_recentes_so_vem_na_aba_encerrados(): void
+    {
+        $this->make('fechado', TicketStatus::ENCERRADO, $this->mine);
+        Ticket::query()->whereKey($this->ids['fechado'])->update(['closed_at' => now()]);
+        $query = app(TicketQueueQuery::class);
+
+        $this->assertSame([], $query->queue($this->me, 'todos', null, '', $this->me->queue_sort)['closed']->modelKeys());
+        $this->assertSame([$this->ids['fechado']], $query->queue($this->me, 'encerrados', null, '', $this->me->queue_sort)['closed']->modelKeys());
+    }
+
+    public function test_conversa_aberta_leva_o_digitando_do_cliente_so_dela(): void
+    {
+        $query = app(TicketQueueQuery::class);
+        $ticket = Ticket::query()->findOrFail($this->ids['aguardando']);
+        Cache::put('client-presence:'.$ticket->id, 'digitando', 60);
+
+        $this->assertSame([$ticket->id => 'digitando'], $query->conversation($this->me, $ticket)['clientPresence']);
+        $this->assertSame([], $query->conversation($this->me, null)['clientPresence']);
     }
 }

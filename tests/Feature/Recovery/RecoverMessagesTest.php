@@ -17,6 +17,7 @@ use App\Services\Inbox\ResolveContact;
 use App\Services\Inbox\StoreInbound;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use RuntimeException;
 use Tests\TestCase;
@@ -87,6 +88,20 @@ class RecoverMessagesTest extends TestCase
         $this->assertSame(3, WahaEvent::query()->count());
     }
 
+    public function test_guarda_o_envelope_sintetico_com_id_sessao_e_modo(): void
+    {
+        $this->wahaReturns([$this->window()[0]]);
+
+        $this->recover();
+
+        $event = WahaEvent::query()->sole();
+        $this->assertSame('recovered:'.$this->channel->id.':R1', $event->waha_event_id);
+        $this->assertSame($this->channel->id, $event->channel_id);
+        $this->assertSame('message', $event->event);
+        $this->assertSame('main', $event->session);
+        $this->assertSame(['event' => 'message', 'session' => 'main', 'payload' => $this->window()[0], 'mode' => 'recovered'], $event->payload);
+    }
+
     public function test_rodar_duas_vezes_nao_cria_nada_novo(): void
     {
         $this->wahaReturns($this->window());
@@ -113,12 +128,14 @@ class RecoverMessagesTest extends TestCase
                 return parent::__invoke($event);
             }
         });
+        Log::spy();
         $this->wahaReturns($this->window());
 
         $result = $this->recover();
 
         $this->assertSame(2, $result->messages);
         $this->assertSame(2, Message::query()->count());
+        Log::shouldHaveReceived('warning')->with('Recuperação: mensagem não gravada', ['canal' => $this->channel->id, 'id' => 'false_'.self::A.'_R1', 'erro' => 'falha simulada'])->once();
     }
 
     public function test_mensagem_ja_recebida_pelo_webhook_nao_gera_evento_nem_conta(): void

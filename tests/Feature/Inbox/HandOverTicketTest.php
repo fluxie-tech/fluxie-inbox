@@ -152,6 +152,29 @@ class HandOverTicketTest extends TestCase
         $this->assertSame(0, $ticket->events()->count());
     }
 
+    public function test_pessoa_que_nao_atende_o_setor_de_destino_e_recusada_mesmo_atendendo_o_atual(): void
+    {
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas));
+        $onlyVendas = $this->attendant($this->vendas);
+
+        $this->assertFalse((new HandOverTicket)($ticket, $this->supervisor, $this->financeiro, $onlyVendas));
+
+        $this->assertSame($this->vendas->id, $ticket->fresh()?->sector_id);
+        $this->assertSame(0, $ticket->events()->count());
+    }
+
+    public function test_ticket_fora_da_triagem_nao_mexe_na_sessao_do_bot(): void
+    {
+        $person = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas));
+        $session = BotSession::factory()->create(['ticket_id' => $ticket->id, 'state' => BotSession::ACTIVE, 'waiting' => 'menu', 'expires_at' => now()->addHour()]);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $person));
+
+        $this->assertSame(BotSession::ACTIVE, $session->fresh()?->state);
+        $this->assertSame(0, $ticket->events()->where('type', 'bot_ended_by_team')->count());
+    }
+
     public function test_setor_desativado_depois_de_carregado_e_recusado(): void
     {
         $stale = Sector::factory()->create(['name' => 'Antigo']);

@@ -21,6 +21,7 @@ use Livewire\Component;
 use function array_filter;
 use function array_values;
 use function assert;
+use function filter_var;
 
 #[Title('Usuários')]
 class Users extends Component
@@ -75,7 +76,7 @@ class Users extends Component
         $this->email = $target->email;
         $this->role = $target->role->value;
         $this->canTransfer = $target->can_transfer;
-        $this->maxTickets = $target->max_tickets === null ? '' : (string) $target->max_tickets;
+        $this->maxTickets = "{$target->max_tickets}";
         $this->sectorIds = $target->sectors()->get()->map(fn (Sector $sector): int => $sector->id)->all();
     }
 
@@ -141,7 +142,8 @@ class Users extends Component
         ];
 
         if ($this->user()->isAdmin()) {
-            $data['max_tickets'] = $this->maxTickets === '' || $this->maxTickets === null ? null : (int) $this->maxTickets;
+            // Vazio (ou nulo) é sem limite; o que chegou aqui já passou na validação de 1 a 99.
+            $data['max_tickets'] = filter_var($this->maxTickets, FILTER_VALIDATE_INT) ?: null;
         }
 
         $save($target, $role, $data, $this->sectorIds, $this->user());

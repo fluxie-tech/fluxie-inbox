@@ -2,13 +2,14 @@
 
 namespace App\Services\Inbox;
 
-use function fclose;
+use function assert;
 use function fopen;
-use function fread;
 use function fseek;
 use function is_array;
 use function is_int;
 use function is_readable;
+use function str_starts_with;
+use function stream_get_contents;
 use function strlen;
 use function substr;
 use function unpack;
@@ -31,11 +32,8 @@ final class Mp4Size
             return null;
         }
 
-        try {
-            $moov = self::moov($handle);
-        } finally {
-            fclose($handle);
-        }
+        // Sem fclose: o PHP fecha o arquivo quando $handle sai de escopo, ao fim desta função.
+        $moov = self::moov($handle);
 
         foreach ($moov === null ? [] : self::children($moov, 'trak') as $trak) {
             foreach (self::children($trak, 'tkhd') as $tkhd) {
@@ -56,16 +54,23 @@ final class Mp4Size
         while (($box = self::boxHeader($handle)) !== null) {
             ['type' => $type, 'size' => $size, 'header' => $header] = $box;
 
-            if ($type === 'moov') {
-                $length = $size === 0 ? self::MAX_MOOV_BYTES : $size - $header;
-
-                return $length > 0 && $length <= self::MAX_MOOV_BYTES ? (string) fread($handle, $length) : null;
+            // Tamanho 0 é "até o fim do arquivo": no moov vale o teto; noutra caixa, não há moov depois.
+            if ($type === 'moov' && $size === 0) {
+                $size = $header + self::MAX_MOOV_BYTES;
             }
 
-            // Tamanho 0 é "até o fim do arquivo" (sem moov depois); menor que o cabeçalho é arquivo torto.
-            if ($size < $header || fseek($handle, $size - $header, SEEK_CUR) !== 0) {
+            // Menor que o cabeçalho é arquivo torto.
+            if ($size < $header) {
                 return null;
             }
+
+            $length = $size - $header;
+
+            if ($type === 'moov') {
+                return $length <= self::MAX_MOOV_BYTES ? self::read($handle, $length) : null;
+            }
+
+            fseek($handle, $length, SEEK_CUR);
         }
 
         return null;
@@ -77,28 +82,27 @@ final class Mp4Size
      */
     private static function boxHeader($handle): ?array
     {
-        $head = (string) fread($handle, 8);
+        $head = self::read($handle, 8);
 
         if (strlen($head) !== 8) {
             return null;
         }
 
-        $size = self::u32($head, 0);
+        $size = self::number('N', $head, 0);
+        $type = substr($head, 4);
 
         if ($size !== 1) {
-            return ['type' => substr($head, 4, 4), 'size' => $size, 'header' => 8];
+            return ['type' => $type, 'size' => $size, 'header' => 8];
         }
 
         // Tamanho 1: o tamanho real vem em 64 bits logo depois do tipo.
-        $tail = (string) fread($handle, 8);
+        $tail = self::read($handle, 8);
 
         if (strlen($tail) !== 8) {
             return null;
         }
 
-        $wide = unpack('J', $tail);
-
-        return ['type' => substr($head, 4, 4), 'size' => is_array($wide) && is_int($wide[1]) ? $wide[1] : 0, 'header' => 16];
+        return ['type' => $type, 'size' => self::number('J', $tail, 0), 'header' => 16];
     }
 
     /** @return list<string> o conteúdo das caixas filhas do tipo pedido */
@@ -106,14 +110,14 @@ final class Mp4Size
     {
         $found = [];
 
-        for ($at = 0; $at + 8 <= strlen($data); $at += $size) {
-            $size = self::u32($data, $at);
+        for ($at = 0; strlen($head = substr($data, $at, 8)) === 8; $at += $size) {
+            $size = self::number('N', $head, 0);
 
             if ($size < 8 || $at + $size > strlen($data)) {
                 break;
             }
 
-            if (substr($data, $at + 4, 4) === $type) {
+            if (substr($head, 4) === $type) {
                 $found[] = substr($data, $at + 8, $size - 8);
             }
         }
@@ -125,29 +129,39 @@ final class Mp4Size
     private static function trackSize(string $tkhd): ?array
     {
         // Versão 1 usa datas e duração de 64 bits: a matriz começa 12 bytes depois.
-        $matrix = ($tkhd[0] ?? "\x00") === "\x01" ? 52 : 40;
+        $matrix = str_starts_with($tkhd, "\x01") ? 52 : 40;
 
         if (strlen($tkhd) < $matrix + 44) {
             return null;
         }
 
-        $width = self::u32($tkhd, $matrix + 36) >> 16;
-        $height = self::u32($tkhd, $matrix + 40) >> 16;
+        $width = self::number('N', $tkhd, $matrix + 36) >> 16;
+        $height = self::number('N', $tkhd, $matrix + 40) >> 16;
 
         if ($width === 0 || $height === 0) {
             return null;
         }
 
         // Matriz com a e d zerados gira 90 ou 270 graus: a caixa de exibição troca os lados.
-        $turned = self::u32($tkhd, $matrix) === 0 && self::u32($tkhd, $matrix + 16) === 0;
+        $turned = self::number('N', $tkhd, $matrix) === 0 && self::number('N', $tkhd, $matrix + 16) === 0;
 
         return $turned ? [$height, $width] : [$width, $height];
     }
 
-    private static function u32(string $data, int $at): int
+    /** Lê o inteiro de 32 ('N') ou 64 ('J') bits em `$at`; quem chama já conferiu que os bytes existem. */
+    private static function number(string $format, string $data, int $at): int
     {
-        $value = unpack('N', $data, $at);
+        $value = unpack($format, $data, $at);
+        assert(is_array($value) && is_int($value[1]));
 
-        return is_array($value) && is_int($value[1]) ? $value[1] : 0;
+        return $value[1];
+    }
+
+    /** @param  resource  $handle */
+    private static function read($handle, int $length): string
+    {
+        $bytes = stream_get_contents($handle, $length);
+
+        return "{$bytes}";
     }
 }

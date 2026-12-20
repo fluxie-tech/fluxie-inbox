@@ -106,6 +106,49 @@ class CoolifyTest extends TestCase
         $this->assertFalse(array_key_exists('OUTRA', $envs));
     }
 
+    /** @return array<string, array{string}> */
+    public static function corposQueNaoSaoUmaListaDeVariaveis(): array
+    {
+        return [
+            'vazio' => [''],
+            'texto' => ['"abc"'],
+            'itens que não são variáveis' => ['[1, "x", null, {"value": "sem chave"}, {"key": 5}]'],
+        ];
+    }
+
+    #[DataProvider('corposQueNaoSaoUmaListaDeVariaveis')]
+    public function test_envs_com_resposta_que_nao_e_uma_lista_de_variaveis_devolve_vazio(string $body): void
+    {
+        Http::fake([self::BASE.'/services/svc123/envs' => Http::response($body, 200)]);
+
+        $this->assertSame([], app(Coolify::class)->envs());
+    }
+
+    /** @return array<string, array{int, mixed, string}> */
+    public static function respostasDeErro(): array
+    {
+        return [
+            '403 com a permissão em maiúsculas' => [403, ['message' => 'Missing Required PERMISSIONS: deploy'], 'O token não tem a permissão deploy no Coolify.'],
+            '403 com permissão no singular' => [403, ['message' => 'Missing required permission: write'], 'O token não tem a permissão write no Coolify.'],
+            '403 sem dizer qual permissão' => [403, ['message' => 'Forbidden'], 'O token não tem permissão para esta operação no Coolify.'],
+            '403 com mensagem que não é texto' => [403, ['message' => ['permissions: deploy']], 'O token não tem permissão para esta operação no Coolify.'],
+            '403 com corpo em texto' => [403, 'permissions: deploy', 'O token não tem permissão para esta operação no Coolify.'],
+            '403 sem corpo' => [403, null, 'O token não tem permissão para esta operação no Coolify.'],
+            '404' => [404, [], 'Recurso não encontrado no Coolify.'],
+            '499' => [499, [], 'O Coolify respondeu com erro (HTTP 499).'],
+            '500' => [500, [], 'O Coolify respondeu com erro interno (HTTP 500).'],
+        ];
+    }
+
+    #[DataProvider('respostasDeErro')]
+    public function test_mensagem_inteira_de_cada_resposta_de_erro(int $status, mixed $body, string $message): void
+    {
+        $e = CoolifyException::fromResponse($status, $body);
+
+        $this->assertSame($message, $e->getMessage());
+        $this->assertSame($status, $e->status);
+    }
+
     public function test_set_env_faz_patch_e_cai_em_post_no_404(): void
     {
         Http::fake([

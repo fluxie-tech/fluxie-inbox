@@ -227,7 +227,18 @@ class BackupsRestoreTest extends TestCase
             && $job->request->mode === 'restore'
             && $job->request->source === 'bucket:'.self::NAME
             && $job->request->actor === 'Jessé <jotasx@example.com>');
-        $this->assertTrue(app(RestoreProgress::class)->isRunning());
+        $progress = app(RestoreProgress::class)->get();
+        $this->assertSame('running', $progress['status']);
+        $this->assertSame('Restaurando o banco', $progress['title']);
+        $this->assertSame(['inspect', 'safety', 'restore', 'verify', 'swap', 'migrate', 'resume', 'recover'], array_map(fn (array $step): string => $step['key'], $progress['steps']));
+    }
+
+    public function test_pedido_sem_usuario_despacha_com_ator_desconhecido(): void
+    {
+        $recusa = app(DispatchRestore::class)('restore', 'bucket:'.self::NAME, self::NAME, 'RESTAURAR', null);
+
+        $this->assertNull($recusa);
+        Queue::assertPushed(RestoreDatabaseJob::class, fn (RestoreDatabaseJob $job): bool => $job->request->actor === 'desconhecido');
     }
 
     public function test_pedir_a_restauracao_grava_a_auditoria_so_quando_despacha(): void
@@ -321,6 +332,7 @@ class BackupsRestoreTest extends TestCase
 
         $this->page()->assertDontSee('Restaurar de um arquivo do seu computador')
             ->set('upload', UploadedFile::fake()->create('meu-backup.dump', 10))
+            ->assertHasNoErrors()
             ->assertSee('envio de arquivo está desligado');
 
         $this->assertSame([], Storage::disk('backups')->allFiles('restauracao'));
@@ -390,6 +402,9 @@ class BackupsRestoreTest extends TestCase
 
         Queue::assertPushed(RestoreDatabaseJob::class, fn (RestoreDatabaseJob $job): bool => $job->request->mode === 'switch'
             && $job->request->source === 'fluxie_antes_202611131000');
+        $progress = app(RestoreProgress::class)->get();
+        $this->assertSame('Voltando para o banco guardado', $progress['title']);
+        $this->assertSame(['swap', 'migrate', 'resume', 'recover'], array_map(fn (array $step): string => $step['key'], $progress['steps']));
     }
 
     public function test_ultima_restauracao_aparece(): void
@@ -397,5 +412,60 @@ class BackupsRestoreTest extends TestCase
         BackupStatus::recordRestore('dimetal-2026-11-12-0215-diario.dump', 'Jessé <jotasx@example.com>');
 
         $this->page()->assertSee('Última restauração')->assertSee('Jessé');
+    }
+
+    public function test_envio_vazio_ou_sem_extensao_dump_mostra_o_motivo(): void
+    {
+        $this->page()->set('upload', null)->assertHasErrors(['upload' => 'required']);
+
+        $page = $this->page()->set('upload', UploadedFile::fake()->create('notas.txt', 10));
+        $this->assertSame('O arquivo precisa ter a extensão .dump (backup do PostgreSQL).', $page->errors()->first('upload'));
+    }
+
+    public function test_envio_respeita_o_limite_configurado_no_valor_exato_e_um_a_mais(): void
+    {
+        config(['backup.restore.upload_max_mb' => 2]);
+
+        $this->page()->set('upload', UploadedFile::fake()->create('no-limite.dump', 2048))
+            ->assertHasNoErrors()
+            ->assertSee('Digite RESTAURAR');
+
+        $page = $this->page()->set('upload', UploadedFile::fake()->create('passou.dump', 2049))
+            ->assertHasErrors(['upload' => 'max'])
+            ->assertSet('source', null);
+        $this->assertSame('O arquivo passa do limite de 2 MB.', $page->errors()->first('upload'));
+    }
+
+    public function test_escolher_um_banco_guardado_descarta_a_conferencia_anterior(): void
+    {
+        $this->admin->shouldReceive('stored')->andReturn([$this->stored()]);
+
+        $this->page()->set('upload', UploadedFile::fake()->create('meu-backup.dump', 10))
+            ->set('confirm', 'RESTAURAR')
+            ->call('chooseStored', 'fluxie_antes_202611131000')
+            ->assertSet('source', null)
+            ->assertSet('confirm', '')
+            ->assertSet('target', 'fluxie_antes_202611131000');
+
+        $this->assertSame([], Storage::disk('backups')->allFiles('restauracao'));
+    }
+
+    public function test_escolher_um_backup_descarta_o_banco_guardado_o_envio_e_o_aviso_anteriores(): void
+    {
+        $this->admin->shouldReceive('stored')->andReturn([$this->stored()]);
+
+        $this->page()->call('chooseStored', 'fluxie_antes_202611131000')
+            ->set('confirm', 'RESTAURAR')
+            ->call('chooseStored', 'inexistente')
+            ->assertSee('não existe mais')
+            ->call('chooseBackup', self::NAME)
+            ->assertSet('target', null)
+            ->assertSet('confirm', '')
+            ->assertSet('problem', null)
+            ->assertSet('source', 'bucket:'.self::NAME);
+
+        $this->page()->set('upload', UploadedFile::fake()->create('meu-backup.dump', 10))
+            ->call('chooseBackup', self::NAME);
+        $this->assertSame([], Storage::disk('backups')->allFiles('restauracao'));
     }
 }

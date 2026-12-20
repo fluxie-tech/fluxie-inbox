@@ -187,6 +187,16 @@ class SendTicketMessageTest extends TestCase
         $this->assertStringContainsString('pode ter sido enviada', (string) $fresh->failure_reason);
     }
 
+    public function test_job_que_morre_antes_do_envio_registra_a_mensagem_e_o_erro_no_log(): void
+    {
+        Log::spy();
+        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'oi');
+
+        (new SendTicketMessageJob($message->id))->failed(new RuntimeException('worker morto'));
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $text, array $context): bool => $context === ['message' => $message->id, 'erro' => 'worker morto']);
+    }
+
     public function test_job_que_falha_nao_sobrescreve_mensagem_ja_enviada(): void
     {
         $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'oi');

@@ -311,4 +311,22 @@ class BannerTest extends TestCase
 
         $this->assertArrayNotHasKey('html', $screen->effects);
     }
+
+    public function test_ouve_as_notificacoes_do_proprio_usuario(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $listeners = Livewire::test(Banner::class)->effects['listeners'];
+
+        $this->assertContains('echo-private:users.'.$user->id.',.Illuminate\Notifications\Events\BroadcastNotificationCreated', $listeners);
+    }
+
+    public function test_sem_usuario_nao_conta_estourado_e_nao_silencia(): void
+    {
+        Livewire::test(Banner::class)
+            ->assertViewHas('alertState', ['down' => [], 'breached' => 0, 'signature' => ''])
+            ->call('mute', 15)
+            ->assertNotDispatched('alert-settings-updated');
+    }
 }
