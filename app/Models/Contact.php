@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Events\ContactUpdated;
 use App\Policies\ContactPolicy;
 use App\Settings\GoogleSettings;
+use App\Support\AccentFold;
 use App\Support\PhoneFormat;
 use Carbon\CarbonImmutable;
 use Database\Factories\ContactFactory;
@@ -140,10 +141,12 @@ class Contact extends Model
         $digits = preg_match('/^[\d\s()+-]+$/', $term) === 1 ? Str::numbers($term) : '';
 
         $query->where(function (Builder $query) use ($like, $digits): void {
-            $query->whereRaw('name ilike ?', [$like])
-                ->orWhereRaw('nickname ilike ?', [$like])
+            $term = AccentFold::sql('?');
+
+            $query->whereRaw(AccentFold::sql('name')." like {$term}", [$like])
+                ->orWhereRaw(AccentFold::sql('nickname')." like {$term}", [$like])
                 ->orWhereRaw('email ilike ?', [$like])
-                ->orWhereRaw('company ilike ?', [$like]);
+                ->orWhereRaw(AccentFold::sql('company')." like {$term}", [$like]);
 
             if (strlen($digits) >= 3) {
                 $query->orWhereRaw('wa_id like ?', ['%'.$digits.'%']);

@@ -48,6 +48,8 @@ class PaletteTest extends TestCase
             'espacos em volta do termo sao ignorados' => ['  ana ', 'Mariana Souza', 'Mari<b>ana</b> Souza'],
             'ponto vale como texto e nao como curinga' => ['a.', 'Ba.c Bab', 'B<b>a.</b>c Bab'],
             'barra vale como texto' => ['a/b', 'xa/by', 'x<b>a/b</b>y'],
+            'sem acento destaca o trecho acentuado' => ['jesse', 'Jessé Lima', '<b>Jessé</b> Lima'],
+            'com acento destaca o trecho sem acento' => ['JOÃO', 'joao', '<b>joao</b>'],
             'todos os trechos sao destacados' => ['ana', 'ana e ana', '<b>ana</b> e <b>ana</b>'],
         ];
     }
