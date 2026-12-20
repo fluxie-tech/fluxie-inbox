@@ -6,28 +6,24 @@ use App\Enums\TicketStatus;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
-use function is_string;
 use function trim;
 
 /**
  * Recado da janela "Nova conversa" para o Inbox quando o contato já tinha conversa aberta: o aviso de quem é o ticket e, se o
- * usuário pode responder, o texto que ele digitou (que vai ao campo de resposta, sem ser enviado). Viaja na sessão (um redirect).
+ * usuário pode responder, o texto que ele digitou (que vai ao campo de resposta, sem ser enviado). Viaja no cache e não na sessão:
+ * o clique que envia também dispara o `POST /atividade`, e quem grava a sessão por último apagava o texto do atendente.
  */
 final class ConversationHandoff
 {
-    private const NOTICE = 'inbox-notice';
+    /** Só o tempo do redirect: recado velho não pode aparecer numa abertura posterior do ticket. */
+    private const TTL_SECONDS = 60;
 
-    private const DRAFT = 'inbox-draft';
-
-    private static function flash(string $notice, string $draft, bool $canReply): void
+    private static function key(User $user, Ticket $ticket): string
     {
-        session()->flash(self::NOTICE, $notice);
-
-        if ($canReply && $draft !== '') {
-            session()->flash(self::DRAFT, $draft);
-        }
+        return "inbox-handoff:{$user->id}:{$ticket->id}";
     }
 
     /** Já havia conversa aberta: o aviso diz de quem é e, se o usuário pode responder, o texto digitado vai para o campo dele. */
@@ -38,7 +34,10 @@ final class ConversationHandoff
         // Sem texto digitado (o desvio do `open` leva direto ao ticket) não há mensagem para levar ao campo.
         $carriesText = $text !== '' && $user->can('reply', $ticket);
 
-        self::flash('Já existe uma conversa aberta com '.$contact->label().' (de '.$owner.').'.($carriesText ? ' Sua mensagem está no campo de resposta.' : ''), $text, $carriesText);
+        Cache::put(self::key($user, $ticket), [
+            'notice' => 'Já existe uma conversa aberta com '.$contact->label().' (de '.$owner.').'.($carriesText ? ' Sua mensagem está no campo de resposta.' : ''),
+            'draft' => $carriesText ? $text : null,
+        ], self::TTL_SECONDS);
     }
 
     /**
@@ -60,12 +59,13 @@ final class ConversationHandoff
     /** @return array{notice: ?string, draft: ?string} o texto só sai se o usuário ainda pode responder o ticket */
     public static function pull(User $user, Ticket $ticket): array
     {
-        $notice = session()->pull(self::NOTICE);
-        $draft = session()->pull(self::DRAFT);
+        /** @var array{notice: string, draft: ?string}|null $handoff */
+        $handoff = Cache::pull(self::key($user, $ticket));
+        $draft = $handoff['draft'] ?? null;
 
         return [
-            'notice' => is_string($notice) ? $notice : null,
-            'draft' => is_string($draft) && $user->can('reply', $ticket) ? $draft : null,
+            'notice' => $handoff['notice'] ?? null,
+            'draft' => $draft !== null && $user->can('reply', $ticket) ? $draft : null,
         ];
     }
 }
