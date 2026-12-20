@@ -27,7 +27,7 @@ class BackupDatabaseCommand extends Command
 
     public function handle(RunBackup $backup, ManualBackupState $state, AlertRecipients $recipients): int
     {
-        $manual = (bool) $this->option('manual');
+        $manual = $this->option('manual') === true;
 
         if ($this->mustWait($manual, $state)) {
             return self::SUCCESS;
@@ -36,21 +36,33 @@ class BackupDatabaseCommand extends Command
         try {
             $file = $backup($manual ? BackupKind::Manual : BackupKind::Diario);
         } catch (DumpFailed $e) {
-            $manual && $state->markFinished(null, $e->getMessage());
+            if ($manual) {
+                $state->markFinished(null, $e->getMessage());
+            }
+
             $this->error($e->getMessage());
 
             return self::FAILURE;
         }
 
         if ($file === null) {
-            $manual && $state->markFinished(null, 'Já havia um backup em andamento.');
-            $manual || Notification::send($recipients->admins(), new BackupSkipped);
+            if ($manual) {
+                $state->markFinished(null, 'Já havia um backup em andamento.');
+            }
+
+            if (! $manual) {
+                Notification::send($recipients->admins(), new BackupSkipped);
+            }
+
             $this->warn('Já há um backup em andamento.');
 
             return self::SUCCESS;
         }
 
-        $manual && $state->markFinished($file->name, null);
+        if ($manual) {
+            $state->markFinished($file->name, null);
+        }
+
         $this->info(sprintf('Backup gravado: %s (%s MB).', $file->name, number_format($file->size / 1_000_000, 1, ',', '.')));
 
         return self::SUCCESS;
@@ -61,7 +73,10 @@ class BackupDatabaseCommand extends Command
     {
         // Um backup durante a restauração pegaria o `pg_terminate_backend` da troca e falharia.
         if (app(RestoreProgress::class)->isRunning()) {
-            $manual && $state->markFinished(null, 'Há uma restauração em andamento; tente de novo quando ela terminar.');
+            if ($manual) {
+                $state->markFinished(null, 'Há uma restauração em andamento; tente de novo quando ela terminar.');
+            }
+
             $this->warn('Há uma restauração em andamento; o backup espera.');
 
             return true;

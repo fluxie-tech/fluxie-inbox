@@ -15,6 +15,7 @@ use App\Services\Inbox\IngestMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -56,6 +57,17 @@ class ClientPresenceTest extends TestCase
     private function apply(array $payload, ?Channel $channel = null): void
     {
         app()->call([new HandleClientPresence(($channel ?? $this->channel)->id, $payload), 'handle']);
+    }
+
+    /** O payload bruto vai para o log de debug com o canal: é o que a medição no beta lê. */
+    public function test_payload_bruto_vai_para_o_log_de_debug_com_o_canal(): void
+    {
+        Log::spy();
+        $payload = $this->payload('typing');
+
+        $this->apply($payload);
+
+        Log::shouldHaveReceived('debug')->once()->withArgs(fn (string $message, array $context): bool => $context === ['channel_id' => $this->channel->id, 'payload' => $payload]);
     }
 
     public function test_digitando_vira_estado_no_redis_e_evento(): void

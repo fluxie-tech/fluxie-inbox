@@ -11,6 +11,7 @@ use App\Services\Media\MediaDisk;
 use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaMedia;
 use GuzzleHttp\Psr7\StreamWrapper;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -24,13 +25,9 @@ use function array_unique;
 use function array_values;
 use function explode;
 use function fclose;
-use function fopen;
 use function pathinfo;
-use function preg_replace;
-use function rewind;
 use function str_contains;
 use function stream_copy_to_stream;
-use function strtolower;
 use function trim;
 
 /**
@@ -81,14 +78,14 @@ class ResolveMessageMediaJob implements ShouldQueue
         }
 
         $contact = Contact::findOrFail($message->contact_id);
-        $chatId = $contact->wa_id ?? (string) $contact->lid;
+        $chatId = $contact->wa_id ?? "{$contact->lid}";
         $serialized = ($message->direction === MessageDirection::OUT ? 'true' : 'false').'_'.$chatId.'_'.$message->wa_message_id;
 
         $client = new WahaMedia(new WahaClient($message->channel()->firstOrFail()));
         $file = $client->downloadMessageMedia($chatId, $serialized);
 
         if ($file === null) {
-            throw new RuntimeException('O WAHA ainda não trouxe a mídia da mensagem '.$message->id);
+            throw new RuntimeException("O WAHA ainda não trouxe a mídia da mensagem {$message->id}");
         }
 
         $mime = $file['mimetype'] === null ? $message->media_mime : Str::limit(trim(explode(';', $file['mimetype'])[0]), 100, '');
@@ -98,7 +95,7 @@ class ResolveMessageMediaJob implements ShouldQueue
         if ($ref === null) {
             Log::warning('Nenhum arquivo do WAHA corresponde à mídia', ['message' => $message->id, 'candidatos' => $names, 'mime' => $mime]);
 
-            throw new RuntimeException('O WAHA ainda não tem o arquivo da mensagem '.$message->id);
+            throw new RuntimeException("O WAHA ainda não tem o arquivo da mensagem {$message->id}");
         }
 
         $message->update(['media_ref' => $ref, 'media_name' => $message->media_name ?? $ref, 'media_mime' => $mime]);
@@ -118,21 +115,20 @@ class ResolveMessageMediaJob implements ShouldQueue
             throw new RuntimeException('O WAHA não entregou o arquivo da mensagem '.$message->id);
         }
 
-        $extension = strtolower((string) preg_replace('/[^A-Za-z0-9]/', '', pathinfo($ref, PATHINFO_EXTENSION)));
+        $extension = Str::of(pathinfo($ref, PATHINFO_EXTENSION))->replaceMatches('/[^A-Za-z0-9]/', '')->lower()->toString();
         $key = 'inbound/'.$message->channel_id.'/'.now()->format('Y/m').'/'.Str::uuid()->toString().($extension === '' ? '' : '.'.$extension);
         $disk = MediaDisk::get();
 
         // O disco S3 tem `throw=false` e devolveria só `false`; o driver por baixo lança o motivo, que vai para o log.
         // O SDK do S3 rebobina o corpo para assinar o envio, e o stream do WAHA não volta atrás: passa por um temporário
         // (em memória até 5 MB, depois em disco).
-        $temp = fopen('php://temp/maxmemory:5242880', 'w+b') ?: throw new RuntimeException('Não foi possível abrir o arquivo temporário da cópia.');
+        $temp = Utils::tryFopen('php://temp/maxmemory:5242880', 'w+b');
         stream_copy_to_stream(StreamWrapper::getResource($response->toPsrResponse()->getBody()), $temp);
-        rewind($temp);
 
         try {
             $disk->getDriver()->writeStream($key, $temp);
         } catch (FilesystemException $e) {
-            throw new RuntimeException('Não foi possível guardar a mídia da mensagem '.$message->id.' no disco: '.$e->getMessage(), 0, $e);
+            throw new RuntimeException("Não foi possível guardar a mídia da mensagem {$message->id} no disco: {$e->getMessage()}", previous: $e);
         } finally {
             fclose($temp);
         }
@@ -148,19 +144,18 @@ class ResolveMessageMediaJob implements ShouldQueue
      */
     private function candidates(Message $message, ?string $reported, string $serialized, ?string $mime): array
     {
-        $given = [$message->media_ref, $reported];
-        $extensions = array_filter([
-            ...array_map(fn (?string $name): string => (string) preg_replace('/\A.*?(\.[A-Za-z0-9]+)\z/', '$1', (string) $name), array_filter($given, fn (?string $name): bool => $name !== null && str_contains($name, '.'))),
+        $names = array_filter([$message->media_ref, $reported]);
+        $dotted = array_filter($names, fn (string $name): bool => str_contains($name, '.'));
+        $extensions = [
+            ...array_map(fn (string $name): string => Str::of($name)->replaceMatches('/\A.*?(\.[A-Za-z0-9]+)\z/', '$1')->toString(), $dotted),
             ...($mime === null ? [] : self::EXTENSIONS[$mime] ?? []),
-        ]);
+        ];
 
-        $names = [...$given];
-
-        foreach (array_unique($extensions) as $ext) {
+        foreach ($extensions as $ext) {
             $names[] = $serialized.$ext;
             $names[] = $message->wa_message_id.$ext;
         }
 
-        return array_values(array_unique(array_filter(array_map(IncomingMedia::safeRef(...), $names))));
+        return array_values(array_unique(array_filter(array_map(fn (?string $name): ?string => IncomingMedia::safeRef($name), $names))));
     }
 }

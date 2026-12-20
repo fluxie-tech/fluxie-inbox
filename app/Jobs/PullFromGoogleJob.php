@@ -12,13 +12,12 @@ use App\Settings\GoogleSettings;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 
 use function array_key_exists;
-use function array_map;
-use function array_values;
 use function in_array;
 
 /**
@@ -72,18 +71,19 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
         }
 
         $isCreated = fn (Contact $c): bool => $c->google_auto_at !== null && $c->google_payload_hash !== null;
-        $this->mark(array_values(array_map(fn (Contact $c): int => $c->id, $contacts->filter($isCreated)->all())));
+        $this->mark($contacts->filter($isCreated)->modelKeys());
         $toRead = $contacts->reject($isCreated);
 
         // Nome fora do padrão derrubaria o lote inteiro (`bad_request`) e não há o que ler: marca e segue com os válidos.
-        $invalid = $toRead->reject(fn (Contact $c): bool => PeopleClient::isResourceName((string) $c->google_resource_name));
-        $this->mark(array_values(array_map(fn (Contact $c): int => $c->id, $invalid->all())));
+        $invalid = $toRead->reject(fn (Contact $c): bool => PeopleClient::isResourceName("{$c->google_resource_name}"));
+        $this->mark($invalid->modelKeys());
         $toRead = $toRead->diff($invalid);
 
-        $found = $toRead->isEmpty() ? [] : $this->fetch($account, $token, array_values(array_map(fn (Contact $c): string => (string) $c->google_resource_name, $toRead->all())));
+        $names = $this->names($toRead);
+        $found = $names === [] ? [] : $this->fetch($account, $token, $names);
 
         foreach ($toRead as $contact) {
-            $name = (string) $contact->google_resource_name;
+            $name = "{$contact->google_resource_name}";
 
             if (! array_key_exists($name, $found)) {
                 continue;
@@ -106,12 +106,11 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
      */
     private function fetch(GoogleAccount $account, string $token, array $names): array
     {
-        $email = $account->current()->account_email ?? '';
         $deadline = now()->addSeconds(self::DEADLINE_SECONDS);
 
         try {
             // Sem tempo ou sem token novo é só tentar de novo na próxima rodada.
-            return $account->withRenewal($token, $deadline, fn (string $t): array => (new PeopleClient($t, $email, $deadline))->batchGet($names));
+            return $account->withRenewal($token, $deadline, fn (string $t): array => (new PeopleClient($t, deadline: $deadline))->batchGet($names));
         } catch (GooglePeopleException $e) {
             Log::warning('Google: passada de leitura falhou', ['reason' => $e->reason]);
 
@@ -124,7 +123,22 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
         }
     }
 
-    /** @param list<int> $ids */
+    /**
+     * @param  Collection<int, Contact>  $contacts
+     * @return list<string>
+     */
+    private function names(Collection $contacts): array
+    {
+        $names = [];
+
+        foreach ($contacts as $contact) {
+            $names[] = "{$contact->google_resource_name}";
+        }
+
+        return $names;
+    }
+
+    /** @param array<int, mixed> $ids */
     private function mark(array $ids): void
     {
         Contact::query()->whereIn('id', $ids)->toBase()->update(['google_pulled_at' => now()]);
