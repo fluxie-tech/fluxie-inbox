@@ -18,6 +18,7 @@ use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Events\BroadcastNotificationCreated;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -328,5 +329,90 @@ class UpdateWatchTest extends TestCase
 
         $states = $admin->notifications()->get()->map(fn ($n): mixed => $n->data['state'])->sort()->values()->all();
         $this->assertSame(['falhou', 'revertida'], $states);
+    }
+
+    /** @return array<string, array{UpdateStatus, int, UpdateStatus, string}> segundos desde o último passo */
+    public static function fronteiras(): array
+    {
+        return [
+            'conferindo com 20 min exatos segue' => [UpdateStatus::Conferindo, 1200, UpdateStatus::Conferindo, '0.1.0'],
+            'backup com 20 min e 59 s segue' => [UpdateStatus::Backup, 1259, UpdateStatus::Backup, '0.1.0'],
+            'conferindo com 21 min fecha' => [UpdateStatus::Conferindo, 1260, UpdateStatus::Falhou, '0.1.0'],
+            'aplicando com 5 min exatos segue' => [UpdateStatus::Aplicando, 300, UpdateStatus::Aplicando, '0.1.0'],
+            'aplicando com 5 min e 59 s segue' => [UpdateStatus::Aplicando, 359, UpdateStatus::Aplicando, '0.1.0'],
+            'aplicando com 6 min devolve' => [UpdateStatus::Aplicando, 360, UpdateStatus::Revertida, '0.1.0'],
+            'reiniciando com 10 min exatos segue' => [UpdateStatus::Reiniciando, 600, UpdateStatus::Reiniciando, '0.1.0'],
+            'reiniciando com 10 min e 59 s segue' => [UpdateStatus::Reiniciando, 659, UpdateStatus::Reiniciando, '0.1.0'],
+            'reiniciando com 11 min devolve' => [UpdateStatus::Reiniciando, 660, UpdateStatus::Revertida, '0.1.0'],
+            'reiniciando desconhecido com 60 min exatos segue' => [UpdateStatus::Reiniciando, 3600, UpdateStatus::Reiniciando, '0.9.9'],
+            'reiniciando desconhecido com 60 min e 59 s segue' => [UpdateStatus::Reiniciando, 3659, UpdateStatus::Reiniciando, '0.9.9'],
+            'reiniciando desconhecido com 61 min falha' => [UpdateStatus::Reiniciando, 3660, UpdateStatus::Falhou, '0.9.9'],
+        ];
+    }
+
+    #[DataProvider('fronteiras')]
+    public function test_o_prazo_conta_minutos_inteiros_e_so_vence_depois_do_limite(UpdateStatus $status, int $seconds, UpdateStatus $expected, string $running): void
+    {
+        $this->freezeTime();
+        $this->update->update(['status' => $status, 'step_at' => now()->subSeconds($seconds), 'previous_compose' => self::CURRENT_COMPOSE, 'previous_version' => '0.1.0']);
+        config(['fluxie.version' => $running]);
+
+        $this->assertSame($expected, $this->watch()->status);
+    }
+
+    public function test_passo_sem_data_conta_como_parado_ha_muito_tempo(): void
+    {
+        $this->update->update(['status' => UpdateStatus::Conferindo, 'step_at' => null]);
+
+        $this->assertSame(UpdateStatus::Falhou, $this->watch()->status);
+    }
+
+    public function test_passo_com_data_no_futuro_conta_a_distancia_sem_sinal(): void
+    {
+        $this->update->update(['status' => UpdateStatus::Conferindo, 'step_at' => now()->addMinutes(25)]);
+
+        $this->assertSame(UpdateStatus::Falhou, $this->watch()->status);
+    }
+
+    public function test_a_versao_instalada_e_a_destino_se_comparam_sem_o_v_do_tag(): void
+    {
+        $this->at(UpdateStatus::Reiniciando, 1);
+        config(['fluxie.version' => 'v0.2.0']);
+        $this->update->update(['to_version' => '0.2.0']);
+
+        $this->assertSame(UpdateStatus::Concluida, $this->watch()->status);
+    }
+
+    public function test_envio_que_falha_e_reportado_e_nao_impede_o_aviso_da_outra_atualizacao(): void
+    {
+        Exceptions::fake();
+        User::factory()->admin()->create();
+        $this->update->moveTo(UpdateStatus::Falhou, 'a');
+        $second = OpenUpdate::start(null, '0.2.0', '0.3.0') ?? throw new RuntimeException('trava');
+        $second->moveTo(UpdateStatus::Falhou, 'b');
+        Notification::shouldReceive('send')->once()->ordered()->andThrow(new RuntimeException('fila fora'));
+        Notification::shouldReceive('send')->once()->ordered();
+
+        $this->watch();
+
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'fila fora');
+        $this->assertNull($this->update->refresh()->notified_at);
+        $this->assertNotNull($second->refresh()->notified_at);
+    }
+
+    public function test_so_avisa_quem_ainda_nao_tem_a_linha_daquela_atualizacao_e_daquele_estado(): void
+    {
+        Notification::swap(new ChannelManager(app())); // envio de verdade: o sino é a linha no banco
+        $admin = User::factory()->admin()->create();
+        $this->update->moveTo(UpdateStatus::Falhou, 'x');
+        $admin->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => UpdateFinished::class,
+            'data' => ['update_id' => $this->update->id + 1000, 'state' => 'falhou'], // outra atualização: não vale como já avisado
+        ]);
+
+        $this->watch();
+
+        $this->assertSame(2, $admin->notifications()->count());
     }
 }

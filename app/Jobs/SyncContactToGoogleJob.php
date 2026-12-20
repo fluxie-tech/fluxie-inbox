@@ -38,7 +38,7 @@ class SyncContactToGoogleJob implements ShouldBeUniqueUntilProcessing, ShouldQue
 
     public function uniqueId(): string
     {
-        return (string) $this->contactId;
+        return "{$this->contactId}";
     }
 
     public function handle(SyncContactToGoogle $sync): void

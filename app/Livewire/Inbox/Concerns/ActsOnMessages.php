@@ -85,7 +85,7 @@ trait ActsOnMessages
 
         $access->authorize();
 
-        if (! RateLimiter::attempt('message-action:'.$this->user()->id, config()->integer('security.message_action_per_minute'), fn () => true, 60)) {
+        if (! RateLimiter::attempt("message-action:{$this->user()->id}", config()->integer('security.message_action_per_minute'), fn () => true, 60)) {
             $this->notice = 'Você está agindo rápido demais. Aguarde alguns segundos.';
 
             return;

@@ -13,6 +13,7 @@ use Tests\TestCase;
 use function array_keys;
 use function array_replace;
 use function array_values;
+use function hash;
 use function json_encode;
 
 class ContactToPersonTest extends TestCase
@@ -200,5 +201,41 @@ class ContactToPersonTest extends TestCase
         $this->assertFalse($mapper->isEligible($auto));
 
         $this->assertFalse($mapper->isEligible($this->contact(['edited_at' => null, 'wa_id' => null, 'lid' => '1@lid'])->forceFill(['google_auto_at' => now()])), 'sem como ser achado');
+    }
+
+    public function test_fields_to_send_devolve_lista_mesmo_quando_o_primeiro_campo_sai(): void
+    {
+        $mapper = new ContactToPerson;
+        $google = $this->google(new GoogleAgenda(name: 'Maria Silva'));
+
+        $this->assertSame(['phoneNumbers'], $mapper->fieldsToSend($mapper->map($this->contact()), $google));
+    }
+
+    public function test_hash_nao_escapa_acento_nem_barra(): void
+    {
+        $this->assertSame(hash('sha256', '{"a":"ç/b"}'), (new ContactToPerson)->hash(['a' => 'ç/b']));
+    }
+
+    public function test_espacos_nas_pontas_saem_e_texto_so_de_espacos_some(): void
+    {
+        $person = $this->map(['name' => "  Maria Silva \n", 'company' => '   ', 'email' => ' a@b.com ']);
+
+        $this->assertSame([['unstructuredName' => 'Maria Silva']], $person['names']);
+        $this->assertSame([['value' => 'a@b.com']], $person['emailAddresses']);
+        $this->assertArrayNotHasKey('organizations', $person);
+    }
+
+    public function test_sites_descarta_o_invalido_e_leva_todos_os_validos(): void
+    {
+        $person = $this->map(['urls' => ["https://a.com\x07", 'https://b.com', ' https://c.com ', 'https://d.com/x']]);
+
+        $this->assertSame([['value' => 'https://b.com'], ['value' => 'https://c.com'], ['value' => 'https://d.com/x']], $person['urls']);
+    }
+
+    public function test_segundo_telefone_nunca_e_igual_ao_do_whatsapp_sem_whatsapp_e_texto_estranho_passa(): void
+    {
+        $this->assertSame([['value' => 'ramal 12']], $this->map(['wa_id' => null, 'lid' => '1@lid', 'phone2' => 'ramal 12'])['phoneNumbers']);
+        $this->assertSame([['value' => '+5516997524950'], ['value' => '16 3333-4444']], $this->map(['phone2' => '16 3333-4444'])['phoneNumbers']);
+        $this->assertSame([['value' => '+5516997524950'], ['value' => 'ramal 12']], $this->map(['phone2' => 'ramal 12'])['phoneNumbers']);
     }
 }

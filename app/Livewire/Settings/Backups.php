@@ -15,6 +15,8 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
+use function assert;
+
 #[Title('Backup')]
 class Backups extends Component
 {
@@ -78,11 +80,13 @@ class Backups extends Component
             'upload.max' => 'O arquivo passa do limite de '.config()->integer('backup.restore.upload_max_mb').' MB.',
         ]);
 
-        $upload = $this->upload instanceof UploadedFile ? $this->upload : null;
+        // As regras acima (required + file) só deixam passar um arquivo enviado.
+        assert($this->upload instanceof UploadedFile);
+        $upload = $this->upload;
         $this->upload = null;
 
         try {
-            $source = $upload === null ? null : $review->fromUpload($upload);
+            $source = $review->fromUpload($upload);
 
             if ($source === null) {
                 $this->problem = 'Não foi possível ler o arquivo enviado.';

@@ -24,7 +24,7 @@ class ApplyCallPolicyCommandTest extends TestCase
         Channel::factory()->connected()->create(['waha_session' => 'um']);
         Channel::factory()->connected()->create(['waha_session' => 'dois']);
 
-        $this->artisan('app:apply-call-policy')->expectsOutputToContain('aplicados: 2')->assertSuccessful();
+        $this->artisan('app:apply-call-policy')->expectsOutput('aplicados: 2, sem mudança: 0, falhas: 0')->assertSuccessful();
     }
 
     public function test_falha_num_canal_sai_com_sucesso_e_conta(): void
@@ -38,7 +38,7 @@ class ApplyCallPolicyCommandTest extends TestCase
         Channel::factory()->connected()->create(['waha_session' => 'bom']);
 
         $this->artisan('app:apply-call-policy')
-            ->expectsOutputToContain('aplicados: 1, sem mudança: 0, falhas: 1')
+            ->expectsOutput('aplicados: 1, sem mudança: 0, falhas: 1')
             ->assertSuccessful();
     }
 

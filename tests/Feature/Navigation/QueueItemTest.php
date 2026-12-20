@@ -14,7 +14,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_keys;
 use function str_contains;
 
 class QueueItemTest extends TestCase
@@ -40,12 +39,12 @@ class QueueItemTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user);
 
-        $listeners = Livewire::test(QueueItem::class)->instance()->getListeners();
+        $listeners = Livewire::test(QueueItem::class)->effects['listeners'];
 
         $this->assertSame([
             'echo-private:inbox,.ticket.updated', 'echo-private:inbox,.ticket.seen', 'ticket-seen', 'echo-private:users.'.$user->id.',.Illuminate\Notifications\Events\BroadcastNotificationCreated',
             'realtime-reconnected', 'alerts-refresh',
-        ], array_keys($listeners));
+        ], $listeners);
     }
 
     private function estourar(): Ticket
@@ -178,5 +177,64 @@ class QueueItemTest extends TestCase
         // O pedido de atualização do Livewire não é a rota da Fila: quem diz se é a página atual é o layout, uma vez só.
         Livewire::test(QueueItem::class, ['current' => true])->call('$refresh')->assertSet('current', true);
         Livewire::test(QueueItem::class, ['current' => false])->call('$refresh')->assertSet('current', false);
+    }
+
+    public function test_sem_usuario_nao_ha_numeros_nem_item(): void
+    {
+        $tela = Livewire::test(QueueItem::class)->assertSet('counts', ['waiting' => 0, 'breached' => 0, 'unread' => 0]);
+        $this->assertNull($tela->viewData('item'));
+        $this->assertSame(['waiting' => 0, 'breached' => 0, 'unread' => 0], $tela->viewData('counts'));
+
+        // O visto de um ticket válido sem usuário só recalcula (nada para consultar).
+        $tela->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => 5]);
+        $this->assertArrayNotHasKey('html', $tela->effects);
+    }
+
+    public function test_visto_com_ticket_invalido_recalcula_em_vez_de_pular(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $tela = Livewire::test(QueueItem::class);
+        $this->estourar();
+
+        $tela->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => 'abc']);
+
+        $this->assertArrayHasKey('html', $tela->effects);
+        $tela->assertSet('counts.breached', 1);
+    }
+
+    public function test_visto_de_ticket_visivel_sem_mudar_os_numeros_nao_redesenha(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $aberto = $this->estourar();
+        $tela = Livewire::test(QueueItem::class);
+
+        $tela->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $aberto->id]);
+
+        $this->assertArrayNotHasKey('html', $tela->effects);
+    }
+
+    public function test_o_marcador_de_espaco_vem_sem_selos(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $vazio = ['waiting' => 0, 'breached' => 0, 'unread' => 0];
+
+        $menu = (new QueueItem)->placeholder()->getData();
+        $barra = (new QueueItem)->placeholder(['bar' => true])->getData();
+
+        $this->assertSame($vazio, $menu['counts']);
+        $this->assertSame(0, $barra['badge']);
+    }
+
+    public function test_a_tela_entrega_ao_desenho_os_numeros_e_o_item_ativo(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->estourar();
+
+        Livewire::test(QueueItem::class, ['current' => true])
+            ->assertViewHas('current', true)
+            ->assertViewHas('counts', ['waiting' => 1, 'breached' => 1, 'unread' => 0]);
+        Livewire::test(QueueItem::class, ['bar' => true, 'current' => true])
+            ->assertViewHas('current', true)
+            ->assertViewHas('badge', 1);
     }
 }

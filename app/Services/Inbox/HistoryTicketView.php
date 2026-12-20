@@ -18,6 +18,9 @@ final class HistoryTicketView
     /** O Inbox abre com 50 e tem "Ver anteriores"; aqui ficam as últimas 200, com aviso. */
     public const MESSAGE_LIMIT = 200;
 
+    /** Uma a mais que o limite: a sobra só mostra que há anteriores. */
+    private const FETCH_LIMIT = self::MESSAGE_LIMIT + 1;
+
     public function __construct(private readonly TranscriptTimeline $transcript) {}
 
     /**
@@ -29,7 +32,7 @@ final class HistoryTicketView
      */
     private function inConversation(SupportCollection $events, Collection $messages, bool $hasMore): SupportCollection
     {
-        $first = $hasMore ? $messages->first()?->sent_at : null;
+        $first = $hasMore ? $messages->firstOrFail()->sent_at : null;
 
         return $events->filter(fn (TicketEvent $event): bool => in_array($event->type, TranscriptQuery::EVENTS, true) && ($first === null || $event->created_at >= $first))->values();
     }
@@ -52,7 +55,7 @@ final class HistoryTicketView
         $closer = null;
 
         if ($ticket !== null) {
-            $latest = $ticket->messages()->with(['reactions', 'edits', 'author'])->orderByDesc('sent_at')->orderByDesc('id')->limit(self::MESSAGE_LIMIT + 1)->get();
+            $latest = $ticket->messages()->with(['reactions', 'edits', 'author'])->orderByDesc('sent_at')->orderByDesc('id')->limit(self::FETCH_LIMIT)->get();
             $hasMore = $latest->count() > self::MESSAGE_LIMIT;
             $messages = $latest->take(self::MESSAGE_LIMIT)->reverse()->values();
             // Os eventos de conversa (um por mensagem) não entram na linha do tempo: nem saem do banco.

@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Throwable;
 
-use function is_numeric;
 use function max;
 
 /**
@@ -23,6 +22,9 @@ use function max;
 class Presence
 {
     private const LAST_SEEN_IDS = 20;
+
+    /** Sem marca guardada: os ids de mensagem começam em 1. */
+    private const NOTHING_SEEN = 0;
 
     /** Teto do "digitando" do bot: a fila `outbound` tem um processo só, e um bot lento atrasaria a resposta humana. */
     private const BOT_TYPING_CAP_MS = 3000;
@@ -85,7 +87,7 @@ class Presence
     /** O bloco Esperar já mostrou o "digitando…": a próxima mensagem do bot não o repete. */
     public function botTyped(Ticket $ticket): void
     {
-        Cache::put('presence-typed:'.$ticket->id, 1, now()->addSeconds(self::BOT_TYPED_SECONDS));
+        Cache::put('presence-typed:'.$ticket->id, true, now()->addSeconds(self::BOT_TYPED_SECONDS));
     }
 
     /**
@@ -96,7 +98,7 @@ class Presence
     {
         $key = $this->onlineKey($channel->id);
 
-        if (! Cache::add($key, 1, self::ONLINE_WINDOW_SECONDS)) {
+        if (! Cache::add($key, true, self::ONLINE_WINDOW_SECONDS)) {
             return;
         }
 
@@ -130,13 +132,13 @@ class Presence
     {
         $until = now()->addSeconds(self::HUMAN_ACTIVE_SECONDS);
 
-        Cache::put($this->humanKey($channel->id, $chatId), 1, $until);
-        Cache::put($this->humanKey($channel->id), 1, $until);
+        Cache::put($this->humanKey($channel->id, $chatId), true, $until);
+        Cache::put($this->humanKey($channel->id), true, $until);
     }
 
     private function humanKey(int $channelId, ?string $chatId = null): string
     {
-        return "presence-human:{$channelId}".($chatId === null ? '' : ":{$chatId}");
+        return $chatId === null ? "presence-human:{$channelId}" : "presence-human:{$channelId}:{$chatId}";
     }
 
     public function scheduleOffline(Channel $channel, ?int $delaySeconds = null): void
@@ -176,8 +178,7 @@ class Presence
     /** Só o que chegou depois do último visto enviado: reenviar os mesmos ids a cada resposta é requisição à toa. */
     private function markSeen(WahaClient $client, Ticket $ticket, string $chatId, ?int $timeoutSeconds = null): void
     {
-        $stored = Cache::get($this->seenKey($ticket->id));
-        $seenUpTo = is_numeric($stored) ? (int) $stored : 0; // o Redis devolve o inteiro como texto
+        $seenUpTo = Cache::integer($this->seenKey($ticket->id), self::NOTHING_SEEN); // o Redis devolve o inteiro como texto
 
         $received = LastInboundMark::newerThan($ticket->id, $seenUpTo, self::LAST_SEEN_IDS);
 

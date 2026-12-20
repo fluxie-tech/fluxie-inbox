@@ -135,7 +135,7 @@ class SystemPageTest extends TestCase
     {
         Queue::fake();
 
-        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->set('confirm', 'atualizar')->call('update');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->set('confirm', 'atualizar')->call('update')->assertSet('problem', 'Digite ATUALIZAR para confirmar.');
 
         $this->assertSame(0, SystemUpdate::query()->count());
         Queue::assertNothingPushed();
@@ -240,7 +240,8 @@ class SystemPageTest extends TestCase
 
         Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
             ->call('askUpdate')->assertSet('confirming', false)->assertSee($problem)
-            ->set('confirm', 'ATUALIZAR')->call('update')->assertSee($problem);
+            ->set('confirm', 'ATUALIZAR')->call('update')->assertSee($problem)
+            ->set('confirm', 'errada')->call('update')->assertSee($problem)->assertDontSee('Digite ATUALIZAR');
 
         $this->assertSame(0, SystemUpdate::query()->count());
         Queue::assertNothingPushed();
@@ -331,5 +332,122 @@ class SystemPageTest extends TestCase
         Http::fake(['api.github.com/*' => Http::response(['tag_name' => 'v0.3.0', 'html_url' => 'https://github.com/x', 'published_at' => '2026-11-18T10:00:00Z', 'assets' => [['name' => 'docker-compose.yml', 'browser_download_url' => 'https://github.com/c']]])]);
 
         Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->call('checkNow')->assertSee('0.3.0');
+    }
+
+    private function admin(): User
+    {
+        return User::factory()->admin()->create();
+    }
+
+    public function test_a_tela_abre_com_a_url_do_painel_salva(): void
+    {
+        Livewire::actingAs($this->admin())->test(System::class)->assertSet('panelUrl', 'https://painel.example');
+    }
+
+    public function test_salvar_a_conexao_guarda_url_sem_barra_final_e_token_sem_espacos_e_limpa_o_estado_do_teste(): void
+    {
+        Livewire::actingAs($this->admin())->test(System::class)
+            ->set('panelUrl', 'https://novo.example/')
+            ->set('tokenInput', '  9|token-novo  ')
+            ->set('connectionErrors', ['falhou'])
+            ->set('connectionMessage', 'ok')
+            ->call('saveConnection')
+            ->assertHasNoErrors()
+            ->assertSet('panelUrl', 'https://novo.example')
+            ->assertSet('connectionErrors', [])
+            ->assertSet('connectionMessage', null);
+
+        $this->assertSame('https://novo.example', UpdateSettings::panelUrl());
+        $this->assertSame('9|token-novo', UpdateSettings::token());
+    }
+
+    public function test_url_vazia_apaga_a_url_e_token_vazio_mantem_o_token(): void
+    {
+        Livewire::actingAs($this->admin())->test(System::class)->set('panelUrl', '')->call('saveConnection')->assertHasNoErrors()->assertSet('panelUrl', '');
+
+        $this->assertNull(UpdateSettings::panelUrl());
+        $this->assertSame('7|segredo-do-token', UpdateSettings::token());
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function urlsDoPainel(): array
+    {
+        return [
+            'https no limite de 255' => ['https://x.example/'.str_repeat('a', 237), true],
+            'https com 256' => ['https://x.example/'.str_repeat('a', 238), false],
+            'http' => ['http://x.example', false],
+            'sem esquema' => ['x.example', false],
+            'espaco nas pontas' => [' https://x.example ', false],
+        ];
+    }
+
+    #[DataProvider('urlsDoPainel')]
+    public function test_a_url_do_painel_e_validada(string $url, bool $valid): void
+    {
+        $page = Livewire::actingAs($this->admin())->test(System::class)->set('panelUrl', $url)->call('saveConnection');
+
+        if ($valid) {
+            $page->assertHasNoErrors();
+            $this->assertNotNull(UpdateSettings::panelUrl());
+
+            return;
+        }
+
+        $page->assertHasErrors('panelUrl');
+        $this->assertSame('https://painel.example', UpdateSettings::panelUrl());
+    }
+
+    public function test_url_sem_https_mostra_a_mensagem_em_portugues(): void
+    {
+        $page = Livewire::actingAs($this->admin())->test(System::class)->set('panelUrl', 'http://x.example')->call('saveConnection');
+
+        $this->assertSame('Informe a URL completa do painel, com https://.', $page->errors()->first('panelUrl'));
+    }
+
+    public function test_remover_o_token_limpa_o_que_estava_na_tela(): void
+    {
+        Livewire::actingAs($this->admin())->test(System::class)
+            ->set('tokenInput', '9|digitando')
+            ->set('connectionErrors', ['falhou'])
+            ->set('connectionMessage', 'ok')
+            ->call('removeToken')
+            ->assertSet('tokenInput', '')
+            ->assertSet('connectionErrors', [])
+            ->assertSet('connectionMessage', null);
+    }
+
+    public function test_abrir_a_confirmacao_limpa_a_palavra_digitada_antes(): void
+    {
+        Livewire::actingAs($this->admin())->test(System::class)
+            ->set('confirm', 'ATUALIZAR')
+            ->set('problem', 'antigo')
+            ->call('askUpdate')
+            ->assertSet('confirm', '')
+            ->assertSet('problem', null)
+            ->assertSet('confirming', true);
+    }
+
+    public function test_cancelar_a_atualizacao_limpa_a_confirmacao(): void
+    {
+        Livewire::actingAs($this->admin())->test(System::class)
+            ->set('confirming', true)
+            ->set('confirm', 'ATUALIZAR')
+            ->set('problem', 'x')
+            ->set('composeEdited', true)
+            ->call('cancelUpdate')
+            ->assertSet('confirming', false)
+            ->assertSet('confirm', '')
+            ->assertSet('problem', null)
+            ->assertSet('composeEdited', false);
+    }
+
+    public function test_atualizar_com_sucesso_fecha_a_confirmacao_e_recusada_mantem_aberta(): void
+    {
+        Queue::fake();
+        $page = Livewire::actingAs($this->admin())->test(System::class)->set('confirming', true)->set('confirm', 'errada')->call('update');
+
+        $page->assertSet('confirming', true)->assertSet('confirm', 'errada');
+
+        $page->set('confirm', 'ATUALIZAR')->call('update')->assertSet('confirming', false)->assertSet('confirm', '')->assertSet('problem', null);
     }
 }

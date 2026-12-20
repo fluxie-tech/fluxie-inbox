@@ -11,8 +11,6 @@ use App\Notifications\NoteMention;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
-use function array_values;
-
 /**
  * Quem pode ser mencionado numa nota: ativo, não o autor e com `view` no ticket. A regra do `view` (TicketPolicy) vira uma
  * consulta só, em vez de uma por pessoa; NoteMentionTest confere que bate com `can('view')` em cada status e setor.
@@ -28,12 +26,12 @@ final class NoteMentions
     /**
      * Dos ids vindos do navegador, só os que o servidor confirma como mencionáveis.
      *
-     * @param  list<int>  $ids
+     * @param  list<int|string>  $ids
      * @return list<int>
      */
     public function valid(Ticket $ticket, User $author, array $ids): array
     {
-        return $ids === [] ? [] : array_values($this->mentionableQuery($ticket, $author)->whereKey($ids)->orderBy('name')->get(['id'])->map(fn (User $u): int => $u->id)->all());
+        return $ids === [] ? [] : [...$this->mentionableQuery($ticket, $author)->whereKey($ids)->orderBy('name')->get(['id'])->map(fn (User $u): int => $u->id)];
     }
 
     public function notify(TicketNote $note): void

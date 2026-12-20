@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
@@ -79,9 +80,11 @@ class PullContactFromGoogleTest extends TestCase
     {
         $contact = $this->linked();
         Http::fake([self::URL => Http::response([], 500)]);
+        Log::spy();
 
         $this->assertSame('error', app(PullContactFromGoogle::class)->preview($contact)['status']);
         $this->assertSame('Local', $contact->fresh()?->name);
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => $context === ['reason' => 'unavailable'])->once();
     }
 
     public function test_sem_conta_ou_sem_ligacao_devolve_error(): void

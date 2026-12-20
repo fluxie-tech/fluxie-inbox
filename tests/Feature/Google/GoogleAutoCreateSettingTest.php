@@ -71,4 +71,43 @@ class GoogleAutoCreateSettingTest extends TestCase
         $this->assertSame(1, $page->viewData('autoCreated'));
         $this->assertSame(1, $page->viewData('pulled'));
     }
+
+    public function test_contagens_de_cada_situacao_dos_contatos(): void
+    {
+        Contact::factory()->create(['google_auto_at' => now(), 'google_resource_name' => 'people/c1']);
+        Contact::factory()->count(2)->create(['google_synced_at' => now()]);
+        Contact::factory()->count(3)->create(['edited_at' => now(), 'google_synced_at' => null]);
+        Contact::factory()->count(4)->create(['google_pulled_at' => now(), 'name_source' => 'google']);
+        Contact::factory()->count(5)->create(['google_error' => 'falhou']);
+
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class);
+
+        $this->assertSame(
+            ['autoCreated' => 1, 'synced' => 2, 'pending' => 3, 'pulled' => 4, 'failed' => 5],
+            [
+                'autoCreated' => $page->viewData('autoCreated'),
+                'synced' => $page->viewData('synced'),
+                'pending' => $page->viewData('pending'),
+                'pulled' => $page->viewData('pulled'),
+                'failed' => $page->viewData('failed'),
+            ],
+        );
+    }
+
+    public function test_sem_contatos_todas_as_contagens_sao_zero(): void
+    {
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class);
+
+        foreach (['synced', 'pending', 'autoCreated', 'pulled', 'failed'] as $key) {
+            $this->assertSame(0, $page->viewData($key), $key);
+        }
+    }
+
+    public function test_desconectar_sem_conta_conectada_nao_falha_e_audita_sem_email(): void
+    {
+        Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class)->call('disconnect');
+
+        $log = AuditLog::query()->where('action', AuditAction::GoogleDisconnected->value)->sole();
+        $this->assertNull($log->subject);
+    }
 }

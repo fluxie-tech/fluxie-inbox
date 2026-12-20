@@ -84,4 +84,11 @@ class RetentionPageTest extends TestCase
     {
         Livewire::actingAs(User::factory()->supervisor()->create())->test(Retention::class)->assertForbidden();
     }
+
+    public function test_sem_anexos_os_numeros_sao_zero(): void
+    {
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Retention::class);
+
+        $this->assertSame([0, 0, 0], [$page->viewData('files'), $page->viewData('bytes'), $page->viewData('expired')]);
+    }
 }

@@ -4,11 +4,13 @@ namespace Tests\Feature\Services;
 
 use App\Models\Channel;
 use App\Services\Waha\WahaCalls;
+use App\Services\Waha\WahaRequestException;
 use App\Settings\CallSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function range;
@@ -204,5 +206,69 @@ class WahaCallsTest extends TestCase
         CallSettings::save(false, 'x');
 
         $this->assertTrue((new WahaCalls)->apply($this->channel()));
+    }
+
+    /** @return array<string, array{list<mixed>}> */
+    public static function listingsWithoutOurApp(): array
+    {
+        return ['vazia' => [[]], 'app de outra sessão' => [[['id' => 'app_outra', 'app' => 'calls', 'enabled' => true]]], 'item que não é objeto' => [['texto']]];
+    }
+
+    /** @param  list<mixed>  $listing */
+    #[DataProvider('listingsWithoutOurApp')]
+    public function test_listagem_sem_o_nosso_app_cria_o_app(array $listing): void
+    {
+        Http::fake(['*/api/apps*' => Http::sequence()->push($listing, 200)->push([], 201)]);
+        CallSettings::save(true, 'x');
+
+        $this->assertTrue((new WahaCalls)->apply($this->channel()));
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r['id'] === 'app_main');
+        Http::assertNotSent(fn (Request $r) => $r->method() === 'PUT');
+    }
+
+    public function test_listagem_sem_corpo_conta_como_sem_app(): void
+    {
+        Http::fake(['*/api/apps*' => Http::sequence()->push('', 200)->push([], 201)]);
+        CallSettings::save(true, 'x');
+
+        $this->assertTrue((new WahaCalls)->apply($this->channel()));
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST');
+    }
+
+    public function test_app_sem_o_campo_enabled_e_regravado_ligado(): void
+    {
+        $app = $this->app('main', 'Igual');
+        unset($app['enabled']);
+        Http::fake(['*/api/apps*' => Http::sequence()->push([$app], 200)->push([], 200)]);
+        CallSettings::save(true, 'Igual');
+
+        $this->assertTrue((new WahaCalls)->apply($this->channel()));
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && $r['enabled'] === true && $r['app'] === 'calls' && $r['id'] === 'app_main' && $r['session'] === 'main'
+            && $r['config'] === ['dm' => ['reject' => true, 'message' => 'Igual'], 'group' => ['reject' => true]]);
+    }
+
+    public function test_erro_ao_remover_o_app_sobe_a_excecao(): void
+    {
+        Http::fake(['*/api/apps*' => Http::sequence()->push([$this->app('main', 'x')], 200)->push(['message' => 'boom'], 500)]);
+        CallSettings::save(false, 'x');
+
+        $this->expectException(WahaRequestException::class);
+
+        (new WahaCalls)->apply($this->channel());
+    }
+
+    public function test_falha_no_lote_e_no_apply_quietly_loga_o_canal_e_o_erro(): void
+    {
+        $channel = $this->channel('um');
+        Http::fake(['*' => Http::response('erro', 500)]);
+        Log::spy();
+
+        (new WahaCalls)->applyQuietly($channel);
+        (new WahaCalls)->applyAll();
+
+        Log::shouldHaveReceived('warning')->twice()->withArgs(fn (string $message, array $context): bool => $context === ['channel' => $channel->id, 'error' => 'WAHA respondeu 500: erro']);
     }
 }

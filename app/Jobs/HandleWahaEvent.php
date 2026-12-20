@@ -135,7 +135,9 @@ class HandleWahaEvent implements ShouldQueue
         $at = $this->statusTimestamp($event);
 
         // O WAHA repete o webhook com atraso aleatório: um status gerado antes do último aplicado já é passado.
-        if ($at !== null && $at < ($channel->status_event_ms ?? 0)) {
+        $last = $channel->status_event_ms;
+
+        if ($at !== null && $last !== null && $at < $last) {
             return;
         }
 

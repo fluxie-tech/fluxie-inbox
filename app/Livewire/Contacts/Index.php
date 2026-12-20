@@ -82,17 +82,11 @@ class Index extends Component
     {
         $this->forgetMissingTag();
 
-        if ($this->selectedId === null) {
-            return;
+        $this->showCard = $this->selectedId !== null && Contact::query()->whereKey($this->selectedId)->exists();
+
+        if (! $this->showCard) {
+            $this->selectedId = null;
         }
-
-        if (Contact::query()->whereKey($this->selectedId)->exists()) {
-            $this->showCard = true;
-
-            return;
-        }
-
-        $this->selectedId = null;
     }
 
     public function select(int $id): void
@@ -122,7 +116,7 @@ class Index extends Component
         try {
             $result = $createContact($this->newPhone, $this->newName);
         } catch (ValidationException $e) {
-            $this->addError('newPhone', $e->validator->errors()->first('phone') ?: 'Telefone inválido.');
+            $this->addError('newPhone', $e->getMessage());
 
             return;
         }

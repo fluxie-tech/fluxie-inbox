@@ -8,6 +8,8 @@ use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\User;
 use App\Models\Workflow;
+use App\Models\WorkflowVersion;
+use App\Services\Bot\DefaultWorkflow;
 use App\Services\Bot\WorkflowPublisher;
 use App\Services\Bot\WorkflowTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,6 +21,7 @@ use Tests\TestCase;
 use function array_map;
 use function array_values;
 use function range;
+use function str_repeat;
 
 class AutomationIndexTest extends TestCase
 {
@@ -261,6 +264,60 @@ class AutomationIndexTest extends TestCase
         Channel::factory()->create(['name' => 'Outro', 'waha_session' => 'outro']);
 
         $this->assertSame('Toda conversa nova no WhatsApp Suporte e Vendas', $this->page()->viewData('triggers')[$workflow->id]);
+    }
+
+    public function test_criar_limpa_o_formulario_e_apara_o_nome_antes_de_conferir_o_tamanho(): void
+    {
+        $nome = str_repeat('a', 120);
+
+        $this->page()->set('showNew', true)->set('newName', "  $nome  ")->set('template', 'em_branco')->call('create')
+            ->assertHasNoErrors()
+            ->assertSet('showNew', false)
+            ->assertSet('newName', '')
+            ->assertSet('template', WorkflowTemplates::STANDARD);
+
+        $this->assertSame([$nome], Workflow::query()->pluck('name')->all());
+    }
+
+    /** @return array<string, array{string, string, string, string}> campo, valor, regra, texto na tela */
+    public static function entradasInvalidas(): array
+    {
+        return [
+            'nome vazio' => ['newName', '   ', 'required', 'Dê um nome à automação.'],
+            'nome com 121 caracteres' => ['newName', str_repeat('a', 121), 'max', 'O nome pode ter até 120 caracteres.'],
+            'modelo vazio' => ['template', '', 'required', 'Escolha um dos modelos da lista.'],
+            'modelo fora da lista' => ['template', 'nao-existe', 'in', 'Escolha um dos modelos da lista.'],
+        ];
+    }
+
+    #[DataProvider('entradasInvalidas')]
+    public function test_entrada_invalida_nao_cria_e_mostra_o_texto_do_campo(string $campo, string $valor, string $regra, string $texto): void
+    {
+        $page = $this->page()->set('newName', 'Triagem')->set($campo, $valor)->call('create')->assertHasErrors([$campo => $regra]);
+
+        $this->assertSame($texto, $page->errors()->first($campo));
+        $this->assertSame(0, Workflow::query()->count());
+    }
+
+    public function test_abrir_a_lista_de_versoes_alterna_entre_automacoes_e_fecha_no_segundo_clique(): void
+    {
+        $this->page()->call('toggle', 7)->assertSet('expanded', 7)->call('toggle', 9)->assertSet('expanded', 9)->call('toggle', 9)->assertSet('expanded', null);
+    }
+
+    public function test_lista_traz_as_versoes_da_mais_nova_para_a_mais_antiga_com_id_e_quem_publicou(): void
+    {
+        $workflow = $this->published();
+        $publisher = app(WorkflowPublisher::class);
+        $moved = DefaultWorkflow::graph();
+        $moved['nodes'][0]['x'] += 40;
+        $publisher->saveDraft($workflow, $moved, $this->user);
+        $publisher->publish($workflow->refresh(), $this->user);
+
+        $versions = $this->page()->viewData('workflows')->firstWhere('id', $workflow->id)?->versions;
+
+        $this->assertSame([2, 1], $versions?->pluck('number')->all());
+        $this->assertSame($workflow->versions()->pluck('id')->sortDesc()->values()->all(), $versions?->pluck('id')->all());
+        $this->assertTrue($versions?->every(fn (WorkflowVersion $version): bool => $version->relationLoaded('publisher')));
     }
 
     public function test_nome_e_obrigatorio(): void
