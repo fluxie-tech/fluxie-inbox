@@ -13,12 +13,20 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Closure;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+
+use function array_filter;
+use function array_keys;
+use function array_values;
+use function json_encode;
+use function str_contains;
 
 class InboxQueueComponentTest extends TestCase
 {
@@ -180,5 +188,102 @@ class InboxQueueComponentTest extends TestCase
         Cache::put('client-presence:'.$beto->id, 'digitando', 60);
 
         $queue->call('refresh')->assertSee('Beto Novo')->assertViewHas('clientPresence', [$beto->id => 'digitando']);
+    }
+
+    public function test_filtro_de_etiqueta_aceita_qualquer_escopo_e_sem_filtro_nao_consulta_etiquetas(): void
+    {
+        $contato = Tag::factory()->contato()->create();
+        $this->queue()->set('tagId', $contato->id)->dispatch('echo-private:inbox,.tags.changed')->assertSet('tagId', $contato->id);
+
+        $sql = [];
+        DB::listen(function (QueryExecuted $query) use (&$sql): void {
+            $sql[] = $query->sql;
+        });
+        $this->queue()->dispatch('echo-private:inbox,.tags.changed');
+
+        $this->assertSame([], array_values(array_filter($sql, fn (string $s): bool => str_contains($s, '"tags"."id" is null'))));
+    }
+
+    public function test_limpar_filtro_desliga_o_botao_da_automacao(): void
+    {
+        $this->ticket('Zeferino Pendente', TicketStatus::PENDENTE);
+
+        $this->queue()->set('bot', true)->assertSet('bot', true)->call('clearFilters')->assertSet('bot', false);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function entradasDoDesenho(): array
+    {
+        return [['aba'], ['etiqueta'], ['busca'], ['ordem'], ['densidade']];
+    }
+
+    /** O digest guarda o que mudou fora dos dados: o mesmo ticket, mas aba, filtro, busca, ordem ou densidade novos, redesenha. */
+    #[DataProvider('entradasDoDesenho')]
+    public function test_mudanca_so_nas_entradas_do_desenho_redesenha(string $caso): void
+    {
+        $tag = Tag::factory()->create();
+        $this->ticket('Alice Aberta')->tags()->attach($tag);
+        $queue = $this->queue()->assertSee('Alice Aberta');
+        $updates = [];
+
+        match ($caso) {
+            'aba' => $updates = ['tab' => 'aguardando'],
+            'etiqueta' => $updates = ['tagId' => $tag->id],
+            'busca' => $updates = ['search' => 'Alice'],
+            'ordem' => $this->me->chooseQueueSort('recente'),
+            'densidade' => $this->me->forceFill(['queue_density' => 'compacto'])->save(),
+        };
+
+        $queue->update(calls: [['method' => 'refresh', 'params' => [], 'path' => '']], updates: $updates);
+
+        $this->assertArrayHasKey('html', $queue->effects);
+    }
+
+    public function test_aba_encerrados_sempre_redesenha_no_evento(): void
+    {
+        $queue = $this->queue()->set('tab', 'encerrados');
+        $closed = $this->ticket('Zélia Fechada');
+        $closed->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
+
+        $queue->dispatch('ticket-moved')->assertSee('Zélia Fechada');
+    }
+
+    public function test_leitura_da_fila_vale_para_a_requisicao_e_muda_com_a_aba(): void
+    {
+        $this->ticket('Alice Aguardando');
+        $this->ticket('Bruno Em Atendimento', TicketStatus::EM_ATENDIMENTO);
+        $queue = $this->queue()->set('tab', 'aguardando')->assertDontSee('Bruno Em Atendimento');
+
+        // A leitura do refresh vale só para a aba dela: o showOverdue volta para Todos na mesma requisição.
+        $queue->update(calls: [['method' => 'refresh', 'params' => [], 'path' => ''], ['method' => 'showOverdue', 'params' => [], 'path' => '']]);
+
+        $queue->assertSee('Bruno Em Atendimento');
+    }
+
+    public function test_redesenho_pelo_evento_le_a_fila_uma_so_vez(): void
+    {
+        $ticket = $this->ticket('Alice Aberta');
+        $queue = $this->queue();
+        $ticket->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
+
+        $count = [];
+        DB::listen(function (QueryExecuted $query) use (&$count): void {
+            $key = $query->sql.json_encode($query->bindings);
+            $count[$key] = ($count[$key] ?? 0) + 1;
+        });
+        $queue->dispatch('ticket-moved')->assertDontSee('Alice Aberta');
+
+        $this->assertSame([], array_keys(array_filter($count, fn (int $n): bool => $n > 1)));
+    }
+
+    public function test_divisor_some_com_busca_mas_busca_so_com_espacos_nao_conta(): void
+    {
+        $espera = $this->ticket('Alice Esperando');
+        $espera->forceFill(['waiting_since' => now()->subHour()])->save();
+        $livre = $this->ticket('Bruno Livre');
+
+        $queue = $this->queue()->assertViewHas('dividerBefore', $livre->id);
+        $queue->set('search', '   ')->assertViewHas('dividerBefore', $livre->id);
+        $queue->set('search', 'Alice')->assertViewHas('dividerBefore', null);
     }
 }
