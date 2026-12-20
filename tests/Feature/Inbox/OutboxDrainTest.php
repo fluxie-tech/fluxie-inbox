@@ -201,6 +201,8 @@ class OutboxDrainTest extends TestCase
 
         $this->assertSame(DrainOutbox::BATCH, $this->sendTextCount());
         Queue::assertPushedOn('outbound', DrainOutboxJob::class);
+        Queue::assertPushed(DrainOutboxJob::class, 1);
+        $this->assertNull(Cache::get('outbox:retries:'.$this->channel->id), 'sobra de lote não é sessão parada: não gasta o limite de reagendamentos');
     }
 
     public function test_o_comando_agenda_a_rotina_so_para_canal_conectado_com_mensagem_aguardando(): void
@@ -301,5 +303,62 @@ class OutboxDrainTest extends TestCase
         app(DrainOutbox::class)->expire();
 
         $this->assertSame(0, Message::query()->where('delivery_status', DeliveryStatus::QUEUED->value)->count());
+    }
+
+    public function test_o_comando_expira_a_que_esperou_mais_de_24_horas(): void
+    {
+        $old = $this->queued('velha');
+        Message::query()->whereKey($old->id)->update(['created_at' => now()->subHours(25)]);
+        $this->channel->update(['status' => ChannelStatus::STOPPED]);
+
+        $this->artisan('app:drain-outbox')->assertSuccessful();
+
+        $this->assertSame(DeliveryStatus::FAILED, $old->fresh()?->delivery_status);
+        $this->assertSame(SendFailure::EXPIRED, $old->fresh()->failure_code);
+    }
+
+    /** A sessão está WORKING mas o WAHA recusa: o job se reagenda no máximo `MAX_RETRIES` vezes e depois desiste. */
+    public function test_reagenda_exatamente_max_retries_vezes_e_depois_desiste(): void
+    {
+        $this->fakeWaha(fn () => Http::response(['message' => 'Session status is not as expected'], 422));
+        $this->queued('primeira');
+        $job = new DrainOutboxJob($this->channel->id);
+
+        foreach (range(1, DrainOutboxJob::MAX_RETRIES + 2) as $ignored) {
+            Queue::releaseUniqueJobLocks();
+            $job->handle(app(DrainOutbox::class));
+        }
+
+        Queue::assertPushed(DrainOutboxJob::class, DrainOutboxJob::MAX_RETRIES);
+    }
+
+    /** A contagem de reagendamentos vale cinco minutos: depois disso a sessão que ainda recusa ganha outra rodada inteira. */
+    public function test_a_contagem_de_reagendamentos_vale_cinco_minutos(): void
+    {
+        config(['cache.default' => 'array']);
+        $this->freezeTime();
+        $this->fakeWaha(fn () => Http::response(['message' => 'Session status is not as expected'], 422));
+        $this->queued('primeira');
+        $key = 'outbox:retries:'.$this->channel->id;
+
+        (new DrainOutboxJob($this->channel->id))->handle(app(DrainOutbox::class));
+        $this->assertSame(1, Cache::get($key));
+
+        $this->travel(299)->seconds();
+        $this->assertSame(1, Cache::get($key));
+
+        $this->travel(1)->seconds();
+        $this->assertNull(Cache::get($key));
+    }
+
+    public function test_canal_que_nao_esta_mais_parado_zera_a_contagem_de_reagendamentos(): void
+    {
+        $this->fakeWaha(fn (Request $r, int $n) => Http::response(['id' => "true_5516997524950@c.us_ID{$n}"], 201));
+        $key = 'outbox:retries:'.$this->channel->id;
+        Cache::put($key, 3, now()->addMinutes(5));
+
+        (new DrainOutboxJob($this->channel->id))->handle(app(DrainOutbox::class));
+
+        $this->assertNull(Cache::get($key));
     }
 }

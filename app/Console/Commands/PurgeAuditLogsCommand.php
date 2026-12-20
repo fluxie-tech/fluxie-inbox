@@ -30,7 +30,7 @@ class PurgeAuditLogsCommand extends Command
         do {
             $ids = AuditLog::query()->where('created_at', '<', $limit)->orderBy('id')->limit($batch)->pluck('id');
             $deleted += AuditLog::query()->toBase()->whereIn('id', $ids)->delete();
-        } while ($ids->count() === $batch);
+        } while ($ids->isNotEmpty());
 
         $this->info("Registros de auditoria apagados: {$deleted}");
 

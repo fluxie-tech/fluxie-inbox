@@ -723,4 +723,23 @@ class ApplyUpdateTest extends TestCase
         $this->assertSame($expected, $this->update->status);
         $this->assertStringNotContainsString('segredo-que-nao-pode-vazar', (string) $this->update->message);
     }
+
+    public function test_job_de_atualizacao_apagada_nao_faz_nada(): void
+    {
+        $this->fakeWorld();
+
+        (new ApplyUpdateJob(999_999))->handle(app(ApplyUpdate::class));
+
+        Http::assertNothingSent();
+        $this->assertSame(UpdateStatus::Conferindo, $this->update->refresh()->status);
+    }
+
+    public function test_failed_do_job_registra_o_id_e_o_erro_no_log(): void
+    {
+        Log::spy();
+
+        (new ApplyUpdateJob($this->update->id))->failed(new RuntimeException('rede caiu'));
+
+        Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context): bool => $context === ['update' => $this->update->id, 'erro' => 'RuntimeException: rede caiu']);
+    }
 }
