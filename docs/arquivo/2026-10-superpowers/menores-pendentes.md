@@ -118,5 +118,6 @@ e tratar o que aparecer.
 
 ## Pendências maiores já combinadas (não são menores de revisão)
 
-- Modernizar o `phpmd.xml` com o PHPMD mais recente.
+- ~~Modernizar o `phpmd.xml` com o PHPMD mais recente.~~ Feito: PHPMD 3 em 25/11 (#159), sem os limites por classe em 17/12 (#271) e o
+  ajuste de 20/12/2026 (regras de código esquecido, limites de tamanho e guarda do arquivo).
 - Futuro app/parte mobile separado (auditoria em `docs/ux-audit/2026-11-15-ux-audit-mobile.md`, branch local `docs/ux-audit-mobile`).

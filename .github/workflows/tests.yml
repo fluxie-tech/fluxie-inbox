@@ -236,7 +236,7 @@ jobs:
           [ -z "$files" ] || node .github/scripts/migration-guard.mjs $files
 
       # CONSTRAINTS.md, piso: supressão nova, teste pulado ou asserção removida, stub, catch vazio, régua afrouxada. Bloqueia.
-      # Mudar o CONSTRAINTS.md é decisão do dono: com o rótulo regua-aprovada na PR, a mudança dele só avisa; o resto do piso segue bloqueando.
+      # Mudar o CONSTRAINTS.md ou afrouxar o phpmd.xml é decisão do dono: com o rótulo regua-aprovada na PR, isso só avisa; o resto do piso segue bloqueando.
       # Apagar teste ou asserção (juntar em dataset, tirar redundante) também é: com testes-aprovados, só isso vira aviso; teste pulado não.
       # Os rótulos são lidos na hora (não do evento), para um re-run depois de pôr o rótulo valer.
       - name: Floor guard

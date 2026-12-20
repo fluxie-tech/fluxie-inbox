@@ -3,31 +3,57 @@
          xmlns="http://pmd.sf.net/ruleset/1.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://pmd.sf.net/ruleset/1.0.0 http://pmd.sf.net/ruleset_xml_schema.xsd">
-    <description>Complexidade e tamanho de código: limites padrão do PHPMD, os mesmos usados pelo mercado.</description>
+    <description>Complexidade, tamanho, código morto e código esquecido. Sem limite escrito, vale o padrão do PHPMD 3.</description>
 
     <!-- Complexidade e tamanho por método: mantém cada método legível. -->
     <rule ref="rulesets/codesize.xml/CyclomaticComplexity"/>
     <rule ref="rulesets/codesize.xml/NPathComplexity"/>
-    <rule ref="rulesets/codesize.xml/ExcessiveMethodLength"/>
     <rule ref="rulesets/codesize.xml/ExcessiveParameterList"/>
-    <rule ref="rulesets/codesize.xml/ExcessiveClassLength"/>
+    <!-- Os padrões (100 e 1000 linhas) ficavam longe demais do código para avisar a tempo: em 20/12/2026 o maior método tinha 64
+         linhas e a maior classe, 357. -->
+    <rule ref="rulesets/codesize.xml/ExcessiveMethodLength">
+        <properties>
+            <property name="maximum" value="75"/>
+        </properties>
+    </rule>
+    <rule ref="rulesets/codesize.xml/ExcessiveClassLength">
+        <properties>
+            <property name="maximum" value="500"/>
+        </properties>
+    </rule>
 
     <!-- Fora de propósito: as contagens por classe (TooManyFields, TooManyMethods, TooManyPublicMethods, ExcessivePublicCount,
          ExcessiveClassComplexity) e o CouplingBetweenObjects. Num componente Livewire cada interação é um método público e cada
          estado da tela é uma propriedade; os limites empurravam o código para traits de um só hospedeiro, fachadas de repasse e
          classes de uma linha, que deixam o código mais difícil de ler. -->
 
-    <!-- Código morto -->
+    <!-- Código morto. A UnusedSuppression só confere o atributo #[SuppressWarnings]; as supressões daqui são doc comment, porque o
+         atributo faria o app/ depender de um pacote de desenvolvimento. -->
     <rule ref="rulesets/unusedcode.xml"/>
+
+    <!-- Código esquecido ou perigoso -->
+    <rule ref="rulesets/design.xml/DevelopmentCodeFragment">
+        <properties>
+            <property name="unwanted-functions" value="var_dump,print_r,debug_zval_dump,debug_print_backtrace,dd,ddd,dump,ray"/>
+            <!-- Sem isto, um dd() sem barra dentro de um namespace passa. -->
+            <property name="ignore-namespaces" value="true"/>
+        </properties>
+    </rule>
+    <rule ref="rulesets/design.xml/EmptyCatchBlock"/>
+    <rule ref="rulesets/design.xml/CountInLoopExpression"/>
+    <rule ref="rulesets/design.xml/ExitExpression"/>
+    <rule ref="rulesets/design.xml/EvalExpression"/>
+    <rule ref="rulesets/design.xml/GotoStatement"/>
+    <rule ref="rulesets/controversial.xml/Superglobals"/>
 
     <!-- Código limpo -->
     <rule ref="rulesets/cleancode.xml">
-        <!-- Facades do Laravel (Auth::, Cache::, DB::) são acesso estático por desenho: 794 avisos sem valor. -->
+        <!-- Facades do Laravel (Auth::, Cache::, DB::) são acesso estático por desenho. -->
         <exclude name="StaticAccess"/>
-        <!-- Flags booleanas em parâmetros (ex.: $force = false) são idioma comum e legível aqui: 28 avisos. -->
+        <!-- Flags booleanas em parâmetros (ex.: $force = false) são idioma comum e legível aqui. -->
         <exclude name="BooleanArgumentFlag"/>
     </rule>
 
-    <!-- naming.xml fica de fora de propósito: 238 dos 241 avisos são ShortVariable ($q, $e, $t),
-         nomes curtos idiomáticos de closures de query e catch. -->
+    <!-- naming.xml fica de fora de propósito: quase todo aviso é ShortVariable ($q, $e, $t), nomes curtos idiomáticos de closures
+         de query e catch. -->
 </ruleset>
