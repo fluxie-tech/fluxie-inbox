@@ -128,6 +128,27 @@ class AutomationSimulatorTest extends TestCase
 
         $component->call('simReply', $this->graph(), str_repeat('a', 1001))->assertHasErrors('simText');
         $this->assertSame($before, $component->get('sim'));
+        $this->assertSame('Escreva uma resposta de até 1000 caracteres.', $component->errors()->first('simText'));
+    }
+
+    /** O limite é de caracteres (não de bytes) e vale inclusive: 1000 passa, mesmo acentuado. */
+    public function test_resposta_no_limite_e_aceita_e_limpa_o_campo_e_o_erro_anterior(): void
+    {
+        $component = $this->editor()->call('simStart', $this->graph(), 'real');
+
+        $component->call('simReply', $this->graph(), '   ')->assertHasErrors('simText');
+        $component->set('simText', 'rascunho')->call('simReply', $this->graph(), '1')->assertHasNoErrors('simText')->assertSet('simText', '');
+
+        $component->call('simStart', $this->graph(), 'real')->call('simReply', $this->graph(), str_repeat('a', 1000))->assertHasNoErrors('simText');
+        $component->call('simStart', $this->graph(), 'real')->call('simReply', $this->graph(), str_repeat('á', 1000))->assertHasNoErrors('simText');
+    }
+
+    public function test_recomecar_o_teste_limpa_o_erro_e_o_campo_da_resposta(): void
+    {
+        $component = $this->editor()->call('simStart', $this->graph(), 'real')->set('simText', 'abc');
+        $component->call('simReply', $this->graph(), '')->assertHasErrors('simText');
+
+        $component->call('simStart', $this->graph(), 'real')->assertHasNoErrors('simText')->assertSet('simText', '');
     }
 
     public function test_estado_do_teste_nao_e_editavel_pelo_navegador(): void
@@ -161,6 +182,7 @@ class AutomationSimulatorTest extends TestCase
         $component = $this->editor()->call('simStart', $graph, 'real');
 
         $this->assertSame([], $component->get('sim'));
+        $this->assertSame([], $component->get('simErrors'), 'o grafo recusado não chega à lista do Validar');
         $component->assertHasErrors('graph');
     }
 }

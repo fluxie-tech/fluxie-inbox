@@ -31,13 +31,13 @@ class ContactCardData
     public function for(Contact $contact, ?int $currentTicketId, User $user, bool $compact, bool $readonly): array
     {
         $others = Ticket::query()->where('contact_id', $contact->id)->when($currentTicketId !== null, fn ($query) => $query->whereKeyNot($currentTicketId));
-        $history = (clone $others)->with(['sector', 'channel', 'closeReason', 'assignee'])->latest('opened_at')->limit(self::HISTORY_LIMIT)->get();
         $historyTotal = $others->count();
+        $history = $others->with(['sector', 'channel', 'closeReason', 'assignee'])->latest('opened_at')->limit(self::HISTORY_LIMIT)->get();
 
         $contactTags = TagList::sortedByName($contact->tags()->get());
 
         $links = $this->links($history, $user, $compact, $readonly);
-        $current = $currentTicketId === null ? null : Ticket::query()->select(['id', 'channel_id', 'status'])->find($currentTicketId);
+        $current = $currentTicketId === null ? null : Ticket::query()->select(['channel_id', 'status'])->find($currentTicketId);
 
         return [
             'contactTags' => $contactTags,

@@ -13,19 +13,25 @@ use Livewire\Attributes\On;
 trait ForgetsMissingTag
 {
     /** Escopo que o filtro aceita; `null` aceita qualquer etiqueta. */
-    protected function filterTagScope(): ?TagScope
+    private function filterTagScope(): ?TagScope
     {
         return null;
     }
 
-    protected function forgetMissingTag(): void
+    private function forgetMissingTag(): void
     {
         if ($this->tagId === null) {
             return;
         }
 
         $scope = $this->filterTagScope();
-        $exists = Tag::query()->whereKey($this->tagId)->when($scope !== null, fn ($query) => $query->where('scope', $scope?->value))->exists();
+        $tags = Tag::query()->whereKey($this->tagId);
+
+        if ($scope !== null) {
+            $tags->where('scope', $scope->value);
+        }
+
+        $exists = $tags->exists();
 
         if (! $exists) {
             $this->tagId = null;

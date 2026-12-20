@@ -13,8 +13,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -127,6 +129,43 @@ class ReleaseFeedTest extends TestCase
         $this->assertSame('v0.3.0-rc.1', UpdateSettings::latest()['tag']);
     }
 
+    public function test_so_a_release_bem_formada_vale_e_guarda_os_campos_que_vieram_ou_vazio(): void
+    {
+        config(['fluxie.update_prerelease' => true]);
+        $outroAsset = ['name' => 'outro.txt', 'browser_download_url' => 'https://x.example/outro.txt'];
+        $composeSemUrl = ['name' => 'docker-compose.yml', 'browser_download_url' => 5];
+        $list = [
+            'não é uma release',
+            $this->release('v9.0.0', ['tag_name' => 5]),
+            $this->release('v9.0.0', ['tag_name' => 'torta']),
+            $this->release('v9.0.0', ['assets' => 'nenhum']),
+            $this->release('v9.0.0', ['assets' => ['texto', $outroAsset, $composeSemUrl]]),
+            $this->release('v0.3.0', ['published_at' => null, 'html_url' => null]),
+        ];
+        $completa = $list;
+        $completa[5] = $this->release('v0.3.0', ['published_at' => '2026-11-17T10:00:00Z']);
+        $completa[5]['assets'] = [$outroAsset, ...$completa[5]['assets']];
+        Http::fake([self::LIST => Http::sequence()->push($list)->push($completa)]);
+
+        app(ReleaseFeed::class)->refresh();
+
+        $this->assertSame([
+            'tag' => 'v0.3.0',
+            'published_at' => '',
+            'notes_url' => '',
+            'compose_url' => 'https://github.com/fluxie-tech/fluxie-inbox/releases/download/v0.3.0/docker-compose.yml',
+        ], UpdateSettings::latest());
+
+        app(ReleaseFeed::class)->refresh();
+
+        $this->assertSame([
+            'tag' => 'v0.3.0',
+            'published_at' => '2026-11-17T10:00:00Z',
+            'notes_url' => 'https://github.com/fluxie-tech/fluxie-inbox/releases/tag/v0.3.0',
+            'compose_url' => 'https://github.com/fluxie-tech/fluxie-inbox/releases/download/v0.3.0/docker-compose.yml',
+        ], UpdateSettings::latest());
+    }
+
     public function test_release_sem_o_asset_do_compose_e_ignorada(): void
     {
         User::factory()->admin()->create();
@@ -149,6 +188,7 @@ class ReleaseFeedTest extends TestCase
         $check = UpdateSettings::lastCheck();
         $this->assertFalse($check['ok']);
         $this->assertNotEmpty($check['error']);
+        $this->assertSame('Sem conexão com o GitHub.', $check['error']);
         $this->assertStringNotContainsString('cURL', (string) $check['error']);
         Notification::assertNothingSent();
     }
@@ -159,10 +199,22 @@ class ReleaseFeedTest extends TestCase
 
         app(ReleaseFeed::class)->refresh();
         $this->assertFalse(UpdateSettings::lastCheck()['ok']);
+        $this->assertSame('O GitHub respondeu com erro (403).', UpdateSettings::lastCheck()['error']);
 
         app(ReleaseFeed::class)->refresh();
         $this->assertFalse(UpdateSettings::lastCheck()['ok']);
+        $this->assertSame('Resposta inválida do GitHub.', UpdateSettings::lastCheck()['error']);
         Notification::assertNothingSent();
+    }
+
+    public function test_erro_que_nao_e_do_feed_nao_mostra_a_mensagem_original(): void
+    {
+        Http::fake(fn () => throw new LogicException('detalhe interno'));
+
+        app(ReleaseFeed::class)->refresh();
+
+        $this->assertFalse(UpdateSettings::lastCheck()['ok']);
+        $this->assertSame('Não foi possível consultar as versões.', UpdateSettings::lastCheck()['error']);
     }
 
     public function test_o_request_leva_so_o_user_agent_e_sem_autenticacao(): void
@@ -181,6 +233,7 @@ class ReleaseFeedTest extends TestCase
     {
         User::factory()->admin()->create();
         Http::fake([self::LATEST => Http::response($this->release('v0.2.0'))]);
+        Exceptions::fake();
         Notification::shouldReceive('send')->once()->andThrow(new RuntimeException('broadcast fora do ar'));
 
         $this->artisan('app:check-releases')->assertSuccessful();
@@ -188,6 +241,7 @@ class ReleaseFeedTest extends TestCase
         $this->assertNull(UpdateSettings::notifiedVersion());
         $this->assertTrue(UpdateSettings::lastCheck()['ok']);
         $this->assertSame('v0.2.0', UpdateSettings::latest()['tag']);
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'broadcast fora do ar');
     }
 
     public function test_token_ilegivel_com_outra_app_key_vira_sem_token(): void

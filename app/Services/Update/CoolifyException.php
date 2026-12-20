@@ -4,7 +4,6 @@ namespace App\Services\Update;
 
 use RuntimeException;
 
-use function is_array;
 use function is_string;
 use function preg_match;
 
@@ -19,7 +18,8 @@ final class CoolifyException extends RuntimeException
 
     public static function fromResponse(int $status, mixed $body): self
     {
-        $message = is_array($body) && is_string($body['message'] ?? null) ? $body['message'] : '';
+        $message = data_get($body, 'message');
+        $message = is_string($message) ? $message : '';
 
         return new self(match (true) {
             $status === 401 => 'O Coolify recusou o token (token inválido ou expirado).',

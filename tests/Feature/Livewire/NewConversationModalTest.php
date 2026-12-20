@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Actions\Inbox\StartConversation;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Jobs\SendTicketMessageJob;
@@ -23,6 +24,7 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function array_key_exists;
 use function mb_strlen;
 use function str_repeat;
 use function substr_count;
@@ -353,6 +355,8 @@ class NewConversationModalTest extends TestCase
             'preenche o campo' => ['(16) 99999-9999', '(16) 99999-9999'],
             'sem telefone fica vazio' => ['', ''],
             'texto acima de 32 é cortado' => [str_repeat('9', 40), str_repeat('9', 32)],
+            'corta por caracteres, não por bytes' => [str_repeat('ã', 40), str_repeat('ã', 32)],
+            'espaços das pontas saem antes do corte' => ['  (16) 99999-9999 ', '(16) 99999-9999'],
         ];
     }
 
@@ -477,5 +481,113 @@ class NewConversationModalTest extends TestCase
             ->set($chosen, 'null')
             ->call('submit')
             ->assertHasErrors($chosen);
+    }
+
+    public function test_abrir_de_novo_limpa_o_que_sobrou_e_pre_escolhe_sem_contato(): void
+    {
+        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation', contactId: $this->contact->id)
+            ->set('search', 'Maria')
+            ->set('name', 'Outro')
+            ->set('text', 'Sobrou')
+            ->set('failure', 'Falha antiga')
+            ->set('channelId', null)
+            ->call('submit')
+            ->assertHasErrors('channelId');
+
+        $screen->dispatch('start-conversation')
+            ->assertHasNoErrors()
+            ->assertSet('contactId', null)
+            ->assertSet('search', '')
+            ->assertSet('phone', '')
+            ->assertSet('name', '')
+            ->assertSet('text', '')
+            ->assertSet('failure', null)
+            ->assertSet('channelId', $this->channel->id)
+            ->assertSet('sectorId', $this->sector->id);
+    }
+
+    /** @return array<string, array{string, bool}> o que a busca guarda e se a janela se redesenha */
+    public static function buscasNaJanela(): array
+    {
+        return [
+            'vazia' => ['', false],
+            'uma letra' => ['a', false],
+            'uma letra com espaço' => [' a', false],
+            'uma letra com acento' => ['ç', false],
+            'duas letras' => ['ab', true],
+            'duas letras com espaços' => [' ab ', true],
+            'duas letras com acento' => ['çã', true],
+        ];
+    }
+
+    #[DataProvider('buscasNaJanela')]
+    public function test_etiqueta_alterada_redesenha_so_com_busca_de_duas_letras_ou_contato(string $search, bool $redraws): void
+    {
+        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)->set('search', $search);
+
+        $screen->dispatch('echo-private:inbox,.tags.changed');
+
+        $this->assertSame($redraws, array_key_exists('html', $screen->effects));
+    }
+
+    public function test_etiqueta_alterada_redesenha_com_contato_escolhido_e_busca_curta(): void
+    {
+        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)->call('pick', $this->contact->id);
+
+        $screen->dispatch('echo-private:inbox,.tags.changed');
+
+        $this->assertArrayHasKey('html', $screen->effects);
+    }
+
+    public function test_cada_envio_conta_uma_tentativa_e_o_erro_antigo_nao_fica(): void
+    {
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('phone', '123')
+            ->set('text', 'Olá!')
+            ->call('submit')
+            ->assertSet('attempt', 1)
+            ->assertHasErrors('phone')
+            ->set('text', '')
+            ->call('submit')
+            ->assertSet('attempt', 2)
+            ->assertHasErrors('text')
+            ->assertHasNoErrors('phone');
+    }
+
+    /** @return array<string, array{string, mixed, string, bool}> campo, valor, mensagem e se a mensagem aparece */
+    public static function camposInvalidos(): array
+    {
+        $limit = StartConversation::TEXT_LIMIT;
+
+        return [
+            'sem canal' => ['channelId', null, 'Escolha o canal.', true],
+            'sem setor' => ['sectorId', null, 'Escolha o setor.', true],
+            'sem mensagem' => ['text', '', 'Escreva a primeira mensagem.', true],
+            'mensagem uma acima do teto' => ['text', str_repeat('a', $limit + 1), 'A mensagem passa de '.$limit.' caracteres.', true],
+            'mensagem no teto' => ['text', str_repeat('a', $limit), 'A mensagem passa de '.$limit.' caracteres.', false],
+            'nome uma letra acima' => ['name', str_repeat('a', 121), 'O nome passa de 120 caracteres.', true],
+            'nome no teto' => ['name', str_repeat('a', 120), 'O nome passa de 120 caracteres.', false],
+            'telefone um caractere acima' => ['phone', str_repeat('9', 33), 'O telefone passa de 32 caracteres.', true],
+            'telefone no teto' => ['phone', str_repeat('9', 32), 'O telefone passa de 32 caracteres.', false],
+        ];
+    }
+
+    #[DataProvider('camposInvalidos')]
+    public function test_cada_campo_mostra_a_sua_mensagem_no_limite_certo(string $field, mixed $value, string $message, bool $shown): void
+    {
+        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('phone', '(16) 98888-7777')
+            ->set('channelId', $this->channel->id)
+            ->set('sectorId', $this->sector->id)
+            ->set('text', 'Olá!')
+            ->set($field, $value)
+            ->call('submit');
+
+        $first = $screen->instance()->getErrorBag()->first($field);
+
+        $shown ? $this->assertSame($message, $first) : $this->assertNotSame($message, $first);
     }
 }

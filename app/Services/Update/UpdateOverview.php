@@ -5,10 +5,11 @@ namespace App\Services\Update;
 use App\Enums\UpdateStatus;
 use App\Models\SystemUpdate;
 use App\Settings\UpdateSettings;
+use Illuminate\Support\Str;
 
+use function array_keys;
 use function array_map;
 use function array_search;
-use function preg_replace;
 use function substr;
 
 class UpdateOverview
@@ -31,10 +32,12 @@ class UpdateOverview
         $lastCheck = UpdateSettings::lastCheck();
         $saved = UpdateSettings::tokenSavedAt();
         $steps = [UpdateStatus::Conferindo, UpdateStatus::Backup, UpdateStatus::Aplicando, UpdateStatus::Reiniciando];
+        // Sem atualização, ou fechada: nenhum passo em andamento (a tela não mostra os passos, só o resultado escrito).
+        $at = $last === null ? false : array_search($last->status, $steps, true);
 
         return [
             'installed' => $this->installed->release() === null ? null : $current,
-            'sha' => substr((string) preg_replace('/^sha-/', '', $current), 0, 7),
+            'sha' => substr(Str::chopStart($current, 'sha-'), 0, 7),
             'hasService' => $this->gate->hasService(),
             'canUpdate' => $this->gate->canUpdate(),
             'target' => $this->gate->target(),
@@ -47,25 +50,14 @@ class UpdateOverview
             'last' => $last,
             'open' => $open !== null,
             'stale' => $open !== null && $open->started_at !== null && $open->started_at->lt(now()->subMinutes(self::STALE_MINUTES)),
-            'steps' => array_map(fn (UpdateStatus $step): array => [
+            'steps' => array_map(fn (UpdateStatus $step, int $position): array => [
                 'label' => $step->label(),
-                'state' => $last === null ? 'pending' : $this->stepState($step, $steps, $last->status),
-            ], $steps),
+                'state' => match (true) {
+                    $at === false, $position > $at => 'pending',
+                    $position === $at => 'running',
+                    default => 'done',
+                },
+            ], $steps, array_keys($steps)),
         ];
-    }
-
-    /**
-     * @param  list<UpdateStatus>  $steps
-     */
-    private function stepState(UpdateStatus $step, array $steps, UpdateStatus $status): string
-    {
-        $at = array_search($status, $steps, true);
-
-        return match (true) {
-            $at === false => 'pending', // fechada: a tela não mostra os passos, só o resultado escrito
-            array_search($step, $steps, true) < $at => 'done',
-            $step === $status => 'running',
-            default => 'pending',
-        };
     }
 }

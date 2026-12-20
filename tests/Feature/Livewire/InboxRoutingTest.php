@@ -395,6 +395,7 @@ class InboxRoutingTest extends TestCase
         $ticket->update(['assigned_user_id' => $colleague->id]);
 
         $component->call('transfer')
+            ->assertHasNoErrors()
             ->assertSet('notice', 'Não foi possível transferir: o ticket mudou de responsável ou foi encerrado.')
             ->assertSet('panel', null)
             ->assertDispatched('modal-close', name: 'transfer')

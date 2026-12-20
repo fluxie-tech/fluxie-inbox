@@ -249,7 +249,7 @@ class Inbox extends Component
 
         if ($moved) {
             $this->dispatch('ticket-moved');
-            $this->toast(TicketPanel::transferToast($this->transferSectorId ?? $ticket->sector_id, $this->transferUserId), null, $wasPending ? null : $eventId);
+            $this->toast(TicketPanel::transferToast($ticket->sector_id, $this->transferUserId), null, $wasPending ? null : $eventId);
         }
 
         $this->notice = match (true) {
@@ -274,10 +274,10 @@ class Inbox extends Component
         $this->authorize('close', $ticket);
 
         $this->closeSummary = trim($this->closeSummary);
-        $this->validate(TicketPanel::closeRules((int) $this->closeReasonId), TicketPanel::CLOSE_MESSAGES);
+        $this->validate(TicketPanel::closeRules($this->reasonId()), TicketPanel::CLOSE_MESSAGES);
 
         $wasPending = $ticket->isPending();
-        $eventId = $this->ticketPanel()->close($ticket, $this->user(), (int) $this->closeReasonId, $this->closeSummary);
+        $eventId = $this->ticketPanel()->close($ticket, $this->user(), $this->reasonId(), $this->closeSummary);
         $this->closePanel();
 
         if ($eventId === null) {
@@ -344,6 +344,12 @@ class Inbox extends Component
         return $user;
     }
 
+    /** O motivo escolhido no select (texto; vazio = nenhum) como id. */
+    private function reasonId(): int
+    {
+        return (int) $this->closeReasonId;
+    }
+
     private function lookup(): TicketLookup
     {
         return app(TicketLookup::class);
@@ -379,7 +385,7 @@ class Inbox extends Component
             'canReopen' => $ticket?->status === TicketStatus::ENCERRADO && $user->can('reopen', $ticket),
             ...$panel->abilities($user, $ticket),
             ...$panel->transferForm($this->panel, $ticket, $user, $this->transferSectorId),
-            ...$panel->closeForm($this->panel, (int) $this->closeReasonId),
+            ...$panel->closeForm($this->panel, $this->reasonId()),
         ]);
     }
 }

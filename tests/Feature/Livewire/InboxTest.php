@@ -15,11 +15,18 @@ use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\CompanySettings;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
+
+use function array_filter;
+use function array_values;
+use function in_array;
+use function str_contains;
 
 class InboxTest extends TestCase
 {
@@ -99,11 +106,11 @@ class InboxTest extends TestCase
         $ticket = $this->ticket();
 
         $lento = Livewire::actingAs($b)->test(Inbox::class)->call('select', $ticket->id);
-        Livewire::actingAs($a)->test(Inbox::class)->call('select', $ticket->id)->call('claim');
+        Livewire::actingAs($a)->test(Inbox::class)->call('select', $ticket->id)->call('claim')->assertDispatched('queue-reveal', id: $ticket->id);
 
         // O ator do teste é global: volta a ser quem tem a tela velha.
         $this->actingAs($b);
-        $lento->call('claim')->assertSet('notice', Str::before($a->name, ' ').' assumiu esta conversa antes de você.');
+        $lento->call('claim')->assertSet('notice', Str::before($a->name, ' ').' assumiu esta conversa antes de você.')->assertNotDispatched('queue-reveal');
         $this->assertSame($a->id, $ticket->fresh()->assigned_user_id);
     }
 
@@ -236,5 +243,33 @@ class InboxTest extends TestCase
             ->call('select', $ticket->id)
             ->assertSee('Pelo celular da empresa')
             ->assertSee('pelo celular');
+    }
+
+    public function test_link_sem_ticket_nao_procura_o_ticket_zero(): void
+    {
+        $queries = [];
+        DB::listen(function (QueryExecuted $query) use (&$queries): void {
+            $queries[] = [$query->sql, $query->bindings];
+        });
+
+        Livewire::actingAs($this->user())->withQueryParams(['ticket' => 0])->test(Inbox::class)->assertSet('ticketId', null);
+
+        $zero = array_filter($queries, fn (array $q): bool => str_contains($q[0], '"tickets"') && in_array(0, $q[1], true));
+        $this->assertSame([], array_values($zero));
+    }
+
+    public function test_voltar_leva_ao_ticket_de_antes_e_sem_ticket_de_antes_nao_muda_nada(): void
+    {
+        $me = $this->user(UserRole::ADMIN);
+        [$open, $first, $second] = [$this->ticket(TicketStatus::EM_ATENDIMENTO, $me, 'Aberta'), $this->ticket(TicketStatus::ENCERRADO, null, 'Primeira'), $this->ticket(TicketStatus::ENCERRADO, null, 'Segunda')];
+        $screen = Livewire::actingAs($me)->test(Inbox::class)->call('select', $open->id)->call('goBack')->assertSet('ticketId', $open->id)->assertSet('previousTicketId', null);
+
+        // O de antes é o aberto agora, e não o que já estava guardado.
+        $screen->call('select', $first->id)->assertSet('previousTicketId', $open->id)
+            ->call('select', $second->id)->assertSet('previousTicketId', $first->id)
+            ->call('goBack')->assertSet('ticketId', $first->id)->assertSet('previousTicketId', null);
+
+        // Sem conversa aberta, o que estava guardado continua valendo ao abrir um encerrado.
+        $screen->call('select', $open->id)->call('select', $first->id)->call('deselect')->call('select', $second->id)->assertSet('previousTicketId', $open->id);
     }
 }

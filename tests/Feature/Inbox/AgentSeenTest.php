@@ -262,4 +262,24 @@ class AgentSeenTest extends TestCase
         $this->seenUpTo($second);
         $this->assertSame(1, $this->unread());
     }
+
+    public function test_ticket_updated_com_o_id_em_texto_grava_o_visto_e_avisa_a_fila(): void
+    {
+        $this->inbound();
+
+        Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id])
+            ->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => (string) $this->ticket->id])
+            ->assertDispatched('ticket-seen');
+
+        $this->assertNotNull($this->ticket->fresh()?->agent_seen_at);
+    }
+
+    public function test_voltar_a_aba_so_avisa_a_fila_quando_gravou_um_visto_novo(): void
+    {
+        $this->inbound();
+        $screen = Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+
+        $screen->call('seen')->assertDispatched('ticket-seen');
+        $screen->call('seen')->assertNotDispatched('ticket-seen');
+    }
 }

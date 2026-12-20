@@ -8,9 +8,8 @@ use Livewire\ComponentHook;
 use Livewire\Features\SupportEvents\SupportEvents;
 use Livewire\Mechanisms\DataStore;
 
-use function array_filter;
-use function is_array;
 use function is_int;
+use function is_string;
 
 /**
  * O `skipRender()` de uma chamada vale para a requisição inteira no Livewire, e com vários eventos agrupados o que o componente
@@ -25,11 +24,12 @@ class RenderIfAnyCallRenders extends ComponentHook
 {
     private const RENDERS = 'renderIfAnyCall.renders';
 
-    private const SEEN = 'renderIfAnyCall.seen';
-
     private const ORIGIN = 'renderIfAnyCall.origin';
 
     private const LISTENERS = 'renderIfAnyCall.listeners';
+
+    /** Uma instância por componente: a primeira chamada da requisição guarda a origem do `skipRender`. */
+    private bool $seen = false;
 
     /**
      * A assinatura é a do `ComponentHook::callCall`.
@@ -44,8 +44,8 @@ class RenderIfAnyCallRenders extends ComponentHook
         $store = app(DataStore::class);
 
         // Na primeira chamada da requisição, o que já estava gravado é de origem (hydrate/mount), com o valor original.
-        if (! $store->has($this->component, self::SEEN)) {
-            $store->set($this->component, self::SEEN, true);
+        if (! $this->seen) {
+            $this->seen = true;
 
             if ($store->has($this->component, 'skipRender')) {
                 $store->set($this->component, self::ORIGIN, $store->get($this->component, 'skipRender'));
@@ -63,10 +63,9 @@ class RenderIfAnyCallRenders extends ComponentHook
                 $store->set($this->component, 'skipRender', true);
             }
 
+            // Com origem gravada o `skipRender` volta a ser o dela, não sobra voto de redesenho e o resto deste fecho não muda nada.
             if ($store->has($this->component, self::ORIGIN)) {
                 $store->set($this->component, 'skipRender', $store->get($this->component, self::ORIGIN));
-
-                return;
             }
 
             // Sem voto de skip: a chamada quer o redesenho, e ele vale para o resto da requisição.
@@ -93,7 +92,7 @@ class RenderIfAnyCallRenders extends ComponentHook
 
         $event = $params[0] ?? null;
 
-        if ($method === '__dispatch' && \is_string($event)) {
+        if ($method === '__dispatch' && is_string($event)) {
             $method = $this->listeners($component)[$event] ?? $method;
         }
 
@@ -111,26 +110,26 @@ class RenderIfAnyCallRenders extends ComponentHook
     {
         $store = app(DataStore::class);
 
-        if (! $store->has($component, self::LISTENERS)) {
+        /** @var array<array-key, string>|null $map */
+        $map = $store->get($component, self::LISTENERS);
+
+        if ($map === null) {
             $map = [];
+            /** @var array<array-key, string> $all */
             $all = SupportEvents::getComponentListeners($component);
 
-            foreach (is_array($all) ? $all : [] as $event => $method) {
+            foreach ($all as $event => $method) {
                 $name = is_int($event) ? $method : $event;
 
                 // O primeiro que casa vale, como no `SupportEvents::getListenerMethodName`.
-                if (\is_string($method) && \is_string($name) && ! isset($map[$name])) {
+                if (! isset($map[$name])) {
                     $map[$name] = $method;
                 }
             }
 
             $store->set($component, self::LISTENERS, $map);
-
-            return $map;
         }
 
-        $cached = $store->get($component, self::LISTENERS);
-
-        return is_array($cached) ? array_filter($cached, is_string(...)) : [];
+        return $map;
     }
 }
