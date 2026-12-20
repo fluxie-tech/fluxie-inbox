@@ -33,8 +33,8 @@ final class AttachmentRules
     /** Bytes lidos do começo da gravação para conferir o cabeçalho Ogg/Opus (`OggOpus::isMono` olha até o byte 38). */
     private const VOICE_HEADER_BYTES = 38;
 
-    /** Algumas versões do libmagic chamam o OGG de `application/ogg`; vale como `audio/ogg`. */
-    private const MIME_ALIASES = ['application/ogg' => 'audio/ogg'];
+    /** Outros nomes que o libmagic dá ao mesmo arquivo: OGG e os `.doc`/`.xls` antigos. */
+    private const MIME_ALIASES = ['application/ogg' => 'audio/ogg', 'application/CDFV2' => 'application/x-ole-storage'];
 
     /**
      * Tipo detectado no conteúdo => extensões aceitas. O libmagic ora chama o `.docx` de zip, o `.doc` de CDFV2 e o
@@ -52,7 +52,6 @@ final class AttachmentRules
         'application/vnd.ms-excel' => ['xls'],
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => ['xlsx'],
         'application/x-ole-storage' => ['doc', 'xls'],
-        'application/cdfv2' => ['doc', 'xls'],
         'application/zip' => ['docx', 'xlsx'],
         'text/plain' => ['csv'],
         'text/csv' => ['csv'],
@@ -106,10 +105,9 @@ final class AttachmentRules
             return "O arquivo {$name} passa de 16 MB.";
         }
 
-        // Com FILEINFO_MIME_TYPE o libmagic devolve só o tipo, sem parâmetros (o `CDFV2` vem em maiúsculas).
+        // Com FILEINFO_MIME_TYPE o libmagic devolve só o tipo, sem parâmetros.
         $detected = (new finfo(FILEINFO_MIME_TYPE))->file($path);
-        $mime = strtolower("{$detected}");
-        $mime = self::MIME_ALIASES[$mime] ?? $mime;
+        $mime = self::MIME_ALIASES["{$detected}"] ?? "{$detected}";
         $ext = strtolower(pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION));
 
         if (! self::accepts($path, $mime, $ext, $voice)) {
@@ -180,7 +178,7 @@ final class AttachmentRules
             $mime === 'application/zip' => $ext === 'docx'
                 ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
                 : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            in_array($mime, ['application/x-ole-storage', 'application/cdfv2'], true) => $ext === 'doc' ? 'application/msword' : 'application/vnd.ms-excel',
+            $mime === 'application/x-ole-storage' => $ext === 'doc' ? 'application/msword' : 'application/vnd.ms-excel',
             in_array($mime, ['text/plain', 'application/csv'], true) => 'text/csv',
             default => $mime,
         };

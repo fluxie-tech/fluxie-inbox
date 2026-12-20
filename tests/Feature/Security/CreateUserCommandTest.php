@@ -67,6 +67,15 @@ class CreateUserCommandTest extends TestCase
         $this->assertSame(0, User::count());
     }
 
+    public function test_senha_nao_informada_e_recusada(): void
+    {
+        $this->artisan('app:create-user', ['email' => 'ana@example.com', 'name' => 'Ana'])
+            ->expectsQuestion('Senha', null)
+            ->assertFailed();
+
+        $this->assertSame(0, User::query()->count());
+    }
+
     public function test_recusa_senha_curta_e_nao_cria_o_usuario(): void
     {
         $this->artisan('app:create-user', ['email' => 'x@example.com', 'name' => 'X'])

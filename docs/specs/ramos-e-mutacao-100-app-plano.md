@@ -173,6 +173,58 @@ inteira, PHPStan, PHPMD e CI verdes; equivalentes reescritos e números movidos 
 **Checkpoint no fim de cada onda (4.B a 4.F, parar e mostrar ao dono):** uma PR pequena acrescenta a área pronta à lista padrão do
 `alvos.sh`, para ela não regredir, e a rodada completa passa verde na `main`.
 
+## Ondas 2 a 5 fechadas (20/12/2026)
+
+O dono autorizou seguir sem parar nos checkpoints 4.C a 4.F; o que seria mostrado em cada um está aqui.
+
+| Onda | Fatias e PRs |
+|---|---|
+| 2 | I1 #305, I2 #306, I3 #307, I4 #308, I5 #309, I6 #310, A1 #311 |
+| 3 | J1 e J2 #316, G1 #312, G2 #313, W1 #314, M1 #317 |
+| 4 | U1 #321, R1 #315, L3 #318, L4 #322, L5 #320 |
+| 5 | L1 #326, L2 #327, L6 #323, L7 #325, L8 #324 |
+
+As fatias foram medidas juntas: 6.593 mutantes com 14 vivos (run 50586936762), 4.546 com 6 vivos (50595283337) e 667 com 1 vivo
+(50597742005). Os 21 e os ramos que sobraram saíram numa PR só.
+
+Duas revisões independentes leram todas as reescritas à procura de mudança de comportamento. Acharam quatro, todas pequenas e já
+desfeitas com teste: o erro do nome do setor ficava na tela depois de outra ação, o campo de dias da importação vazio e o nome nulo na nova
+conversa perdiam a recusa certa, e a URL do painel só com espaços era gravada.
+
+### Números que viraram constante (D3)
+
+Mudou só o lugar: o valor é o mesmo de antes. Ajuste fino não tem teste do valor exato.
+
+| Área | Constantes |
+|---|---|
+| Mídia e anexos | `AttachmentRules::VOICE_HEADER_BYTES` (38), `AvatarImage::QUALITY` (82), `ContactPhotoProxy::TIMEOUT`, `CONNECT_TIMEOUT` e `READ_LIMIT` |
+| Google | `GoogleAccount::HTTP_TIMEOUT_SECONDS` (15), `PeopleClient::JITTER_MIN_MS` e `JITTER_MAX_MS` (0 a 250) |
+| Filas e rotinas | `ExpireBotSessionsCommand::CHUNK` (100) e `LOCK_SECONDS` (120), `ResetGuard::PROBE_SECONDS` (5), `SessionPurger::SCAN` (1000) |
+| Atualização | `Coolify::CONNECT_TIMEOUT` (5) e `TIMEOUT` (30), `ReleaseFeed::TIMEOUT` (10), `ReleaseRegistry::GHCR_TIMEOUT` (10) e `DOWNLOAD_TIMEOUT` (15) |
+| Avisos na tela (ms) | `Automation\Index::WARNING_TOAST_MS` (8000), `ContactCard::TOAST_MS` (6000), `TicketTags::TOAST_MS` (6000), `TranscriptPage::TOAST_MS` (8000) |
+| Canais | `ChannelCard::REPORTS_PER_WINDOW` (1) |
+
+Os demais nomes novos são códigos, tamanhos de formato ou contas sobre outra constante, e não ajuste fino.
+
+### Lições
+
+- Número guardado no Redis volta como texto, e o relógio simulado não o envelhece: teste que depende do prazo usa cache em memória.
+- Job construído no `DataProvider` não conta como coberto pelo teste: o provider devolve uma função, e o teste cria o job.
+- `strcmp` devolve a diferença dos bytes no Linux, e não sempre 1: comparar com `=== 1` só passa no Windows.
+- Regra de validação tirada como "equivalente" precisa de teste com o valor e a ação na mesma requisição, como o navegador envia: em
+  requisições separadas o Livewire devolve o valor padrão e esconde a falta da regra.
+- No Windows, a suíte com cache em Redis e 16 processos esgota as portas do sistema (erro 10048): usar `--processes=8`.
+
+### Para o dono decidir
+
+1. **"Sincronizado em" sem data:** contato ligado ao Google que nunca sincronizou mostra a frase sem data (`ContactSyncStatus`).
+2. **Permissão nas ações do canal:** `ChannelCard` é protegido pela rota, mas as ações não conferem o papel de novo. Reforçar ou não?
+3. **Identificador do Google com quebra de linha no fim:** é aceito (`PeopleClient::isResourceName`). O valor vem do próprio Google.
+4. **Prévia do SLA:** aceita " 15" e "+15", mas não "015". O salvar faz igual.
+
+Mudaram de comportamento: dia da semana que não é número é recusado ao salvar o expediente (#319; antes virava domingo, e só num pedido
+forjado), e as linhas de log de zerar e de restaurar têm frase fixa, com os dados no contexto.
+
 ## Fechamento
 
 - [ ] **4.3 Gate no `app/` inteiro**

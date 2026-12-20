@@ -46,7 +46,7 @@ class SyncContactPhoto
             return;
         }
 
-        if (! Cache::add('contact-photo:'.$contact->id, true, now()->addHour())) {
+        if (! Cache::add('contact-photo:'.$contact->id, '1', now()->addHour())) {
             return;
         }
 

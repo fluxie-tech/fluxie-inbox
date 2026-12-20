@@ -161,7 +161,7 @@ class NoteMentionTest extends TestCase
         $component = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
         $list = $component->instance()->mentionable();
 
-        $this->assertNotEmpty($list);
+        $this->assertCount(6, $list);
         $this->assertSame(['id', 'name'], array_keys($list[0]));
     }
 

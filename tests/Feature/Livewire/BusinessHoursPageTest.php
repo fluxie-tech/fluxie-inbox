@@ -245,6 +245,7 @@ class BusinessHoursPageTest extends TestCase
 
         $this->assertFalse(SettingStore::get('after_hours_enabled'));
         $this->assertSame('Fechado. Atendemos {{horario}}.', SettingStore::get('after_hours_message'));
+        Livewire::test(BusinessHoursPage::class)->assertSet('afterHoursMessage', 'Fechado. Atendemos {{horario}}.');
     }
 
     public function test_texto_em_branco_volta_ao_padrao_e_passa_de_mil_caracteres_e_recusado(): void

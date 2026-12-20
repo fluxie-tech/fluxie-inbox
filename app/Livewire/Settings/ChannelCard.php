@@ -93,7 +93,7 @@ class ChannelCard extends Component
 
         $this->validate([
             'backfillDays' => $this->backfill
-                ? ['integer', 'min:1', 'max:30']
+                ? ['required', 'integer', 'min:1', 'max:30']
                 : [],
         ], ['backfillDays.max' => 'No máximo 30 dias.']);
 

@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\User;
 use App\Support\PhoneFormat;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -34,10 +35,7 @@ class ContactPhone extends Component
 
     public function startPhone(): void
     {
-        abort_if($this->readonly, 403);
-        $this->authorize('updatePhone', $this->contact());
-
-        $this->phone = PhoneFormat::display($this->contact()->wa_id);
+        $this->phone = PhoneFormat::display($this->editable()->wa_id);
         $this->changingPhone = true;
         $this->resetErrorBag('phone');
     }
@@ -51,10 +49,7 @@ class ContactPhone extends Component
     /** A recusa da ação (ValidationException no campo `phone`) o Livewire põe no campo; o sucesso fecha a edição e avisa a ficha. */
     public function changePhone(ChangeContactPhone $change): void
     {
-        abort_if($this->readonly, 403);
-        $contact = $this->contact();
-        $this->authorize('updatePhone', $contact);
-
+        $contact = $this->editable();
         $user = auth()->user();
         assert($user instanceof User);
         $change($user, $contact, $this->phone);
@@ -77,9 +72,13 @@ class ContactPhone extends Component
         }
     }
 
-    private function contact(): Contact
+    /** O contato, só para quem pode trocar o número dele; ficha de leitura não troca nada. */
+    private function editable(): Contact
     {
-        return Contact::query()->findOrFail($this->contactId);
+        $contact = Contact::query()->findOrFail($this->contactId);
+        abort_if($this->readonly || Gate::denies('updatePhone', $contact), 403);
+
+        return $contact;
     }
 
     public function render(): View|string

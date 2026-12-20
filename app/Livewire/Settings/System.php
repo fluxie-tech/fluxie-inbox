@@ -76,7 +76,7 @@ class System extends Component
             $this->reset('tokenInput');
         }
 
-        UpdateSettings::setPanelUrl(rtrim($this->panelUrl, '/') ?: null);
+        UpdateSettings::setPanelUrl(rtrim(trim($this->panelUrl), '/') ?: null);
 
         if ($token !== '') {
             UpdateSettings::setToken($token);

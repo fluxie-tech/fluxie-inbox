@@ -54,14 +54,14 @@ Plano: `tasks/plan.md` · Spec: `docs/specs/ramos-e-mutacao-100.md` · Base: `do
 - [x] Checkpoint 4.A (19/12/2026): 199 ramos e 2.881 vivos a fechar · **parar e mostrar ao dono**
 - [x] Onda 1: S1 (#299), S2 (#300), S3 (#301), métodos estáticos fora dos modelos (#302 e #303)
 - [x] Checkpoint 4.B (19/12/2026): run 50530850653 verde; faltam 161 ramos e 2.451 vivos · **parar e mostrar ao dono**
-- [ ] Onda 2: I1, I2, I3, I4, I5, I6, A1
-- [ ] Checkpoint 4.C · **parar e mostrar ao dono**
-- [ ] Onda 3: J1, J2, G1, G2, W1, M1
-- [ ] Checkpoint 4.D · **parar e mostrar ao dono**
-- [ ] Onda 4: U1, R1, L3, L4, L5
-- [ ] Checkpoint 4.E · **parar e mostrar ao dono**
-- [ ] Onda 5: L1, L2, L6, L7, L8
-- [ ] Checkpoint 4.F · **parar e mostrar ao dono**
+- [x] Onda 2: I1, I2, I3, I4, I5, I6, A1 (#305 a #311)
+- [x] Checkpoint 4.C (20/12/2026): sem parar, por autorização do dono; resultados no plano
+- [x] Onda 3: J1, J2, G1, G2, W1, M1 (#312, #313, #314, #316, #317)
+- [x] Checkpoint 4.D (20/12/2026): sem parar, por autorização do dono; resultados no plano
+- [x] Onda 4: U1, R1, L3, L4, L5 (#315, #318, #320, #321, #322)
+- [x] Checkpoint 4.E (20/12/2026): sem parar, por autorização do dono; resultados no plano
+- [x] Onda 5: L1, L2, L6, L7, L8 (#323 a #327)
+- [x] Checkpoint 4.F (20/12/2026): sem parar, por autorização do dono; resultados no plano
 - [ ] 4.3 Gate estendido
 
 ## Fase 5: README

@@ -80,6 +80,7 @@ class Sectors extends Component
     public function rename(int $id, string $name): bool
     {
         $this->authorize('admin');
+        $this->resetErrorBag();
 
         $sector = Sector::query()->findOrFail($id);
         $name = trim($name);
@@ -106,6 +107,7 @@ class Sectors extends Component
     public function remove(int $id, DeleteSector $delete): void
     {
         $this->authorize('admin');
+        $this->resetErrorBag();
 
         try {
             $delete(Sector::query()->findOrFail($id));
@@ -117,6 +119,7 @@ class Sectors extends Component
     public function setStatus(int $id, string $status): void
     {
         $this->authorize('admin');
+        $this->resetErrorBag();
 
         $sector = Sector::query()->findOrFail($id);
         $new = SectorStatus::tryFrom($status);

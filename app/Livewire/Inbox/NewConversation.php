@@ -133,7 +133,7 @@ class NewConversation extends Component
 
         $this->validate(
             // Nome e telefone com o teto da tela de Contatos (a coluna `name` tem 120).
-            ['channelId' => ['required', 'integer'], 'sectorId' => ['required', 'integer'], 'text' => ['required', 'string', 'max:'.StartConversation::TEXT_LIMIT], 'name' => ['max:120'], 'phone' => ['max:32']],
+            ['channelId' => ['required', 'integer'], 'sectorId' => ['required', 'integer'], 'text' => ['required', 'string', 'max:'.StartConversation::TEXT_LIMIT], 'name' => ['string', 'max:120'], 'phone' => ['string', 'max:32']],
             ['channelId.required' => 'Escolha o canal.', 'sectorId.required' => 'Escolha o setor.', 'text.required' => 'Escreva a primeira mensagem.', 'text.max' => 'A mensagem passa de '.StartConversation::TEXT_LIMIT.' caracteres.', 'name.max' => 'O nome passa de 120 caracteres.', 'phone.max' => 'O telefone passa de 32 caracteres.'],
         );
 

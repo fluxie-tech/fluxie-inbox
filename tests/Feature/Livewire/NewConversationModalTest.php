@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 use function array_key_exists;
@@ -572,6 +573,16 @@ class NewConversationModalTest extends TestCase
             'telefone um caractere acima' => ['phone', str_repeat('9', 33), 'O telefone passa de 32 caracteres.', true],
             'telefone no teto' => ['phone', str_repeat('9', 32), 'O telefone passa de 32 caracteres.', false],
         ];
+    }
+
+    #[TestWith(['name'])]
+    #[TestWith(['phone'])]
+    public function test_nome_ou_telefone_nulo_e_recusado_sem_quebrar_a_tela(string $field): void
+    {
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->set('channelId', $this->channel->id)->set('sectorId', $this->sector->id)->set('text', 'Olá!')
+            ->update(calls: [['method' => 'submit', 'params' => [], 'path' => '']], updates: [$field => null])
+            ->assertHasErrors([$field => 'string']);
     }
 
     #[DataProvider('camposInvalidos')]

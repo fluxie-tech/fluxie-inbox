@@ -19,7 +19,6 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-use function array_values;
 use function filter_var;
 use function in_array;
 
@@ -28,6 +27,9 @@ class Index extends Component
 {
     use ForgetsMissingTag;
     use WithPagination;
+
+    /** Só etiquetas do contato, nunca as da conversa. */
+    private const FILTER_SCOPES = [TagScope::CONTATO];
 
     private const PER_PAGE = 25;
 
@@ -70,11 +72,6 @@ class Index extends Component
     public function updatingTagId(): void
     {
         $this->resetPage();
-    }
-
-    protected function filterTagScope(): ?TagScope
-    {
-        return TagScope::CONTATO;
     }
 
     /** Chegou com `?contato=ID`: abre a gaveta; id que não existe é ignorado (e a URL limpa). */
@@ -163,7 +160,7 @@ class Index extends Component
             ->withMax(['tickets as last_closed_at' => fn (Builder $tickets) => $tickets->where('status', TicketStatus::ENCERRADO->value)], 'closed_at')
             ->withExists(['tickets as has_open_ticket' => fn (Builder $tickets) => $tickets->where('status', '<>', TicketStatus::ENCERRADO->value)])
             ->paginate(self::PER_PAGE);
-        $this->shownIds = array_values($contacts->getCollection()->map(fn (Contact $contact): int => $contact->id)->all());
+        $this->shownIds = [...$contacts->getCollection()->map(fn (Contact $contact): int => $contact->id)];
 
         return view('livewire.contacts.index', [
             'tags' => TagList::sortedByName(Tag::query()->ofContact()->get()),

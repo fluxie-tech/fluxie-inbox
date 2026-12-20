@@ -79,16 +79,15 @@ final class ProtoMedia
     {
         try {
             $size = getimagesize($path);
-            $turned = $size !== false && $size[2] === IMAGETYPE_JPEG && self::exifTurned($path);
         } catch (Throwable) {
-            return [null, null]; // imagem corrompida ou ilegível: sem medida, o envio segue
+            $size = false; // imagem corrompida: sem medida, o envio segue
         }
 
         if ($size === false) {
             return [null, null];
         }
 
-        return $turned ? self::pair($size[1], $size[0]) : self::pair($size[0], $size[1]);
+        return $size[2] === IMAGETYPE_JPEG && self::exifTurned($path) ? self::pair($size[1], $size[0]) : self::pair($size[0], $size[1]);
     }
 
     /**

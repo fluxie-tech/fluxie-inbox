@@ -344,6 +344,13 @@ class SystemPageTest extends TestCase
         Livewire::actingAs($this->admin())->test(System::class)->assertSet('panelUrl', 'https://painel.example');
     }
 
+    public function test_url_do_painel_so_com_espacos_conta_como_vazia(): void
+    {
+        Livewire::actingAs($this->admin())->test(System::class)->set('panelUrl', '   ')->call('saveConnection')->assertSet('panelUrl', '');
+
+        $this->assertNull(UpdateSettings::panelUrl());
+    }
+
     public function test_salvar_a_conexao_guarda_url_sem_barra_final_e_token_sem_espacos_e_limpa_o_estado_do_teste(): void
     {
         Livewire::actingAs($this->admin())->test(System::class)

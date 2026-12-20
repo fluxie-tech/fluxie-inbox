@@ -87,7 +87,7 @@ class Presence
     /** O bloco Esperar já mostrou o "digitando…": a próxima mensagem do bot não o repete. */
     public function botTyped(Ticket $ticket): void
     {
-        Cache::put('presence-typed:'.$ticket->id, true, now()->addSeconds(self::BOT_TYPED_SECONDS));
+        Cache::put('presence-typed:'.$ticket->id, '1', now()->addSeconds(self::BOT_TYPED_SECONDS));
     }
 
     /**
@@ -98,7 +98,7 @@ class Presence
     {
         $key = $this->onlineKey($channel->id);
 
-        if (! Cache::add($key, true, self::ONLINE_WINDOW_SECONDS)) {
+        if (! Cache::add($key, '1', self::ONLINE_WINDOW_SECONDS)) {
             return;
         }
 
@@ -132,8 +132,8 @@ class Presence
     {
         $until = now()->addSeconds(self::HUMAN_ACTIVE_SECONDS);
 
-        Cache::put($this->humanKey($channel->id, $chatId), true, $until);
-        Cache::put($this->humanKey($channel->id), true, $until);
+        Cache::put($this->humanKey($channel->id, $chatId), '1', $until);
+        Cache::put($this->humanKey($channel->id), '1', $until);
     }
 
     private function humanKey(int $channelId, ?string $chatId = null): string
