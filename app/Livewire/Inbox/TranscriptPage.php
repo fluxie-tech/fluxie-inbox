@@ -25,6 +25,12 @@ use function max;
  */
 class TranscriptPage extends Component
 {
+    /** O maior id de uma página sem mensagem. */
+    private const NO_MESSAGE_ID = 0;
+
+    /** Quanto o aviso de nota apagada fica na tela (ajuste fino). */
+    private const TOAST_MS = 8000;
+
     /** Duração do destaque da nota nova (a animação leva 1,2 s) com folga. */
     private const NEW_NOTE_SECONDS = 3;
 
@@ -63,7 +69,7 @@ class TranscriptPage extends Component
      *
      * @return array<string, string>
      */
-    public function getListeners(): array
+    protected function getListeners(): array
     {
         return $this->to === null ? ['echo-private:ticket.'.$this->ticketId.',.message.created' => 'messageArrived'] : [];
     }
@@ -99,7 +105,7 @@ class TranscriptPage extends Component
         $token = $trash->delete($note, $this->user());
         $this->moveNotes = true;
 
-        Flux::toast(text: 'Nota apagada.', duration: 8000, action: ['label' => 'Desfazer', 'event' => 'undo-note-delete', 'params' => ['token' => $token]]);
+        Flux::toast(text: 'Nota apagada.', duration: self::TOAST_MS, action: ['label' => 'Desfazer', 'event' => 'undo-note-delete', 'params' => ['token' => $token]]);
     }
 
     /** "Adicionar aos contatos" no cartão de contato recebido: cria o contato (ou reaproveita o que já existe) sem duplicar. */
@@ -133,7 +139,7 @@ class TranscriptPage extends Component
         $data = $query->range($user, $this->ticketId, $this->from, $this->to, withLead: ! $this->oldest);
         $messages = $data['messages'];
         $live = $this->to === null;
-        $newest = $messages->reduce(fn (int $max, Message $message): int => max($max, $message->id), 0);
+        $newest = $messages->reduce(fn (int $max, Message $message): int => max($max, $message->id), self::NO_MESSAGE_ID);
 
         // Só a viva anima, e só quando o maior id cresce de um valor conhecido; abrir a página e qualquer outro render pulam a transição.
         if (! $this->moveNotes && (! $live || $this->newestId === null || $newest <= $this->newestId)) {
@@ -141,23 +147,22 @@ class TranscriptPage extends Component
         }
 
         if ($live) {
-            $this->newestId = max($newest, (int) $this->newestId);
+            $this->newestId = max($newest, $this->newestId);
         }
 
         $tz = config()->string('app.display_timezone');
         // Só a página mais antiga carregada ignora o lead (a consulta nem o busca); sem item antes de `from`, a primeira linha também é a primeira da conversa.
         $lead = $data['lead'];
 
+        // `oldest` e `highlightNotesAfter` (propriedades públicas) já chegam à view.
         return view('livewire.inbox.transcript-page', [
             'live' => $live,
             'anchor' => max($newest, $this->anchorFloor) ?: '',
-            'oldest' => $this->oldest,
             'timeline' => app(TranscriptTimeline::class)->build($messages, $data['notes'], $tz, now(), $user, false, $lead, $data['ticket'], $data['events']),
             'hasLead' => $lead !== null,
             'quoted' => $data['quoted'],
             'recentIds' => $messages->take(-20)->pluck('id'),
             'tz' => $tz,
-            'highlightNotesAfter' => $this->highlightNotesAfter,
             'highlightNotesSince' => now()->subSeconds(self::NEW_NOTE_SECONDS),
         ]);
     }

@@ -85,10 +85,9 @@ class Transcript extends Component
     public function mount(int $ticketId): void
     {
         $this->ticketId = $ticketId;
-        $this->open();
     }
 
-    /** Monta o estado de quem abre a conversa agora; também reconstrói o casco quando o snapshot veio sem ele. */
+    /** Monta o estado de quem abre a conversa agora; o primeiro `render` o chama, e também reconstrói o casco quando o snapshot veio sem ele. */
     private function open(): void
     {
         $opened = app(TranscriptSync::class)->open($this->user(), $this->readable());
@@ -113,7 +112,7 @@ class Transcript extends Component
     }
 
     /** @return array<string, string> */
-    public function getListeners(): array
+    protected function getListeners(): array
     {
         $channel = 'echo-private:ticket.'.$this->ticketId;
 
@@ -318,15 +317,7 @@ class Transcript extends Component
         $ticket = $this->readable();
         $more = $this->more ?? ($ticket === null ? ['hasMore' => false, 'capped' => false] : $query->more($ticket, $this->pages[0]['from']));
 
-        return view('livewire.inbox.messages', [
-            'pages' => $this->pages,
-            'hasMore' => $more['hasMore'],
-            'capped' => $more['capped'],
-            'empty' => $this->empty,
-            'newestId' => $this->newestId,
-            'liveBase' => $this->liveBase,
-            'newestNoteId' => $this->newestNoteId,
-            'ticketId' => $this->ticketId,
-        ]);
+        // As propriedades públicas (`pages`, `empty`, `newestId`, `liveBase`, `newestNoteId`, `ticketId`) já chegam à view.
+        return view('livewire.inbox.messages', ['hasMore' => $more['hasMore'], 'capped' => $more['capped']]);
     }
 }
