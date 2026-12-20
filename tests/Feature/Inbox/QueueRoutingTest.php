@@ -12,6 +12,7 @@ use App\Jobs\ImportHistoryJob;
 use App\Jobs\RecoverMessagesJob;
 use App\Jobs\ResolveMessageMediaJob;
 use App\Jobs\SendTicketMessageJob;
+use App\Jobs\SyncContactPhotoJob;
 use App\Jobs\SyncContactToGoogleJob;
 use App\Models\Message;
 use Carbon\CarbonImmutable;
@@ -41,6 +42,7 @@ class QueueRoutingTest extends TestCase
             'caixa de saida' => [new DrainOutboxJob(1), 'outbound'],
             'offline' => [new GoOfflineJob(1, 'x'), 'outbound'],
             'google' => [new SyncContactToGoogleJob(1), 'google'],
+            'foto do contato' => [new SyncContactPhotoJob(1, 1), 'media'],
             // O Esperar dorme dentro do job: na fila de entrada, seguraria o recebimento de todos os canais.
             'bot' => [new AdvanceBotSessionJob(1, 1), 'bot'],
         ];

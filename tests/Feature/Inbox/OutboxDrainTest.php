@@ -302,4 +302,16 @@ class OutboxDrainTest extends TestCase
 
         $this->assertSame(0, Message::query()->where('delivery_status', DeliveryStatus::QUEUED->value)->count());
     }
+
+    public function test_o_comando_expira_a_que_esperou_mais_de_24_horas(): void
+    {
+        $old = $this->queued('velha');
+        Message::query()->whereKey($old->id)->update(['created_at' => now()->subHours(25)]);
+        $this->channel->update(['status' => ChannelStatus::STOPPED]);
+
+        $this->artisan('app:drain-outbox')->assertSuccessful();
+
+        $this->assertSame(DeliveryStatus::FAILED, $old->fresh()?->delivery_status);
+        $this->assertSame(SendFailure::EXPIRED, $old->fresh()->failure_code);
+    }
 }
