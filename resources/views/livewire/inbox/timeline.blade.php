@@ -6,10 +6,9 @@
 
 @foreach ($timeline as $row)
     @if ($row->kind === 'day')
-        <div wire:key="day-{{ $row->dayLabel }}" data-testid="day-separator" role="separator" class="flex items-center gap-2.5 py-1 text-xs text-ink-2 {{ $loop->first && $firstGap ? '' : 'mt-2' }}">
-            <span class="h-px flex-1 bg-ink-3/40"></span>
-            <span>{{ $row->dayLabel }}</span>
-            <span class="h-px flex-1 bg-ink-3/40"></span>
+        {{-- Pílula do dia presa ao topo da conversa enquanto se rola por ele (`sticky`): numa conversa longa a data não some. A do dia seguinte passa por cima. --}}
+        <div wire:key="day-{{ $row->dayLabel }}" data-testid="day-separator" role="separator" class="sticky top-1 z-[1] flex justify-center py-1 text-xs text-ink-2 {{ $loop->first && $firstGap ? '' : 'mt-2' }}">
+            <span class="rounded-full border border-line bg-surface px-2.5 py-0.5 shadow-1">{{ $row->dayLabel }}</span>
         </div>
         @continue
     @endif

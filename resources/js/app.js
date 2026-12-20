@@ -61,6 +61,7 @@ import './chart-tip';
 import './responsive-placeholder';
 import './card-draft';
 import './queue-scroll';
+import './talk-scroll';
 import './focus-on-render';
 import './keep-row-focus';
 import './load-error';
