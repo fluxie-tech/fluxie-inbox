@@ -432,6 +432,7 @@ class InboxVoiceTest extends TestCase
         $this->me->sectors()->attach($sector);
         $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $sector->id]);
         config(['security.send_message_per_minute' => 1]);
+        RateLimiter::clear('send-message:'.$this->me->id);
         $this->assertTrue(app(AgentRateLimits::class)->reserveSends($this->me, 1));
 
         $this->inbox()->set('voice', UploadedFile::fake()->createWithContent('audio.webm', self::WEBM))

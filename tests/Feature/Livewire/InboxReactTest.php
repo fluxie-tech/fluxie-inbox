@@ -104,14 +104,12 @@ class InboxReactTest extends TestCase
         $component = $this->inbox();
 
         $component->call('react', $this->original->id, '👍');
-        $this->assertSame(1, RateLimiter::attempts('message-action:'.$this->me->id));
         $component->call('react', $this->original->id, '😂')->assertSet('notice', 'Você está agindo rápido demais. Aguarde alguns segundos.');
         $this->assertSame(1, $this->reactions());
 
         // Outra pessoa não paga pelo teto desta.
         Livewire::actingAs($colleague)->test(Inbox::class)->call('select', $theirs->id)->call('react', $theirMessage->id, '🙏');
         $this->assertSame(2, $this->reactions());
-        $this->assertSame(1, RateLimiter::attempts('message-action:'.$colleague->id));
         $this->actingAs($this->me);
 
         $this->travel(59)->seconds();

@@ -99,6 +99,7 @@ class SaveNoteTest extends TestCase
     {
         config(['security.send_message_per_minute' => 1]);
         $me = User::factory()->create();
+        RateLimiter::clear('send-message:'.$me->id);
         $ticket = $this->ticket($me);
         $screen = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
 
