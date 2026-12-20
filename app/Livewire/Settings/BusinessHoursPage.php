@@ -111,12 +111,13 @@ class BusinessHoursPage extends Component
 
     public function saveHours(): void
     {
+        $this->authorize('admin');
         $this->resetErrorBag();
 
         // A propriedade é pública e vem do navegador: a forma do array é conferida no servidor antes de qualquer uso.
         $time = ['required', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'];
         // Só os dias ligados são conferidos e gravados: uma faixa guardada de um dia desligado não trava o salvar.
-        $openDays = array_filter($this->days, fn (mixed $windows, int|string $weekday): bool => $this->isDayOpen((int) $weekday), ARRAY_FILTER_USE_BOTH);
+        $openDays = array_filter($this->days, fn (mixed $windows, int|string $weekday): bool => $this->isDayOpen($weekday), ARRAY_FILTER_USE_BOTH);
 
         Validator::make(['days' => $openDays], [
             'days.*' => ['array', 'max:'.self::MAX_WINDOWS_PER_DAY],
@@ -131,10 +132,10 @@ class BusinessHoursPage extends Component
         $rows = [];
 
         foreach ($openDays as $weekday => $windows) {
-            $this->assertDay((int) $weekday, $windows);
+            $this->assertDay($weekday, $windows);
 
             foreach ($windows as $window) {
-                $rows[] = ['weekday' => (int) $weekday, 'opens_at' => $window['opens'], 'closes_at' => $window['closes']];
+                $rows[] = ['weekday' => $weekday, 'opens_at' => $window['opens'], 'closes_at' => $window['closes']];
             }
         }
 
@@ -153,7 +154,7 @@ class BusinessHoursPage extends Component
     }
 
     /** Ligado quando o navegador mandou ligado ou, sem o aviso, quando o dia tem faixa. */
-    private function isDayOpen(int $weekday): bool
+    private function isDayOpen(int|string $weekday): bool
     {
         return (bool) ($this->open[$weekday] ?? ($this->days[$weekday] ?? []) !== []);
     }
@@ -193,6 +194,7 @@ class BusinessHoursPage extends Component
 
     public function saveMessage(): void
     {
+        $this->authorize('admin');
         $this->validate(['afterHoursMessage' => ['max:1000']], [
             'afterHoursMessage.max' => 'O texto passa de 1000 caracteres.',
         ]);
@@ -209,7 +211,7 @@ class BusinessHoursPage extends Component
     /**
      * @param  array<int, array{opens: string, closes: string}>  $windows
      */
-    private function assertDay(int $weekday, array $windows): void
+    private function assertDay(int|string $weekday, array $windows): void
     {
         $field = 'days.'.$weekday;
 
