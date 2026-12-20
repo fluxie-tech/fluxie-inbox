@@ -15,6 +15,7 @@ use App\Services\Inbox\MergeLidContact;
 use App\Services\Inbox\ResolveContact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -149,6 +150,7 @@ class ResolveContactTest extends TestCase
             'zero a esquerda' => ['0516997524950:1@s.whatsapp.net'],
             'curto demais' => ['1234567:1@s.whatsapp.net'],
             'servidor errado' => ['5516997524950:1@lid'],
+            'texto depois do servidor' => ['5516997524950:1@s.whatsapp.net.falso'],
         ];
     }
 
@@ -371,5 +373,53 @@ class ResolveContactTest extends TestCase
         $this->resolve('5511999888777@c.us', null, 'Maria');
 
         $this->assertSame('Maria da chapa', $contact->fresh()?->nickname);
+    }
+
+    public function test_push_name_e_aparado_e_cortado_sem_quebrar_acento(): void
+    {
+        $aparado = $this->resolve('5511999888777@c.us', null, '  Maria  ');
+        $cortado = $this->resolve('5511999888778@c.us', null, str_repeat('é', 130));
+
+        $this->assertSame('Maria', $aparado->name);
+        $this->assertSame(str_repeat('é', 120), $cortado->name);
+    }
+
+    public function test_mensagem_so_do_lid_nao_apaga_o_telefone_do_contato(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us', 'lid' => self::LID]);
+
+        $resolved = $this->resolve(self::LID);
+
+        $this->assertTrue($resolved->is($contact));
+        $this->assertSame('5516997524950@c.us', $contact->fresh()?->wa_id);
+    }
+
+    public function test_adotar_o_lid_trava_o_lid_e_as_duas_formas_do_telefone(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us', 'lid' => null]);
+        $locks = [];
+        DB::listen(function ($query) use (&$locks): void {
+            if (str_contains($query->sql, 'pg_advisory_xact_lock')) {
+                $locks[] = $query->bindings[0];
+            }
+        });
+
+        (new ResolveContact)->adoptLid($contact, self::LID);
+
+        $this->assertEqualsCanonicalizing(['contact:'.self::LID, 'contact:5516997524950@c.us', 'contact:551697524950@c.us'], $locks);
+        $this->assertSame(self::LID, $contact->fresh()?->lid);
+    }
+
+    public function test_lid_de_outro_contato_com_telefone_fica_onde_esta_e_o_contato_nao_o_leva(): void
+    {
+        Log::spy();
+        $contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us', 'lid' => null]);
+        $owner = Contact::factory()->create(['wa_id' => '5516981110000@c.us', 'lid' => self::LID]);
+
+        (new ResolveContact)->adoptLid($contact, self::LID);
+
+        $this->assertNull($contact->fresh()?->lid);
+        $this->assertSame(self::LID, $owner->fresh()?->lid);
+        Log::shouldHaveReceived('info')->once()->withArgs(fn (string $message, array $context): bool => $context === ['contact_id' => $contact->id, 'owner_id' => $owner->id, 'lid' => self::LID]);
     }
 }

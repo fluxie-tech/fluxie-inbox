@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 use function array_map;
-use function array_unique;
 use function in_array;
 use function mb_substr;
 use function preg_match;
@@ -43,7 +42,7 @@ class ResolveContact
 
             // O lid também pode mudar para o mesmo telefone: o atual substitui o guardado (e funde o registro só de lid dele).
             if ($lid !== null && $contact->lid !== $lid) {
-                $this->takeLid($contact, $lid);
+                $this->claimLid($contact, $lid);
             }
 
             // O push name é o que o cliente escolheu no WhatsApp: serve de nome até alguém editar o contato; depois, nunca.
@@ -85,21 +84,6 @@ class ResolveContact
     }
 
     /**
-     * Contato novo recebe o lid direto: o `findExisting`, sob a trava consultiva `contact:<lid>` do `lockIdentities`, já
-     * provou que o lid não tem dono. Contato existente passa pelo `claimLid`, que trata o dono anterior do lid.
-     */
-    private function takeLid(Contact $contact, string $lid): void
-    {
-        if ($contact->exists) {
-            $this->claimLid($contact, $lid);
-
-            return;
-        }
-
-        $contact->lid = $lid;
-    }
-
-    /**
      * O lid pode já pertencer a outro registro (criado antes de o telefone aparecer). Sendo um registro só de lid, ele é
      * fundido neste; qualquer outro dono (que já tem telefone) o mantém, sem violar o índice único e travar a ingestão.
      */
@@ -107,20 +91,17 @@ class ResolveContact
     {
         $owner = Contact::query()->where('lid', $lid)->first();
 
-        if ($owner === null) {
-            $contact->lid = $lid;
+        if ($owner?->wa_id !== null) {
+            Log::info('Lid pertence a outro contato com telefone; mantido onde está.', ['contact_id' => $contact->id, 'owner_id' => $owner->id, 'lid' => $lid]);
 
             return;
         }
 
-        if ($owner->wa_id === null) {
+        if ($owner !== null) {
             app(MergeLidContact::class)($contact, $owner);
-            $contact->lid = $lid;
-
-            return;
         }
 
-        Log::info('Lid pertence a outro contato com telefone; mantido onde está.', ['contact_id' => $contact->id, 'owner_id' => $owner->id, 'lid' => $lid]);
+        $contact->lid = $lid;
     }
 
     /**
@@ -130,7 +111,7 @@ class ResolveContact
     public function lockIdentities(string $from, ?string $waId): void
     {
         $phones = $waId === null ? [] : array_map(fn (string $id): string => 'contact:'.$id, PhoneFormat::variants($waId));
-        $keys = array_unique(['contact:'.$from, ...$phones]);
+        $keys = ['contact:'.$from, ...$phones];
         sort($keys);
 
         foreach ($keys as $key) {
