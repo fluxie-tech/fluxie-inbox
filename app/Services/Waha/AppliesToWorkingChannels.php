@@ -12,15 +12,12 @@ trait AppliesToWorkingChannels
 {
     abstract public function apply(Channel $channel): bool;
 
-    /** O texto do aviso no log quando `apply` falha. */
-    abstract protected function failureMessage(): string;
-
     public function applyQuietly(Channel $channel): void
     {
         try {
             $this->apply($channel);
         } catch (Throwable $e) {
-            Log::warning($this->failureMessage(), ['channel' => $channel->id, 'error' => $e->getMessage()]);
+            Log::warning(self::FAILURE_MESSAGE, ['channel' => $channel->id, 'error' => $e->getMessage()]);
         }
     }
 
@@ -36,7 +33,7 @@ trait AppliesToWorkingChannels
                 $result[$this->apply($channel) ? 'applied' : 'unchanged']++;
             } catch (Throwable $e) {
                 $result['failed']++;
-                Log::warning($this->failureMessage(), ['channel' => $channel->id, 'error' => $e->getMessage()]);
+                Log::warning(self::FAILURE_MESSAGE, ['channel' => $channel->id, 'error' => $e->getMessage()]);
             }
         }
 

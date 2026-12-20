@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Log;
 
 use function array_filter;
 use function array_map;
-use function array_values;
 use function count;
 use function max;
 
@@ -58,10 +57,10 @@ class WahaMessages
             ]);
             $this->client->check($response);
 
-            $items = array_values(array_map(
+            $items = array_map(
                 fn (array $item): array => array_filter($item, is_string(...), ARRAY_FILTER_USE_KEY),
                 array_filter((array) $response->json(), is_array(...)),
-            ));
+            );
 
             yield from $items;
 
