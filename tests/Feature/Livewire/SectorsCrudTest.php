@@ -203,7 +203,10 @@ class SectorsCrudTest extends TestCase
             }
         });
 
-        $this->page()->call('create', 'Logística')->assertHasErrors('newName')->assertSee('Já existe um setor com esse nome.');
+        $this->page()->set('newName', 'Logística')->call('create', 'Logística')
+            ->assertHasErrors('newName')
+            ->assertSee('Já existe um setor com esse nome.')
+            ->assertSet('newName', 'Logística');
     }
 
     public function test_corrida_ao_renomear_para_um_nome_que_acabou_de_existir_mostra_a_mensagem(): void
@@ -215,9 +218,64 @@ class SectorsCrudTest extends TestCase
             }
         });
 
-        $this->page()->call('rename', $sector->id, 'Novo')->assertHasErrors('rename.'.$sector->id);
+        $this->page()->call('rename', $sector->id, 'Novo')->assertReturned(fn ($v) => $v === false)->assertHasErrors('rename.'.$sector->id);
 
         $this->assertSame('Antigo', $sector->fresh()?->name);
+    }
+
+    public function test_o_primeiro_setor_recebe_a_posicao_1_e_o_pedido_novo_limpa_o_erro_anterior(): void
+    {
+        Sector::query()->forceDelete();
+
+        $page = $this->page()->call('create', '   ')
+            ->assertHasErrors('newName')
+            ->assertSee('Informe o nome do setor.');
+        $this->assertSame(0, Sector::query()->count());
+
+        $page->call('create', 'Primeiro')->assertHasNoErrors();
+
+        $this->assertSame(1, Sector::query()->firstOrFail()->menu_order);
+    }
+
+    public function test_nome_com_60_caracteres_passa_e_com_61_mostra_o_limite(): void
+    {
+        $this->page()->call('create', str_repeat('a', 61))->assertSee('O nome pode ter até 60 caracteres.');
+        $this->assertSame(0, Sector::query()->where('name', str_repeat('a', 61))->count());
+
+        $this->page()->call('create', str_repeat('b', 60))->assertHasNoErrors();
+        $this->assertSame(1, Sector::query()->where('name', str_repeat('b', 60))->count());
+    }
+
+    public function test_renomear_tira_os_espacos_e_nome_vazio_nao_grava(): void
+    {
+        $sector = Sector::factory()->create(['name' => 'Antigo']);
+
+        $page = $this->page()->call('rename', $sector->id, '')->assertReturned(fn ($v) => $v === false)->assertHasErrors('rename.'.$sector->id);
+        $this->assertSame('Antigo', $sector->fresh()?->name);
+
+        $page->call('rename', $sector->id, '  Novo  ')->assertHasNoErrors();
+        $this->assertSame('Novo', $sector->fresh()?->name);
+    }
+
+    /** @return array<string, array{int, string}> */
+    public static function ticketsAbertosNaDesativacao(): array
+    {
+        return ['um' => [1, 'Há 1 ticket aberto neste setor.'], 'dois' => [2, 'Há 2 tickets abertos neste setor.']];
+    }
+
+    #[DataProvider('ticketsAbertosNaDesativacao')]
+    public function test_desativar_com_tickets_abertos_diz_quantos_sao(int $abertos, string $texto): void
+    {
+        $sector = Sector::factory()->create();
+        Ticket::factory()->count($abertos)->create(['channel_id' => Channel::factory()->create()->id, 'sector_id' => $sector->id, 'status' => TicketStatus::AGUARDANDO]);
+
+        $page = $this->page()->call('setStatus', $sector->id, 'desativado')
+            ->assertHasErrors('status.'.$sector->id)
+            ->assertSee($texto);
+
+        // Só desativar é barrado: outro estado vale mesmo com ticket aberto.
+        $page->call('setStatus', $sector->id, 'fora_do_menu')->assertHasNoErrors();
+        $this->assertSame(SectorStatus::FORA_DO_MENU, $sector->fresh()?->status);
     }
 
     public function test_apagar_trava_a_linha_do_setor_antes_de_conferir_o_uso(): void
