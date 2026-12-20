@@ -237,20 +237,33 @@ class CompanyPageTest extends TestCase
         $this->assertSame(AccentPalette::OCEANO, CompanySettings::accentPalette());
     }
 
-    /** @return array<string, array{string, mixed}> */
+    /** @return array<string, array{string, mixed, ?string}> */
     public static function entradasInvalidas(): array
     {
         return [
-            'nome vazio' => ['name', ''],
-            'nome longo' => ['name', str_repeat('a', 121)],
-            'modelo longo' => ['signatureTemplate', str_repeat('a', 301)],
-            'posicao invalida' => ['signaturePosition', 'meio'],
+            'nome vazio' => ['name', '', 'Informe o nome da empresa.'],
+            'nome longo' => ['name', str_repeat('a', 121), 'O nome pode ter até 120 caracteres.'],
+            'modelo vazio' => ['signatureTemplate', '', 'Escreva o modelo da assinatura ou desligue a assinatura.'],
+            'modelo longo' => ['signatureTemplate', str_repeat('a', 301), 'O modelo pode ter até 300 caracteres.'],
+            'posicao invalida' => ['signaturePosition', 'meio', null],
+            'posicao vazia' => ['signaturePosition', '', null],
         ];
     }
 
     #[DataProvider('entradasInvalidas')]
-    public function test_validacao(string $field, mixed $value): void
+    public function test_validacao(string $field, mixed $value, ?string $message): void
     {
-        $this->page()->set($field, $value)->call('save')->assertHasErrors([$field]);
+        $page = $this->page()->set($field, $value)->call('save')->assertHasErrors([$field]);
+
+        if ($message !== null) {
+            $this->assertSame($message, $page->errors()->first($field));
+        }
+    }
+
+    public function test_nome_e_modelo_no_limite_exato_sao_aceitos(): void
+    {
+        $this->page()->set('name', str_repeat('a', 120))->set('signatureTemplate', str_repeat('b', 300))->call('save')->assertHasNoErrors();
+
+        $this->assertSame(str_repeat('a', 120), CompanySettings::name());
     }
 }

@@ -29,7 +29,7 @@ class TransferTicket
     public function __invoke(Ticket $ticket, ?User $actor, Sector $to, ?string $note = null, bool $announce = true, bool $endBot = true): bool
     {
         // Normalizada uma vez: só espaços vira nulo; `"0"` segue gravada (por isso não é `?:`).
-        $text = trim((string) $note);
+        $text = trim("{$note}");
         $text = $text === '' ? null : $text;
 
         // Lido antes da transação: na repetição após deadlock o refresh() já mexeu no modelo, e a trava da sessão não pode sumir.
@@ -45,8 +45,8 @@ class TransferTicket
             }
 
             // Dono e setor de antes vêm da linha travada, não do modelo recebido (que pode estar velho).
-            $locked = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['id', 'contact_id', 'channel_id', 'status', 'sector_id', 'assigned_user_id']);
-            $wasPending = $locked?->status === TicketStatus::PENDENTE;
+            $locked = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->firstOrFail(['contact_id', 'channel_id', 'status', 'sector_id', 'assigned_user_id']);
+            $wasPending = $locked->status === TicketStatus::PENDENTE;
 
             $moved = Ticket::query()
                 ->whereKey($ticket->id)
@@ -97,18 +97,18 @@ class TransferTicket
         }
     }
 
-    private function record(Ticket $ticket, ?User $actor, Sector $to, ?Ticket $locked, ?string $note): void
+    private function record(Ticket $ticket, ?User $actor, Sector $to, Ticket $locked, ?string $note): void
     {
         TicketEvent::create([
             'ticket_id' => $ticket->id,
             'type' => 'transferred',
             'actor_user_id' => $actor?->id,
             'payload' => array_filter([
-                'from_sector' => $locked?->sector_id,
+                'from_sector' => $locked->sector_id,
                 'to_sector' => $to->id,
-                'from_user' => $locked?->assigned_user_id,
+                'from_user' => $locked->assigned_user_id,
                 'note' => $note,
-                'before' => $locked === null || $actor === null ? null : TicketUndoSnapshot::of($locked),
+                'before' => $actor === null ? null : TicketUndoSnapshot::of($locked),
             ], fn ($value) => $value !== null),
         ]);
     }

@@ -25,6 +25,26 @@ class SessionPurgerTest extends TestCase
         $this->assertSame(2, (new SessionPurger)->purgeRedis($redis, 'cp-'));
     }
 
+    public function test_o_prefixo_do_store_vale_literalmente_e_a_ultima_pagina_vazia_encerra(): void
+    {
+        $id = Str::random(40);
+        $redis = Mockery::mock(PredisConnection::class);
+        $redis->shouldReceive('scan')->once()->with('0', Mockery::any())->andReturn(['9', ['a.b-'.$id, 'axb-'.$id]]);
+        $redis->shouldReceive('scan')->once()->with('9', Mockery::any())->andReturn(false);
+        $redis->shouldReceive('del')->once()->with('a.b-'.$id);
+
+        $this->assertSame(1, (new SessionPurger)->purgeRedis($redis, 'a.b-'));
+    }
+
+    public function test_pagina_sem_lista_de_chaves_nao_apaga_nada(): void
+    {
+        $redis = Mockery::mock(PredisConnection::class);
+        $redis->shouldReceive('scan')->once()->andReturn(['0', null]);
+        $redis->shouldNotReceive('del');
+
+        $this->assertSame(0, (new SessionPurger)->purgeRedis($redis, 'cp-'));
+    }
+
     public function test_phpredis_6_1_comeca_o_scan_com_cursor_nulo(): void
     {
         $id = Str::random(40);

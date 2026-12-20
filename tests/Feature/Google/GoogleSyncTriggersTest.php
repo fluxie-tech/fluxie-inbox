@@ -351,7 +351,20 @@ class GoogleSyncTriggersTest extends TestCase
         $this->connect();
         $this->pending();
 
-        $this->artisan('app:sync-google-contacts')->expectsOutputToContain('1 contato')->assertSuccessful();
+        $this->artisan('app:sync-google-contacts')->expectsOutput('1 contato enfileirado para o Google.')->assertSuccessful();
+    }
+
+    public function test_comando_usa_o_plural_para_zero_e_para_varios(): void
+    {
+        Queue::fake();
+        $this->connect();
+
+        $this->artisan('app:sync-google-contacts')->expectsOutput('0 contatos enfileirados para o Google.')->assertSuccessful();
+
+        $this->pending();
+        $this->pending();
+
+        $this->artisan('app:sync-google-contacts')->expectsOutput('2 contatos enfileirados para o Google.')->assertSuccessful();
     }
 
     public function test_edicao_no_mesmo_segundo_do_envio_continua_pendente(): void

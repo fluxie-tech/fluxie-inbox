@@ -10,10 +10,14 @@ use App\Services\Inbox\Presence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+use function is_string;
 use function str_ends_with;
 
 class PresenceAnnounceTest extends TestCase
@@ -91,5 +95,68 @@ class PresenceAnnounceTest extends TestCase
         app(PanelPresence::class)->announce(Ticket::factory()->for(Contact::factory()->create(['wa_id' => '5516900000000@c.us']))->for($channel)->create(), true, false);
 
         Http::assertSentCount(1);
+    }
+
+    /** @return array<string, array{bool, bool, bool}> */
+    public static function avisosDoPainel(): array
+    {
+        return [
+            'digitando' => [true, false, true],
+            'parou de digitar' => [false, false, false],
+            'gravando' => [true, true, false],
+            'parou de gravar' => [false, true, false],
+        ];
+    }
+
+    /** O `online` da sessão só sai antes de um "digitando" de texto: gravar e parar não o pedem. */
+    #[DataProvider('avisosDoPainel')]
+    public function test_online_so_sai_antes_do_digitando_de_texto(bool $on, bool $recording, bool $expectsOnline): void
+    {
+        Http::fake(['*' => Http::response([], 201)]);
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+
+        app(PanelPresence::class)->announce($this->ticketOn($channel), $on, $recording);
+
+        $online = Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/api/main/presence') && ($r['presence'] ?? null) === 'online');
+        $this->assertCount($expectsOnline ? 1 : 0, $online);
+    }
+
+    public function test_a_contagem_dos_avisos_da_conversa_comeca_em_um_e_vence_em_um_dia(): void
+    {
+        // No CI o cache é Redis; com o relógio simulado só o array acompanha.
+        config(['cache.default' => 'array']);
+        $this->withDefer();
+        $ticket = $this->ticketOn(Channel::factory()->connected()->create(['waha_session' => 'main']));
+
+        app(PanelPresence::class)->announce($ticket, true, false);
+
+        $this->assertSame(1, Cache::get("presence-panel-seq:{$ticket->id}"));
+
+        $this->travel(25)->hours();
+
+        $this->assertNull(Cache::get("presence-panel-seq:{$ticket->id}"));
+    }
+
+    public function test_waha_sem_resposta_registra_o_canal_e_o_erro(): void
+    {
+        Http::fake(['*' => Http::failedConnection()]);
+        Log::spy();
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+
+        app(PanelPresence::class)->announce($this->ticketOn($channel), true, false);
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => ($context['canal'] ?? null) === $channel->id && is_string($context['erro'] ?? null) && $context['erro'] !== '');
+    }
+
+    public function test_falha_do_waha_registra_o_erro_e_libera_o_online_para_a_proxima(): void
+    {
+        Http::fake(['*' => Http::response('boom', 500)]);
+        Log::spy();
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+
+        app(PanelPresence::class)->announce($this->ticketOn($channel), true, false);
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => is_string($context['erro'] ?? null) && $context['erro'] !== '');
+        $this->assertFalse(Cache::has(app(Presence::class)->onlineKey($channel->id)));
     }
 }

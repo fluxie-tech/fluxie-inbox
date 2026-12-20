@@ -30,7 +30,7 @@ class PurgeWahaEventsCommand extends Command
         do {
             $ids = WahaEvent::query()->where('received_at', '<', $limit)->orderBy('id')->limit($batch)->pluck('id');
             $deleted += WahaEvent::query()->toBase()->whereIn('id', $ids)->delete();
-        } while ($ids->count() === $batch);
+        } while ($ids->isNotEmpty());
 
         $this->info("Eventos apagados: {$deleted}");
 

@@ -3,6 +3,7 @@
 namespace App\Livewire\Settings;
 
 use App\Actions\Update\RequestUpdate;
+use App\Models\User;
 use App\Services\Reset\ResetSystem;
 use App\Services\Update\Preflight;
 use App\Services\Update\ReleaseFeed;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+use function assert;
 use function mb_strtolower;
 use function rtrim;
 use function trim;
@@ -66,7 +68,7 @@ class System extends Component
         $token = trim($this->tokenInput);
 
         try {
-            $this->validate(['panelUrl' => ['nullable', 'url:https', 'max:255'], 'tokenInput' => ['nullable', 'string', 'max:500']], [
+            $this->validate(['panelUrl' => ['url:https', 'max:255'], 'tokenInput' => ['max:500']], [
                 'panelUrl.url' => 'Informe a URL completa do painel, com https://.',
             ]);
         } finally {
@@ -74,7 +76,7 @@ class System extends Component
             $this->reset('tokenInput');
         }
 
-        UpdateSettings::setPanelUrl(rtrim(trim($this->panelUrl), '/') ?: null);
+        UpdateSettings::setPanelUrl(rtrim($this->panelUrl, '/') ?: null);
 
         if ($token !== '') {
             UpdateSettings::setToken($token);
@@ -169,7 +171,8 @@ class System extends Component
     public function resetSystem(): void
     {
         $this->authorize('admin');
-        $user = Auth::user() ?? abort(403);
+        $user = Auth::user();
+        assert($user instanceof User);
         $key = 'reset-system:'.$user->id;
         $password = $this->resetPassword;
         $this->reset('resetPassword');

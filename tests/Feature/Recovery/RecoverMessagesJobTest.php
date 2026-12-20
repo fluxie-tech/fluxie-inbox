@@ -14,6 +14,7 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -27,6 +28,7 @@ class RecoverMessagesJobTest extends TestCase
         parent::setUp();
 
         $this->freezeTime();
+        config(['cache.default' => 'array']);
         Notification::fake();
     }
 
@@ -146,7 +148,7 @@ class RecoverMessagesJobTest extends TestCase
         $this->runJob($channel, true);
 
         Notification::assertNothingSent();
-        $this->assertSame(0, (int) Cache::get(RecoverMessagesJob::resultKey($channel->id)));
+        $this->assertSame(0, Cache::get(RecoverMessagesJob::resultKey($channel->id)));
     }
 
     public function test_manual_com_mensagens_avisa_no_sino_e_deixa_o_resultado_para_o_card(): void
@@ -158,7 +160,7 @@ class RecoverMessagesJobTest extends TestCase
         $this->runJob($channel, true);
 
         Notification::assertSentTo($user, MessagesRecovered::class);
-        $this->assertSame(3, (int) Cache::get(RecoverMessagesJob::resultKey($channel->id)));
+        $this->assertSame(3, Cache::get(RecoverMessagesJob::resultKey($channel->id)));
     }
 
     public function test_manual_que_sai_cedo_deixa_resultado_zero_para_o_card(): void
@@ -170,8 +172,8 @@ class RecoverMessagesJobTest extends TestCase
         $this->runJob($inativo, true);
         $this->runJob($trocado, true, CarbonImmutable::now()->subHour());
 
-        $this->assertSame(0, (int) Cache::get(RecoverMessagesJob::resultKey($inativo->id)));
-        $this->assertSame(0, (int) Cache::get(RecoverMessagesJob::resultKey($trocado->id)));
+        $this->assertSame(0, Cache::get(RecoverMessagesJob::resultKey($inativo->id)));
+        $this->assertSame(0, Cache::get(RecoverMessagesJob::resultKey($trocado->id)));
     }
 
     public function test_e_unico_por_canal_e_vai_para_a_fila_history(): void
@@ -200,5 +202,69 @@ class RecoverMessagesJobTest extends TestCase
 
         $this->assertGreaterThan(0, $job->uniqueFor);
         $this->assertLessThanOrEqual(1800, $job->uniqueFor);
+    }
+
+    /** O resultado da rodada manual espera o cartão do canal por 10 minutos e some. */
+    public function test_resultado_da_rodada_manual_vale_dez_minutos(): void
+    {
+        $channel = Channel::factory()->connected()->create();
+        $this->serviceReturns(new RecoveryResult(3, 2));
+
+        $this->runJob($channel, true);
+
+        $this->travel(599)->seconds();
+        $this->assertSame(3, Cache::get(RecoverMessagesJob::resultKey($channel->id)));
+
+        $this->travel(1)->seconds();
+        $this->assertNull(Cache::get(RecoverMessagesJob::resultKey($channel->id)));
+    }
+
+    public function test_resultado_de_um_canal_nao_aparece_para_outro(): void
+    {
+        $a = Channel::factory()->connected()->create();
+        $b = Channel::factory()->connected()->create(['waha_session' => 'outra']);
+        $this->serviceReturns(new RecoveryResult(3, 2));
+
+        $this->runJob($a, true);
+
+        $this->assertSame(3, Cache::get(RecoverMessagesJob::resultKey($a->id)));
+        $this->assertNull(Cache::get(RecoverMessagesJob::resultKey($b->id)));
+    }
+
+    /** A rodada automática não deixa resultado: só a manual tem um cartão esperando. */
+    public function test_rodada_automatica_nao_deixa_resultado_para_o_cartao(): void
+    {
+        $channel = Channel::factory()->connected()->create();
+        $this->serviceReturns(new RecoveryResult(3, 2));
+
+        $this->runJob($channel);
+
+        $this->assertNull(Cache::get(RecoverMessagesJob::resultKey($channel->id)));
+    }
+
+    /** Só há troca de número a considerar quando há queda E mudança de número: um dos dois faltando, a recuperação segue. */
+    public function test_sem_queda_ou_sem_troca_de_numero_a_recuperacao_segue(): void
+    {
+        $semQueda = Channel::factory()->connected()->create(['phone_changed_at' => now()]);
+        $semTroca = Channel::factory()->connected()->create(['waha_session' => 'outra', 'phone_changed_at' => null]);
+        $this->mock(RecoverMessages::class, fn (MockInterface $m) => $m->shouldReceive('__invoke')->twice()->andReturn(new RecoveryResult(0, 0)));
+
+        $this->runJob($semQueda, true, null);
+        $this->runJob($semTroca, true, CarbonImmutable::now()->subHour());
+
+        $this->assertSame(0, Cache::get(RecoverMessagesJob::resultKey($semQueda->id)));
+        $this->assertSame(0, Cache::get(RecoverMessagesJob::resultKey($semTroca->id)));
+    }
+
+    public function test_troca_de_numero_na_queda_registra_o_canal_no_log(): void
+    {
+        Log::spy();
+        $since = CarbonImmutable::now()->subHour();
+        $channel = Channel::factory()->connected()->create(['phone_changed_at' => $since->addMinutes(30)]);
+        $this->serviceNeverRuns();
+
+        $this->runJob($channel, false, $since);
+
+        Log::shouldHaveReceived('info')->once()->withArgs(fn (string $message, array $context): bool => $context === ['canal' => $channel->id]);
     }
 }

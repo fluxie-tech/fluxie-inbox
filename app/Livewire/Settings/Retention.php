@@ -10,8 +10,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Artisan;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use stdClass;
 
-use function is_numeric;
+use function assert;
 
 #[Title('Anexos e retenção')]
 class Retention extends Component
@@ -36,15 +37,16 @@ class Retention extends Component
     public function render(): View
     {
         // Uma passada só em `messages`: arquivos guardados, bytes e os que passaram do prazo.
-        $totals = collect((array) Message::query()->whereNotNull('media_path')->toBase()
-            ->selectRaw('count(*) as files, coalesce(sum(media_size), 0) as bytes, count(*) filter (where created_at < ?) as expired', [now()->subDays(PurgeMediaCommand::RETENTION_DAYS)])
-            ->first())->map(fn (mixed $value): int => is_numeric($value) ? (int) $value : 0);
+        $totals = Message::query()->whereNotNull('media_path')->toBase()
+            ->selectRaw('count(*) as files, coalesce(sum(media_size), 0)::bigint as bytes, count(*) filter (where created_at < ?) as expired', [now()->subDays(PurgeMediaCommand::RETENTION_DAYS)])
+            ->first();
+        assert($totals instanceof stdClass);
 
         return view('livewire.settings.retention', [
             'days' => PurgeMediaCommand::RETENTION_DAYS,
-            'files' => $totals->get('files', 0),
-            'bytes' => $totals->get('bytes', 0),
-            'expired' => $totals->get('expired', 0),
+            'files' => $totals->files,
+            'bytes' => $totals->bytes,
+            'expired' => $totals->expired,
         ]);
     }
 }

@@ -45,6 +45,10 @@ class PaletteTest extends TestCase
             'e comercial vira texto' => ['r&', 'R&D Ltda', '<b>R&amp;</b>D Ltda'],
             'nome com tag nao destaca nada e sai escapado' => ['zz', '<script>x</script>', '&lt;script&gt;x&lt;/script&gt;'],
             'busca vazia nao destaca' => ['', 'Ana', 'Ana'],
+            'espacos em volta do termo sao ignorados' => ['  ana ', 'Mariana Souza', 'Mari<b>ana</b> Souza'],
+            'ponto vale como texto e nao como curinga' => ['a.', 'Ba.c Bab', 'B<b>a.</b>c Bab'],
+            'barra vale como texto' => ['a/b', 'xa/by', 'x<b>a/b</b>y'],
+            'todos os trechos sao destacados' => ['ana', 'ana e ana', '<b>ana</b> e <b>ana</b>'],
         ];
     }
 
@@ -124,7 +128,10 @@ class PaletteTest extends TestCase
         $this->assertSame(['Ana Paula'], $this->labels($this->palette($user, 'ana p'), 'contacts'));
         $this->assertSame(['Ana Paula'], $this->labels($this->palette($user, '99752'), 'contacts'));
         $this->assertSame([], $this->labels($this->palette($user, '%'), 'contacts'));
-        $this->assertSame(route('contatos', ['contato' => $ana->id]), $this->palette($user, 'ana')->instance()->results()['contacts'][0]['url']);
+        $this->assertSame(
+            ['label' => 'Ana Paula', 'detail' => $ana->phoneLabel(), 'url' => route('contatos', ['contato' => $ana->id])],
+            $this->palette($user, 'ana')->instance()->results()['contacts'][0],
+        );
     }
 
     public function test_protocolo_so_aparece_para_quem_ve_o_ticket(): void
@@ -141,6 +148,7 @@ class PaletteTest extends TestCase
         $this->assertSame(['PROT-1111'], $this->labels($found, 'tickets'));
         $this->assertSame(route('inbox', ['ticket' => $visible->id]), $found->instance()->results()['tickets'][0]['url']);
         $this->assertSame([], $this->labels($this->palette($user, 'PROT-2222'), 'tickets'));
+        $this->assertSame(['PROT-1111'], $this->labels($this->palette($user, 'ROT-1'), 'tickets'));
     }
 
     public function test_usuario_inativo_nao_acha_nada(): void
@@ -216,5 +224,30 @@ class PaletteTest extends TestCase
     public function test_contato_na_url_que_nao_e_numero_nao_quebra_a_tela(): void
     {
         $this->actingAs($this->atendente())->get('/contatos?contato=abc')->assertOk();
+    }
+
+    public function test_busca_so_de_espacos_nao_procura_e_espacos_em_volta_sao_ignorados(): void
+    {
+        Contact::factory()->create(['name' => 'Ana Paula']);
+        $user = $this->atendente();
+
+        $vazia = $this->palette($user, ' ');
+        $this->assertSame([], $vazia->instance()->results()['contacts']);
+        $vazia->assertViewHas('searching', false);
+
+        $busca = $this->palette($user, ' ana ');
+        $this->assertSame(['Ana Paula'], $this->labels($busca, 'contacts'));
+        $busca->assertViewHas('searching', true);
+    }
+
+    public function test_o_resultado_de_protocolo_traz_o_contato_no_detalhe(): void
+    {
+        $contact = Contact::factory()->create(['name' => 'Ana Paula']);
+        $ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'contact_id' => $contact->id, 'status' => TicketStatus::AGUARDANDO, 'protocol' => 'PROT-7']);
+
+        $this->assertSame(
+            [['label' => 'PROT-7', 'detail' => 'Ana Paula', 'url' => route('inbox', ['ticket' => $ticket->id])]],
+            $this->palette(User::factory()->admin()->create(), 'PROT-7')->instance()->results()['tickets'],
+        );
     }
 }

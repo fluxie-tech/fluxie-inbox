@@ -28,7 +28,7 @@ final class PaletteActions
         $term = trim($term);
         $fold = fn (string $text): string => Str::lower(Str::ascii($text));
 
-        $actions = [...$this->ticketActions($user, $ticketId)];
+        $actions = $this->ticketActions($user, $ticketId);
 
         if ($user->active) {
             $actions[] = $this->isPhone($term)
@@ -47,19 +47,15 @@ final class PaletteActions
         return array_values(array_filter($actions, fn (array $action): bool => isset($action['phone']) || $term === '' || str_contains($fold($action['label']), $fold($term))));
     }
 
-    /** @return list<array{label: string, action: string, ticket: int}> */
+    /** @return array<int, array{label: string, action: string, ticket: int}> */
     private function ticketActions(User $user, ?int $ticketId): array
     {
         $ticket = $ticketId === null ? null : Ticket::query()->readableBy($user)->find($ticketId);
 
-        if ($ticket === null) {
-            return [];
-        }
-
-        return array_values(array_filter([
+        return $ticket === null ? [] : array_filter([
             $user->can('claim', $ticket) ? ['label' => 'Assumir '.$ticket->protocol, 'action' => 'claim', 'ticket' => $ticket->id] : null,
             $user->can('close', $ticket) ? ['label' => 'Encerrar '.$ticket->protocol, 'action' => 'close', 'ticket' => $ticket->id] : null,
-        ]));
+        ]);
     }
 
     /** Só dígitos, espaço e `()+-.`, com 10 dígitos ou mais, que viram um id de chat e não são um protocolo (`2026-000901`). */

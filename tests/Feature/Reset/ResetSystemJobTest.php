@@ -67,6 +67,18 @@ class ResetSystemJobTest extends TestCase
 
         (new ResetSystemJob)->handle($reset);
 
-        Log::shouldHaveReceived('warning')->once();
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context === ['erro' => 'ocupado']);
+    }
+
+    public function test_failed_sem_excecao_marca_o_andamento_e_nao_reporta_nada(): void
+    {
+        Exceptions::fake();
+        $progress = app(RestoreProgress::class);
+        $progress->begin('Zerando o sistema', ResetSystem::STEPS, 'reset');
+
+        (new ResetSystemJob)->failed(null);
+
+        Exceptions::assertNothingReported();
+        $this->assertSame('failed', $progress->get()['status']);
     }
 }

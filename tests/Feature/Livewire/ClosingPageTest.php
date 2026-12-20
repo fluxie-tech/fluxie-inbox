@@ -9,8 +9,10 @@ use App\Livewire\Settings\Closing;
 use App\Models\CloseReason;
 use App\Models\Ticket;
 use App\Models\User;
+use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -79,6 +81,20 @@ class ClosingPageTest extends TestCase
         $this->assertFalse($new->requires_summary);
     }
 
+    public function test_a_primeira_posicao_e_um_quando_nao_ha_motivo(): void
+    {
+        CloseReason::query()->delete();
+
+        $this->assertSame(1, (new SaveCloseReason)->create('Primeiro')->position);
+    }
+
+    public function test_nome_repetido_com_letra_acentuada_maiuscula_e_recusado(): void
+    {
+        Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class)
+            ->call('create', 'Orçamento')->assertHasNoErrors()
+            ->call('create', 'ORÇAMENTO')->assertHasErrors(['newName' => 'Já existe um motivo com esse nome.']);
+    }
+
     public function test_nome_repetido_sem_diferenciar_maiusculas_e_recusado(): void
     {
         Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class)
@@ -95,6 +111,7 @@ class ClosingPageTest extends TestCase
         $page->call('create', '  ')->assertHasErrors(['newName' => 'Informe o nome do motivo.']);
         $page->call('create', str_repeat('a', 61))->assertHasErrors(['newName' => 'O nome passa de 60 caracteres.']);
         $page->call('create', "Mau\x07nome")->assertHasErrors('newName');
+        $this->assertSame('O campo nome tem caracteres que não podem ser usados.', $page->errors()->first('newName'));
         $this->assertSame(3, CloseReason::query()->count());
     }
 
@@ -119,6 +136,51 @@ class ClosingPageTest extends TestCase
         $page->call('setActive', $last->id, false)->assertHasErrors(['active.'.$last->id => 'Mantenha pelo menos um motivo ativo.']);
 
         $this->assertTrue($last->fresh()?->active);
+        $this->assertSame([false, false], [$this->reason('Resolvido')->active, $this->reason('Sem resposta')->active]);
+    }
+
+    public function test_apagar_o_ultimo_ativo_e_recusado_mesmo_sem_uso(): void
+    {
+        $save = new SaveCloseReason;
+        $save->setActive($this->reason('Resolvido'), false);
+        $save->setActive($this->reason('Sem resposta'), false);
+        $last = $this->reason('Cliente pediu');
+
+        try {
+            $save->delete($last);
+            $this->fail('Era esperado CloseReasonRejected.');
+        } catch (CloseReasonRejected $e) {
+            $this->assertSame('Mantenha pelo menos um motivo ativo.', $e->getMessage());
+        }
+
+        $this->assertNotNull($last->fresh());
+    }
+
+    public function test_erro_de_banco_que_nao_e_chave_estrangeira_sobe_como_esta(): void
+    {
+        $reason = $this->reason('Cliente pediu');
+        CloseReason::deleting(fn () => throw new QueryException('pgsql', 'delete', [], new Exception('queda de conexão')));
+
+        $this->expectException(QueryException::class);
+
+        (new SaveCloseReason)->delete($reason);
+    }
+
+    public function test_motivo_usado_nem_chega_a_tentar_o_delete(): void
+    {
+        $used = $this->reason('Resolvido');
+        Ticket::factory()->create()->forceFill(['close_reason_id' => $used->id])->save();
+        $deletes = 0;
+        CloseReason::deleting(function () use (&$deletes): void {
+            $deletes++;
+        });
+
+        try {
+            (new SaveCloseReason)->delete($used);
+        } catch (CloseReasonRejected) {
+        }
+
+        $this->assertSame(0, $deletes);
     }
 
     public function test_reativar_volta_ao_encerrar(): void
