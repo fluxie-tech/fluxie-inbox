@@ -67,11 +67,12 @@ class Index extends Component
     }
 
     /**
-     * Atendimentos e mediana em % relativa, SLA em pontos; sem base (anterior nulo ou zero) fica sem nota. `direction` é a seta do cartão (igual, nenhuma).
+     * Atendimentos e mediana em % relativa, SLA em pontos; sem base (anterior nulo ou zero) fica sem nota. `direction` é a seta do cartão (igual, nenhuma);
+     * `better` diz se a mudança é boa pelo sentido da métrica (mediana que desce e SLA que sobe melhoram; atendimentos não são bons nem ruins).
      *
      * @param  array{opened: int, median_seconds: int|null, sla_percent: float|null}  $data
      * @param  array{opened: int, median_seconds: int|null, sla_percent: float|null}  $previous
-     * @return array{opened: array{text: string, direction: 'up'|'down'|null}|null, median: array{text: string, direction: 'up'|'down'|null}|null, sla: array{text: string, direction: 'up'|'down'|null}|null}
+     * @return array{opened: array{text: string, direction: 'up'|'down'|null, better: bool|null}|null, median: array{text: string, direction: 'up'|'down'|null, better: bool|null}|null, sla: array{text: string, direction: 'up'|'down'|null, better: bool|null}|null}
      */
     private function notes(array $data, array $previous, string $label): array
     {
@@ -79,10 +80,26 @@ class Index extends Component
         $points = $data['sla_percent'] === null || $previous['sla_percent'] === null ? null : (int) round($data['sla_percent'] - $previous['sla_percent']);
 
         return [
-            'opened' => $relative($data['opened'], $previous['opened']),
-            'median' => $relative($data['median_seconds'], $previous['median_seconds']),
-            'sla' => $points === null ? null : self::change($points, abs($points) === 1 ? ' ponto' : ' pontos', $label),
+            'opened' => self::judge($relative($data['opened'], $previous['opened']), null),
+            'median' => self::judge($relative($data['median_seconds'], $previous['median_seconds']), 'down'),
+            'sla' => self::judge($points === null ? null : self::change($points, abs($points) === 1 ? ' ponto' : ' pontos', $label), 'up'),
         ];
+    }
+
+    /**
+     * Junta à nota se a mudança é boa: `$good` é o sentido que melhora; nulo quando a métrica não tem sentido bom (mais atendimentos não é melhor nem pior).
+     *
+     * @param  array{text: string, direction: 'up'|'down'|null}|null  $note
+     * @param  'up'|'down'|null  $good
+     * @return array{text: string, direction: 'up'|'down'|null, better: bool|null}|null
+     */
+    private static function judge(?array $note, ?string $good): ?array
+    {
+        if ($note === null) {
+            return null;
+        }
+
+        return $note + ['better' => $good === null || $note['direction'] === null ? null : $note['direction'] === $good];
     }
 
     /**

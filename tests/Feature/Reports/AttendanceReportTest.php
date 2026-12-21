@@ -387,6 +387,21 @@ class AttendanceReportTest extends TestCase
         $this->assertNull(Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('notes')['opened']);
     }
 
+    /** A seta diz o sentido; `better` diz se é bom: mediana que desce e SLA que sobe melhoram, e atendimentos não são bons nem ruins. */
+    public function test_comparacao_diz_se_melhorou_ou_piorou_pelo_sentido_da_metrica(): void
+    {
+        $this->answered(24, 10);
+        $this->answered(192, 20);
+        $this->answered(200, 20);
+
+        $notes = $this->notesFor();
+
+        $this->assertSame([null, true, true], [$notes['opened']['better'], $notes['median']['better'], $notes['sla']['better']]);
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)
+            ->assertSeeHtml('data-stat-judgement')
+            ->assertSee('melhor ·');
+    }
+
     private function notesFor(): array
     {
         return Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('notes');

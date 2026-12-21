@@ -1,5 +1,5 @@
 <section class="mx-auto w-full max-w-[120rem] space-y-6 max-lg:p-0 p-6">
-    <x-page-header title="Relatórios" :subtitle="'Atendimento e SLA de primeira resposta ('.$sla.' min, contado no horário de expediente), a partir de '.$from->format('d/m/Y').'.'" />
+    <x-page-header title="Relatórios" title-on-bar :subtitle="'Atendimento e SLA de primeira resposta ('.$sla.' min, contado no horário de expediente), a partir de '.$from->format('d/m/Y').'.'" />
 
     {{-- Fixo ao rolar: abaixo da barra de cima no celular (`--top-bar-h` é 0 a partir de lg). --}}
     <div class="sticky top-(--top-bar-h) z-10 -mx-1 bg-surface px-1 py-2">
@@ -21,10 +21,11 @@
     </x-slot:skeleton>
 
     <div class="space-y-6">
-    <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <x-stat label="Atendimentos" :value="number_format($data['opened'], 0, ',', '.')" :note="$notes['opened']['text'] ?? null" :trend="$notes['opened']['direction'] ?? null" />
-        <x-stat label="Primeira resposta (mediana)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" :note="$notes['median']['text'] ?? null" :trend="$notes['median']['direction'] ?? null" />
-        <x-stat label="SLA cumprido" :value="$data['sla_percent'] === null ? '—' : number_format($data['sla_percent'], 1, ',', '.').'%'" :note="$notes['sla']['text'] ?? null" :trend="$notes['sla']['direction'] ?? null" />
+    {{-- Duas colunas já no celular: os quatro números cabem na primeira tela em vez de ocupá-la inteira. --}}
+    <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <x-stat label="Atendimentos" :value="number_format($data['opened'], 0, ',', '.')" :note="$notes['opened']['text'] ?? null" :trend="$notes['opened']['direction'] ?? null" :better="$notes['opened']['better'] ?? null" />
+        <x-stat label="Primeira resposta (mediana)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" :note="$notes['median']['text'] ?? null" :trend="$notes['median']['direction'] ?? null" :better="$notes['median']['better'] ?? null" />
+        <x-stat label="SLA cumprido" :value="$data['sla_percent'] === null ? '—' : number_format($data['sla_percent'], 1, ',', '.').'%'" :note="$notes['sla']['text'] ?? null" :trend="$notes['sla']['direction'] ?? null" :better="$notes['sla']['better'] ?? null" />
         <x-stat
             label="Sem resposta além do SLA"
             :value="$data['overdue']"
@@ -59,7 +60,7 @@
                     <flux:table.rows role="rowgroup">
                         @foreach ($data['waiting'] as $row)
                             <flux:table.row role="row">
-                                <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><a href="{{ route('inbox') }}" wire:navigate class="block min-h-6 truncate text-sm leading-6 text-ink underline-offset-2 hover:underline [@media(hover:none)]:leading-11" title="{{ $row['contact'] }}">{{ $row['contact'] }}</a></flux:table.cell>
+                                <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><a href="{{ route('inbox', ['ticket' => $row['id']]) }}" wire:navigate class="block min-h-6 truncate text-sm leading-6 text-ink underline-offset-2 hover:underline [@media(hover:none)]:leading-11" title="{{ $row['contact'] }}">{{ $row['contact'] }}</a></flux:table.cell>
                                 <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Setor</span><span class="truncate text-sm text-ink-2 max-lg:inline-block max-lg:align-bottom lg:block" title="{{ $row['sector'] ?? 'Fila geral' }}">{{ $row['sector'] ?? 'Fila geral' }}</span></flux:table.cell>
                                 <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Responsável</span><span class="truncate text-sm text-ink-2 max-lg:inline-block max-lg:align-bottom lg:block" title="{{ $row['agent'] ?? '—' }}">{{ $row['agent'] ?? '—' }}</span></flux:table.cell>
                                 <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Esperando desde</span><span class="tabular-nums text-sm text-ink-2">{{ $row['since']->timezone(config('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>

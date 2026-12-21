@@ -1,4 +1,4 @@
-@props(['label', 'value' => null, 'note' => null, 'tone' => null, 'trend' => null])
+@props(['label', 'value' => null, 'note' => null, 'tone' => null, 'trend' => null, 'better' => null])
 
 @php
     $valueTone = match ($tone) {
@@ -18,6 +18,10 @@
             <span data-stat-note class="flex items-center gap-1 text-xs text-ink-3">
                 @if ($trend === 'up' || $trend === 'down')
                     <flux:icon :name="$trend === 'up' ? 'arrow-up' : 'arrow-down'" variant="micro" class="size-3 shrink-0" aria-hidden="true" />
+                @endif
+                {{-- A seta só diz o sentido; `better` diz se é bom, em texto e cor (nunca só a cor): mediana que sobe é pior, SLA que sobe é melhor. --}}
+                @if ($better !== null)
+                    <span data-stat-judgement @class(['font-semibold', 'text-ok' => $better, 'text-danger' => ! $better])>{{ $better ? 'melhor' : 'pior' }} ·</span>
                 @endif
                 <span>{{ $note }}{{ $noteSlot ?? '' }}</span>
             </span>

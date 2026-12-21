@@ -227,12 +227,13 @@ class ReportsSlaTest extends TestCase
         Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)->assertOk();
     }
 
+    /** O nome abre a própria conversa (não a Fila inteira): o supervisor age na hora, sem procurar de novo. */
     public function test_cliente_em_espera_leva_para_a_fila(): void
     {
-        $this->waiting('Vencido', '10:05', '10:10');
+        $ticket = $this->waiting('Vencido', '10:05', '10:10');
 
         $html = $this->supervisorPage()->html();
 
-        $this->assertMatchesRegularExpression('#<a href="[^"]*/inbox"[^>]*>\s*Vencido\s*</a>#', $html);
+        $this->assertMatchesRegularExpression('#<a href="[^"]*/inbox\?ticket='.$ticket->id.'"[^>]*>\s*Vencido\s*</a>#', $html);
     }
 }

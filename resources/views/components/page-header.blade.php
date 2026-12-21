@@ -1,4 +1,4 @@
-@props(['title', 'subtitle' => null, 'tabs' => null])
+@props(['title', 'subtitle' => null, 'tabs' => null, 'titleOnBar' => false])
 
 @php($hasTabs = $tabs?->hasActualContent() ?? false)
 
@@ -9,7 +9,8 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0 grow basis-80">
             {{-- mb-0!: o Flux põe mb-2 no título seguido de subtítulo; o desenho pede só os 4 px do mt-1. --}}
-            <flux:heading size="xl" level="1" class="mb-0!">{{ $title }}</flux:heading>
+            {{-- `title-on-bar`: abaixo de `lg` a barra de cima já mostra o nome da tela; o título fica só para o leitor de tela. --}}
+            <flux:heading size="xl" level="1" @class(['mb-0!', 'max-lg:sr-only' => $titleOnBar])>{{ $title }}</flux:heading>
             @if ($subtitle)
                 <flux:subheading class="mt-1 text-ink-2">{{ $subtitle }}</flux:subheading>
             @endif

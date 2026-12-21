@@ -19,7 +19,7 @@ captura no app local com o seeder de apresentação (390 e 1440 px).
 - [ ] 9. Menu: menu-mais, menu-ipad, menu-config
 
 ## Fase 3: Relatórios (gráficos próprios)
-- [ ] 10. rel-link, rel-cartoes, rel-tendencia
+- [x] 10. rel-link, rel-cartoes, rel-tendencia
 - [ ] 11. rel-atendente, rel-heatmap, rel-motivos, rel-etiquetas
 
 ## Talvez (decidir depois da Fase 1)
