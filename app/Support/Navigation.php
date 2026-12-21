@@ -127,7 +127,7 @@ class Navigation
 
     /**
      * O que a folha "Mais" da barra inferior lista: os destinos da barra lateral que a barra inferior não mostra, a entrada de Configuração,
-     * Minha conta e Aparência, só o que o usuário pode abrir. O "Sair" não é destino: é o botão da própria folha.
+     * e Minha conta, só o que o usuário pode abrir. O tema e o "Sair" não são destinos: ficam na própria folha.
      *
      * @return list<NavItem>
      */
@@ -149,7 +149,7 @@ class Navigation
 
         $account = fn (string $label, string $route, string $icon, ?string $match = null): NavItem => new NavItem($label, $route, null, 'Minha conta', '', $icon, $match ?? $route);
 
-        return [...$more, $account('Minha conta', 'profile.edit', 'user', 'profile.edit|security.edit|alerts.edit'), $account('Aparência', 'appearance.edit', 'sun')];
+        return [...$more, $account('Minha conta', 'profile.edit', 'user', 'profile.edit|security.edit|alerts.edit|appearance.edit')];
     }
 
     /** O item é a rota aberta (`match` aceita vários padrões de `routeIs()` separados por `|`). */
@@ -191,10 +191,22 @@ class Navigation
         ]];
     }
 
-    /** Destino do item "Configuração" do menu: o primeiro que o usuário pode abrir; `null` se nenhum. */
+    /** Chave da sessão com a última tela de Configuração aberta (quem grava é o middleware `RememberSettingsPage`). */
+    public const SETTINGS_MEMORY_KEY = 'nav.settings';
+
+    /** Destino do item "Configuração" do menu: a última tela de Configuração aberta (`SETTINGS_MEMORY_KEY`), se a pessoa ainda a vê; senão a primeira que ela pode abrir; `null` se nenhuma. */
     public function settingsEntry(User $user): ?NavItem
     {
-        return $this->settingsItems($user)[0] ?? null;
+        $items = $this->settingsItems($user);
+        $last = session(self::SETTINGS_MEMORY_KEY);
+
+        foreach ($items as $item) {
+            if ($item->route === $last) {
+                return $item;
+            }
+        }
+
+        return $items[0] ?? null;
     }
 
     /** A rota atual é de Configuração (inclui o retorno do Google, que não tem item próprio). A Automação tem item próprio na barra e não conta. */

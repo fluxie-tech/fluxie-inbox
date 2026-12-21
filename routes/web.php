@@ -11,6 +11,7 @@ use App\Http\Controllers\RestorePageController;
 use App\Http\Controllers\RestoreStatusController;
 use App\Http\Controllers\Webhooks\WahaWebhookController;
 use App\Http\Middleware\RedirectToSetup;
+use App\Http\Middleware\RememberSettingsPage;
 use App\Livewire\Audit\Index as AuditIndex;
 use App\Livewire\Audit\SystemLog as AuditSystemLog;
 use App\Livewire\Automation\Editor as AutomationEditor;
@@ -71,7 +72,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('avatares/{type}/{id}', AvatarController::class)->whereIn('type', ['users', 'contacts'])->whereNumber('id')->name('avatar');
 });
 
-Route::middleware(['auth', 'can:supervisor'])->group(function () {
+Route::middleware(['auth', 'can:supervisor', RememberSettingsPage::class])->group(function () {
     Route::get('equipe', TeamIndex::class)->name('team');
     Route::get('relatorios', ReportsIndex::class)->name('relatorios');
     Route::get('configuracoes/usuarios', Users::class)->name('configuracoes.usuarios');
@@ -82,7 +83,7 @@ Route::middleware(['auth', 'can:supervisor'])->group(function () {
     Route::get('auditoria', AuditIndex::class)->name('auditoria');
 });
 
-Route::middleware(['auth', 'can:admin'])->group(function () {
+Route::middleware(['auth', 'can:admin', RememberSettingsPage::class])->group(function () {
     Route::get('auditoria/sistema', AuditSystemLog::class)->name('auditoria.sistema');
     Route::get('configuracoes/canais', Channels::class)->name('configuracoes.canais');
     Route::get('configuracoes/horario', BusinessHoursPage::class)->name('configuracoes.horario');

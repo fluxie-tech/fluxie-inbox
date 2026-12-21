@@ -313,7 +313,8 @@ build e o app os serve de `public/build`, então o navegador não consulta servi
     abre em tela cheia por cima da conversa; abaixo de `lg`, como folha.
 - **Celular e tablet (abaixo de `lg`; o celular de referência é 390 px):**
   - Barra superior de 56 px e barra inferior de 68 px mais a área segura do aparelho (`--top-bar-h`, `--bottom-bar-h`).
-  - A barra inferior tem Fila, Contatos, Histórico e Mais (`layouts/app/bottom-bar.blade.php`); "Mais" abre uma folha.
+  - A barra inferior tem Fila, Contatos, Histórico e Mais (`layouts/app/bottom-bar.blade.php`); "Mais" abre uma folha com quem
+    está logado (avatar, nome e papel), os destinos, o tema (Claro, Escuro, Sistema) ali mesmo e, separado por espaço e borda, o "Sair".
   - Inbox em três passos: Fila → conversa (com "Voltar") → detalhes em folha. Com a conversa aberta as duas barras somem.
   - A Fila e a conversa (`layouts/inbox`, `data-fixed-screen`) cabem exatas na altura visível: o body usa `min-h-dvh` (nunca `100vh`, que no
     iPhone é a altura com a barra do Safari escondida) e o documento não rola. As listas e as folhas têm `overscroll-behavior: contain`.
@@ -563,6 +564,8 @@ marcado sobe para `surface` com `shadow-1`.
 
 - **Menu lateral:** `flux:sidebar` com a marca da empresa no topo, "Buscar Ctrl K", os destinos de `App\Support\Navigation` e
   o item ativo em `surface` com borda `line`. A lista é a mesma da barra inferior no celular.
+  No toque (iPad com o menu lateral) cada item tem 44 px. "Configuração" abre a última tela de Configuração aberta na sessão
+  (`RememberSettingsPage`), ou a primeira que a pessoa vê.
 - **Busca Ctrl+K** (`livewire/search/palette.blade.php`): `<dialog>` com combobox e três grupos: Tickets, Contatos e Ações.
 - **Menu e dropdown** do Flux: `surface`, borda `line`, canto `lg`, `shadow-2`, item de 32 px (44 no toque).
 

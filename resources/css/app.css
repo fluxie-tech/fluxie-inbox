@@ -209,6 +209,8 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     outline: 2px solid var(--color-accent-content);
     outline-offset: 2px;
 }
+/* iPad e outras telas de toque com o menu lateral: item com o alvo de 44 px (o Flux usa 32). */
+@media (pointer: coarse) { [data-flux-sidebar-item] { min-height: 2.75rem; } }
 [data-flux-sidebar-item]:focus-visible,
 [data-flux-navlist-item]:focus-visible {
     outline: 2px solid var(--color-accent-content);
