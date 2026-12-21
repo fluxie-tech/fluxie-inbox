@@ -22,7 +22,8 @@ class RememberSettingsPage
         $response = $next($request);
         $name = $request->route()?->getName();
 
-        if ($request->isMethod('GET') && $response->isSuccessful() && is_string($name) && str_starts_with($name, 'configuracoes.')) {
+        // Só tela do menu: o download de backup também é um GET com sucesso em `configuracoes.*`.
+        if ($request->isMethod('GET') && $response->isSuccessful() && is_string($name) && str_starts_with($name, 'configuracoes.') && app(Navigation::class)->find($name) !== null) {
             $request->session()->put(Navigation::SETTINGS_MEMORY_KEY, $name);
         }
 

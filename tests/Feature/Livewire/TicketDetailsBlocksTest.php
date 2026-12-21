@@ -157,6 +157,8 @@ class TicketDetailsBlocksTest extends TestCase
         $html = Livewire::actingAs($owner)->test(Inbox::class)->call('select', $ticket->id)->html();
 
         $this->assertLessThan(strpos($html, 'data-testid="details-contact"'), strpos($html, 'aria-label="Fechar detalhes"'));
+        // De `lg` a `xl` a folha cobre o cabeçalho da conversa: o protocolo vem no topo dela.
+        $this->assertMatchesRegularExpression('#data-testid="sheet-protocol">\s*'.$ticket->protocol.'\s*<#', $html);
         $this->assertGreaterThan(strpos($html, 'data-testid="details-history"'), strpos($html, 'data-testid="sheet-close"'));
     }
 
