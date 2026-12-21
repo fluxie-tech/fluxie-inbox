@@ -1,5 +1,5 @@
-{{-- Painel de detalhes, parte de cima: Contato (avatar, "cliente desde", linhas, Editar e Histórico) e Etiquetas da conversa. O Ticket e a Linha do tempo
-     vêm do slot do `contact-card`, e o resto (Etiquetas do contato, Observações, Atendimentos anteriores) está em `contact-card-compact-more`: a ordem do DOM é a da tabulação. --}}
+{{-- Painel de detalhes, parte de cima: Contato (avatar, "cliente desde", linhas, Editar e Histórico) e Etiquetas (as da conversa e as do contato, num bloco só).
+     O Atendimento e a Linha do tempo vêm do slot do `contact-card`, e o resto (Observações, Atendimentos anteriores) está em `contact-card-compact-more`: a ordem do DOM é a da tabulação. --}}
 <div wire:key="contact-card-compact" class="contents text-sm">
     <x-disclosure title="Contato" remember="contact" testid="details-contact">
         <div class="flex items-center gap-3">
@@ -46,9 +46,17 @@
         </div>
     @endif
 
-    @if ($currentTicketId !== null)
-        <x-disclosure title="Etiquetas da conversa" remember="ticket-tags" testid="details-ticket-tags">
-            <livewire:inbox.ticket-tags :ticket-id="$currentTicketId" :readonly="$readonly" :key="'ticket-tags-'.$currentTicketId" />
-        </x-disclosure>
-    @endif
+    {{-- Os dois grupos lado a lado, cada um com a legenda do alcance: a da conversa (pílula) vale só aqui; a do contato (retângulo) vale em todas. --}}
+    <x-disclosure title="Etiquetas" remember="tags" testid="details-tags">
+        @if ($currentTicketId !== null)
+            <div data-testid="details-ticket-tags">
+                <p class="mb-1 text-xs text-ink-3">Desta conversa</p>
+                <livewire:inbox.ticket-tags :ticket-id="$currentTicketId" :readonly="$readonly" :key="'ticket-tags-'.$currentTicketId" />
+            </div>
+        @endif
+        <div data-testid="details-contact-tags" @class(['mt-3' => $currentTicketId !== null])>
+            <p class="mb-1 text-xs text-ink-3">Do contato, em todas as conversas</p>
+            @include('livewire.contacts.tags', ['bare' => true])
+        </div>
+    </x-disclosure>
 </div>
