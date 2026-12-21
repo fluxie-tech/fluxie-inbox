@@ -69,7 +69,7 @@
                         <span class="min-w-0 flex-1 pt-1 text-sm font-semibold" x-text="slaText"></span>
                     </div>
                     <div class="mt-2 ps-9.5">
-                        <flux:button size="xs" variant="filled" :href="route('inbox')" wire:navigate>Abrir na Fila</flux:button>
+                        <flux:button size="xs" variant="filled" :href="route('inbox', ['atrasada' => 1])" wire:navigate data-testid="bell-sla-open">Abrir a mais atrasada</flux:button>
                     </div>
                 </li>
             </ul>
