@@ -23,21 +23,18 @@
                 <li wire:key="history-{{ $past->id }}">
                     {{-- Encerrado na Fila: a folha do atendimento anterior abre na hora por cima da conversa (`openPrevious` do `ticketDetails` baixa o foco preso da folha de detalhes) e o componente lê o ticket. --}}
                     <x-link-card :href="$link['href']" :title="$past->protocol" :wire:click="$link['select'] ? '$parent.select('.$past->id.')' : ($link['preview'] ? '$dispatch(\'previous-ticket\', { id: '.$past->id.' })' : null)" :x-on:click="$link['preview'] ? 'openPrevious()' : null">
-                        {{-- Uma linha: data, setor (de quem é da casa), quem atendeu e o motivo; o nome e o resumo só para quem lê aquele ticket (`mine` e `attendants` em ContactCardData). --}}
-                        <span class="block truncate">{{ implode(' · ', array_filter([
+                        {{-- Uma linha: data, setor (de quem é da casa), quem atendeu, o estado e o motivo; o nome e o resumo só para quem lê aquele ticket (`mine` e `attendants` em ContactCardData). --}}
+                        <span class="flex flex-wrap items-center gap-x-1.5 gap-y-1"><span>{{ implode(' · ', array_filter([
                             $past->opened_at->timezone($tz)->format('d/m/Y'),
                             $link['mine'] ? ($past->sector?->name ?? 'Fila geral') : null,
                             $attendants[$past->id],
-                            $closed ? $past->closeReason?->name : null,
                             $closed && $otherNumber ? 'número '.$number : null,
-                        ])) }}</span>
+                        ])) }}</span>@unless (! $closed && $otherNumber)<x-status-badge :status="$past->status" />@endunless @if ($closed && $past->closeReason)<x-status-badge tone="neutral">{{ $past->closeReason->name }}</x-status-badge>@endif</span>
                         @if ($closed && $link['mine'] && filled($past->close_summary))
                             <span class="block truncate text-ink-2" data-testid="history-summary">{{ \Illuminate\Support\Str::before(trim($past->close_summary), "\n") }}</span>
                         @endif
                         @if (! $closed && $otherNumber)
                             <span class="block font-semibold text-warn">também tem ticket aberto no número {{ $number }} ({{ $past->status->label() }})</span>
-                        @elseif (! $closed)
-                            <span class="mt-1 flex"><x-status-badge :status="$past->status" /></span>
                         @endif
                     </x-link-card>
                 </li>
