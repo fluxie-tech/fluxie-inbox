@@ -25,7 +25,11 @@
 
     {{-- Cabeçalho da folha: de quem é a conversa e o X (a alça também fecha). --}}
     <div @class(['mb-3 flex shrink-0 items-center justify-between gap-2', 'xl:hidden' => ! $panel])>
-        <p class="min-w-0 truncate text-base font-semibold text-ink">{{ $ticket->contact->label() }}</p>
+        {{-- O protocolo junto do nome: de `lg` a `xl` a folha cobre a tela inteira, cabeçalho da conversa incluído. --}}
+        <div class="min-w-0">
+            <p class="truncate text-base font-semibold text-ink">{{ $ticket->contact->label() }}</p>
+            <p class="font-mono text-xs text-ink-3" data-testid="sheet-protocol">{{ $ticket->protocol }}</p>
+        </div>
         <flux:button size="sm" variant="subtle" icon="x-mark" class="shrink-0" aria-label="Fechar detalhes" x-on:click="sheet = false" />
     </div>
 

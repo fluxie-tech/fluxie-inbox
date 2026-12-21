@@ -76,6 +76,8 @@ if (typeof document !== 'undefined') {
                 const ticket = Number(this.$el.dataset.ticket);
 
                 this.unread = store?.unread?.id === ticket ? store.unread.count : 0;
+                // Usada uma vez: reabrir a mesma conversa pelo sino ou pela busca não marca "Novas mensagens" de novo.
+                if (this.unread > 0) store.unread = null;
                 this.placeUnread();
             },
 
