@@ -2,9 +2,9 @@
 
 {{-- Painel de detalhes: o estado (`details`, `sheet`) vive no x-data da tela que o contém. Com `panel` (o painel de 640 px do Histórico) os detalhes só abrem como folha, por cima do painel (o `contain: layout` do painel é o bloco dela). Em tela pequena abre por cima da conversa: abaixo de `lg` como folha de baixo (classe `sheet`, com véu próprio que a fecha ao toque), de `lg` a `xl` em tela cheia.
      Coluna flex de rolagem com `p-4`: o rodapé de ações do cartão do contato (`sticky -bottom-4 -mx-4 -mb-4`) depende desse `p-4`; se mudar o padding, mude os negativos.
-     Bloco Ticket nos dois (protocolo, setor, responsável, canal e aberto em), mesmo repetindo a linha do cabeçalho da conversa; Encerrado em, Motivo e Resumo só quando existem.
+     Bloco Atendimento nos dois (setor, responsável, canal e aberto em; na Inbox o protocolo fica no cabeçalho da conversa, no Histórico a folha cobre o cabeçalho e ele volta ao bloco); Encerrado em, Motivo e Resumo só quando existem.
      Ele fica entre as Etiquetas da conversa e as do contato: o `contact-card` desenha a parte de cima, o slot e a parte de baixo.
-     Aviso de SLA no fim do bloco, só na Inbox, com a mesma condição e o mesmo texto do cabeçalho. --}}
+     Aviso de SLA no topo do painel, só na Inbox, com a mesma condição e o mesmo texto do cabeçalho. --}}
 {{-- Véu da folha: irmão do painel (fora do `overflow` dele), só abaixo de `lg`; o toque nele fecha a folha. --}}
 <div x-show="sheet" x-cloak aria-hidden="true" class="fixed inset-0 z-40 bg-black/40 lg:hidden" x-on:click="sheet = false"></div>
 <aside
@@ -37,12 +37,24 @@
         </div>
     @endif
 
-    {{-- Ticket e Linha do tempo vão como slot do cartão: ele os desenha entre a parte de cima (Contato, Etiquetas da conversa) e a de baixo (Etiquetas do contato, Atendimentos), e assim a ordem do DOM (e da tabulação) é a da tela. --}}
+    @if (! $readonly && $ticket->status !== \App\Enums\TicketStatus::ENCERRADO && $ticket->waiting_since !== null && $ticket->sla_due_at !== null)
+        @php($slaState = $ticket->slaState())
+        @php($breached = $slaState === 'estourou')
+        @php($when = app(\App\Services\Inbox\BusinessHours::class)->whenLabel($ticket->sla_due_at, now()))
+        {{-- Sem `role="status"`: o anúncio ao leitor de tela fica só na região viva do SLA do cabeçalho (`header.blade.php`). --}}
+        <div data-testid="details-sla" @class(['mb-3 flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold', 'bg-danger/10 text-danger' => $breached, 'bg-warn/10 text-warn' => $slaState === 'perto', 'bg-muted text-ink-2' => $slaState === null])>
+            <flux:icon :icon="$breached ? 'exclamation-triangle' : 'clock'" variant="micro" class="size-3.5 shrink-0" aria-hidden="true" />
+            {{ $breached ? 'SLA estourado: venceu '.$when : 'Responder até '.$when }}
+        </div>
+    @endif
+
+    {{-- Atendimento e Linha do tempo vão como slot do cartão: ele os desenha entre a parte de cima (Contato, Etiquetas da conversa) e a de baixo (Etiquetas do contato, Atendimentos), e assim a ordem do DOM (e da tabulação) é a da tela. --}}
     <livewire:contacts.contact-card :contact-id="$ticket->contact_id" :compact="true" :readonly="$readonly" :current-ticket-id="$ticket->id" :key="'contact-'.$ticket->contact_id">
-        <x-disclosure title="Ticket" remember="ticket" testid="details-ticket">
+        <x-disclosure title="Atendimento" remember="ticket" testid="details-ticket">
             <dl class="space-y-2.5">
                 @foreach (array_filter([
-                    'Protocolo' => $ticket->protocol,
+                    // No Histórico a folha cobre o cabeçalho do painel, que tem o protocolo; na Inbox ele fica à vista no cabeçalho da conversa.
+                    'Protocolo' => $panel ? $ticket->protocol : null,
                     'Setor' => $ticket->sector?->name ?? 'Fila geral',
                     'Responsável' => $ticket->assignee?->name ?? 'Não atribuído',
                     'Canal' => $ticket->channel->name,
@@ -60,16 +72,6 @@
             @if ($ticket->close_summary)
                 <h2 class="mt-4 text-xs font-semibold text-ink-3">Resumo do atendimento</h2>
                 <p class="mt-1 text-sm break-words whitespace-pre-wrap text-ink">{{ $ticket->close_summary }}</p>
-            @endif
-
-            @if (! $readonly && $ticket->status !== \App\Enums\TicketStatus::ENCERRADO && $ticket->waiting_since !== null && $ticket->sla_due_at !== null)
-                @php($slaState = $ticket->slaState())
-                @php($breached = $slaState === 'estourou')
-                @php($when = app(\App\Services\Inbox\BusinessHours::class)->whenLabel($ticket->sla_due_at, now()))
-                {{-- Sem `role="status"`: o anúncio ao leitor de tela fica só na região viva do SLA do cabeçalho (`header.blade.php`). --}}
-                <div data-testid="details-sla" @class(['mt-2.5 text-xs font-semibold', 'text-danger' => $breached, 'text-warn' => $slaState === 'perto', 'text-ink-2' => $slaState === null])>
-                    {{ $breached ? 'SLA estourado: venceu '.$when : 'Responder até '.$when }}
-                </div>
             @endif
         </x-disclosure>
 

@@ -529,6 +529,11 @@ aparece com mais de um canal.
     em nota, Mencionar. As abas só aparecem em nota, como a dica e o "Sair da nota"; "Salvar nota" vira ícone.
   - O campo cresce até 40 % da altura e rola por dentro; a 90 % do limite do servidor aparece o contador ("n / 4096").
   - O microfone só aparece quando o navegador grava num formato que vira OGG/Opus (`recordableMime`); sem ele, fica o Enviar.
+- **Detalhes** (`components/ticket-details.blade.php`): com prazo correndo, o SLA é a primeira coisa do painel (faixa com ícone, no
+  tom do estado). Depois vêm Contato, Etiquetas da conversa, Atendimento (setor, responsável, canal e aberto em; na Inbox o protocolo fica
+  no cabeçalho, no Histórico ele abre o bloco), Etiquetas do contato, Observações (aberta sempre que existe) e Atendimentos anteriores, cada um em duas linhas: protocolo
+  e "data · setor · quem atendeu · motivo", mais a 1ª linha do resumo do encerramento para quem lê aquele atendimento. O número do
+  WhatsApp aparece uma vez só (linha Telefone); quem pode corrigir vê o botão "Corrigir número do WhatsApp".
 
 ### Chips
 
