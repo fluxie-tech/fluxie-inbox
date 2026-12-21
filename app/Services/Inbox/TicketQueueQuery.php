@@ -10,7 +10,6 @@ use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Alerts\AlertRecipients;
 use App\Support\TagList;
 use App\Support\TicketQueue;
 use Carbon\CarbonImmutable;
@@ -149,23 +148,22 @@ final class TicketQueueQuery
     }
 
     /**
-     * O resumo de urgência: quem espera resposta, quantos estão fora do SLA (a contagem do sino e do selo do menu: só os do usuário, sem os de alarme silenciado;
-     * o cartão continua com o tempo em vermelho) e desde quando o mais antigo espera. Não depende de aba, busca nem etiqueta.
+     * O resumo de urgência: quem espera resposta, quantos deles estão fora do SLA (todo card estourado que o usuário vê, como nos Relatórios; silenciar
+     * cala só o alarme do sino e do menu) e desde quando o mais antigo espera. Não depende de aba, busca nem etiqueta.
      *
      * @return array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}
      */
     public function urgency(User $user): array
     {
         $row = (array) Ticket::query()->awaiting()->visibleTo($user)
-            ->selectRaw('count(*) as waiting, min(waiting_since) as oldest')
+            ->selectRaw('count(*) as waiting, count(*) filter (where sla_due_at <= ?) as overdue, min(waiting_since) as oldest', [now()])
             ->toBase()->first();
 
-        assert(is_int($row['waiting']));
+        assert(is_int($row['waiting']) && is_int($row['overdue']));
 
         return [
             'waiting' => $row['waiting'],
-            // A mesma contagem do sino e do selo do menu (AlertRecipients): um número só, sem regra própria.
-            'overdue' => app(AlertRecipients::class)->breachedFor($user)->count(),
+            'overdue' => $row['overdue'],
             'oldestSince' => is_string($row['oldest'] ?? null) ? CarbonImmutable::parse($row['oldest']) : null,
         ];
     }

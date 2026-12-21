@@ -22,6 +22,7 @@ use function array_filter;
 use function array_keys;
 use function array_map;
 use function array_sum;
+use function array_values;
 use function arsort;
 use function assert;
 use function count;
@@ -61,22 +62,32 @@ class AttendanceReport
 
     /**
      * `overdue` e `waiting` não dependem do período: são os tickets de agora que esperam resposta e já passaram do vencimento do SLA
-     * (contado só no expediente) ou estão perto dele.
+     * (contado só no expediente) ou estão perto dele. `waiting_now`, `oldest_waiting` e `answered_now` também são de agora: os abertos com a
+     * equipe (sem a Automação) que esperam resposta e os já respondidos, que aguardam o cliente. `closed_replies` são as respostas do período
+     * dadas com a empresa fechada, que ficam fora da mediana e do SLA.
      *
-     * @return array{opened: int, median_seconds: int|null, sla_percent: float|null, responses: list<Response>, overdue: int, waiting: list<Waiting>, waiting_more: int, by_sector: list<array{name: string, count: int}>, by_agent: list<Agent>, by_reason: list<array{name: string, count: int}>, by_tag: list<array{name: string, count: int}>, by_channel: list<array{name: string, count: int}>}
+     * @return array{opened: int, median_seconds: int|null, sla_percent: float|null, responses: list<Response>, closed_replies: int, waiting_now: int, oldest_waiting: CarbonImmutable|null, answered_now: int, overdue: int, waiting: list<Waiting>, waiting_more: int, by_sector: list<array{name: string, count: int}>, by_agent: list<Agent>, by_reason: list<array{name: string, count: int}>, by_tag: list<array{name: string, count: int}>, by_channel: list<array{name: string, count: int}>}
      */
     public function for(CarbonInterface $from, CarbonInterface $to, int $slaMinutes): array
     {
-        $responses = $this->responses($from, $to, false);
+        $measured = $this->responses($from, $to, false);
+        $responses = $this->inBusinessHours($measured);
         $seconds = array_column($responses, 'seconds');
         $now = now();
         $overdue = Ticket::query()->slaOverdue($now)->count();
+        $open = (array) Ticket::query()->open()->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
+            ->selectRaw('count(waiting_since) as waiting, count(*) - count(waiting_since) as answered, min(waiting_since) as oldest')
+            ->toBase()->first();
 
         return [
             'opened' => $this->period($from, $to, false)->count(),
             'median_seconds' => $this->median($seconds),
             'sla_percent' => $this->slaPercent($seconds, $slaMinutes),
             'responses' => $responses,
+            'closed_replies' => count($measured) - count($responses),
+            'waiting_now' => $this->int($open['waiting']),
+            'oldest_waiting' => is_string($open['oldest']) ? CarbonImmutable::parse($open['oldest']) : null,
+            'answered_now' => $this->int($open['answered']),
             'overdue' => $overdue,
             ...$this->waiting($now, $overdue),
             'by_sector' => $this->bySector($this->period($from, $to, false)),
@@ -94,7 +105,7 @@ class AttendanceReport
      */
     public function summary(CarbonInterface $from, CarbonInterface $to, int $slaMinutes): array
     {
-        $seconds = array_column($this->responses($from, $to, true), 'seconds');
+        $seconds = array_column($this->inBusinessHours($this->responses($from, $to, true)), 'seconds');
 
         return [
             'opened' => $this->period($from, $to, true)->count(),
@@ -121,6 +132,18 @@ class AttendanceReport
                 'agent_id' => $row->assigned_user_id === null ? null : $this->int($row->assigned_user_id),
                 'seconds' => $hours->businessSecondsBetween(CarbonImmutable::parse($this->text($row->first_wait_started_at), $zone), CarbonImmutable::parse($this->text($row->first_human_reply_at), $zone)),
             ])];
+    }
+
+    /**
+     * Só as respostas que gastaram expediente: a de 0 s foi dada com a empresa fechada a quem esperava desde o fechamento (feriado, balanço,
+     * fim de semana) e daria SLA de 100 % sem ninguém atender no horário; fica fora como em {@see self::medianFirstResponse()}.
+     *
+     * @param  list<Response>  $responses
+     * @return list<Response>
+     */
+    private function inBusinessHours(array $responses): array
+    {
+        return array_values(array_filter($responses, fn (array $response): bool => $response['seconds'] !== 0));
     }
 
     /**

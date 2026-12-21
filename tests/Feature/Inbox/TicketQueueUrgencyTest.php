@@ -77,7 +77,7 @@ class TicketQueueUrgencyTest extends TestCase
         $this->assertSame(['waiting' => 0, 'overdue' => 0, 'oldestSince' => null], app(TicketQueueQuery::class)->urgency($this->me));
     }
 
-    public function test_fora_do_sla_nao_conta_alarme_silenciado_igual_ao_menu_e_ao_sino(): void
+    public function test_fora_do_sla_conta_o_alarme_silenciado_e_o_menu_e_o_sino_nao(): void
     {
         $due = now()->subMinute();
         $overdue = $this->ticket(['sla_due_at' => $due]);
@@ -87,10 +87,10 @@ class TicketQueueUrgencyTest extends TestCase
 
         $urgency = app(TicketQueueQuery::class)->urgency($this->me);
 
-        $this->assertSame(1, $urgency['overdue']);
+        $this->assertSame(2, $urgency['overdue']);
         $this->assertSame('estourou', $overdue->slaState());
         $this->assertSame('estourou', $muted->slaState());
-        // Um número só: o card segue estourado (tempo em vermelho), mas silenciado não entra em nenhuma contagem.
+        // O resumo conta todo card estourado, como os Relatórios; silenciar cala só o alarme (menu, sino e som).
         $this->assertSame(1, app(SidebarState::class)->counts($this->me)['breached']);
         $this->assertSame(1, app(AlertRecipients::class)->breachedFor($this->me)->count());
     }
@@ -102,7 +102,7 @@ class TicketQueueUrgencyTest extends TestCase
     }
 
     #[DataProvider('papeis')]
-    public function test_fora_do_sla_do_resumo_e_o_mesmo_numero_do_menu_por_papel(UserRole $role, int $esperado): void
+    public function test_fora_do_sla_do_resumo_conta_o_que_o_usuario_ve_e_o_menu_so_o_alerta_dele(UserRole $role, int $esperado): void
     {
         $user = User::factory()->create(['role' => $role]);
         $user->sectors()->attach($this->mine);
@@ -110,11 +110,11 @@ class TicketQueueUrgencyTest extends TestCase
         $due = now()->subMinute();
         $this->ticket(['sla_due_at' => $due]);
         $this->ticket(['sla_due_at' => $due, 'assigned_user_id' => $user->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
-        // Conversa de colega: o atendente a vê na Fila, mas o alerta (sino e menu) não é dele.
+        // Conversa de colega: o atendente a vê na Fila (entra no resumo), mas o alerta (sino e menu) não é dele.
         $this->ticket(['sla_due_at' => $due, 'assigned_user_id' => $colega->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
 
         $this->assertSame($esperado, app(SidebarState::class)->counts($user)['breached']);
-        $this->assertSame($esperado, app(TicketQueueQuery::class)->urgency($user)['overdue']);
+        $this->assertSame(3, app(TicketQueueQuery::class)->urgency($user)['overdue']);
     }
 
     public function test_o_numero_nao_muda_com_aba_busca_ou_etiqueta(): void
