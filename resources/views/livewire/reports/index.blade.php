@@ -21,16 +21,18 @@
     </x-slot:skeleton>
 
     <div class="space-y-6">
-    {{-- Duas colunas já no celular: os quatro números cabem na primeira tela em vez de ocupá-la inteira. --}}
-    <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {{-- Duas colunas já no celular: os números cabem na primeira tela em vez de ocupá-la inteira. Linha de cima, o período; a de baixo, agora. --}}
+    <dl class="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <x-stat label="Atendimentos" :value="number_format($data['opened'], 0, ',', '.')" :note="$notes['opened']['text'] ?? null" :trend="$notes['opened']['direction'] ?? null" :better="$notes['opened']['better'] ?? null" />
         <x-stat label="Primeira resposta (mediana)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" :note="$notes['median']['text'] ?? null" :trend="$notes['median']['direction'] ?? null" :better="$notes['median']['better'] ?? null" />
-        <x-stat label="SLA cumprido" :value="$data['sla_percent'] === null ? '—' : number_format($data['sla_percent'], 1, ',', '.').'%'" :note="$notes['sla']['text'] ?? null" :trend="$notes['sla']['direction'] ?? null" :better="$notes['sla']['better'] ?? null" />
+        <x-stat label="SLA cumprido" :value="$data['sla_percent'] === null ? '—' : number_format($data['sla_percent'], 1, ',', '.').'%'" :note="$notes['sla']['text'] ?? ($data['closed_replies'] > 0 ? ($data['closed_replies'] === 1 ? '1 resposta com a empresa fechada não conta' : $data['closed_replies'].' respostas com a empresa fechada não contam') : null)" :trend="$notes['sla']['direction'] ?? null" :better="$notes['sla']['better'] ?? null" />
+        <x-stat label="Esperando resposta agora" :value="$data['waiting_now']" :note="$data['oldest_waiting'] === null ? null : 'mais antiga há '.\App\Support\WaitLabel::narrow($data['oldest_waiting'], now())" />
         <x-stat
             label="Sem resposta além do SLA"
             :value="$data['overdue']"
             :note="$schedulerStale ? 'desatualizado: verificador parado' : ($data['overdue'] === 1 ? '1 ticket vencido agora' : $data['overdue'].' tickets vencidos agora')"
             :tone="$schedulerStale ? 'muted' : ($data['overdue'] > 0 ? 'danger' : null)" />
+        <x-stat label="Respondidos, aguardam o cliente" :value="$data['answered_now']" />
     </dl>
 
     @if ($schedulerStale)

@@ -26,6 +26,7 @@ use Tests\TestCase;
 use function array_column;
 use function array_fill;
 use function array_filter;
+use function array_keys;
 use function array_values;
 use function count;
 use function range;
@@ -127,15 +128,60 @@ class AttendanceReportTest extends TestCase
         $this->assertSame([3000], array_column($report['responses'], 'seconds'));
     }
 
-    public function test_espera_e_resposta_fora_do_expediente_dao_zero_e_cumprem(): void
+    public function test_resposta_dada_com_a_empresa_fechada_fica_fora_da_mediana_e_do_sla_e_e_contada(): void
     {
         $this->weekdayWindows();
-        $this->waited('2026-10-30 21:00', '2026-10-30 22:00');
+        // Esperou e foi respondido fora do expediente (0 s de relógio): no feriado ou no balanço, daria SLA de 100 % sem ninguém atender.
+        $this->waited('2026-10-30 21:00', '2026-10-30 22:00', $this->ana);
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
 
-        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00', 1);
+        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00', 5);
 
-        $this->assertSame(0, $report['median_seconds']);
-        $this->assertSame(100.0, $report['sla_percent']);
+        $this->assertSame(600, $report['median_seconds']);
+        $this->assertSame(0.0, $report['sla_percent'], 'só a de 10 min conta, e ela passa do SLA de 5');
+        $this->assertSame([600], array_column($report['responses'], 'seconds'));
+        $this->assertSame([0], array_keys($report['responses']), 'a lista segue de 0, sem o buraco da resposta tirada');
+        $this->assertSame([600], array_column($report['by_agent'], 'median_seconds'));
+        $this->assertSame(1, $report['closed_replies']);
+    }
+
+    public function test_so_respostas_com_a_empresa_fechada_deixam_os_cartoes_sem_numero(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-31 10:00', '2026-10-31 10:30');
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-11-01 23:00');
+
+        $this->assertNull($report['median_seconds']);
+        $this->assertNull($report['sla_percent']);
+        $this->assertSame(1, $report['closed_replies']);
+        $this->assertNull(app(AttendanceReport::class)->summary($this->sp('2026-10-30 00:00'), $this->sp('2026-11-01 23:00'), 60)['sla_percent']);
+    }
+
+    public function test_agora_conta_quem_espera_a_equipe_e_quem_ja_foi_respondido_sem_automacao_nem_encerrado(): void
+    {
+        $oldest = CarbonImmutable::parse('2026-10-20 09:00');
+        $this->ticket($this->a, '09:00', null, TicketStatus::AGUARDANDO, null, ['waiting_since' => $oldest]);
+        $this->ticket($this->b, '10:00', '10:05', TicketStatus::EM_ATENDIMENTO, $this->ana, ['waiting_since' => CarbonImmutable::parse('2026-10-30 11:00')]);
+        $this->ticket($this->a, '10:00', '10:05', TicketStatus::EM_ATENDIMENTO, $this->ana);
+        $this->ticket($this->a, '10:00', '10:05', TicketStatus::AGUARDANDO, null);
+        $this->ticket($this->a, '10:00', null, TicketStatus::PENDENTE, null, ['waiting_since' => CarbonImmutable::parse('2026-10-01 09:00')]);
+        $this->ticket($this->a, '10:00', '10:05', TicketStatus::ENCERRADO, $this->ana, ['waiting_since' => CarbonImmutable::parse('2026-10-01 09:00')]);
+
+        $report = $this->report();
+
+        $this->assertSame(2, $report['waiting_now']);
+        $this->assertTrue($oldest->equalTo($report['oldest_waiting']));
+        $this->assertSame(2, $report['answered_now']);
+    }
+
+    public function test_sem_ninguem_esperando_nao_ha_espera_mais_antiga(): void
+    {
+        $this->ticket($this->a, '10:00', '10:05', TicketStatus::EM_ATENDIMENTO, $this->ana);
+
+        $report = $this->report();
+
+        $this->assertSame([0, null, 1], [$report['waiting_now'], $report['oldest_waiting'], $report['answered_now']]);
     }
 
     public function test_ticket_sem_inicio_de_espera_medido_fica_fora_dos_numeros(): void
@@ -683,6 +729,21 @@ class AttendanceReportTest extends TestCase
         $page->assertSet('period', '7')->assertSee('Comercial')->assertSee('Ana')->assertSee('5 min 0 s')->assertSee('66,7%');
         $page->set('period', '30')->assertSee('6');
         $page->set('period', 'hoje')->assertSee('Atendimentos');
+    }
+
+    public function test_a_pagina_mostra_quem_espera_agora_e_quantas_respostas_foram_com_a_empresa_fechada(): void
+    {
+        $this->weekdayWindows();
+        $this->ticket($this->a, '09:00', null, TicketStatus::AGUARDANDO, null, ['waiting_since' => now()->subDays(3)]);
+        // 11h UTC é 8h em Brasília: a resposta gasta 5 min de expediente e conta.
+        $this->ticket($this->a, '11:00', '11:05', TicketStatus::EM_ATENDIMENTO, $this->ana);
+        $this->waited('2026-10-29 21:00', '2026-10-29 22:00');
+        $this->waited('2026-10-29 22:00', '2026-10-29 23:00');
+
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)
+            ->assertSeeText('Esperando resposta agora')->assertSeeText('mais antiga há 3 d')
+            ->assertSeeText('Respondidos, aguardam o cliente')
+            ->assertSeeText('2 respostas com a empresa fechada não contam');
     }
 
     /**
