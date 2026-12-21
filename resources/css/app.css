@@ -209,6 +209,8 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     outline: 2px solid var(--color-accent-content);
     outline-offset: 2px;
 }
+/* iPad e outras telas de toque com o menu lateral: item com o alvo de 44 px (o Flux usa 32). */
+@media (pointer: coarse) { [data-flux-sidebar-item] { min-height: 2.75rem; } }
 [data-flux-sidebar-item]:focus-visible,
 [data-flux-navlist-item]:focus-visible {
     outline: 2px solid var(--color-accent-content);
@@ -465,18 +467,30 @@ ui-toast-group [data-flux-toast-dialog] { width: 100%; }
 [data-flux-toast-dialog] a.underline { color: var(--color-canvas); }
 /* O anel de foco usa accent-content, que sobre o fundo ink do toast ficava em 2,28:1 (claro) e 1,76:1 (escuro): dentro do toast ele vira canvas (16,09:1 e 16,70:1). */
 [data-flux-toast-dialog] { --color-accent-content: var(--color-canvas); }
-/* No escuro o fundo do toast é claro, mas o Flux mantém os ícones -400 (1,4 a 1,6:1): usam os tons do tema claro de ok, warn, danger e read (5,5 a 6,1:1 sobre #EEF3FA). */
-.dark [data-flux-toast-dialog][data-variant="success"] svg.shrink-0 { color: #13703A; }
-.dark [data-flux-toast-dialog][data-variant="warning"] svg.shrink-0 { color: #8A4B00; }
-.dark [data-flux-toast-dialog][data-variant="danger"] svg.shrink-0 { color: #BE1E2D; }
-.dark [data-flux-toast-dialog][data-variant="info"] svg.shrink-0 { color: #006A8E; }
-/* O X do toast que fica é um botão do Flux (também tem svg.shrink-0): não leva a cor do ícone de aviso. */
-.dark [data-flux-toast-dialog][data-variant="danger"] [data-alert-toast-close] svg.shrink-0 { color: var(--color-canvas); }
+/* No escuro o toast segue o tema: fundo surface com borda line-strong e texto ink, em vez do fundo claro invertido, que destoava da tela
+   escura. Os ícones usam os tons ok, warn e danger do tema escuro; o anel de foco volta ao accent-content do tema. */
+.dark [data-flux-toast-dialog] > div { background-color: var(--color-surface); border-color: var(--color-line-strong); }
+.dark [data-flux-toast-dialog] .font-medium.text-sm,
+.dark [data-flux-toast-dialog] [data-flux-toast-action-button],
+.dark [data-flux-toast-dialog] [data-flux-toast-action-link],
+.dark [data-flux-toast-dialog] ui-close button,
+.dark [data-flux-toast-dialog] [data-alert-toast-close],
+.dark [data-flux-toast-dialog] a.underline { color: var(--color-ink); }
+.dark [data-flux-toast-dialog] { --color-accent-content: inherit; }
+.dark [data-flux-toast-dialog][data-variant="success"] svg.shrink-0 { color: var(--color-ok); }
+.dark [data-flux-toast-dialog][data-variant="warning"] svg.shrink-0 { color: var(--color-warn); }
+.dark [data-flux-toast-dialog][data-variant="danger"] svg.shrink-0 { color: var(--color-danger); }
+/* O X do aviso que fica é um botão do Flux (também tem svg.shrink-0): não leva a cor do ícone de aviso. */
+.dark [data-flux-toast-dialog] [data-alert-toast-close] svg.shrink-0 { color: var(--color-ink); }
 @media (hover: hover) {
     [data-flux-toast-dialog] [data-flux-toast-action-button]:hover,
     [data-flux-toast-dialog] [data-flux-toast-action-link]:hover,
     [data-flux-toast-dialog] ui-close button:hover,
     [data-flux-toast-dialog] [data-alert-toast-close]:hover { background-color: color-mix(in srgb, var(--color-canvas) 15%, transparent); }
+    .dark [data-flux-toast-dialog] [data-flux-toast-action-button]:hover,
+    .dark [data-flux-toast-dialog] [data-flux-toast-action-link]:hover,
+    .dark [data-flux-toast-dialog] ui-close button:hover,
+    .dark [data-flux-toast-dialog] [data-alert-toast-close]:hover { background-color: color-mix(in srgb, var(--color-ink) 12%, transparent); }
 }
 
 /* Alvo mínimo de 24 px (WCAG 2.5.8): o interruptor tem 32x20 e o checkbox nativo do editor, 13x13. O interruptor ganha 2 px de área de toque acima e abaixo; o checkbox nativo cresce. */

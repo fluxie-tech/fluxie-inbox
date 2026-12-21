@@ -21,7 +21,16 @@
 
 <flux:modal name="more" class="w-[480px] max-w-[calc(100vw-2rem)] inbox-modal sheet">
     <div class="space-y-3" x-data="inboxModal">
-        <flux:heading level="2" size="lg" id="more-title">Mais</flux:heading>
+        <flux:heading level="2" size="lg" id="more-title" class="sr-only">Mais</flux:heading>
+
+        {{-- Quem está logado e o papel, como no topo do menu lateral do computador. --}}
+        <div class="flex items-center gap-3 px-1" data-test="more-identity">
+            <x-avatar :src="auth()->user()->avatarUrl()" :name="auth()->user()->name" shape="round" size="lg" decorative />
+            <div class="min-w-0">
+                <p class="truncate text-base font-semibold text-ink">{{ auth()->user()->name }}</p>
+                <p class="text-xs text-ink-3">{{ auth()->user()->role->label() }}</p>
+            </div>
+        </div>
 
         <ul class="-mx-1">
             @foreach ($more as $item)
@@ -35,7 +44,24 @@
             @endforeach
         </ul>
 
-        <form method="POST" action="{{ route('logout') }}" class="border-t border-line pt-3">
+        {{-- O tema troca aqui mesmo (o Flux guarda no navegador), sem abrir a página de Aparência. --}}
+        <div x-data role="radiogroup" aria-label="Tema" class="grid grid-cols-3 gap-1 rounded-lg bg-canvas p-1" data-test="more-theme">
+                <label class="flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md text-sm font-medium text-ink-2 has-checked:bg-surface has-checked:text-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-accent-content">
+                    <input type="radio" name="tema-mais" value="light" x-model="$flux.appearance" class="sr-only">
+                    <flux:icon.sun variant="mini" class="size-4" aria-hidden="true" />Claro
+                </label>
+                <label class="flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md text-sm font-medium text-ink-2 has-checked:bg-surface has-checked:text-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-accent-content">
+                    <input type="radio" name="tema-mais" value="dark" x-model="$flux.appearance" class="sr-only">
+                    <flux:icon.moon variant="mini" class="size-4" aria-hidden="true" />Escuro
+                </label>
+                <label class="flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md text-sm font-medium text-ink-2 has-checked:bg-surface has-checked:text-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-accent-content">
+                    <input type="radio" name="tema-mais" value="system" x-model="$flux.appearance" class="sr-only">
+                    <flux:icon.computer-desktop variant="mini" class="size-4" aria-hidden="true" />Sistema
+                </label>
+        </div>
+
+        {{-- "Sair" longe dos destinos, para não ser tocado por engano. --}}
+        <form method="POST" action="{{ route('logout') }}" class="mt-6 border-t border-line pt-3">
             @csrf
             <flux:button type="submit" size="sm" variant="subtle" icon="arrow-right-start-on-rectangle" class="w-full justify-start" data-test="more-logout">Sair</flux:button>
         </form>

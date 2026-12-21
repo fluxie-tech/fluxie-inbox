@@ -4,7 +4,7 @@
     <div x-show="showWhatsapp" x-cloak role="alert" data-flux-toast-dialog data-variant="danger">
         <div class="flex items-start gap-2 p-2">
             <flux:icon.exclamation-triangle variant="mini" class="mt-2 ms-2.5 size-4 shrink-0 text-danger-soft" aria-hidden="true" />
-            <p class="min-w-0 flex-1 py-1.5 text-sm font-medium" x-text="whatsappText"></p>
+            <p class="min-w-0 flex-1 py-1.5 text-sm font-medium"><span x-text="whatsappText"></span>@unless (auth()->user()?->isAdmin())<span class="block font-normal" data-testid="whatsapp-ask-admin">Avise o administrador: só ele reconecta o número.</span>@endunless</p>
             <div class="flex shrink-0 items-center gap-1">
                 @if (auth()->user()?->isAdmin())
                     <flux:button size="sm" variant="ghost" :href="route('configuracoes.canais')" wire:navigate data-flux-toast-action-link>Ver canais</flux:button>
