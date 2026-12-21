@@ -36,7 +36,7 @@ use function sprintf;
  *
  * @phpstan-type Agent array{id: int, name: string, assigned: int, closed: int, median_seconds: int|null, sla_percent: float|null}
  * @phpstan-type Response array{opened_at: CarbonImmutable, agent_id: int|null, seconds: int}
- * @phpstan-type Waiting array{contact: string, sector: string|null, agent: string|null, since: CarbonImmutable, due: CarbonImmutable, state: string}
+ * @phpstan-type Waiting array{id: int, contact: string, sector: string|null, agent: string|null, since: CarbonImmutable, due: CarbonImmutable, state: string}
  */
 class AttendanceReport
 {
@@ -272,6 +272,7 @@ class AttendanceReport
             assert($ticket->contact instanceof Contact);
 
             $rows[] = [
+                'id' => $ticket->id,
                 'contact' => $ticket->contact->label(),
                 'sector' => $ticket->sector?->name,
                 'agent' => $ticket->assignee?->name,

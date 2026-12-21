@@ -550,7 +550,9 @@ aparece com mais de um canal.
 ### Cards / Containers
 
 - `x-panel`: borda `line`, fundo `surface`, canto `xl`, sem sombra; cabeçalho com título 16 px/600, subtítulo 12 px em
-  `ink-3` e ações à direita, separado por borda. `x-stat`: o mesmo contêiner, com rótulo de 12 px e valor de 24 px.
+  `ink-3` e ações à direita, separado por borda. `x-stat`: o mesmo contêiner, com rótulo de 12 px e valor de 24 px. A nota de comparação diz "melhor" ou "pior"
+  em texto e cor (`ok`/`danger`) pelo sentido da métrica; a seta só diz se subiu ou desceu. Em Relatórios os quatro cartões
+  ficam em duas colunas já no celular, e o nome que espera além do SLA abre a própria conversa.
 - `x-empty-state` (ícone ou ilustração, título e descrição) e `x-load-error` para vazio e erro de carga.
 - Gráficos de Relatórios em HTML e SVG com tokens, sem biblioteca: `x-bar-chart`, `x-trend-chart`, `x-agent-chart` e
   `x-heatmap`. Cada um tem o desenho `aria-hidden` e o "Ver como tabela" (`x-chart-table`), que abre uma tabela sob o
