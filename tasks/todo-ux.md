@@ -14,7 +14,7 @@ captura no app local com o seeder de apresentação (390 e 1440 px).
 
 ## Fase 2: painel, alertas e menu
 - [x] 6. Painel rápido: det-obs, det-sla, det-dup, det-termo, det-anteriores
-- [ ] 7. Painel reorganizado: det-etiquetas, det-folha
+- [x] 7. Painel reorganizado: det-etiquetas, det-folha
 - [ ] 8. Alertas: al-sla-link, al-whats, al-toast-tema
 - [ ] 9. Menu: menu-mais, menu-ipad, menu-config
 
