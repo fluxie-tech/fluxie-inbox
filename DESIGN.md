@@ -574,8 +574,12 @@ marcado sobe para `surface` com `shadow-1`.
 - **Toast** (`flux:toast.group`) embaixo, no centro. O aviso com "Desfazer" (transferir, encerrar, tirar etiqueta)
   some em 6 s; apagar nota tem "Desfazer" de 8 s.
   O que precisa ficar é o `x-alert-toast`, em camada própria:
-  "WhatsApp desconectado" (com "Ver canais" para o administrador) e "Sem conexão com o servidor", ambos `role="alert"`,
-  que só saem quando a pessoa fecha ou a queda se resolve.
+  "WhatsApp desconectado" (com "Ver canais" para o administrador e, para os outros, "Avise o administrador") e "Sem conexão
+  com o servidor", ambos `role="alert"`, que só saem quando a pessoa fecha ou a queda se resolve.
+  - No claro o toast é invertido (fundo `ink`); no escuro segue o tema: `surface` com borda `line-strong`, texto `ink` e ícone no tom
+    do aviso.
+  - O alerta de SLA do sino tem "Abrir a mais atrasada" (`/inbox?atrasada=1`): abre a conversa estourada há mais tempo entre as que
+    a pessoa vê.
 - **Diálogo de confirmação** (`x-confirm-dialog`, um só, aberto por `data-confirm`): título, texto e botões Cancelar e
   Confirmar,
   este em `danger` quando destrói. Só aparece onde não há "Desfazer".
