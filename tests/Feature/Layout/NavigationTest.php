@@ -74,7 +74,8 @@ class NavigationTest extends TestCase
     /** @return array<string, array{UserRole, list<array{string, string}>}> */
     public static function moreByRole(): array
     {
-        $account = [['Minha conta', 'profile.edit'], ['Aparência', 'appearance.edit']];
+        // A Aparência é o tema dentro da própria folha "Mais"; a página dela fica em Minha conta.
+        $account = [['Minha conta', 'profile.edit']];
 
         return [
             'atendente' => [UserRole::ATENDENTE, $account],
@@ -107,7 +108,7 @@ class NavigationTest extends TestCase
             'configuração' => ['/configuracoes/horario', ['Configuração']],
             'retorno do Google' => ['/configuracoes/google/callback', ['Configuração']],
             'segurança' => ['/settings/security', ['Minha conta']],
-            'aparência' => ['/settings/appearance', ['Aparência']],
+            'aparência' => ['/settings/appearance', ['Minha conta']],
             'fila' => ['/inbox', []],
         ];
     }
@@ -149,6 +150,27 @@ class NavigationTest extends TestCase
         $this->assertSame('configuracoes.setores', $this->nav()->settingsEntry($this->user(UserRole::ADMIN))?->route);
         $this->assertSame('configuracoes.respostas', $this->nav()->settingsEntry($this->user(UserRole::SUPERVISOR))?->route);
         $this->assertNull($this->nav()->settingsEntry($this->user(UserRole::ATENDENTE)));
+    }
+
+    public function test_configuracao_volta_a_ultima_tela_aberta_se_a_pessoa_ainda_a_ve(): void
+    {
+        $admin = $this->user(UserRole::ADMIN);
+        $this->actingAs($admin)->get(route('configuracoes.etiquetas'))->assertOk();
+        $this->assertSame('configuracoes.etiquetas', $this->nav()->settingsEntry($admin)?->route);
+
+        // O supervisor não vê Canais: a lembrança de outra conta na mesma sessão não vale e ele cai na primeira tela dele.
+        session([Navigation::SETTINGS_MEMORY_KEY => 'configuracoes.canais']);
+        $this->assertSame('configuracoes.respostas', $this->nav()->settingsEntry($this->user(UserRole::SUPERVISOR))?->route);
+    }
+
+    public function test_so_tela_de_configuracao_aberta_com_sucesso_fica_lembrada(): void
+    {
+        $this->actingAs($this->user(UserRole::ADMIN));
+        $this->get(route('team'))->assertOk();
+        $this->assertNull(session(Navigation::SETTINGS_MEMORY_KEY));
+
+        $this->get(route('configuracoes.backups.baixar', ['name' => 'nao-existe.dump']))->assertNotFound();
+        $this->assertNull(session(Navigation::SETTINGS_MEMORY_KEY));
     }
 
     private function activeOn(string $url, UserRole $role = UserRole::ADMIN): bool
