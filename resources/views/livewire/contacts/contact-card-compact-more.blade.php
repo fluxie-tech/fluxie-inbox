@@ -4,7 +4,8 @@
         @include('livewire.contacts.tags', ['bare' => true])
     </x-disclosure>
 
-    <x-disclosure :title="'Observações ('.($contact->notes ? 1 : 0).')'" :open="false" remember="notes" testid="details-notes">
+    {{-- Com observação ("cliente prioritário", "não ligar") o bloco sempre abre: não lembra que foi fechado. --}}
+    <x-disclosure :title="'Observações ('.($contact->notes ? 1 : 0).')'" :open="(bool) $contact->notes" :remember="$contact->notes ? null : 'notes'" testid="details-notes">
         @if ($contact->notes)
             <p class="text-xs break-words whitespace-pre-wrap text-ink">{{ $contact->notes }}</p>
         @else
@@ -22,15 +23,21 @@
                 <li wire:key="history-{{ $past->id }}">
                     {{-- Encerrado na Fila: a folha do atendimento anterior abre na hora por cima da conversa (`openPrevious` do `ticketDetails` baixa o foco preso da folha de detalhes) e o componente lê o ticket. --}}
                     <x-link-card :href="$link['href']" :title="$past->protocol" :wire:click="$link['select'] ? '$parent.select('.$past->id.')' : ($link['preview'] ? '$dispatch(\'previous-ticket\', { id: '.$past->id.' })' : null)" :x-on:click="$link['preview'] ? 'openPrevious()' : null">
-                        <span class="block">{{ $past->opened_at->timezone($tz)->format('d/m/Y') }}@if ($link['mine']) · {{ $past->sector?->name ?? 'Fila geral' }}@endif</span>
-                        {{-- Só para quem lê aquele ticket (ver `attendants` em ContactCardData). --}}
-                        @if ($attendants[$past->id] !== null)
-                            <span class="block">Atendido por {{ $attendants[$past->id] }}</span>
+                        {{-- Uma linha: data, setor (de quem é da casa), quem atendeu e o motivo; o nome e o resumo só para quem lê aquele ticket (`mine` e `attendants` em ContactCardData). --}}
+                        <span class="block truncate">{{ implode(' · ', array_filter([
+                            $past->opened_at->timezone($tz)->format('d/m/Y'),
+                            $link['mine'] ? ($past->sector?->name ?? 'Fila geral') : null,
+                            $attendants[$past->id],
+                            $closed ? $past->closeReason?->name : null,
+                            $closed && $otherNumber ? 'número '.$number : null,
+                        ])) }}</span>
+                        @if ($closed && $link['mine'] && filled($past->close_summary))
+                            <span class="block truncate text-ink-2" data-testid="history-summary">{{ \Illuminate\Support\Str::before(trim($past->close_summary), "\n") }}</span>
                         @endif
                         @if (! $closed && $otherNumber)
                             <span class="block font-semibold text-warn">também tem ticket aberto no número {{ $number }} ({{ $past->status->label() }})</span>
-                        @else
-                            <span class="mt-1 flex flex-wrap items-center gap-1"><x-status-badge :status="$past->status" />@if ($past->closeReason)<x-status-badge tone="neutral">{{ $past->closeReason->name }}</x-status-badge>@endif @if ($otherNumber)<span>· número {{ $number }}</span>@endif</span>
+                        @elseif (! $closed)
+                            <span class="mt-1 flex"><x-status-badge :status="$past->status" /></span>
                         @endif
                     </x-link-card>
                 </li>
