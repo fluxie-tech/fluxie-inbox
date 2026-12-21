@@ -8,13 +8,13 @@ captura no app local com o seeder de apresentação (390 e 1440 px).
 - [ ] 2. Teclado (ios-teclado): só se a 1 não bastar no iPhone
 - [x] 3. Compositor: comp-max-h, comp-largura, comp-abas, comp-accept, comp-voz-safari (dono no iOS 27.4 beta)
 - [x] 4a. Conversa: conv-bolha, conv-ir-fim, conv-dia, conv-foco
-- [ ] 4b. Conversa: conv-novas, conv-swipe
+- [x] 4b. Conversa: conv-novas, conv-swipe
 - [x] 5. Fila: fila-card, fila-fab, fila-icones, fila-alto, fila-canal, fila-negrito, comp-rascunho
 - [ ] Ponto de controle: rc no staging, o dono testa no iPhone
 
 ## Fase 2: painel, alertas e menu
-- [ ] 6. Painel rápido: det-obs, det-sla, det-dup, det-termo, det-anteriores
-- [ ] 7. Painel reorganizado: det-etiquetas, det-folha
+- [x] 6. Painel rápido: det-obs, det-sla, det-dup, det-termo, det-anteriores
+- [x] 7. Painel reorganizado: det-etiquetas, det-folha
 - [x] 8. Alertas: al-sla-link, al-whats, al-toast-tema
 - [ ] 9. Menu: menu-mais, menu-ipad, menu-config
 

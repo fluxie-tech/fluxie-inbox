@@ -22,6 +22,7 @@ use Tests\TestCase;
 
 use function array_keys;
 use function preg_replace;
+use function str_contains;
 use function strpos;
 use function trim;
 
@@ -79,8 +80,8 @@ class TicketDetailsBlocksTest extends TestCase
         ])->save();
         $html = Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)->html();
 
+        // O protocolo fica no cabeçalho da conversa em toda largura; o bloco Atendimento não o repete.
         $this->assertSame([
-            'Protocolo' => $ticket->protocol,
             'Setor' => $assigned ? 'Vendas' : 'Fila geral',
             'Responsável' => $assigned ? 'Paula Souza Lima' : 'Não atribuído',
             'Canal' => $ticket->channel->name,
@@ -91,8 +92,8 @@ class TicketDetailsBlocksTest extends TestCase
     public static function panels(): array
     {
         return [
-            'inbox' => [false, ['details-contact', 'details-ticket-tags', 'details-ticket', 'details-contact-tags', 'details-history']],
-            'histórico' => [true, ['details-contact', 'details-ticket-tags', 'details-ticket', 'details-timeline', 'details-contact-tags', 'details-history', 'contact-actions']],
+            'inbox' => [false, ['details-contact', 'details-tags', 'details-ticket-tags', 'details-contact-tags', 'details-ticket', 'details-history']],
+            'histórico' => [true, ['details-contact', 'details-tags', 'details-ticket-tags', 'details-contact-tags', 'details-ticket', 'details-timeline', 'details-history', 'contact-actions']],
         ];
     }
 
@@ -145,6 +146,18 @@ class TicketDetailsBlocksTest extends TestCase
         Livewire::actingAs($viewer)->test(Inbox::class)->call('select', $ticket->id)
             ->assertViewHas('canTransfer', $seesTransfer)
             ->assertViewHas('canClose', $seesClose);
+    }
+
+    /** Na folha do celular as ações ficam no pé, perto do polegar: depois de todos os blocos; o topo é o nome e o X. */
+    public function test_folha_de_detalhes_tem_o_nome_no_topo_e_as_acoes_no_pe(): void
+    {
+        $owner = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO);
+        $ticket->forceFill(['assigned_user_id' => $owner->id])->save();
+        $html = Livewire::actingAs($owner)->test(Inbox::class)->call('select', $ticket->id)->html();
+
+        $this->assertLessThan(strpos($html, 'data-testid="details-contact"'), strpos($html, 'aria-label="Fechar detalhes"'));
+        $this->assertGreaterThan(strpos($html, 'data-testid="details-history"'), strpos($html, 'data-testid="sheet-close"'));
     }
 
     public function test_folha_de_detalhes_do_historico_e_so_leitura_sem_transferir_nem_encerrar(): void
@@ -234,6 +247,64 @@ class TicketDetailsBlocksTest extends TestCase
 
         $this->assertStringContainsString($contact->phoneLabel(), $panel($inbox));
         $this->assertStringContainsString($contact->phoneLabel(), $panel($history));
+    }
+
+    public function test_aviso_de_sla_vem_no_topo_do_painel_antes_do_contato(): void
+    {
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO);
+        $ticket->forceFill(['waiting_since' => now()->subMinute(), 'sla_due_at' => now()->addHour()])->save();
+        $html = Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)->html();
+
+        $this->assertLessThan(strpos($html, 'data-testid="details-contact"'), strpos($html, 'data-testid="details-sla"'));
+    }
+
+    /** @return array<string, array{?string, bool}> observação do contato e se o bloco abre sozinho */
+    public static function observacoes(): array
+    {
+        return ['com observação: abre e não lembra o fechado' => ['Não ligar antes das 10h', true], 'sem observação: fechado e lembrado' => [null, false]];
+    }
+
+    #[DataProvider('observacoes')]
+    public function test_observacoes_abrem_sozinhas_quando_existem(?string $notes, bool $open): void
+    {
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO);
+        $ticket->contact->forceFill(['notes' => $notes])->save();
+        $html = Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)->html();
+
+        $tag = (string) preg_replace('/^.*?(<details[^>]*data-testid="details-notes"[^>]*>).*$/s', '$1', $html);
+        $this->assertSame($open, str_contains($tag, ' open'));
+        $this->assertSame(! $open, str_contains($tag, 'detailsMemory'));
+    }
+
+    public function test_atendimento_anterior_mostra_a_primeira_linha_do_resumo_a_quem_le(): void
+    {
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO);
+        Ticket::factory()->create([
+            'channel_id' => $ticket->channel_id, 'contact_id' => $ticket->contact_id, 'status' => TicketStatus::ENCERRADO, 'closed_at' => now(),
+            'close_summary' => "Orçamento enviado por e-mail.\nCliente volta na segunda.",
+        ]);
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)
+            ->assertSeeHtml('data-testid="history-summary"')
+            ->assertSee('Orçamento enviado por e-mail.')
+            ->assertDontSee('Cliente volta na segunda.');
+    }
+
+    public function test_resumo_de_atendimento_anterior_nao_aparece_a_quem_nao_le_o_ticket(): void
+    {
+        $sector = Sector::factory()->create();
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agent->sectors()->attach($sector);
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO);
+        $ticket->forceFill(['sector_id' => $sector->id])->save();
+        Ticket::factory()->create([
+            'channel_id' => $ticket->channel_id, 'contact_id' => $ticket->contact_id, 'sector_id' => Sector::factory()->create()->id,
+            'status' => TicketStatus::ENCERRADO, 'closed_at' => now(), 'close_summary' => 'Negociação sigilosa.',
+        ]);
+
+        Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id)
+            ->assertSeeHtml('data-testid="details-history"')
+            ->assertDontSee('Negociação sigilosa.');
     }
 
     public function test_painel_lista_todas_as_etiquetas_do_ticket(): void

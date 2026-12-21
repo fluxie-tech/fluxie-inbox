@@ -12,11 +12,9 @@
                     </div>
                 </form>
             @else
-                <p class="text-xs text-ink-3">Número do WhatsApp</p>
-                <div class="flex items-center justify-between gap-2">
-                    <p class="text-sm font-medium tabular-nums text-ink">{{ \App\Support\PhoneFormat::display($contact->wa_id) }}</p>
-                    <flux:button size="xs" variant="subtle" icon="pencil-square" wire:click="startPhone">Corrigir</flux:button>
-                </div>
+                {{-- O número já está à vista na linha Telefone da ficha (é o mesmo `wa_id`): aqui fica só a ação; o número segue para o leitor de tela. --}}
+                <p class="sr-only">Número do WhatsApp: <span class="tabular-nums">{{ \App\Support\PhoneFormat::display($contact->wa_id) }}</span></p>
+                <flux:button size="xs" variant="subtle" icon="pencil-square" wire:click="startPhone">Corrigir número do WhatsApp</flux:button>
             @endif
         </div>
     @endcan
