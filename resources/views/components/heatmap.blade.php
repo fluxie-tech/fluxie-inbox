@@ -6,10 +6,16 @@
     // O desenho fica fora do leitor de tela; a tabela fica em "Ver como tabela".
     $columns = $rows[0]['cells'] ?? [];
     $grid = 'grid-template-columns: 2rem repeat('.max(count($columns) - 1, 1).', minmax(0, 1fr)) minmax(2.25rem, 1.6fr)';
+    // O pico em texto: no celular as células têm uns 19 px e a cor sozinha não diz o número.
+    $peak = collect($rows)->flatMap(fn (array $row): array => array_map(fn (array $cell): array => ['day' => $row['day'], 'hour' => $cell['hour'], 'count' => $cell['count']], $row['cells']))->sortByDesc('count')->first();
 @endphp
 
-<div {{ $attributes }}>
-    <div class="overflow-x-auto" data-testid="heatmap-scroll">
+<div {{ $attributes }} x-data="heatmapTap">
+    @if ($peak !== null && $peak['count'] > 0)
+        <p class="mb-2 text-sm text-ink-2" data-testid="heatmap-peak">Pico: <span class="font-semibold text-ink">{{ $peak['day'] }} {{ $peak['hour'] }}</span>, {{ $peak['count'] }} {{ $peak['count'] === 1 ? 'mensagem' : 'mensagens' }}</p>
+    @endif
+    {{-- Tocar numa célula escreve o valor dela embaixo (no toque não há dica de mouse); o leitor de tela tem "Ver como tabela". --}}
+    <div class="overflow-x-auto" data-testid="heatmap-scroll" x-on:click="pick($event)">
         <div class="min-w-[19rem] space-y-1" aria-hidden="true">
             <div class="grid gap-0.5 text-xs text-ink-3 sm:gap-1" style="{{ $grid }}">
                 <span></span>
@@ -32,6 +38,8 @@
             @endforeach
         </div>
     </div>
+
+    <p x-cloak x-show="picked !== ''" x-text="picked" class="mt-2 text-sm font-medium text-ink" aria-hidden="true" data-testid="heatmap-picked"></p>
 
     <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3" aria-hidden="true">
         <span class="flex items-center gap-1.5">

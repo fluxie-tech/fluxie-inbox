@@ -4,6 +4,7 @@ namespace App\Services\Reports;
 
 use App\Enums\ClosedReason;
 use App\Enums\MessageDirection;
+use App\Enums\TicketStatus;
 use App\Models\BusinessHour;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -18,7 +19,10 @@ use Illuminate\Support\Facades\DB;
 use function array_any;
 use function array_column;
 use function array_filter;
+use function array_keys;
+use function array_map;
 use function array_sum;
+use function arsort;
 use function assert;
 use function count;
 use function intdiv;
@@ -59,7 +63,7 @@ class AttendanceReport
      * `overdue` e `waiting` não dependem do período: são os tickets de agora que esperam resposta e já passaram do vencimento do SLA
      * (contado só no expediente) ou estão perto dele.
      *
-     * @return array{opened: int, median_seconds: int|null, sla_percent: float|null, responses: list<Response>, overdue: int, waiting: list<Waiting>, waiting_more: int, by_sector: list<array{name: string, count: int}>, by_agent: list<Agent>}
+     * @return array{opened: int, median_seconds: int|null, sla_percent: float|null, responses: list<Response>, overdue: int, waiting: list<Waiting>, waiting_more: int, by_sector: list<array{name: string, count: int}>, by_agent: list<Agent>, by_reason: list<array{name: string, count: int}>, by_tag: list<array{name: string, count: int}>, by_channel: list<array{name: string, count: int}>}
      */
     public function for(CarbonInterface $from, CarbonInterface $to, int $slaMinutes): array
     {
@@ -77,6 +81,9 @@ class AttendanceReport
             ...$this->waiting($now, $overdue),
             'by_sector' => $this->bySector($this->period($from, $to, false)),
             'by_agent' => $this->byAgent($this->period($from, $to, false), $responses, $slaMinutes),
+            'by_reason' => $this->byReason($this->period($from, $to, false)),
+            'by_tag' => $this->countBy($this->period($from, $to, false)->join('ticket_tag', 'ticket_tag.ticket_id', '=', 'tickets.id')->join('tags', 'tags.id', '=', 'ticket_tag.tag_id'), 'tags.name'),
+            'by_channel' => $this->countBy($this->period($from, $to, false)->join('channels', 'channels.id', '=', 'tickets.channel_id'), 'channels.name'),
         ];
     }
 
@@ -293,6 +300,45 @@ class AttendanceReport
         return [...$period->leftJoin('sectors', 'sectors.id', '=', 'tickets.sector_id')
             ->groupBy('sectors.name')
             ->selectRaw("coalesce(sectors.name, 'Fila geral') as name, count(*) as count")
+            ->orderByDesc('count')->orderBy('name')
+            ->get()
+            ->map(fn (object $row): array => ['name' => $this->text($row->name), 'count' => $this->int($row->count)])];
+    }
+
+    /**
+     * Os encerrados do período por motivo: o motivo escolhido por quem encerrou ou, sem ele, quem encerrou (atendente, Automação, inatividade, mescla),
+     * para separar o que a equipe fechou do que fechou sozinho.
+     *
+     * @return list<array{name: string, count: int}>
+     */
+    private function byReason(Builder $period): array
+    {
+        $counts = [];
+
+        foreach ($period->where('tickets.status', TicketStatus::ENCERRADO->value)
+            ->leftJoin('close_reasons', 'close_reasons.id', '=', 'tickets.close_reason_id')
+            ->groupBy('close_reasons.name', 'tickets.closed_reason')
+            ->selectRaw('close_reasons.name as name, tickets.closed_reason as kind, count(*) as count')
+            ->get() as $row) {
+            $name = is_string($row->name) ? $row->name : (is_string($row->kind) ? ClosedReason::from($row->kind)->label() : 'Sem motivo');
+            $counts[$name] = ($counts[$name] ?? 0) + $this->int($row->count);
+        }
+
+        arsort($counts);
+
+        return array_map(fn (string $name, int $count): array => ['name' => $name, 'count' => $count], array_keys($counts), $counts);
+    }
+
+    /**
+     * Tickets do período por um nome (etiqueta da conversa, canal), do maior para o menor.
+     *
+     * @param  'tags.name'|'channels.name'  $column  coluna fixa do código, nunca entrada de fora (vai para o SQL)
+     * @return list<array{name: string, count: int}>
+     */
+    private function countBy(Builder $query, string $column): array
+    {
+        return [...$query->groupBy($column)
+            ->selectRaw($column.' as name, count(*) as count')
             ->orderByDesc('count')->orderBy('name')
             ->get()
             ->map(fn (object $row): array => ['name' => $this->text($row->name), 'count' => $this->int($row->count)])];

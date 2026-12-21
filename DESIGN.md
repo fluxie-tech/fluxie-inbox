@@ -557,6 +557,9 @@ aparece com mais de um canal.
 - Gráficos de Relatórios em HTML e SVG com tokens, sem biblioteca: `x-bar-chart`, `x-trend-chart`, `x-agent-chart` e
   `x-heatmap`. Cada um tem o desenho `aria-hidden` e o "Ver como tabela" (`x-chart-table`), que abre uma tabela sob o
   gráfico.
+  - O mapa de calor escreve o pico ("Pico: ter 14h, 23 mensagens") e, no toque, o valor da célula tocada embaixo dele.
+  - "Desempenho por atendente" é uma lista só: a barra da mediana contra o SLA e, sob o nome, assumidos e encerrados (sem tabela
+    que rola de lado). "Motivos de encerramento" e "Volume por etiqueta e por canal" usam o `x-bar-chart`.
 
 ### Inputs / Fields
 

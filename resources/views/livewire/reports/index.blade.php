@@ -98,6 +98,29 @@
     </x-panel>
 
     <div data-testid="split-grid" class="grid gap-6 2xl:grid-cols-2 2xl:items-start">
+        <x-panel title="Motivos de encerramento" subtitle="Os encerrados do período pelo motivo escolhido; sem motivo, por quem encerrou (atendente, Automação ou inatividade).">
+            <div class="p-4">
+                @if ($data['by_reason'] === [])
+                    <x-empty-state icon="chart-bar" title="Nenhum encerrado no período." />
+                @else
+                    <x-bar-chart data-testid="reason-volume" class="max-w-[560px]" caption="Motivos de encerramento" :rows="collect($data['by_reason'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
+                @endif
+            </div>
+        </x-panel>
+
+        <x-panel title="Volume por etiqueta e por canal" subtitle="Tickets do período por etiqueta da conversa e por número de WhatsApp.">
+            <div class="space-y-4 p-4">
+                @if ($data['by_tag'] === [] && $data['by_channel'] === [])
+                    <x-empty-state icon="chart-bar" title="Nenhum ticket no período." />
+                @else
+                    @if ($data['by_tag'] !== [])
+                        <x-bar-chart data-testid="tag-volume" class="max-w-[560px]" caption="Volume por etiqueta" :rows="collect($data['by_tag'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
+                    @endif
+                    <x-bar-chart data-testid="channel-volume" class="max-w-[560px] border-t border-line" caption="Volume por canal" :rows="collect($data['by_channel'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
+                @endif
+            </div>
+        </x-panel>
+
         <x-panel title="Volume por setor">
             <div class="p-4">
                 @if ($data['by_sector'] === [])
@@ -108,41 +131,16 @@
             </div>
         </x-panel>
 
-        <x-panel title="Desempenho por atendente" subtitle="Assumidos, primeira resposta e encerrados no período. Tempos em horário de expediente.">
+        <x-panel title="Desempenho por atendente" :subtitle="'1ª resposta mediana contra o SLA de '.$sla.' min, assumidos e encerrados no período. Tempos em horário de expediente.'">
             {{-- Sem atendimentos não há tabela: o estado vazio ocupa a largura do painel, inclusive no celular. --}}
             @if (collect($data['by_agent'])->isEmpty())
                 <x-empty-state icon="chart-bar" title="Nenhum atendimento no período." />
             @else
-            <div class="overflow-x-auto">
-                <flux:table class="w-full min-w-[40rem]">
-                    <caption class="sr-only">Desempenho por atendente</caption>
-                    <flux:table.columns class="bg-canvas">
-                        <flux:table.column class="px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Atendente</span></flux:table.column>
-                        <flux:table.column align="end" class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Assumidos</span></flux:table.column>
-                        <flux:table.column align="end" class="w-44 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">1ª resposta mediana</span></flux:table.column>
-                        <flux:table.column align="end" class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Encerrados</span></flux:table.column>
-                    </flux:table.columns>
-                    <flux:table.rows>
-                        @foreach ($data['by_agent'] as $row)
-                            <flux:table.row>
-                                <flux:table.cell class="px-4! py-[11px] border-line!">
-                                    <span class="flex min-w-0 items-center gap-2">
-                                        <x-avatar :name="$row['name']" size="xs" decorative />
-                                        <span class="truncate text-sm text-ink" title="{{ $row['name'] }}">{{ $row['name'] }}</span>
-                                    </span>
-                                </flux:table.cell>
-                                <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ $row['assigned'] }}</span></flux:table.cell>
-                                <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ \App\Livewire\Reports\Index::duration($row['median_seconds']) }}</span></flux:table.cell>
-                                <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ $row['closed'] }}</span></flux:table.cell>
-                            </flux:table.row>
-                        @endforeach
-                    </flux:table.rows>
-                </flux:table>
+            {{-- Uma lista por atendente (antes, tabela que rolava de lado no celular e gráfico repetindo a mesma mediana): a barra da 1ª resposta
+                 mediana contra o SLA e, sob o nome, assumidos e encerrados. --}}
+            <div class="p-4">
+                <x-agent-chart caption="Desempenho por atendente" :rows="collect($data['by_agent'])->map(fn ($row) => ['name' => $row['name'], 'seconds' => $row['median_seconds'], 'detail' => $row['assigned'].' '.($row['assigned'] === 1 ? 'assumido' : 'assumidos').' · '.$row['closed'].' '.($row['closed'] === 1 ? 'encerrado' : 'encerrados')])->all()" :sla-seconds="$sla * 60" />
             </div>
-                <div class="border-t border-line p-4">
-                    <p class="mb-3 text-xs font-semibold text-ink-3">1ª resposta mediana, contra o SLA de {{ $sla }} min</p>
-                    <x-agent-chart caption="1ª resposta mediana por atendente" :rows="collect($data['by_agent'])->map(fn ($row) => ['name' => $row['name'], 'seconds' => $row['median_seconds']])->all()" :sla-seconds="$sla * 60" />
-                </div>
             @endif
         </x-panel>
     </div>
