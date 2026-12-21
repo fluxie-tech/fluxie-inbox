@@ -92,8 +92,8 @@ class TicketDetailsBlocksTest extends TestCase
     public static function panels(): array
     {
         return [
-            'inbox' => [false, ['details-contact', 'details-ticket-tags', 'details-ticket', 'details-contact-tags', 'details-history']],
-            'histórico' => [true, ['details-contact', 'details-ticket-tags', 'details-ticket', 'details-timeline', 'details-contact-tags', 'details-history', 'contact-actions']],
+            'inbox' => [false, ['details-contact', 'details-tags', 'details-ticket-tags', 'details-contact-tags', 'details-ticket', 'details-history']],
+            'histórico' => [true, ['details-contact', 'details-tags', 'details-ticket-tags', 'details-contact-tags', 'details-ticket', 'details-timeline', 'details-history', 'contact-actions']],
         ];
     }
 
@@ -146,6 +146,18 @@ class TicketDetailsBlocksTest extends TestCase
         Livewire::actingAs($viewer)->test(Inbox::class)->call('select', $ticket->id)
             ->assertViewHas('canTransfer', $seesTransfer)
             ->assertViewHas('canClose', $seesClose);
+    }
+
+    /** Na folha do celular as ações ficam no pé, perto do polegar: depois de todos os blocos; o topo é o nome e o X. */
+    public function test_folha_de_detalhes_tem_o_nome_no_topo_e_as_acoes_no_pe(): void
+    {
+        $owner = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO);
+        $ticket->forceFill(['assigned_user_id' => $owner->id])->save();
+        $html = Livewire::actingAs($owner)->test(Inbox::class)->call('select', $ticket->id)->html();
+
+        $this->assertLessThan(strpos($html, 'data-testid="details-contact"'), strpos($html, 'aria-label="Fechar detalhes"'));
+        $this->assertGreaterThan(strpos($html, 'data-testid="details-history"'), strpos($html, 'data-testid="sheet-close"'));
     }
 
     public function test_folha_de_detalhes_do_historico_e_so_leitura_sem_transferir_nem_encerrar(): void

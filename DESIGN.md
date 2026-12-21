@@ -531,10 +531,13 @@ aparece com mais de um canal.
   - O campo cresce até 40 % da altura e rola por dentro; a 90 % do limite do servidor aparece o contador ("n / 4096").
   - O microfone só aparece quando o navegador grava num formato que vira OGG/Opus (`recordableMime`); sem ele, fica o Enviar.
 - **Detalhes** (`components/ticket-details.blade.php`): com prazo correndo, o SLA é a primeira coisa do painel (faixa com ícone, no
-  tom do estado). Depois vêm Contato, Etiquetas da conversa, Atendimento (setor, responsável, canal e aberto em; na Inbox o protocolo fica
-  no cabeçalho, no Histórico ele abre o bloco), Etiquetas do contato, Observações (aberta sempre que existe) e Atendimentos anteriores, cada um em duas linhas: protocolo
+  tom do estado). Depois vêm Contato, Etiquetas (um bloco com "Desta conversa" e "Do contato, em todas as conversas"), Atendimento (setor,
+  responsável, canal e aberto em; na Inbox o protocolo fica no cabeçalho, no Histórico ele abre o bloco), Observações (aberta
+  sempre que existe) e Atendimentos anteriores, cada um em duas linhas: protocolo
   e "data · setor · quem atendeu · motivo", mais a 1ª linha do resumo do encerramento para quem lê aquele atendimento. O número do
   WhatsApp aparece uma vez só (linha Telefone); quem pode corrigir vê o botão "Corrigir número do WhatsApp".
+  - Em folha (abaixo de `xl`) o topo é o nome do contato e o X; abaixo de `lg`, Transferir e Encerrar ficam numa barra presa ao pé
+    da folha, perto do polegar.
 
 ### Chips
 
@@ -574,8 +577,12 @@ marcado sobe para `surface` com `shadow-1`.
 - **Toast** (`flux:toast.group`) embaixo, no centro. O aviso com "Desfazer" (transferir, encerrar, tirar etiqueta)
   some em 6 s; apagar nota tem "Desfazer" de 8 s.
   O que precisa ficar é o `x-alert-toast`, em camada própria:
-  "WhatsApp desconectado" (com "Ver canais" para o administrador) e "Sem conexão com o servidor", ambos `role="alert"`,
-  que só saem quando a pessoa fecha ou a queda se resolve.
+  "WhatsApp desconectado" (com "Ver canais" para o administrador e, para os outros, "Avise o administrador") e "Sem conexão
+  com o servidor", ambos `role="alert"`, que só saem quando a pessoa fecha ou a queda se resolve.
+  - No claro o toast é invertido (fundo `ink`); no escuro segue o tema: `surface` com borda `line-strong`, texto `ink` e ícone no tom
+    do aviso.
+  - O alerta de SLA do sino tem "Abrir a mais atrasada" (`/inbox?atrasada=1`): abre a conversa estourada há mais tempo entre as que
+    a pessoa vê.
 - **Diálogo de confirmação** (`x-confirm-dialog`, um só, aberto por `data-confirm`): título, texto e botões Cancelar e
   Confirmar,
   este em `danger` quando destrói. Só aparece onde não há "Desfazer".

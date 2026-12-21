@@ -23,19 +23,11 @@
         <x-conversation-skeleton details />
     @endunless
 
-    <flux:button size="sm" variant="subtle" icon="x-mark" :class="$panel ? 'mb-3 shrink-0 self-start' : 'mb-3 shrink-0 self-start xl:hidden'" x-on:click="sheet = false">Fechar</flux:button>
-
-    {{-- Só abaixo de `lg`, onde o cabeçalho não tem os botões (decisão 5): tocar fecha a folha e abre a folha da ação; o foco volta à conversa em `ticketDetails.actionClosed`. Nunca no Histórico (só leitura). --}}
-    @if (! $readonly && ($canTransfer || $canClose))
-        <div class="mb-3 flex shrink-0 gap-2 lg:hidden">
-            @if ($canTransfer)
-                <flux:button data-testid="sheet-transfer" size="sm" icon="arrows-right-left" class="h-12 sheet-action flex-1" wire:click="openPanel('transfer')" x-on:click="actionOpened()">Transferir</flux:button>
-            @endif
-            @if ($canClose)
-                <flux:button data-testid="sheet-close" size="sm" icon="check-circle" class="h-12 sheet-action flex-1" wire:click="openPanel('close')" x-on:click="actionOpened()">Encerrar</flux:button>
-            @endif
-        </div>
-    @endif
+    {{-- Cabeçalho da folha: de quem é a conversa e o X (a alça também fecha). --}}
+    <div @class(['mb-3 flex shrink-0 items-center justify-between gap-2', 'xl:hidden' => ! $panel])>
+        <p class="min-w-0 truncate text-base font-semibold text-ink">{{ $ticket->contact->label() }}</p>
+        <flux:button size="sm" variant="subtle" icon="x-mark" class="shrink-0" aria-label="Fechar detalhes" x-on:click="sheet = false" />
+    </div>
 
     @if (! $readonly && $ticket->status !== \App\Enums\TicketStatus::ENCERRADO && $ticket->waiting_since !== null && $ticket->sla_due_at !== null)
         @php($slaState = $ticket->slaState())
@@ -90,4 +82,17 @@
                 </x-disclosure>
         @endif
     </livewire:contacts.contact-card>
+
+    {{-- Só abaixo de `lg`, onde o cabeçalho não tem os botões (decisão 5): uma barra presa ao pé da folha, perto do polegar. Tocar fecha a folha e abre a
+         da ação; o foco volta à conversa em `ticketDetails.actionClosed`. Nunca no Histórico (só leitura). Os negativos casam com o fundo da folha (`aside.sheet` em app.css: 1rem e a área segura do aparelho). --}}
+    @if (! $readonly && ($canTransfer || $canClose))
+        <div class="sticky -bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-10 -mx-4 -mb-[calc(1rem+env(safe-area-inset-bottom,0px))] mt-auto flex shrink-0 gap-2 border-t border-line bg-surface p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] lg:hidden">
+            @if ($canTransfer)
+                <flux:button data-testid="sheet-transfer" size="sm" icon="arrows-right-left" class="h-12 sheet-action flex-1" wire:click="openPanel('transfer')" x-on:click="actionOpened()">Transferir</flux:button>
+            @endif
+            @if ($canClose)
+                <flux:button data-testid="sheet-close" size="sm" icon="check-circle" class="h-12 sheet-action flex-1" wire:click="openPanel('close')" x-on:click="actionOpened()">Encerrar</flux:button>
+            @endif
+        </div>
+    @endif
 </aside>

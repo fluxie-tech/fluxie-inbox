@@ -70,10 +70,15 @@ class Inbox extends Component
     /** Sentido da troca Fila ↔ conversa neste pedido (`forward` abre, `backward` volta); sem ele, o redesenho pula a transição. */
     private ?string $slide = null;
 
-    /** Link de outra tela (`/inbox?ticket=ID`): abre o ticket, mas só se o usuário puder vê-lo. */
+    /**
+     * Link de outra tela (`/inbox?ticket=ID`): abre o ticket, mas só se o usuário puder vê-lo. O alerta de SLA do sino manda
+     * `/inbox?atrasada=1`: abre a conversa estourada há mais tempo entre as que o usuário vê, a que está no alerta naquela hora.
+     */
     public function mount(): void
     {
-        $id = request()->integer('ticket');
+        $id = request()->boolean('atrasada')
+            ? (Ticket::query()->slaBreachedFor($this->user())->orderBy('sla_due_at')->first(['id'])->id ?? 0)
+            : request()->integer('ticket');
 
         $ticket = $id > 0 ? $this->lookup()->readable($this->user(), $id) : null;
 

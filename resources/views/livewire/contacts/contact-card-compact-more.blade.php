@@ -1,9 +1,5 @@
-{{-- Painel de detalhes, parte de baixo (depois do Ticket, que vem do slot): Etiquetas do contato, Observações e Atendimentos anteriores. --}}
+{{-- Painel de detalhes, parte de baixo (depois do Atendimento, que vem do slot): Observações e Atendimentos anteriores. --}}
 <div wire:key="contact-card-compact-more" class="contents text-sm">
-    <x-disclosure title="Etiquetas do contato" remember="contact-tags" testid="details-contact-tags">
-        @include('livewire.contacts.tags', ['bare' => true])
-    </x-disclosure>
-
     {{-- Com observação ("cliente prioritário", "não ligar") o bloco sempre abre: não lembra que foi fechado. --}}
     <x-disclosure :title="'Observações ('.($contact->notes ? 1 : 0).')'" :open="(bool) $contact->notes" :remember="$contact->notes ? null : 'notes'" testid="details-notes">
         @if ($contact->notes)
