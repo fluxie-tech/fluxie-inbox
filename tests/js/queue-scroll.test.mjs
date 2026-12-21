@@ -12,6 +12,11 @@ test('passado o cabeçalho, desce e sobe pelo sentido', () => {
     assert.equal(scrollDirection(300, 260), 'up');
 });
 
+test('sem folga para rolar o cabeçalho não esconde (evita o pisca-pisca)', () => {
+    assert.equal(scrollDirection(100, 140, { room: 120 }), 'up');
+    assert.equal(scrollDirection(100, 140, { room: 400 }), 'down');
+});
+
 test('tremida menor que o passo não muda nada', () => {
     assert.equal(scrollDirection(100, 105), null);
 });
