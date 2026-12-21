@@ -4,7 +4,7 @@
     // Mediana da 1ª resposta por atendente contra o SLA: barra fina em `chart-1` (uma cor só, o nome ao lado diz de quem é) de 0 até max(SLA x 1,5, maior
     // mediana) em passos de 5 min, com a marca `ok` no SLA. Acima do SLA o valor fica em `danger` com o texto "acima do SLA" (a cor nunca é a única pista).
     // Cada linha é focável e nomeada; a dica abre com o mouse e com o foco e fecha com Esc. Abaixo de sm o nome e o valor ficam numa linha e a trilha
-    // na de baixo, para o nome nunca cobrir a barra. A tabela dos dados fica em "Ver como tabela".
+    // na de baixo, para o nome nunca cobrir a barra. A linha pode ter `detail` (Relatórios: assumidos e encerrados) sob o nome. A tabela dos dados fica em "Ver como tabela".
     $step = 300;
     $scale = max(1, (int) ceil(max($slaSeconds * 1.5, (int) collect($rows)->max('seconds')) / $step) * $step);
     $pos = fn (int $seconds): float => round(min(100, $seconds / $scale * 100), 2);
@@ -19,10 +19,10 @@
     <ul class="space-y-2" aria-label="{{ $caption }} (SLA {{ $slaMinutes }} min)">
         @foreach ($rows as $row)
             @php($above = $row['seconds'] !== null && $row['seconds'] > $slaSeconds)
-            @php($summary = $row['name'].': '.($row['seconds'] === null ? 'sem resposta medida' : $duration($row['seconds']).', '.$situation($row['seconds'])))
+            @php($summary = $row['name'].': '.($row['seconds'] === null ? 'sem resposta medida' : $duration($row['seconds']).', '.$situation($row['seconds'])).(isset($row['detail']) ? '; '.$row['detail'] : ''))
             <li x-data="chartTip" class="relative">
                 <div tabindex="0" role="img" aria-label="{{ $summary }}" x-on:mouseenter="show" x-on:mouseleave="hide" x-on:focus="show" x-on:blur="hide" x-on:keydown.escape.window.capture="escape" data-chart-row class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-sm text-sm sm:grid-cols-[8rem_1fr_6.5rem]">
-                    <span class="truncate text-ink-2" aria-hidden="true">{{ $row['name'] }}</span>
+                    <span class="min-w-0" aria-hidden="true"><span class="block truncate text-ink-2">{{ $row['name'] }}</span>@if (isset($row['detail']))<span class="block truncate text-xs text-ink-3">{{ $row['detail'] }}</span>@endif</span>
                     <div class="relative order-last col-span-2 h-4 sm:order-none sm:col-span-1" aria-hidden="true">
                         <span class="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-[4px] bg-line"></span>
                         @if ($row['seconds'] !== null)
