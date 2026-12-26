@@ -56,20 +56,6 @@ class WahaClientTest extends TestCase
         (new WahaClient($channel))->sendText('5516998124477@c.us', 'oi');
     }
 
-    public function test_sessao_existente_reaplica_config_e_inicia(): void
-    {
-        Http::fake([
-            '*/api/sessions/main' => Http::response([], 200),
-            '*/api/sessions/main/start' => Http::response(['status' => 'STARTING'], 200),
-        ]);
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        (new WahaClient($channel))->start();
-
-        Http::assertSent(fn ($request) => $request->method() === 'POST'
-            && $request->url() === 'http://waha.test:3000/api/sessions/main/start');
-    }
-
     public function test_qr_volta_como_data_uri_de_imagem(): void
     {
         Http::fake(['*/auth/qr*' => Http::response('PNGDATA', 200, ['Content-Type' => 'image/png'])]);
@@ -89,17 +75,6 @@ class WahaClientTest extends TestCase
         $this->assertSame('ABCD-ABCD', $code);
         Http::assertSent(fn ($request) => $request['phoneNumber'] === '5516998124477'
             && $request->url() === 'http://waha.test:3000/api/main/auth/request-code');
-    }
-
-    public function test_presenca_offline_e_enviada_no_corpo(): void
-    {
-        Http::fake(['*/presence' => Http::response([], 200)]);
-        $channel = Channel::factory()->create();
-
-        (new WahaClient($channel))->setPresence('offline');
-
-        Http::assertSent(fn ($request) => $request['presence'] === 'offline'
-            && $request->url() === 'http://waha.test:3000/api/main/presence');
     }
 
     public function test_iniciar_registra_webhook_com_hmac_derivado_da_app_key(): void

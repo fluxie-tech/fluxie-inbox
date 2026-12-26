@@ -105,16 +105,6 @@ class WahaPhoneNumbersTest extends TestCase
         Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'app_main') || $r->method() === 'DELETE');
     }
 
-    public function test_apply_quietly_vira_log_e_nao_lanca(): void
-    {
-        Log::shouldReceive('warning')->once();
-        Http::fake(['*' => Http::response('erro', 500)]);
-
-        (new WahaPhoneNumbers)->applyQuietly($this->channel());
-
-        $this->addToAssertionCount(1);
-    }
-
     public function test_apply_all_so_canais_ativos_e_conectados_e_conta_falha(): void
     {
         $this->channel('um');

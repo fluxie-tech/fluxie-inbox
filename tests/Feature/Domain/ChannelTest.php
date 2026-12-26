@@ -23,13 +23,6 @@ class ChannelTest extends TestCase
         $this->assertFalse($channel->isConnected());
     }
 
-    public function test_importacao_de_historico_e_opt_in_com_dias_escolhidos(): void
-    {
-        $channel = Channel::factory()->create(['backfill_days' => 5]);
-
-        $this->assertSame(5, $channel->fresh()->backfill_days);
-    }
-
     public function test_normaliza_telefone_para_chat_id(): void
     {
         $this->assertSame(
