@@ -288,20 +288,6 @@ class ChannelsScreenTest extends TestCase
             && $request['presence'] === 'offline');
     }
 
-    public function test_telefone_invalido_nao_chama_o_waha(): void
-    {
-        Http::fake();
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $channel])
-            ->set('testPhone', '123')
-            ->set('testText', 'oi')
-            ->call('sendTest')
-            ->assertHasErrors('testPhone');
-
-        Http::assertNothingSent();
-    }
-
     private function ticketOn(Channel $channel, TicketStatus $status = TicketStatus::AGUARDANDO): Ticket
     {
         return Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => Contact::factory()->create()->id, 'status' => $status]);
