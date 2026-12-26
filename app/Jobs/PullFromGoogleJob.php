@@ -18,7 +18,6 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 
 use function array_key_exists;
-use function in_array;
 
 /**
  * Passada única: traz o cadastro do Google para os contatos que já estavam ligados antes da chave existir. Até 200 por rodada
@@ -114,10 +113,7 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
         } catch (GooglePeopleException $e) {
             Log::warning('Google: passada de leitura falhou', ['reason' => $e->reason]);
 
-            // Só uma nova autorização resolve token recusado ou escopo faltando.
-            if (in_array($e->reason, ['unauthorized', 'insufficient_scope'], true)) {
-                $account->markNeedsReauth($e->reason);
-            }
+            $account->reauthIfRefused($e->reason);
 
             return [];
         }
