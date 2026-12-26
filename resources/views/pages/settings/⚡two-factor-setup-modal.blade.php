@@ -20,8 +20,6 @@ new class extends Component {
 
     public bool $showVerificationStep = false;
 
-    public bool $setupComplete = false;
-
     #[Validate('required|string|size:6', onUpdate: false)]
     public string $code = '';
 
@@ -86,8 +84,6 @@ new class extends Component {
 
         $confirmTwoFactorAuthentication(auth()->user(), $this->code);
 
-        $this->setupComplete = true;
-
         $this->closeModal();
 
         $this->dispatch('two-factor-enabled');
@@ -110,7 +106,6 @@ new class extends Component {
             'manualSetupKey',
             'qrCodeSvg',
             'showVerificationStep',
-            'setupComplete',
         );
 
         $this->resetErrorBag();
@@ -122,14 +117,6 @@ new class extends Component {
     #[Computed]
     public function modalConfig(): array
     {
-        if ($this->setupComplete) {
-            return [
-                'title' => __('Two-factor authentication enabled'),
-                'description' => __('Two-factor authentication is now enabled. Scan the QR code or enter the setup key in your authenticator app.'),
-                'buttonText' => __('Close'),
-            ];
-        }
-
         if ($this->showVerificationStep) {
             return [
                 'title' => __('Verify authentication code'),

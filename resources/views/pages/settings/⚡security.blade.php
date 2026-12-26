@@ -225,7 +225,7 @@ new #[Title('Segurança')] class extends Component {
                                 </flux:button>
                             </div>
 
-                            <livewire:pages::settings.two-factor.recovery-codes :$requiresConfirmation />
+                            <livewire:pages::settings.two-factor.recovery-codes />
                         @else
                             {{-- ink-2: o zinc-400 do variant="subtle" dá 2,6:1 no claro. --}}
                             <p class="text-ink-2">
