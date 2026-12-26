@@ -142,26 +142,6 @@ class UpdateWatchTest extends TestCase
         Notification::assertSentToTimes($admin, UpdateFinished::class, 1);
     }
 
-    /** @return array<string, array{UpdateStatus, int, UpdateStatus}> */
-    public static function parados(): array
-    {
-        return [
-            'conferindo parado' => [UpdateStatus::Conferindo, 21, UpdateStatus::Falhou],
-            'backup parado' => [UpdateStatus::Backup, 21, UpdateStatus::Falhou],
-            'conferindo recente' => [UpdateStatus::Conferindo, 19, UpdateStatus::Conferindo],
-            'aplicando parado' => [UpdateStatus::Aplicando, 6, UpdateStatus::Revertida],
-            'aplicando recente' => [UpdateStatus::Aplicando, 4, UpdateStatus::Aplicando],
-        ];
-    }
-
-    #[DataProvider('parados')]
-    public function test_estados_parados_fecham_so_depois_do_prazo(UpdateStatus $from, int $minutes, UpdateStatus $expected): void
-    {
-        $this->at($from, $minutes);
-
-        $this->assertSame($expected, $this->watch()->status);
-    }
-
     public function test_conferindo_parado_nao_toca_no_coolify(): void
     {
         $this->at(UpdateStatus::Conferindo, 21);
@@ -338,6 +318,7 @@ class UpdateWatchTest extends TestCase
             'conferindo com 20 min exatos segue' => [UpdateStatus::Conferindo, 1200, UpdateStatus::Conferindo, '0.1.0'],
             'backup com 20 min e 59 s segue' => [UpdateStatus::Backup, 1259, UpdateStatus::Backup, '0.1.0'],
             'conferindo com 21 min fecha' => [UpdateStatus::Conferindo, 1260, UpdateStatus::Falhou, '0.1.0'],
+            'backup com 21 min fecha' => [UpdateStatus::Backup, 1260, UpdateStatus::Falhou, '0.1.0'],
             'aplicando com 5 min exatos segue' => [UpdateStatus::Aplicando, 300, UpdateStatus::Aplicando, '0.1.0'],
             'aplicando com 5 min e 59 s segue' => [UpdateStatus::Aplicando, 359, UpdateStatus::Aplicando, '0.1.0'],
             'aplicando com 6 min devolve' => [UpdateStatus::Aplicando, 360, UpdateStatus::Revertida, '0.1.0'],

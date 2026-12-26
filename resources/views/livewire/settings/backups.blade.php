@@ -129,7 +129,7 @@
                     </div>
                 </div>
             @empty
-                <x-empty-state icon="circle-stack" title="Nenhum backup ainda." description="O primeiro sai no horário automático, ou use Criar backup agora." />
+                <x-empty-state title="Nenhum backup ainda." description="O primeiro sai no horário automático, ou use Criar backup agora." />
             @endforelse
         </x-panel>
     @endif

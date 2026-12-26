@@ -49,7 +49,7 @@ class BotEntry
     {
         $status = Ticket::query()->whereKey($incoming->ticket_id)->value('status');
 
-        if ($status === TicketStatus::PENDENTE->value || $status === TicketStatus::PENDENTE) {
+        if ($status === TicketStatus::PENDENTE) {
             AdvanceBotSessionJob::dispatch($incoming->ticket_id, $incoming->id)->afterCommit();
         }
     }

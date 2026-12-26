@@ -267,23 +267,6 @@ class ChannelsScreenTest extends TestCase
             && $request['phoneNumber'] === '5516998124477');
     }
 
-    public function test_importacao_de_historico_aceita_no_maximo_30_dias(): void
-    {
-        Http::fake(['*/api/sessions*' => Http::response(['status' => 'STARTING'], 200), '*/api/apps*' => Http::response([], 200)]);
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        $card = Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $channel])
-            ->set('backfill', true)
-            ->set('backfillDays', 31)
-            ->call('connect')
-            ->assertHasErrors(['backfillDays'])
-            ->assertSee('No máximo 30 dias');
-
-        $this->assertSame(0, $channel->fresh()->backfill_days);
-        $card->set('backfillDays', 30)->call('connect')->assertHasNoErrors();
-        $this->assertSame(30, $channel->fresh()->backfill_days);
-    }
-
     public function test_envia_texto_de_teste_normalizando_o_telefone(): void
     {
         Http::fake([
@@ -303,32 +286,6 @@ class ChannelsScreenTest extends TestCase
             && $request['text'] === 'Teste do painel');
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/presence')
             && $request['presence'] === 'offline');
-    }
-
-    public function test_telefone_invalido_nao_chama_o_waha(): void
-    {
-        Http::fake();
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $channel])
-            ->set('testPhone', '123')
-            ->set('testText', 'oi')
-            ->call('sendTest')
-            ->assertHasErrors('testPhone');
-
-        Http::assertNothingSent();
-    }
-
-    public function test_admin_renomeia_o_canal_existente(): void
-    {
-        $channel = Channel::factory()->create(['name' => 'Antigo', 'waha_session' => 'main']);
-
-        Livewire::actingAs(User::factory()->admin()->create())
-            ->test(ChannelCard::class, ['channel' => $channel])
-            ->set('channelName', 'Comercial')
-            ->call('rename');
-
-        $this->assertSame('Comercial', $channel->fresh()->name);
     }
 
     private function ticketOn(Channel $channel, TicketStatus $status = TicketStatus::AGUARDANDO): Ticket
@@ -621,6 +578,8 @@ class ChannelsScreenTest extends TestCase
         foreach ([0, 31] as $dias) {
             $card->set('backfillDays', $dias)->call('connect')->assertHasErrors('backfillDays');
         }
+        $card->assertSee('No máximo 30 dias');
+        $this->assertSame(0, $channel->fresh()?->backfill_days);
 
         foreach ([1, 30] as $dias) {
             $card->set('backfillDays', $dias)->call('connect')->assertHasNoErrors();

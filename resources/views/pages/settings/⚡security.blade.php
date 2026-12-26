@@ -9,13 +9,9 @@ use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Livewire\Attributes\Title;
 use Livewire\Component;
-/* @chisel-passkeys */
 use Laravel\Passkeys\Actions\DeletePasskey;
 use Livewire\Attributes\Locked;
-/* @end-chisel-passkeys */
-/* @chisel-2fa */
 use Livewire\Attributes\On;
-/* @end-chisel-2fa */
 
 new #[Title('Segurança')] class extends Component {
 
@@ -26,29 +22,20 @@ new #[Title('Segurança')] class extends Component {
     public string $password = '';
     public string $password_confirmation = '';
 
-    /* @chisel-2fa */
     public bool $canManageTwoFactor;
 
     public bool $twoFactorEnabled;
 
     public bool $requiresConfirmation;
-    /* @end-chisel-2fa */
 
-    /* @chisel-passkeys */
     #[Locked]
     public bool $canManagePasskeys;
 
     #[Locked]
     public array $passkeys = [];
 
-    /* @end-chisel-passkeys */
-
-    /**
-     * Mount the component.
-     */
     public function mount(DisableTwoFactorAuthentication $disableTwoFactorAuthentication): void
     {
-        /* @chisel-2fa */
         $this->canManageTwoFactor = Features::canManageTwoFactorAuthentication();
 
         if ($this->canManageTwoFactor) {
@@ -59,15 +46,12 @@ new #[Title('Segurança')] class extends Component {
             $this->twoFactorEnabled = auth()->user()->hasEnabledTwoFactorAuthentication();
             $this->requiresConfirmation = Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm');
         }
-        /* @end-chisel-2fa */
 
-        /* @chisel-passkeys */
         $this->canManagePasskeys = Features::canManagePasskeys();
 
         if ($this->canManagePasskeys) {
             $this->loadPasskeys();
         }
-        /* @end-chisel-passkeys */
     }
 
     /**
@@ -105,7 +89,6 @@ new #[Title('Segurança')] class extends Component {
         $this->dispatch('password-updated');
     }
 
-    /* @chisel-passkeys */
     /**
      * Load the user's passkeys.
      */
@@ -146,9 +129,7 @@ new #[Title('Segurança')] class extends Component {
     {
         return $moment->diffInSeconds(now(), false) < 60 ? 'agora' : $moment->diffForHumans();
     }
-    /* @end-chisel-passkeys */
 
-    /* @chisel-2fa */
     /**
      * Handle the two-factor authentication enabled event.
      */
@@ -171,7 +152,6 @@ new #[Title('Segurança')] class extends Component {
         // O botão clicado sai da tela: o foco vai para o título do cartão.
         $this->dispatch('focus-element', id: 'two-factor-title');
     }
-    /* @end-chisel-2fa */
 }; ?>
 
 <section class="w-full">
@@ -224,7 +204,6 @@ new #[Title('Segurança')] class extends Component {
                 </div>
             </x-panel>
 
-            {{-- @chisel-2fa --}}
             @if ($canManageTwoFactor)
                 <x-panel title="Duas etapas" title-id="two-factor-title" focusable subtitle="Além da senha, o login pede um código do seu celular.">
                     <x-slot:actions>
@@ -246,7 +225,7 @@ new #[Title('Segurança')] class extends Component {
                                 </flux:button>
                             </div>
 
-                            <livewire:pages::settings.two-factor.recovery-codes :$requiresConfirmation />
+                            <livewire:pages::settings.two-factor.recovery-codes />
                         @else
                             {{-- ink-2: o zinc-400 do variant="subtle" dá 2,6:1 no claro. --}}
                             <p class="text-ink-2">
@@ -264,9 +243,7 @@ new #[Title('Segurança')] class extends Component {
                     </div>
                 </x-panel>
             @endif
-            {{-- @end-chisel-2fa --}}
 
-            {{-- @chisel-passkeys --}}
             @if ($canManagePasskeys)
                 <x-panel title="Chaves de acesso" title-id="passkeys-title" focusable subtitle="Entre sem senha, com a biometria ou o PIN do aparelho.">
                     <div class="text-sm" wire:cloak>
@@ -314,7 +291,6 @@ new #[Title('Segurança')] class extends Component {
                     </div>
                 </x-panel>
             @endif
-            {{-- @end-chisel-passkeys --}}
         </div>
     </x-pages::settings.layout>
 </section>

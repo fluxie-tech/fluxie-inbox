@@ -40,17 +40,6 @@ class FirstStepsTest extends TestCase
         $this->actingAs(User::factory()->create())->get('/primeiros-passos')->assertForbidden();
     }
 
-    public function test_papel_retirado_com_a_tela_aberta_barra_a_acao(): void
-    {
-        $user = User::factory()->admin()->create();
-        $page = Livewire::actingAs($user)->test(FirstSteps::class);
-        $user->forceFill(['role' => UserRole::ATENDENTE])->save();
-
-        $page->call('skip')->assertForbidden();
-
-        $this->assertFalse(SetupState::concluded());
-    }
-
     public function test_concluida_responde_404(): void
     {
         SetupState::markConcluded();
@@ -366,6 +355,7 @@ class FirstStepsTest extends TestCase
 
         $admin->forceFill(['role' => UserRole::ATENDENTE])->save();
         $semPapel->call($acao, ...$args)->assertForbidden();
+        $this->assertFalse(SetupState::concluded());
 
         $admin->forceFill(['role' => UserRole::ADMIN])->save();
         SetupState::markConcluded();

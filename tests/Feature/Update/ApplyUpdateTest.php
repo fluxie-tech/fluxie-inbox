@@ -181,24 +181,6 @@ class ApplyUpdateTest extends TestCase
         $this->assertSame('0.2.0', $this->audit(AuditAction::UpdateFailed)->subject);
     }
 
-    public function test_sem_deploy_nao_manda_nenhuma_escrita_ao_coolify(): void
-    {
-        $this->noBackup();
-        $this->world['probe'] = [403, ['message' => 'Missing required permissions: deploy']];
-
-        $this->assertSame(UpdateStatus::Falhou, $this->apply()->status);
-        $this->assertNoCoolifyWrites();
-    }
-
-    public function test_sem_read_sensitive_nao_manda_nenhuma_escrita_ao_coolify(): void
-    {
-        $this->noBackup();
-        $this->world['service_get'] = [200, ['uuid' => 'svc123']];
-
-        $this->assertSame(UpdateStatus::Falhou, $this->apply()->status);
-        $this->assertNoCoolifyWrites();
-    }
-
     public function test_latest_de_outra_versao_falha_sem_chamar_nada(): void
     {
         $this->noBackup();

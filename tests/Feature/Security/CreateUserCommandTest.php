@@ -55,7 +55,7 @@ class CreateUserCommandTest extends TestCase
 
     public function test_recusa_papel_invalido_sem_criar_nada(): void
     {
-        $this->artisan('app:create-user', ['email' => 'x@example.com', 'name' => 'X', '--role' => 'root'])->assertFailed();
+        $this->artisan('app:create-user', ['email' => 'x@example.com', 'name' => 'X', '--role' => 'root'])->expectsOutputToContain('admin')->assertFailed();
 
         $this->assertSame(0, User::count());
     }
@@ -91,11 +91,6 @@ class CreateUserCommandTest extends TestCase
         $this->artisan('app:create-user', ['email' => '', 'name' => 'X'])->expectsOutputToContain('e-mail')->assertFailed();
 
         $this->assertSame(0, User::count());
-    }
-
-    public function test_recusa_papel_invalido_dizendo_quais_valem(): void
-    {
-        $this->artisan('app:create-user', ['email' => 'x@example.com', 'name' => 'X', '--role' => 'root'])->expectsOutputToContain('admin')->assertFailed();
     }
 
     public function test_aceita_senha_de_exatamente_8_caracteres_e_grava_o_nome(): void

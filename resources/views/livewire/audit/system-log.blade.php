@@ -27,7 +27,7 @@
     <div data-panel class="lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
         {{-- Sem eventos não há tabela: o estado vazio ocupa a largura do painel, inclusive no celular. --}}
         @if ($logs->isEmpty())
-            <x-empty-state icon="clipboard-document-list" title="Nenhum evento no período." description="Ajuste os filtros para ampliar a busca." />
+            <x-empty-state title="Nenhum evento no período." description="Ajuste os filtros para ampliar a busca." />
         @else
         <flux:table role="table" aria-label="Eventos do sistema" class="table-cards w-full">
             <thead role="rowgroup" class="bg-canvas" data-flux-columns>

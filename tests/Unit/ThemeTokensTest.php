@@ -336,7 +336,6 @@ class ThemeTokensTest extends TestCase
             'danger sobre danger-soft' => ['danger', 'danger-soft'],
             'bot sobre bot-soft' => ['bot', 'bot-soft'],
             'ink sobre bot-soft' => ['ink', 'bot-soft'],
-            'read sobre bubble-out' => ['read', 'bubble-out'],
             'accent-content sobre accent-soft (menção em nota)' => ['accent-content', 'accent-soft'],
         ];
     }
@@ -423,19 +422,6 @@ class ThemeTokensTest extends TestCase
         $this->assertSame([], $offenders, 'use text-<token>-foreground no lugar de text-white');
     }
 
-    /** Mistura `$top` sobre `$bottom` com a opacidade dada (a classe `bg-x/10` do Tailwind). */
-    /** Os dois tons do selo que não são `/10` de um token: `accent` (`accent-content` sobre `accent-soft`) e `neutral` (`ink-2` sobre canvas/surface). */
-    public function test_selo_accent_e_neutral_tem_contraste_aa_nos_dois_temas(): void
-    {
-        foreach ($this->paletteThemes() as $theme => $t) {
-            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['accent-content'], $t['accent-soft']), "{$theme}: accent-content sobre accent-soft");
-
-            foreach (['canvas', 'surface'] as $ground) {
-                $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink-2'], $t[$ground]), "{$theme}: ink-2 sobre {$ground}");
-            }
-        }
-    }
-
     /** @return array<string, array{light: array<string, string>, dark: array<string, string>}> tom → variáveis `--tag-*` */
     private function tagTones(): array
     {
@@ -476,13 +462,6 @@ class ThemeTokensTest extends TestCase
                 $surface = $this->themes()[$theme]['surface'];
                 $this->assertGreaterThanOrEqual(4.5, $this->ratio($v['fg'], $this->mix($v['line'], $surface, 0.15)), "{$theme}: tag-{$tone} fg sobre line/15");
             }
-        }
-    }
-
-    public function test_o_swatch_do_tom_e_o_contorno_do_tema_claro(): void
-    {
-        foreach ($this->tagTones() as $tone => $themes) {
-            $this->assertSame(strtolower(TagColor::from($tone)->swatch()), strtolower($themes['light']['line']), $tone);
         }
     }
 

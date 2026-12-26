@@ -103,7 +103,7 @@ class WaitingSinceTest extends TestCase
         $agent = User::factory()->create();
         $ticket = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $agent->id, 'waiting_since' => now()->subMinutes(5)]);
 
-        app(SendTicketMessage::class)($ticket, $agent, 'Segue o orçamento');
+        app(SendTicketMessage::class)->deliver(app(OutgoingMessages::class)->create($ticket, $agent, 'Segue o orçamento'));
 
         $this->assertNull($ticket->fresh()?->waiting_since);
     }

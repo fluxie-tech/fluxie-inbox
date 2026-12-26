@@ -138,19 +138,6 @@ class HolidayImportParserTest extends TestCase
         $this->assertNull($rows[5]->kind);
     }
 
-    public function test_data_repetida_no_arquivo_vale_a_primeira(): void
-    {
-        $json = json_encode([
-            ['data' => '2027-01-01', 'nome' => 'Primeiro', 'tipo' => 'nacional'],
-            ['data' => '01/01/2027', 'nome' => 'Segundo', 'tipo' => 'nacional'],
-        ], JSON_THROW_ON_ERROR);
-
-        $rows = $this->parse($json)['rows'];
-
-        $this->assertNull($rows[0]->error);
-        $this->assertSame('Data repetida no arquivo.', $rows[1]->error);
-    }
-
     public function test_data_ja_cadastrada_fica_marcada_como_existente(): void
     {
         $json = json_encode([

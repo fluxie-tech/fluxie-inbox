@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
+use function in_array;
 use function is_int;
 use function is_string;
 
@@ -149,6 +150,14 @@ class GoogleAccount
     public function markNeedsReauth(string $reason): void
     {
         $this->current()?->forceFill(['status' => GoogleConnectionStatus::NEEDS_REAUTH, 'last_error' => $reason])->save();
+    }
+
+    /** Só uma nova autorização resolve token recusado ou escopo faltando; os demais erros passam sozinhos ou são só de um contato. */
+    public function reauthIfRefused(string $reason): void
+    {
+        if (in_array($reason, ['unauthorized', 'insufficient_scope'], true)) {
+            $this->markNeedsReauth($reason);
+        }
     }
 
     private function refresh(GoogleConnection $connection): ?string

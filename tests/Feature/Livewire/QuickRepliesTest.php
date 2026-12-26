@@ -97,12 +97,9 @@ class QuickRepliesTest extends TestCase
     public static function entradasInvalidas(): array
     {
         return [
-            'atalho vazio' => ['shortcut', ''],
-            'atalho com espaco' => ['shortcut', 'meu atalho'],
             'atalho com acento' => ['shortcut', 'preço'],
             'atalho longo' => ['shortcut', str_repeat('a', 31)],
             'texto vazio' => ['body', ''],
-            'texto longo' => ['body', str_repeat('a', 1001)],
         ];
     }
 

@@ -64,12 +64,6 @@ class ResetSystem
         return app()->isDownForMaintenance() && (Cache::has(self::STARTED) || ($state['kind'] === 'reset' && $state['status'] === 'failed'));
     }
 
-    /**
-     * Esvazia o volume `app-storage`, que só o serviço `app` monta (por isso roda no request e no `--continue`, nunca no job):
-     * o disco `local` (dumps enviados, anexos do compositor, bloco "Enviar mídia") e a pasta dos dumps órfãos. O `public` fica.
-     *
-     * @return int quantos arquivos foram apagados
-     */
     public function wipeLocalFiles(): int
     {
         return $this->files->local();

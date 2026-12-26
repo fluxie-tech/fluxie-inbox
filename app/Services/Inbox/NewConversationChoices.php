@@ -21,16 +21,6 @@ final class NewConversationChoices
         return Ticket::query()->open()->readableBy($user)->where('contact_id', $contactId)->orderByDesc('opened_at')->orderByDesc('id')->first();
     }
 
-    public function channel(?int $id): Channel
-    {
-        return Channel::query()->findOrFail($id);
-    }
-
-    public function sector(?int $id): Sector
-    {
-        return Sector::query()->findOrFail($id);
-    }
-
     /** @return array{contact: ?Contact, matches: Collection<int, Contact>, channels: Collection<int, Channel>, sectors: Collection<int, Sector>} */
     public function forView(User $user, ?int $contactId, string $search): array
     {

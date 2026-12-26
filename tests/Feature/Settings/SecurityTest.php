@@ -113,33 +113,9 @@ class SecurityTest extends TestCase
             ->set('password_confirmation', 'new-password')
             ->call('updatePassword');
 
-        $response->assertHasNoErrors();
+        $response->assertHasNoErrors()->assertDispatched('password-updated');
 
         $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
-    }
-
-    public function test_senha_trocada_avisa_a_tela_para_fechar_o_formulario(): void
-    {
-        $this->actingAs(User::factory()->create(['password' => Hash::make('password')]));
-
-        Livewire::test('pages::settings.security')
-            ->set('current_password', 'password')
-            ->set('password', 'new-password')
-            ->set('password_confirmation', 'new-password')
-            ->call('updatePassword')
-            ->assertDispatched('password-updated');
-    }
-
-    public function test_senha_recusada_nao_fecha_o_formulario(): void
-    {
-        $this->actingAs(User::factory()->create(['password' => Hash::make('password')]));
-
-        Livewire::test('pages::settings.security')
-            ->set('current_password', 'errada')
-            ->set('password', 'new-password')
-            ->set('password_confirmation', 'new-password')
-            ->call('updatePassword')
-            ->assertNotDispatched('password-updated');
     }
 
     public function test_senha_atual_errada_nao_apaga_a_senha_nova_digitada(): void
@@ -151,6 +127,8 @@ class SecurityTest extends TestCase
             ->set('password', 'new-password')
             ->set('password_confirmation', 'new-password')
             ->call('updatePassword')
+            ->assertHasErrors(['current_password'])
+            ->assertNotDispatched('password-updated')
             ->assertSet('current_password', '')
             ->assertSet('password', 'new-password')
             ->assertSet('password_confirmation', 'new-password');
@@ -165,7 +143,8 @@ class SecurityTest extends TestCase
 
         Livewire::test('pages::settings.security')
             ->call('deletePasskey', $passkey->id)
-            ->assertSet('passkeys', fn (array $lista) => array_column($lista, 'name') === ['Celular']);
+            ->assertSet('passkeys', fn (array $lista) => array_column($lista, 'name') === ['Celular'])
+            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Chave de acesso removida.');
 
         $this->assertDatabaseMissing('passkeys', ['id' => $passkey->id]);
         $this->assertDatabaseHas('passkeys', ['id' => $outra->id]);
@@ -228,36 +207,8 @@ class SecurityTest extends TestCase
             ->assertSet('passkeys', fn (array $lista) => $lista[0]['created_at_diff'] === $texto);
     }
 
-    public function test_remover_chave_de_acesso_avisa_com_toast(): void
-    {
-        $user = User::factory()->create();
-        $passkey = $this->passkeyDe($user, 'Notebook');
-        $this->actingAs($user);
-
-        Livewire::test('pages::settings.security')
-            ->call('deletePasskey', $passkey->id)
-            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Chave de acesso removida.');
-    }
-
     private function passkeyDe(User $user, string $nome): Passkey
     {
         return $user->passkeys()->create(['name' => $nome, 'credential_id' => 'cred-'.$nome.$user->id, 'credential' => ['id' => 'x']]);
-    }
-
-    public function test_correct_password_must_be_provided_to_update_password(): void
-    {
-        $user = User::factory()->create([
-            'password' => Hash::make('password'),
-        ]);
-
-        $this->actingAs($user);
-
-        $response = Livewire::test('pages::settings.security')
-            ->set('current_password', 'wrong-password')
-            ->set('password', 'new-password')
-            ->set('password_confirmation', 'new-password')
-            ->call('updatePassword');
-
-        $response->assertHasErrors(['current_password']);
     }
 }

@@ -5,8 +5,6 @@ namespace App\Services\Waha;
 use App\Models\Channel;
 use App\Settings\CallSettings;
 
-use function is_array;
-
 /**
  * Aplica a recusa de ligações em cada sessão pelo app `calls` do WAHA. Gravar (POST/PUT) reinicia a sessão por alguns
  * segundos, então só se grava quando o app existente difere do desejado; e o WAHA cria app até para sessão que não existe,
@@ -26,16 +24,7 @@ class WahaCalls
         $session = $client->sessionName();
         $id = 'app_'.$session;
 
-        $response = $client->http()->get('/api/apps', ['session' => $session]);
-        $client->check($response);
-
-        $existing = null;
-
-        foreach ((array) $response->json() as $app) {
-            if (is_array($app) && ($app['id'] ?? null) === $id) {
-                $existing = $app;
-            }
-        }
+        $existing = $this->findApp($client, 'id', $id);
 
         if (! CallSettings::rejects()) {
             if ($existing === null) {

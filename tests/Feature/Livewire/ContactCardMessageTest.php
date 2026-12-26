@@ -55,11 +55,10 @@ class ContactCardMessageTest extends TestCase
 
     public function test_cartao_sem_telefone_nao_tem_os_botoes(): void
     {
-        $solo = Message::factory()->for($this->ticket)->create(['type' => 'contact', 'body' => 'Contato: Sem Fone', 'wa_message_id' => 'W2']);
+        Message::factory()->for($this->ticket)->create(['type' => 'contact', 'body' => 'Contato: Sem Fone', 'wa_message_id' => 'W2']);
         $this->card->delete();
 
         $this->screen()->assertSee('Sem Fone')->assertDontSee('Adicionar aos contatos')->assertDontSee('Conversar');
-        $this->assertNotNull($solo);
     }
 
     public function test_adicionar_cria_o_contato_sem_duplicar_e_o_cartao_passa_a_dizer_que_ja_esta(): void

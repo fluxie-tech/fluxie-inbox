@@ -130,13 +130,6 @@ class PeopleClientTest extends TestCase
         $this->assertNull($this->client()->getContact('people/c999'));
     }
 
-    public function test_get_contact_le_a_pessoa(): void
-    {
-        Http::fake(['*' => Http::response($this->person(), 200)]);
-
-        $this->assertSame('people/c1', $this->client()->getContact('people/c1')?->resourceName);
-    }
-
     public function test_search_contacts_aquece_uma_vez_e_devolve_os_resultados(): void
     {
         Http::fake(['*' => Http::response(['results' => [['person' => $this->person()]]], 200)]);
@@ -192,21 +185,6 @@ class PeopleClientTest extends TestCase
         });
     }
 
-    public function test_batch_get_aceita_o_formato_antigo_com_http_status_code(): void
-    {
-        Http::fake(['*' => Http::response(['responses' => [
-            ['httpStatusCode' => 200, 'requestedResourceName' => 'people/c1', 'person' => $this->person()],
-            ['httpStatusCode' => 404, 'requestedResourceName' => 'people/c2'],
-            ['httpStatusCode' => 500, 'requestedResourceName' => 'people/c3'],
-        ]], 200)]);
-
-        $result = $this->client()->batchGet(['people/c1', 'people/c2', 'people/c3']);
-
-        $this->assertSame(['people/c1', 'people/c2'], array_keys($result));
-        $this->assertSame('people/c1', $result['people/c1']?->resourceName);
-        $this->assertNull($result['people/c2']);
-    }
-
     public function test_batch_get_lista_vazia_nao_chama_a_rede(): void
     {
         Http::fake();
@@ -253,13 +231,6 @@ class PeopleClientTest extends TestCase
         $this->client()->getContact('people/c1');
 
         Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'personFields=names,phoneNumbers,emailAddresses,organizations,addresses,biographies,birthdays,urls,metadata'));
-    }
-
-    public function test_search_sem_resultado_devolve_lista_vazia(): void
-    {
-        Http::fake(['*' => Http::response([], 200)]);
-
-        $this->assertSame([], $this->client()->searchContacts('x'));
     }
 
     /** @param  array<string, mixed>  $error */

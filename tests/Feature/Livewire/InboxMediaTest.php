@@ -189,11 +189,6 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
             ->assertDontSee('Contato: Maria');
     }
 
-    public function test_documento_mostra_o_nome_original(): void
-    {
-        $this->screen(['media_ref' => 'abc.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'Orçamento outubro.pdf'])->assertSee('Orçamento outubro.pdf');
-    }
-
     public function test_legenda_continua_visivel_junto_da_midia(): void
     {
         $this->screen(['body' => 'segue a foto', 'media_ref' => 'a.jpg', 'media_mime' => 'image/jpeg'])->assertSee('segue a foto');

@@ -94,8 +94,6 @@
                         </li>
                     @endforeach
                 </ol>
-                @endif
-                @if ($open)
                     @if ($stale)
                         <p class="border-t border-line px-4 py-3 text-sm text-danger" role="alert">Sem confirmação há mais de 30 minutos. Veja a recuperação em docs/deploy.md.</p>
                     @endif

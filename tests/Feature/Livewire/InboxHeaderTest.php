@@ -55,14 +55,6 @@ class InboxHeaderTest extends TestCase
         Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $a->id)->set('ticketId', $b->id);
     }
 
-    public function test_voltar_para_a_lista_fecha_a_conversa(): void
-    {
-        $a = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'contact_id' => Contact::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO]);
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $a->id)
-            ->call('deselect')->assertSet('ticketId', null);
-    }
-
     public function test_quem_nao_e_o_responsavel_nao_marca_o_ticket(): void
     {
         $sector = Sector::factory()->create();

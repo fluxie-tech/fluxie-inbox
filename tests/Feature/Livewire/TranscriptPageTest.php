@@ -80,7 +80,6 @@ class TranscriptPageTest extends TestCase
     {
         $nota = TicketNote::factory()->for($this->ticket)->create(['user_id' => $this->me->id]);
         $cartao = $this->msg(1, ['type' => 'contact', 'body' => 'Contato: Maria Souza (+55 16 99999-0001)', 'wa_message_id' => 'W1']);
-        $from = $this->msg(2);
 
         $outro = User::factory()->admin()->create();
         $this->page($cartao, null, ['oldest' => false], $outro)->call('deleteNote', $nota->id)->assertForbidden();
@@ -94,7 +93,6 @@ class TranscriptPageTest extends TestCase
         $pagina->call('addContact', $cartao->id, 0);
         $contato = Contact::query()->where('wa_id', '5516999990001@c.us')->firstOrFail();
         $pagina->call('chatWith', $cartao->id, 0)->assertDispatched('start-conversation', contactId: $contato->id);
-        $this->assertNotNull($from);
     }
 
     public function test_autor_que_nao_le_mais_o_ticket_nao_apaga_a_nota(): void

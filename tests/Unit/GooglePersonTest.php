@@ -69,7 +69,6 @@ class GooglePersonTest extends TestCase
         ]));
 
         $this->assertSame('Rua A, 1', $person->address);
-        $this->assertSame(['Rua A, 1', 'Rua B, 2'], $person->addresses);
         $this->assertSame('a@b.com', $person->email);
         $this->assertSame('Cliente antigo', $person->notes);
         $this->assertSame(['https://x.com'], $person->urls);

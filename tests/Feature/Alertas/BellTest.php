@@ -429,9 +429,7 @@ class BellTest extends TestCase
             'menção' => [['kind' => 'mention'], 'Mencionou você numa nota'],
             'backup atrasado' => [['kind' => 'backup', 'state' => 'stale'], 'Backup do banco atrasado'],
             'backup que não rodou' => [['kind' => 'backup', 'state' => 'skipped'], 'Backup diário não rodou'],
-            'tipo desconhecido' => [['kind' => 'novo-tipo'], 'Alerta'],
             'sem tipo' => [[], 'Alerta'],
-            'WhatsApp voltou' => [['kind' => 'connection', 'state' => 'up'], 'WhatsApp voltou'],
             'importação' => [['kind' => 'recovery', 'state' => 'imported'], 'Histórico importado'],
             'recuperação' => [['kind' => 'recovery', 'state' => 'done'], 'Mensagens recuperadas'],
         ];

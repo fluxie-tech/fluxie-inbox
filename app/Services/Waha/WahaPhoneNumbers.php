@@ -5,7 +5,6 @@ namespace App\Services\Waha;
 use App\Models\Channel;
 
 use function array_intersect_key;
-use function is_array;
 use function is_string;
 
 /**
@@ -33,17 +32,8 @@ class WahaPhoneNumbers
         $client = new WahaClient($channel);
         $session = $client->sessionName();
 
-        $response = $client->http()->get('/api/apps', ['session' => $session]);
-        $client->check($response);
-
         // O WAHA aceita um só app deste tipo por sessão: acha pelo tipo, qualquer que seja o id.
-        $existing = null;
-
-        foreach ((array) $response->json() as $app) {
-            if (is_array($app) && ($app['app'] ?? null) === 'brazilian-phone-numbers') {
-                $existing = $app;
-            }
-        }
+        $existing = $this->findApp($client, 'app', 'brazilian-phone-numbers');
 
         $id = is_string($existing['id'] ?? null) ? $existing['id'] : 'brphone_'.$session;
 

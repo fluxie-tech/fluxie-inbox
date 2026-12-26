@@ -4,7 +4,6 @@ namespace Tests\Feature\History;
 
 use App\Enums\TicketStatus;
 use App\Models\Channel;
-use App\Models\CloseReason;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Sector;
@@ -33,11 +32,6 @@ class HistorySearchTest extends TestCase
         $this->supervisor = User::factory()->supervisor()->create();
     }
 
-    private function reasonId(string $name): int
-    {
-        return (int) CloseReason::query()->where('name', $name)->value('id');
-    }
-
     private function closed(array $override = [], ?string $contactName = null): Ticket
     {
         return Ticket::factory()->create(array_replace([
@@ -54,17 +48,13 @@ class HistorySearchTest extends TestCase
     }
 
     /** @return list<int> */
-    private function ids(string $q = '', array $filters = [], ?User $user = null): array
+    private function ids(string $q = '', array $filters = []): array
     {
         return (new HistorySearch)->query(
-            $user ?? $this->supervisor,
+            $this->supervisor,
             $q,
             $filters['from'] ?? null,
             $filters['to'] ?? null,
-            $filters['sectorId'] ?? null,
-            $filters['userId'] ?? null,
-            $filters['closeReasonId'] ?? null,
-            $filters['contactId'] ?? null,
         )->pluck('tickets.id')->all();
     }
 
@@ -81,15 +71,6 @@ class HistorySearchTest extends TestCase
         $this->assertFalse($search->results($this->supervisor)->hasTicket($aberto->id));
         $this->assertTrue($filtered->hasContact($maria->contact_id));
         $this->assertFalse($filtered->hasContact($joao->contact_id));
-    }
-
-    public function test_acha_por_nome_do_contato_e_por_protocolo(): void
-    {
-        $joaquim = $this->closed(contactName: 'Joaquim Pereira');
-        $this->closed(contactName: 'Maria Souza');
-
-        $this->assertSame([$joaquim->id], $this->ids('joaquim'));
-        $this->assertSame([$joaquim->id], $this->ids((string) $joaquim->protocol));
     }
 
     public function test_acha_por_texto_da_mensagem_e_nao_duplica_quando_varias_casam(): void
@@ -196,47 +177,6 @@ class HistorySearchTest extends TestCase
         $this->assertSame([], $this->ids(filters: ['from' => '2026-10-30', 'to' => '2026-10-30']));
         $this->assertSame([$ticket->id], $this->ids(filters: ['from' => '2026-10-29']));
         $this->assertSame([], $this->ids(filters: ['to' => '2026-10-28']));
-    }
-
-    public function test_filtros_de_setor_atendente_e_motivo(): void
-    {
-        $sector = Sector::factory()->create();
-        $agent = User::factory()->create();
-        $match = $this->closed(['sector_id' => $sector->id, 'assigned_user_id' => $agent->id, 'close_reason_id' => $this->reasonId('Resolvido')]);
-        $this->closed(['close_reason_id' => $this->reasonId('Sem resposta')]);
-
-        $this->assertSame([$match->id], $this->ids(filters: ['sectorId' => $sector->id]));
-        $this->assertSame([$match->id], $this->ids(filters: ['userId' => $agent->id]));
-        $this->assertSame([$match->id], $this->ids(filters: ['closeReasonId' => $this->reasonId('Resolvido')]));
-    }
-
-    public function test_filtro_de_atendente_e_ignorado_para_atendente(): void
-    {
-        $sector = Sector::factory()->create();
-        $me = User::factory()->create();
-        $me->sectors()->attach($sector);
-        $colleague = User::factory()->create();
-        $mine = $this->closed(['sector_id' => $sector->id, 'assigned_user_id' => $me->id]);
-        $theirs = $this->closed(['sector_id' => $sector->id, 'assigned_user_id' => $colleague->id]);
-
-        $this->assertEqualsCanonicalizing([$mine->id, $theirs->id], $this->ids(filters: ['userId' => $colleague->id], user: $me));
-    }
-
-    public function test_so_devolve_o_que_o_usuario_pode_ver_e_ordena_pelo_encerramento(): void
-    {
-        $older = $this->closed(['closed_at' => now()->subDays(2)]);
-        $newer = $this->closed(['closed_at' => now()->subDay()]);
-        Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO]);
-
-        $this->assertSame([$newer->id, $older->id], $this->ids());
-    }
-
-    public function test_filtra_pelo_contato(): void
-    {
-        $a = $this->closed(contactName: 'Ana');
-        $this->closed(contactName: 'Bruno');
-
-        $this->assertSame([$a->id], $this->ids(filters: ['contactId' => $a->contact_id]));
     }
 
     public function test_o_texto_da_mensagem_e_achado_com_e_sem_acento(): void

@@ -28,7 +28,7 @@
         @vite(['resources/css/app.css', 'resources/js/restore-progress.js'])
     </head>
     <body class="min-h-screen bg-canvas text-ink antialiased">
-        {{-- Mesmo visual do layout de Acesso (layouts/auth/simple), como as páginas de erro: sem Livewire e sem banco. --}}
+        {{-- Mesmo visual do layout de Acesso (layouts/auth), como as páginas de erro: sem Livewire e sem banco. --}}
         <main data-restore-progress class="flex min-h-svh flex-col items-center gap-8 px-4 py-8 sm:py-12">
             <div class="flex w-full max-w-[400px] flex-col gap-6">
                 <div class="flex flex-col items-center gap-3 self-center">

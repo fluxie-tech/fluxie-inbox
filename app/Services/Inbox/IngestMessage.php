@@ -49,7 +49,7 @@ class IngestMessage
             return null;
         }
 
-        $existing = $this->find($channel, $incoming->waId);
+        $existing = Message::query()->waMessage($channel->id, $incoming->waId)->first();
 
         if ($existing !== null) {
             return $existing;
@@ -121,10 +121,5 @@ class IngestMessage
         if ($mode === IngestMode::LIVE) {
             app(SyncContactPhoto::class)->queueFor($contact, $channel);
         }
-    }
-
-    private function find(Channel $channel, string $waId): ?Message
-    {
-        return Message::query()->waMessage($channel->id, $waId)->first();
     }
 }

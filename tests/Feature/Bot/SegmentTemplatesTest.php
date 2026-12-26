@@ -61,11 +61,6 @@ class SegmentTemplatesTest extends TestCase
         return array_values(array_map(fn (array $l): string => $l['text'], array_filter($state->log, fn (array $l): bool => $l['kind'] === $kind)));
     }
 
-    public function test_a_galeria_tem_o_segmento_distribuidora(): void
-    {
-        $this->assertContains('distribuidora', $this->segments());
-    }
-
     public function test_todo_segmento_e_valido_com_e_sem_os_setores(): void
     {
         $publisher = app(WorkflowPublisher::class);

@@ -17,7 +17,6 @@ use function usort;
 final readonly class GoogleAgenda
 {
     /**
-     * @param  list<string>  $addresses  todos os endereços da fonte CONTACT
      * @param  array{year: int, month: int, day: int}|null  $birthday  só com ano, mês e dia
      * @param  list<string>  $urls
      * @param  array<string, list<array<string, mixed>>>  $entries  por campo (`emailAddresses`, `addresses`, `urls`, `organizations`), as entradas da fonte CONTACT como o Google as guarda (sem metadados nem campos de leitura)
@@ -28,7 +27,6 @@ final readonly class GoogleAgenda
         public ?string $company = null,
         public ?string $jobTitle = null,
         public ?string $address = null,
-        public array $addresses = [],
         public ?string $notes = null,
         public ?array $birthday = null,
         public array $urls = [],
@@ -52,7 +50,6 @@ final readonly class GoogleAgenda
             self::first($data, 'organizations', ['name']),
             self::first($data, 'organizations', ['title']),
             self::first($data, 'addresses', ['formattedValue']),
-            self::all($data, 'addresses', 'formattedValue'),
             self::first($data, 'biographies', ['value']),
             self::birthday($data),
             self::all($data, 'urls', 'value'),

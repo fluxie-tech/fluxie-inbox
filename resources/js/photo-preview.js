@@ -3,7 +3,7 @@
 import { consumeEscape } from './escape-consumer.js';
 
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('photoPreview', () => ({
+    const preview = () => ({
         open: false,
 
         // Foco no X ao abrir e de volta à foto ao fechar: sem isso o foco ficaria atrás do véu e o Esc não chegaria aqui.
@@ -24,28 +24,10 @@ document.addEventListener('alpine:init', () => {
                 this.close();
             }
         },
-    }));
+    });
+
+    window.Alpine.data('photoPreview', preview);
 
     // PDF: a mesma janela da foto. O `iframe` só nasce com a prévia aberta (`x-if` na view).
-    window.Alpine.data('pdfPreview', () => ({
-        open: false,
-
-        // Foco no X ao abrir: sem isso ele ficaria no "Abrir" atrás do véu e o Esc não chegaria aqui.
-        show() {
-            this.open = true;
-            this.$nextTick(() => this.$refs.closer.focus());
-        },
-
-        // Depois que o x-trap solta: antes disso ele puxaria o foco de volta ao X, que some, e o foco cairia no body.
-        close() {
-            this.open = false;
-            this.$nextTick(() => this.$refs.opener.focus());
-        },
-
-        escape(event) {
-            if (consumeEscape(this.open, event)) {
-                this.close();
-            }
-        },
-    }));
+    window.Alpine.data('pdfPreview', preview);
 });

@@ -15,7 +15,7 @@
         <div data-panel class="lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
             <p class="mb-2 text-xs text-ink-3 lg:mb-0 lg:px-4 lg:pt-3">{{ $rows->count() }} {{ $rows->count() === 1 ? 'etiqueta' : 'etiquetas' }}</p>
             @if ($rows->isEmpty())
-                <x-empty-state icon="tag" title="Nenhuma etiqueta cadastrada." description="Crie etiquetas para o contato (VIP, revenda) e para o assunto da conversa." />
+                <x-empty-state title="Nenhuma etiqueta cadastrada." description="Crie etiquetas para o contato (VIP, revenda) e para o assunto da conversa." />
             @else
                 <flux:table role="table" aria-label="Etiquetas" class="table-cards w-full">
                     <thead role="rowgroup" class="bg-canvas" data-flux-columns>

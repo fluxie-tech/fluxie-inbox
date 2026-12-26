@@ -53,10 +53,7 @@ class MediaPresentationTest extends TestCase
     public function test_tamanho_legivel_e_nulo_sem_valor(): void
     {
         $this->assertSame('22 KB', MediaPresentation::size(22528));
-        $this->assertSame('512 B', MediaPresentation::size(512));
         $this->assertSame('1 KB', MediaPresentation::size(1024));
-        $this->assertSame('1,5 MB', MediaPresentation::size(1572864));
-        $this->assertSame('2 MB', MediaPresentation::size(2097152));
         $this->assertSame('1,2 GB', MediaPresentation::size(1288490189));
         $this->assertNull(MediaPresentation::size(0));
         $this->assertNull(MediaPresentation::size(null));

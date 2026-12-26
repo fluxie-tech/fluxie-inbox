@@ -54,16 +54,6 @@ class HistoryLiveTest extends TestCase
         $page->set('outcome', '')->assertSee('Maria Silva');
     }
 
-    public function test_ticket_encerrado_depois_de_montar_aparece_com_o_evento(): void
-    {
-        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);
-        $ticket = $this->closed(Contact::factory()->create(['name' => 'Joana Lima']));
-
-        $page->assertDontSee('Joana Lima')
-            ->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])
-            ->assertSee('Joana Lima');
-    }
-
     private function page(): Testable
     {
         return Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);

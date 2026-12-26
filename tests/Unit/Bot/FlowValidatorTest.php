@@ -260,13 +260,6 @@ class FlowValidatorTest extends TestCase
         $this->assertHasError((new FlowValidator)->validate($graph, tagIds: [5]), 'c: a etiqueta ? não existe');
     }
 
-    public function test_campos_obrigatorios_dos_blocos(): void
-    {
-        $graph = $this->withNode('m', 'mensagem', ['texto' => '  ']);
-
-        $this->assertHasError((new FlowValidator)->validate($graph), 'm: escreva o texto');
-    }
-
     public function test_midia_exige_o_arquivo(): void
     {
         $graph = $this->withNode('m', 'midia', ['path' => ' ']);

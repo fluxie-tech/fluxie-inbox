@@ -26,10 +26,8 @@
                         </p>
                         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
                             <span><span class="sr-only">Setor: </span>{{ $ticket->sector?->name ?? 'Fila geral' }}</span>
-                            @if ($ticket->closeReason)
-                                <x-status-badge tone="neutral">{{ $ticket->closeReason->name }}</x-status-badge>
-                            @elseif ($ticket->closed_reason)
-                                <x-status-badge tone="neutral">{{ $ticket->closed_reason->label() }}</x-status-badge>
+                            @if ($ticket->closeReason || $ticket->closed_reason)
+                                <x-status-badge tone="neutral">{{ $ticket->closeReason?->name ?? $ticket->closed_reason?->label() }}</x-status-badge>
                             @endif
                         </div>
                         @if ($ticket->close_summary)

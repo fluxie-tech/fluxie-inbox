@@ -23,7 +23,6 @@ use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
 use function array_slice;
-use function count;
 use function end;
 
 class EngineCoreTest extends TestCase
@@ -305,7 +304,6 @@ class EngineCoreTest extends TestCase
 
         app(BotEngine::class)->startIfPending($this->ticket, $version);
 
-        $this->assertLessThanOrEqual(50, count($this->botTexts()) - 1);
         $this->assertCount(49, array_slice($this->botTexts(), 0, -1), 'o Início e 49 mensagens esgotam os 50 passos; a última fala é o encaminhamento');
         $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket->fresh()?->status);
         $this->assertSame('erros', $this->event('bot_handoff')?->payload['reason'] ?? null);

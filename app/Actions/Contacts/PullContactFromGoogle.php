@@ -10,8 +10,6 @@ use App\Services\Google\GoogleToContact;
 use App\Services\Google\PeopleClient;
 use Illuminate\Support\Facades\Log;
 
-use function in_array;
-
 /** O botão "Atualizar do Google": `preview` mostra o que mudaria; `confirm` relê o Google e aplica por cima do cadastro. */
 class PullContactFromGoogle
 {
@@ -67,10 +65,7 @@ class PullContactFromGoogle
         } catch (GooglePeopleException $e) {
             Log::warning('Google: leitura do botão falhou', ['reason' => $e->reason]);
 
-            // Só uma nova autorização resolve token recusado ou escopo faltando.
-            if (in_array($e->reason, ['unauthorized', 'insufficient_scope'], true)) {
-                $this->account->markNeedsReauth($e->reason);
-            }
+            $this->account->reauthIfRefused($e->reason);
 
             return 'error';
         }

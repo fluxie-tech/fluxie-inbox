@@ -108,12 +108,6 @@ class Ticket extends Model
         return $this->status === TicketStatus::ENCERRADO;
     }
 
-    /** Na triagem da Automação, antes de um atendente ou do bot passar o ticket adiante. */
-    public function isPending(): bool
-    {
-        return $this->status === TicketStatus::PENDENTE;
-    }
-
     /** Sem responsável, ou o responsável é este usuário: só então ele atende (e o cliente recebe o "visto"). */
     public function isMineOrUnassigned(User $user): bool
     {

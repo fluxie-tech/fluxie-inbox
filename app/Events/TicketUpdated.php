@@ -11,7 +11,7 @@ class TicketUpdated extends InboxEvent
 
     public function __construct(Ticket $ticket)
     {
-        parent::__construct($ticket->id, null, $ticket->assigned_user_id);
+        parent::__construct($ticket->id);
 
         $this->contactId = $ticket->contact_id;
     }

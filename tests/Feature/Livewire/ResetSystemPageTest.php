@@ -114,13 +114,6 @@ class ResetSystemPageTest extends TestCase
         $this->filled($this->admin(), 'Outra')->call('resetSystem')->assertNoRedirect()->assertSee('nome da empresa');
     }
 
-    public function test_recusa_senha_errada(): void
-    {
-        $this->reset();
-
-        $this->filled($this->admin(), password: 'errada')->call('resetSystem')->assertNoRedirect()->assertSee('Senha incorreta');
-    }
-
     public function test_senha_errada_repetida_e_limitada(): void
     {
         $this->reset();
@@ -128,7 +121,7 @@ class ResetSystemPageTest extends TestCase
         $page = $this->filled($admin, password: 'errada');
 
         foreach (range(1, 5) as $ignored) {
-            $page->call('resetSystem')->assertSee('Senha incorreta');
+            $page->call('resetSystem')->assertNoRedirect()->assertSee('Senha incorreta');
         }
 
         // Senha certa na 6ª: recusada pelo limite, sem nem conferir.

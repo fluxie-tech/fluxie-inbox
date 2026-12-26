@@ -194,7 +194,7 @@ test('keepRowFocus FLIP: resposta no meio da animação cancela a anterior e par
     list[1].top = 15;
 
     click();
-    respondAndMorph(request, list, [40, 0].map((v) => v)); // a segunda troca devolve a ordem: lugar final igual ao anterior
+    respondAndMorph(request, list, [40, 0]); // a segunda troca devolve a ordem: lugar final igual ao anterior
     assert.ok(inFlight.every((a) => a.cancelled));
     assert.deepEqual(list.map((r) => r.animations[1].frames[0].transform), ['translateY(-15px)', 'translateY(15px)']);
 });

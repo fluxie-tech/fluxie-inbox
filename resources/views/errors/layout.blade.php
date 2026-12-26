@@ -44,7 +44,7 @@
         @vite('resources/css/app.css')
     </head>
     <body class="min-h-screen bg-canvas text-ink antialiased">
-        {{-- Mesmo visual do layout de Acesso (layouts/auth/simple), sem `partials.head`, sem Livewire e sem banco. --}}
+        {{-- Mesmo visual do layout de Acesso (layouts/auth), sem `partials.head`, sem Livewire e sem banco. --}}
         <main class="flex min-h-svh flex-col items-center gap-8 px-4 py-8 sm:py-12">
             <div class="flex w-full max-w-[400px] flex-col gap-6">
                 <div class="flex flex-col items-center gap-3 self-center">

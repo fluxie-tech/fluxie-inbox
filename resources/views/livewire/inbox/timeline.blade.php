@@ -130,11 +130,7 @@
                 </div>
             @endif
 
-            @if ($v->resend === 'safe')
-                <div class="px-1.5 py-[3px]">
-                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }})">Tentar de novo</button>
-                </div>
-            @elseif ($v->resend === 'confirm')
+            @if ($v->resend !== 'none')
                 <div class="px-1.5 py-[3px]">
                     <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }})">Tentar de novo</button>
                 </div>

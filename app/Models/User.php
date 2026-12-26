@@ -82,8 +82,6 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array
@@ -95,7 +93,6 @@ class User extends Authenticatable implements PasskeyUser
             'active' => 'boolean',
             'can_transfer' => 'boolean',
             'max_tickets' => 'integer',
-            'sign_messages' => 'boolean',
             'alert_settings' => 'array',
             'queue_density' => QueueDensity::class,
             'queue_sort' => QueueSort::class,
@@ -186,9 +183,6 @@ class User extends Authenticatable implements PasskeyUser
         return $sectorId === null || $this->canSeeAllSectors() || $this->sectors()->whereKey($sectorId)->exists();
     }
 
-    /**
-     * Get the user's initials
-     */
     public function initials(): string
     {
         $initials = Str::initials($this->name, true);

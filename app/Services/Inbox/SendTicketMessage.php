@@ -7,7 +7,6 @@ use App\Enums\DeliveryStatus;
 use App\Enums\TicketStatus;
 use App\Models\Message;
 use App\Models\Ticket;
-use App\Models\User;
 use App\Services\Media\MediaDisk;
 use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaMedia;
@@ -26,17 +25,8 @@ class SendTicketMessage
 {
     public function __construct(
         private readonly Presence $presence,
-        private readonly OutgoingMessages $outgoing,
         private readonly OutboundStatus $status,
     ) {}
-
-    public function __invoke(Ticket $ticket, User $author, string $text): Message
-    {
-        $message = $this->outgoing->create($ticket, $author, $text);
-        $this->deliver($message);
-
-        return $message;
-    }
 
     public function deliver(Message $message): void
     {

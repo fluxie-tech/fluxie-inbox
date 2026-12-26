@@ -67,7 +67,7 @@ class UndoTicketChange
 
         $sectorId = $this->int($before, 'sector_id');
 
-        if ($sectorId !== null && ! $this->sectorReceives($sectorId)) {
+        if ($sectorId !== null && RoutingLocks::receivingSector($sectorId) === null) {
             return false;
         }
 
@@ -99,12 +99,6 @@ class UndoTicketChange
             && $event->actor_user_id !== null && $event->actor_user_id === $by->id && $by->active
             && ! $event->created_at->addSeconds(self::WINDOW_SECONDS)->isPast()
             && ($before['status'] ?? null) !== TicketStatus::PENDENTE->value;
-    }
-
-    /** O setor de origem ainda existe (apagado não conta) e recebe tickets; lido com a trava compartilhada que segura o DeleteSector. */
-    private function sectorReceives(int $id): bool
-    {
-        return RoutingLocks::receivingSector($id) !== null;
     }
 
     /**

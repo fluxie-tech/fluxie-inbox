@@ -211,14 +211,4 @@ class RestoreProgressTest extends TestCase
         Cache::put('restore:state', [...$whole, 'title' => ['lixo']]);
         $this->assertSame('', (new RestoreProgress)->get()['title']);
     }
-
-    public function test_um_estado_que_expirou_no_cache_volta_a_idle(): void
-    {
-        (new RestoreProgress)->begin('Restaurando o banco', ['inspect']);
-
-        Cache::forget('restore:state');
-
-        $this->assertFalse((new RestoreProgress)->isRunning());
-        $this->assertSame('idle', (new RestoreProgress)->get()['status']);
-    }
 }

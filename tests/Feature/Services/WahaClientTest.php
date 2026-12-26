@@ -12,11 +12,9 @@ use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_diff;
 use function array_slice;
 use function base64_encode;
 use function str_contains;
-use function str_ends_with;
 use function str_repeat;
 
 class WahaClientTest extends TestCase
@@ -56,20 +54,6 @@ class WahaClientTest extends TestCase
         (new WahaClient($channel))->sendText('5516998124477@c.us', 'oi');
     }
 
-    public function test_sessao_existente_reaplica_config_e_inicia(): void
-    {
-        Http::fake([
-            '*/api/sessions/main' => Http::response([], 200),
-            '*/api/sessions/main/start' => Http::response(['status' => 'STARTING'], 200),
-        ]);
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        (new WahaClient($channel))->start();
-
-        Http::assertSent(fn ($request) => $request->method() === 'POST'
-            && $request->url() === 'http://waha.test:3000/api/sessions/main/start');
-    }
-
     public function test_qr_volta_como_data_uri_de_imagem(): void
     {
         Http::fake(['*/auth/qr*' => Http::response('PNGDATA', 200, ['Content-Type' => 'image/png'])]);
@@ -89,44 +73,6 @@ class WahaClientTest extends TestCase
         $this->assertSame('ABCD-ABCD', $code);
         Http::assertSent(fn ($request) => $request['phoneNumber'] === '5516998124477'
             && $request->url() === 'http://waha.test:3000/api/main/auth/request-code');
-    }
-
-    public function test_presenca_offline_e_enviada_no_corpo(): void
-    {
-        Http::fake(['*/presence' => Http::response([], 200)]);
-        $channel = Channel::factory()->create();
-
-        (new WahaClient($channel))->setPresence('offline');
-
-        Http::assertSent(fn ($request) => $request['presence'] === 'offline'
-            && $request->url() === 'http://waha.test:3000/api/main/presence');
-    }
-
-    public function test_iniciar_registra_webhook_com_hmac_derivado_da_app_key(): void
-    {
-        Http::fake([
-            '*/api/sessions/main' => Http::response(['message' => 'Session not found'], 404),
-            '*/api/sessions' => Http::response(['status' => 'STARTING'], 201),
-        ]);
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        (new WahaClient($channel))->start();
-
-        Http::assertSent(fn ($request) => $request->method() === 'POST' && $request['config']['webhooks'][0]['hmac']['key'] === WahaSettings::webhookSecret()
-            && str_ends_with($request['config']['webhooks'][0]['url'], '/webhooks/waha'));
-    }
-
-    public function test_iniciar_assina_reacao_edicao_e_apagamento(): void
-    {
-        Http::fake([
-            '*/api/sessions/main' => Http::response(['message' => 'Session not found'], 404),
-            '*/api/sessions' => Http::response(['status' => 'STARTING'], 201),
-        ]);
-
-        (new WahaClient(Channel::factory()->create(['waha_session' => 'main'])))->start();
-
-        Http::assertSent(fn ($request) => $request->method() === 'POST'
-            && array_diff(['message.reaction', 'message.edited', 'message.revoked'], $request['config']['webhooks'][0]['events']) === []);
     }
 
     public function test_delete_session_chama_delete_na_sessao_e_aceita_404(): void

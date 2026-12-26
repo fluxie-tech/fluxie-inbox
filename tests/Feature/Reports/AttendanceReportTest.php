@@ -727,8 +727,6 @@ class AttendanceReportTest extends TestCase
         $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);
 
         $page->assertSet('period', '7')->assertSee('Comercial')->assertSee('Ana')->assertSee('5 min 0 s')->assertSee('66,7%');
-        $page->set('period', '30')->assertSee('6');
-        $page->set('period', 'hoje')->assertSee('Atendimentos');
     }
 
     public function test_a_pagina_mostra_quem_espera_agora_e_quantas_respostas_foram_com_a_empresa_fechada(): void

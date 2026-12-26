@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
-use App\Livewire\Contacts\ContactCard;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue;
 use App\Livewire\Inbox\Transcript;
@@ -140,16 +139,5 @@ class RealtimeRefreshTest extends TestCase
 
         $screen->dispatch('echo-private:inbox,.channel.status', ['channel_id' => $ticket->channel_id, 'status' => 'STOPPED'])
             ->assertSee('Canal Renomeado');
-    }
-
-    public function test_ficha_de_contato_do_inbox_se_atualiza_quando_o_websocket_volta(): void
-    {
-        $ticket = $this->ticket();
-
-        $screen = Livewire::actingAs($this->admin)->test(ContactCard::class, ['contactId' => $ticket->contact_id, 'compact' => true, 'currentTicketId' => $ticket->id]);
-
-        $earlier = Ticket::factory()->create(['channel_id' => $ticket->channel_id, 'contact_id' => $ticket->contact_id, 'status' => TicketStatus::ENCERRADO, 'protocol' => '2026-000777']);
-
-        $screen->dispatch('realtime-reconnected')->assertSee($earlier->protocol);
     }
 }

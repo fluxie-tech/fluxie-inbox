@@ -5,8 +5,8 @@ namespace Tests\Feature\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
-use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Symfony\Component\Process\Process;
+use Tests\Concerns\WaitsOnPostgresLocks;
 use Tests\TestCase;
 
 use function microtime;
@@ -20,19 +20,9 @@ use function trim;
  */
 class TicketProtocolConcurrencyTest extends TestCase
 {
-    use DatabaseTruncation;
-
-    /** Os motivos de encerramento vêm da migração: truncar apagaria os dados de base que os outros testes do mesmo banco usam. */
-    protected $exceptTables = ['close_reasons'];
+    use WaitsOnPostgresLocks;
 
     private const TICKETS_PER_PROCESS = 5;
-
-    protected function tearDown(): void
-    {
-        $this->truncateTablesForAllConnections();
-
-        parent::tearDown();
-    }
 
     public function test_dois_processos_abrindo_tickets_ao_mesmo_tempo_nunca_repetem_protocolo(): void
     {

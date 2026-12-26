@@ -40,7 +40,6 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use Mockery;
 use Mockery\MockInterface;
 use RuntimeException;
 use Tests\TestCase;
@@ -609,7 +608,6 @@ class RestoreDatabaseTest extends TestCase
         $this->assertNotContains('leave', $this->calls, 'preso em manutenção de propósito: o banco pode estar meio migrado');
         $this->assertSame('failed', $this->state()['status']);
         $this->assertSame('As migrações do esquema falharam. Atenção: não foi possível desfazer a troca; o sistema foi deixado em manutenção. Confira o banco ativo e rode `php artisan up` quando estiver certo.', $this->state()['message']);
-        $this->assertStringContainsString('manutenção', $this->state()['message']);
         Exceptions::assertReported(fn (SwapFailed $e): bool => $e->getMessage() === 'não foi possível voltar');
     }
 
@@ -659,7 +657,6 @@ class RestoreDatabaseTest extends TestCase
         $lock = Cache::lock('restore-database', 60);
         $this->assertTrue($lock->get());
         $lock->release();
-        Mockery::close();
     }
 
     public function test_nome_guardado_ocupado_a_vida_toda_para_de_avancar_em_60_minutos(): void

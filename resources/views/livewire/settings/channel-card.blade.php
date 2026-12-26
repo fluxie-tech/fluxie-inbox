@@ -51,7 +51,7 @@
             <p class="text-xs leading-relaxed text-ink-2">{{ $hint }}</p>
 
             <dl class="mt-3 space-y-1 text-xs">
-                <div class="flex justify-between gap-3"><dt class="text-ink-3">Engine</dt><dd class="font-mono text-ink-2">{{ config('services.waha.engine', 'GOWS') }}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-3">Engine</dt><dd class="font-mono text-ink-2">GOWS</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-ink-3">Sessão</dt><dd class="truncate font-mono text-ink-2">{{ $channel->waha_session }}</dd></div>
                 <div class="flex justify-between gap-3">
                     <dt class="text-ink-3">Último evento</dt>

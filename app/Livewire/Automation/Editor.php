@@ -2,8 +2,8 @@
 
 namespace App\Livewire\Automation;
 
+use App\Livewire\Concerns\CurrentUser;
 use App\Models\Channel;
-use App\Models\User;
 use App\Models\Workflow;
 use App\Services\Bot\EditorConfig;
 use App\Services\Bot\FlowGraphShape;
@@ -18,7 +18,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-use function assert;
 use function in_array;
 use function mb_strlen;
 use function trim;
@@ -33,6 +32,8 @@ use function trim;
 #[Title('Editor de automação')]
 class Editor extends Component
 {
+    use CurrentUser;
+
     private const SIM_TEXT_MAX = 1000;
 
     private const CLOCKS = ['real', 'aberto', 'fechado'];
@@ -172,23 +173,6 @@ class Editor extends Component
     }
 
     /**
-     * @param  array<string, mixed>  $graph
-     * @return array<string, mixed>
-     */
-    public function validateDraft(array $graph, WorkflowPublisher $publisher): array
-    {
-        $this->authorize('supervisor');
-
-        if (! $this->accept($graph)) {
-            return $this->result;
-        }
-
-        $publisher->saveDraft($this->workflow, $graph, $this->user());
-
-        return $this->result = ['ok' => true, 'saved' => true, 'unpublished' => $this->workflow->hasUnpublishedChanges(), 'errors' => $publisher->check($this->workflow->refresh())];
-    }
-
-    /**
      * Os erros do grafo do canvas sem gravar nada (o JS o chama depois de desfazer/refazer, com a lista de erros na tela).
      *
      * @param  array<string, mixed>  $graph
@@ -252,14 +236,6 @@ class Editor extends Component
         $this->result = ['ok' => false, 'errors' => [$error]];
 
         return false;
-    }
-
-    private function user(): User
-    {
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        return $user;
     }
 
     public function render(): View

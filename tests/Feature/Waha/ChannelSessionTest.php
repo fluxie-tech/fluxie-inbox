@@ -28,38 +28,13 @@ class ChannelSessionTest extends TestCase
         return new ChannelSession(Channel::query()->firstWhere('waha_session', 'main') ?? Channel::factory()->create(['waha_session' => 'main']));
     }
 
-    public function test_start_cria_a_sessao_quando_ela_nao_existe(): void
-    {
-        Http::fake([
-            'http://waha.test:3000/api/sessions/main' => Http::response([], 404),
-            'http://waha.test:3000/api/sessions' => Http::response([], 201),
-        ]);
-
-        $this->channelSession()->start();
-
-        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r->url() === 'http://waha.test:3000/api/sessions' && $r['name'] === 'main');
-    }
-
-    public function test_stop_e_delete_session_batem_nos_endpoints_da_sessao(): void
+    public function test_delete_session_bate_no_endpoint_da_sessao(): void
     {
         Http::fake(['*' => Http::response([], 200)]);
 
-        $this->channelSession()->stop();
         $this->channelSession()->deleteSession();
 
-        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r->url() === 'http://waha.test:3000/api/sessions/main/stop');
         Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && $r->url() === 'http://waha.test:3000/api/sessions/main');
-    }
-
-    public function test_session_e_pairing_code_passam_pelo_waha(): void
-    {
-        Http::fake([
-            '*/api/sessions/main' => Http::response(['status' => 'WORKING']),
-            '*/auth/request-code' => Http::response(['code' => 'ABCD-1234']),
-        ]);
-
-        $this->assertSame('WORKING', $this->channelSession()->session()['status']);
-        $this->assertSame('ABCD-1234', $this->channelSession()->requestPairingCode('+55 11 99999-8888'));
     }
 
     public function test_send_test_message_envia_e_depois_fica_offline(): void

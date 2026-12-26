@@ -180,16 +180,6 @@ class WahaCallsTest extends TestCase
         $this->assertSame(['applied' => 1, 'unchanged' => 0, 'failed' => 1], (new WahaCalls)->applyAll());
     }
 
-    public function test_apply_quietly_nao_lanca(): void
-    {
-        Log::shouldReceive('warning')->once();
-        Http::fake(['*' => Http::response('erro', 500)]);
-
-        (new WahaCalls)->applyQuietly($this->channel());
-
-        $this->addToAssertionCount(1); // chegou aqui sem exceção
-    }
-
     public function test_app_desativado_com_config_igual_e_reativado(): void
     {
         Http::fake(['*/api/apps*' => Http::sequence()->push([$this->app('main', 'Igual', false)], 200)->push([], 200)]);

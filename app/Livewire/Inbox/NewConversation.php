@@ -4,9 +4,10 @@ namespace App\Livewire\Inbox;
 
 use App\Actions\Inbox\ResolveTypedContact;
 use App\Actions\Inbox\StartConversation;
+use App\Livewire\Concerns\CurrentUser;
 use App\Models\Channel;
 use App\Models\Contact;
-use App\Models\User;
+use App\Models\Sector;
 use App\Services\Inbox\ConversationHandoff;
 use App\Services\Inbox\ConversationNotStarted;
 use App\Services\Inbox\NewConversationChoices;
@@ -15,7 +16,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-use function assert;
 use function intval;
 use function is_numeric;
 use function mb_strlen;
@@ -25,6 +25,8 @@ use function trim;
 /** A janela "Nova conversa": aberta pelo evento `start-conversation` (Fila, Contatos, ficha e cartão de contato recebido). */
 class NewConversation extends Component
 {
+    use CurrentUser;
+
     private const SEARCH_MAX = 100;
 
     public ?int $contactId = null;
@@ -137,8 +139,8 @@ class NewConversation extends Component
             ['channelId.required' => 'Escolha o canal.', 'sectorId.required' => 'Escolha o setor.', 'text.required' => 'Escreva a primeira mensagem.', 'text.max' => 'A mensagem passa de '.StartConversation::TEXT_LIMIT.' caracteres.', 'name.max' => 'O nome passa de 120 caracteres.', 'phone.max' => 'O telefone passa de 32 caracteres.'],
         );
 
-        $channel = $this->choices()->channel($this->asId($this->channelId));
-        $sector = $this->choices()->sector($this->asId($this->sectorId));
+        $channel = Channel::query()->findOrFail($this->asId($this->channelId));
+        $sector = Sector::query()->findOrFail($this->asId($this->sectorId));
 
         try {
             $contact = $this->contactId !== null ? Contact::query()->findOrFail($this->contactId) : $this->typedContact($typed, $channel);
@@ -200,13 +202,5 @@ class NewConversation extends Component
     private function choices(): NewConversationChoices
     {
         return app(NewConversationChoices::class);
-    }
-
-    private function user(): User
-    {
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        return $user;
     }
 }

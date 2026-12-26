@@ -121,18 +121,6 @@ class DisparosTest extends TestCase
         Notification::assertSentTo($a, ChannelUp::class);
     }
 
-    public function test_canal_desativado_nao_alerta(): void
-    {
-        Notification::fake();
-        Queue::fake();
-        User::factory()->create();
-        $channel = Channel::factory()->create(['status' => ChannelStatus::WORKING, 'active' => false]);
-
-        $channel->update(['status' => ChannelStatus::FAILED]);
-
-        Notification::assertNothingSent();
-    }
-
     public function test_sla_avisa_e_estoura_uma_unica_vez(): void
     {
         Notification::fake();

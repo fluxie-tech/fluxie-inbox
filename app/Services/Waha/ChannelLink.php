@@ -24,7 +24,7 @@ final class ChannelLink
         $before = $channel->last_event_at;
         $statusBefore = $channel->status;
 
-        (new ChannelSession($channel))->start();
+        (new WahaClient($channel))->start();
 
         $this->calls->applyQuietly($channel);
         $this->phoneNumbers->applyQuietly($channel);
@@ -41,14 +41,14 @@ final class ChannelLink
 
     public function stop(Channel $channel): void
     {
-        (new ChannelSession($channel))->stop();
+        (new WahaClient($channel))->stop();
 
         $this->setStatus($channel, ChannelStatus::STOPPED);
     }
 
     public function deactivate(Channel $channel): void
     {
-        (new ChannelSession($channel))->deleteSession();
+        (new WahaClient($channel))->deleteSession();
 
         $channel->active = false;
         $this->setStatus($channel, ChannelStatus::STOPPED);
@@ -56,7 +56,7 @@ final class ChannelLink
 
     public function deleteSession(Channel $channel): void
     {
-        (new ChannelSession($channel))->deleteSession();
+        (new WahaClient($channel))->deleteSession();
 
         $this->setStatus($channel, ChannelStatus::STOPPED);
     }
@@ -70,7 +70,7 @@ final class ChannelLink
     public function refresh(Channel $channel): array
     {
         try {
-            $session = (new ChannelSession($channel, self::READ_TIMEOUT_SECONDS))->session();
+            $session = (new WahaClient($channel, self::READ_TIMEOUT_SECONDS))->session();
         } catch (WahaRequestException $exception) {
             if ($exception->statusCode !== 404) {
                 throw $exception;
@@ -109,7 +109,7 @@ final class ChannelLink
 
     public function requestPairingCode(Channel $channel, string $phone): string
     {
-        return (new ChannelSession($channel))->requestPairingCode($phone);
+        return (new WahaClient($channel))->requestPairingCode($phone);
     }
 
     private function setStatus(Channel $channel, ChannelStatus $status): void

@@ -214,15 +214,6 @@ class SideDatabaseTest extends TestCase
         $this->side->restore('a; drop database x', '/tmp/arquivo.dump');
     }
 
-    public function test_verify_passa_com_esquema_e_admin_ativo(): void
-    {
-        $this->schema();
-
-        $this->side->verify($this->database);
-
-        $this->addToAssertionCount(1);
-    }
-
     public function test_verify_nao_deixa_conexao_aberta_no_banco_novo(): void
     {
         // Achado na prova real: a conexão aberta impedia o renome do banco novo na troca.

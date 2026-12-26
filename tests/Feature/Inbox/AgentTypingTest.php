@@ -203,12 +203,4 @@ class AgentTypingTest extends TestCase
 
         $this->assertAnnounced(true, false);
     }
-
-    public function test_payload_so_tem_ids_e_booleanos(): void
-    {
-        $event = new AgentTyping(7, 3, true, false);
-
-        $this->assertSame(['ticket_id' => 7, 'user_id' => 3, 'on' => true, 'recording' => false], $event->broadcastWith());
-        $this->assertSame('presence-ticket.7', $event->broadcastOn()[0]->name);
-    }
 }

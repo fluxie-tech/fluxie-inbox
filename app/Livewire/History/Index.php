@@ -276,8 +276,7 @@ class Index extends Component
         // Trocar de ticket, filtrar ou paginar troca a lista inteira: sem animação (as bolhas passariam por cima do cabeçalho).
         $this->skipTransition();
 
-        $user = auth()->user();
-        assert($user instanceof User);
+        $user = $this->reader();
 
         $tickets = $this->results()->page(self::PER_PAGE);
         $this->shownTicketIds = $tickets->getCollection()->map(fn (Ticket $ticket): int => $ticket->id)->values()->all();

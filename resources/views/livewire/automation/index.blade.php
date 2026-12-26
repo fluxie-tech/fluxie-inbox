@@ -96,7 +96,7 @@
                     @endif
                 </li>
             @empty
-                <li><x-empty-state icon="bolt" title="Nenhuma automação ainda." description="Crie a primeira a partir de um modelo." /></li>
+                <li><x-empty-state title="Nenhuma automação ainda." description="Crie a primeira a partir de um modelo." /></li>
             @endforelse
         </ul>
     </x-panel>

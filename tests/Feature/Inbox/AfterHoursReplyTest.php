@@ -67,13 +67,6 @@ class AfterHoursReplyTest extends TestCase
         CarbonImmutable::setTestNow(CarbonImmutable::parse($localTime, 'America/Sao_Paulo')->utc());
     }
 
-    protected function tearDown(): void
-    {
-        CarbonImmutable::setTestNow();
-
-        parent::tearDown();
-    }
-
     /**
      * @param  array<string, mixed>  $payload
      */

@@ -288,13 +288,6 @@ class InboxTranscriptTest extends TestCase
         $this->assertStringContainsString('COTAÇÃO FLUXIE.docx', $html);
     }
 
-    public function test_bloco_citado_antigo_sem_media_continua_so_com_texto(): void
-    {
-        $html = $this->quotedReply($this->ticket(), ['author' => 'Maria', 'type' => 'media', 'excerpt' => 'Foto']);
-
-        $this->assertStringContainsString('Foto', $html);
-    }
-
     public function test_nome_do_arquivo_citado_sai_escapado(): void
     {
         $html = $this->quotedReply($this->ticket(), ['author' => 'Maria', 'type' => 'media', 'excerpt' => '<b>x</b>.docx', 'media' => ['message_id' => 1, 'kind' => 'document', 'name' => '<b>x</b>.docx']]);

@@ -9,7 +9,7 @@
         <div data-panel class="lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
             <p class="mb-2 text-xs text-ink-3 lg:mb-0 lg:px-4 lg:pt-3">{{ $replies->count() }} {{ $replies->count() === 1 ? 'atalho' : 'atalhos' }}</p>
             @if ($replies->isEmpty())
-                <x-empty-state icon="chat-bubble-bottom-center-text" title="Nenhuma resposta cadastrada." description="Cadastre atalhos para as respostas mais comuns." />
+                <x-empty-state title="Nenhuma resposta cadastrada." description="Cadastre atalhos para as respostas mais comuns." />
             @else
                 <flux:table role="table" aria-label="Respostas rápidas" class="table-cards w-full">
                     <thead role="rowgroup" class="bg-canvas" data-flux-columns>

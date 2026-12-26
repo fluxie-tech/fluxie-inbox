@@ -15,12 +15,12 @@ use App\Models\User;
 use App\Models\WorkflowVersion;
 use App\Notifications\TicketAssigned;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\WaitsOnPostgresLocks;
 use Tests\TestCase;
 
 use function str_contains;
@@ -32,17 +32,7 @@ use function str_starts_with;
  */
 class TransferDeadlockRetryTest extends TestCase
 {
-    use DatabaseTruncation;
-
-    /** Os motivos de encerramento vêm da migração: truncar apagaria os dados de base que os outros testes do mesmo banco usam. */
-    protected $exceptTables = ['close_reasons'];
-
-    protected function tearDown(): void
-    {
-        $this->truncateTablesForAllConnections();
-
-        parent::tearDown();
-    }
+    use WaitsOnPostgresLocks;
 
     /** Ticket pendente com sessão ativa do bot; o deadlock é forçado na primeira escrita em `bot_sessions` (o abandono pela equipe). */
     private function pendingTicket(Sector $sector): Ticket

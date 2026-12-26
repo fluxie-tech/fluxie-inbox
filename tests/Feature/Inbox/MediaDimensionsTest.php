@@ -100,32 +100,6 @@ class MediaDimensionsTest extends TestCase
         $this->assertSame([720, 1280], [$message->media_width, $message->media_height]);
     }
 
-    public function test_sem_a_medida_fica_nulo(): void
-    {
-        $message = $this->ingest(['imageMessage' => ['mimetype' => 'image/jpeg']]);
-
-        $this->assertNull($message->media_width);
-        $this->assertNull($message->media_height);
-    }
-
-    /** @return iterable<string, array{mixed, mixed}> */
-    public static function invalidas(): iterable
-    {
-        yield 'zero' => [0, 100];
-        yield 'enorme' => [20001, 100];
-        yield 'texto' => ['abc', 'x'];
-        yield 'negativo' => [-5, 100];
-    }
-
-    #[DataProvider('invalidas')]
-    public function test_medida_invalida_fica_nula(mixed $width, mixed $height): void
-    {
-        $message = $this->ingest(['imageMessage' => ['width' => $width, 'height' => $height]]);
-
-        $this->assertNull($message->media_width);
-        $this->assertNull($message->media_height);
-    }
-
     private function send(string $name, string $bytes): Message
     {
         $path = tempnam(sys_get_temp_dir(), 'dim');

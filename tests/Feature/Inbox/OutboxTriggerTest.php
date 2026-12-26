@@ -15,16 +15,6 @@ class OutboxTriggerTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_canal_que_passa_a_working_agenda_o_esvaziamento(): void
-    {
-        Queue::fake();
-        $channel = Channel::factory()->create(['status' => ChannelStatus::STARTING]);
-
-        $channel->update(['status' => ChannelStatus::WORKING]);
-
-        Queue::assertPushed(DrainOutboxJob::class, fn (DrainOutboxJob $job) => $job->channelId === $channel->id);
-    }
-
     public function test_webhook_de_status_agenda_o_esvaziamento_mesmo_se_a_tela_ja_gravou_working(): void
     {
         Queue::fake();

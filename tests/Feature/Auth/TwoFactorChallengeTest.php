@@ -15,12 +15,6 @@ class TwoFactorChallengeTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-    }
-
     public function test_two_factor_challenge_redirects_to_login_when_not_authenticated(): void
     {
         $response = $this->get(route('two-factor.login'));

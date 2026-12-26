@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Log;
 use function array_flip;
 use function array_intersect_key;
 use function implode;
-use function in_array;
 use function sprintf;
 
 /**
@@ -225,11 +224,7 @@ class SyncContactToGoogle
             'detail' => $error?->detail,
         ]);
 
-        // Só uma nova autorização resolve token recusado ou escopo faltando; um 403 comum é só deste contato, e os demais
-        // erros a rotina reenvia depois.
-        if (in_array($reason, ['unauthorized', 'insufficient_scope'], true)) {
-            $this->account->markNeedsReauth($reason);
-        }
+        $this->account->reauthIfRefused($reason);
 
         return 'failed';
     }

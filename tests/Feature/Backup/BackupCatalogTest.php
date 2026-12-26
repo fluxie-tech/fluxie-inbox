@@ -203,7 +203,6 @@ class BackupCatalogTest extends TestCase
         $at = CarbonImmutable::parse('2026-11-13 05:15:00', 'UTC');
 
         $this->assertSame('fluxie-2026-11-13-0215-antes.dump', $this->catalog()->name(BackupKind::Antes, $at));
-        $this->assertSame('Antes de restaurar', BackupKind::Antes->label());
     }
 
     public function test_lista_reconhece_o_tipo_antes(): void

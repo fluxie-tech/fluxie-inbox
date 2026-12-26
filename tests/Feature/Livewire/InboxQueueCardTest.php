@@ -13,9 +13,6 @@ use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
-use DOMDocument;
-use DOMElement;
-use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
@@ -71,18 +68,6 @@ class InboxQueueCardTest extends TestCase
     private function html(): string
     {
         return Livewire::actingAs(User::factory()->admin()->create())->test(Queue::class)->html();
-    }
-
-    /** O único elemento do HTML que casa com o XPath. */
-    private function node(string $html, string $xpath): DOMElement
-    {
-        $dom = new DOMDocument;
-        @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
-        $nodes = (new DOMXPath($dom))->query($xpath);
-
-        $this->assertSame(1, $nodes->length, "{$xpath} deveria casar um elemento");
-
-        return $nodes->item(0);
     }
 
     /** @return iterable<string, array{?string, bool, ?string}> */

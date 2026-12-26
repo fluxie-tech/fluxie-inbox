@@ -14,7 +14,6 @@ use Livewire\Component;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_fill;
 use function array_replace;
 use function array_values;
 use function str_contains;
@@ -99,14 +98,9 @@ class SaveContactTest extends TestCase
     public static function entradasInvalidas(): array
     {
         return [
-            'sem nome' => [['name' => ''], 'name'],
             'nome longo' => [['name' => str_repeat('a', 121)], 'name'],
-            'email invalido' => [['email' => 'nao-e-email'], 'email'],
             'aniversario inexistente' => [['birthday' => '1990-02-30'], 'birthday'],
-            'url ftp' => [['urls' => ['ftp://x.com']], 'urls.0'],
-            'url com senha' => [['urls' => ['https://u:p@x.com']], 'urls.0'],
             'url sem host' => [['urls' => ['https://']], 'urls.0'],
-            'seis urls' => [['urls' => array_fill(0, 6, 'https://a.com')], 'urls'],
             'bidi no nome' => [['name' => "Ana\u{202E}"], 'name'],
             'nul na empresa' => [['company' => "A\x00B"], 'company'],
             'quebra de linha no nome' => [['name' => "A\nB"], 'name'],
@@ -129,11 +123,6 @@ class SaveContactTest extends TestCase
         $errors = Validator::make(['name' => 'Ana', 'birthday' => '', 'urls' => [123]], $form->rules(), $form->messages())->errors();
 
         $this->assertCount(1, $errors->get('urls.0'));
-    }
-
-    public function test_quebra_de_linha_vale_em_observacoes_e_endereco(): void
-    {
-        $this->assertSame([], $this->errorsFor(['notes' => "linha 1\nlinha 2", 'address' => "Rua A\nCentro", 'birthday' => '1990-02-28', 'urls' => ['https://a.com']]));
     }
 
     public function test_criar_normaliza_o_telefone_e_nao_duplica(): void

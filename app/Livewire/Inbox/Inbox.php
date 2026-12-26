@@ -5,6 +5,7 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\MarkTicketSeenByAgent;
 use App\Actions\Inbox\TakeoverTicket;
 use App\Enums\TicketStatus;
+use App\Livewire\Concerns\CurrentUser;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\AnswersShortcuts;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
@@ -13,7 +14,6 @@ use App\Livewire\Inbox\Concerns\TakesNotes;
 use App\Livewire\Inbox\Concerns\TogglesTicketOptions;
 use App\Livewire\Inbox\Concerns\UndoesTicketChange;
 use App\Models\Ticket;
-use App\Models\User;
 use App\Services\Inbox\ConversationHandoff;
 use App\Services\Inbox\ReplyClaim;
 use App\Services\Inbox\ResendTicketMessage;
@@ -27,7 +27,6 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-use function assert;
 use function trim;
 
 #[Title('Fila')]
@@ -37,6 +36,7 @@ class Inbox extends Component
     use ActsOnMessages;
     use AnswersShortcuts;
     use ComposesMessages;
+    use CurrentUser;
     use ReopensTicket;
     use TakesNotes;
     use TogglesTicketOptions;
@@ -248,7 +248,7 @@ class Inbox extends Component
 
         $this->validate($this->ticketPanel()->transferRules($ticket, $this->user(), $this->transferSectorId, $this->transferUserId), TicketPanel::transferMessages($ticket, $this->transferSectorId));
 
-        $wasPending = $ticket->isPending();
+        $wasPending = $ticket->inBotTriage();
         $eventId = $this->ticketPanel()->transfer($ticket, $this->user(), $this->transferSectorId, $this->transferUserId, $this->transferNote);
         $moved = $eventId !== null;
 
@@ -281,7 +281,7 @@ class Inbox extends Component
         $this->closeSummary = trim($this->closeSummary);
         $this->validate(TicketPanel::closeRules($this->reasonId()), TicketPanel::CLOSE_MESSAGES);
 
-        $wasPending = $ticket->isPending();
+        $wasPending = $ticket->inBotTriage();
         $eventId = $this->ticketPanel()->close($ticket, $this->user(), $this->reasonId(), $this->closeSummary);
         $this->closePanel();
 
@@ -340,14 +340,6 @@ class Inbox extends Component
     // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): relê na hora, sem esperar o websocket.
     #[On('tags-changed')]
     public function refresh(): void {}
-
-    private function user(): User
-    {
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        return $user;
-    }
 
     /** O motivo escolhido no select (texto; vazio = nenhum) como id. */
     private function reasonId(): int

@@ -146,10 +146,9 @@ class QueueSearchTest extends TestCase
     {
         $tag = Tag::factory()->create();
         $maria = $this->ticket('Maria Souza', '5516997524950@c.us', '2026-000029');
-        $mariana = $this->ticket('Mariana Dias', '5511977776666@c.us', '2026-000031');
+        $this->ticket('Mariana Dias', '5511977776666@c.us', '2026-000031');
         $maria->tags()->attach($tag);
         $this->ticket('João Lima', '5511988887777@c.us', '2026-000030')->tags()->attach($tag);
-        $mariana->tags()->detach();
 
         $this->page()->set('tagId', $tag->id)->set('search', 'mari')->assertSee('Maria Souza')->assertDontSee('Mariana Dias')->assertDontSee('João Lima');
     }

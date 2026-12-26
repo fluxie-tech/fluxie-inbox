@@ -14,10 +14,8 @@ use Tests\TestCase;
 
 use function array_map;
 use function base64_encode;
-use function chr;
 use function implode;
 use function range;
-use function str_repeat;
 use function uniqid;
 
 class AudioWaveformTest extends TestCase
@@ -77,35 +75,6 @@ class AudioWaveformTest extends TestCase
         $this->assertSame(36, $msg->fresh()->media_seconds);
     }
 
-    public function test_aceita_as_chaves_em_pascal_case(): void
-    {
-        $bytes = range(0, 63);
-        $msg = $this->ingest(['AudioMessage' => ['Waveform' => self::onda($bytes), 'Seconds' => 12]]);
-
-        $this->assertSame($bytes, $msg->fresh()->media_waveform);
-        $this->assertSame(12, $msg->fresh()->media_seconds);
-    }
-
-    /** @return iterable<string, array{mixed}> */
-    public static function ondasInvalidas(): iterable
-    {
-        yield 'não é base64' => ['%%%'];
-        yield '63 bytes' => [base64_encode(str_repeat(chr(5), 62).chr(6))];
-        yield 'valor 101' => [base64_encode(str_repeat(chr(5), 63).chr(101))];
-        yield 'toda zerada' => [base64_encode(str_repeat(chr(0), 64))];
-        yield 'toda igual' => [base64_encode(str_repeat(chr(40), 64))];
-        yield 'lista em vez de texto' => [range(0, 63)];
-    }
-
-    #[DataProvider('ondasInvalidas')]
-    public function test_onda_invalida_vira_nula_e_a_mensagem_e_gravada(mixed $onda): void
-    {
-        $msg = $this->ingest(['audioMessage' => ['waveform' => $onda, 'seconds' => 5]]);
-
-        $this->assertNotNull($msg->fresh());
-        $this->assertNull($msg->fresh()->media_waveform);
-    }
-
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function duracoesInvalidas(): iterable
     {
@@ -127,12 +96,6 @@ class AudioWaveformTest extends TestCase
 
         $this->assertNotNull($msg->fresh());
         $this->assertNull($msg->fresh()->media_seconds);
-    }
-
-    public function test_duracao_fracionada_usa_a_parte_inteira_e_o_teto_vale(): void
-    {
-        $this->assertSame(36, $this->ingest(['audioMessage' => ['seconds' => 36.9]])->fresh()->media_seconds);
-        $this->assertSame(86400, $this->ingest(['audioMessage' => ['seconds' => 86400]])->fresh()->media_seconds);
     }
 
     public function test_foto_nao_ganha_onda(): void

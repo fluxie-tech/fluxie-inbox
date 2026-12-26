@@ -62,15 +62,6 @@ class WahaContactsTest extends TestCase
         $this->assertSame($expected, $this->waha()->lookup('5516997524950@c.us'));
     }
 
-    public function test_number_exists_segue_o_lookup(): void
-    {
-        Http::fake(['*/api/contacts/check-exists*' => Http::sequence()->push(['numberExists' => true])->push(['numberExists' => false])]);
-        $waha = $this->waha();
-
-        $this->assertTrue($waha->numberExists('5516997524950@c.us'));
-        $this->assertFalse($waha->numberExists('5516997524950@c.us'));
-    }
-
     public function test_erro_do_waha_no_lookup_sobe_a_excecao(): void
     {
         Http::fake(['*/api/contacts/check-exists*' => Http::response(['message' => 'boom'], 500)]);

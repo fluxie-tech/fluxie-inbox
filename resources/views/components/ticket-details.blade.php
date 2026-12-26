@@ -1,4 +1,4 @@
-@props(['ticket', 'tz', 'panel' => false, 'readonly' => false, 'canTransfer' => false, 'canClose' => false, 'events' => null, 'timeline' => null, 'closer' => null])
+@props(['ticket', 'tz', 'panel' => false, 'readonly' => false, 'canTransfer' => false, 'canClose' => false, 'events' => null, 'timeline' => null])
 
 {{-- Painel de detalhes: o estado (`details`, `sheet`) vive no x-data da tela que o contém. Com `panel` (o painel de 640 px do Histórico) os detalhes só abrem como folha, por cima do painel (o `contain: layout` do painel é o bloco dela). Em tela pequena abre por cima da conversa: abaixo de `lg` como folha de baixo (classe `sheet`, com véu próprio que a fecha ao toque), de `lg` a `xl` em tela cheia.
      Coluna flex de rolagem com `p-4`: o rodapé de ações do cartão do contato (`sticky -bottom-4 -mx-4 -mb-4`) depende desse `p-4`; se mudar o padding, mude os negativos.

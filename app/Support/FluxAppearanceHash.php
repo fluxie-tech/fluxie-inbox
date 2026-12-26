@@ -19,11 +19,6 @@ final class FluxAppearanceHash
 {
     public static function value(): string
     {
-        return self::compute();
-    }
-
-    private static function compute(): string
-    {
         // a mesma string que `@fluxAppearance` imprime; sem Blade::render (grava arquivo a cada chamada)
         return self::fromHtml(AssetManager::fluxAppearance());
     }

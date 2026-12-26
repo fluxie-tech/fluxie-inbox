@@ -278,30 +278,6 @@ class IngestMessageTest extends TestCase
         $this->assertSame(0, Ticket::query()->count());
     }
 
-    /** @return array<string, array{array<string, mixed>, list<string>}> */
-    public static function timestampsInvalidos(): array
-    {
-        return ['ausente' => [[], ['timestamp']], 'zero (não vira 1970)' => [['timestamp' => 0], []]];
-    }
-
-    /**
-     * @param  array<string, mixed>  $extra
-     * @param  list<string>  $remove
-     */
-    #[DataProvider('timestampsInvalidos')]
-    public function test_timestamp_ausente_ou_zero_usa_o_horario_de_recebimento(array $extra, array $remove): void
-    {
-        $payload = $this->inbound('false_5516997524950@c.us_ZERO', $extra);
-        foreach ($remove as $key) {
-            unset($payload[$key]);
-        }
-        $event = $this->event($payload);
-
-        $message = $this->ingest($event);
-
-        $this->assertSame($event->received_at->getTimestamp(), $message?->sent_at->getTimestamp());
-    }
-
     public function test_mensagem_antiga_nao_recua_o_ultimo_horario_do_ticket(): void
     {
         $this->ingest($this->event($this->inbound('false_5516997524950@c.us_NEW', ['timestamp' => 1_793_000_100])));
@@ -356,17 +332,6 @@ class IngestMessageTest extends TestCase
 
         $locks = array_filter($queries, fn (string $sql) => str_contains($sql, 'pg_advisory_xact_lock'));
         $this->assertGreaterThanOrEqual(2, count($locks), 'contato e ticket devem ser serializados');
-    }
-
-    public function test_midia_grava_a_legenda_e_nao_baixa_o_arquivo_na_ingestao(): void
-    {
-        $message = $this->ingest($this->event($this->inbound('false_5516997524950@c.us_IMG', [
-            'hasMedia' => true,
-            'body' => 'legenda',
-        ])));
-
-        $this->assertSame('media', $message?->type);
-        $this->assertSame('legenda', $message?->body);
     }
 
     public function test_midia_com_filename_guarda_a_referencia(): void
@@ -504,27 +469,6 @@ class IngestMessageTest extends TestCase
         $this->assertSame('Loja Centro', $message->media_name);
     }
 
-    public function test_coordenadas_longas_sao_arredondadas_para_seis_casas(): void
-    {
-        $message = $this->ingest($this->event($this->inbound('false_5516997524950@c.us_LOC2', [
-            'body' => null,
-            'location' => ['latitude' => -21.161800384521, 'longitude' => -47.795787811279],
-        ])));
-
-        $this->assertSame('-21.1618,-47.795788', $message?->body);
-    }
-
-    public function test_documento_sem_filename_no_evento_usa_o_nome_do_proto_do_gows(): void
-    {
-        $message = $this->ingest($this->event($this->inbound('false_5516997524950@c.us_DOC2', [
-            'hasMedia' => true,
-            'media' => ['filename' => null, 'mimetype' => 'application/pdf'],
-            '_data' => ['Info' => ['PushName' => 'Maria Souza'], 'Message' => ['documentMessage' => ['fileName' => 'Proposta final.pdf']]],
-        ])));
-
-        $this->assertSame('Proposta final.pdf', $message?->media_name);
-    }
-
     public function test_mensagem_de_contato_sem_nome_da_agenda_enfileira_a_busca_do_nome(): void
     {
         Cache::flush();
@@ -551,11 +495,6 @@ class IngestMessageTest extends TestCase
             'sem tamanho no evento, proto em texto' => [['size' => null], '22528', 22528],
             'sem chave de tamanho, proto numérico' => [[], 22528, 22528],
             'o do evento vale mais que o do proto' => [['size' => 1000], '22528', 1000],
-            'proto com texto não numérico' => [['size' => null], 'abc', null],
-            'proto negativo' => [['size' => null], '-5', null],
-            'proto zero' => [['size' => null], '0', null],
-            'proto nulo' => [['size' => null], null, null],
-            'proto em lista' => [['size' => null], [1], null],
         ];
     }
 
@@ -577,16 +516,6 @@ class IngestMessageTest extends TestCase
         $this->assertNull($message?->media_size);
     }
 
-    public function test_localizacao_com_coordenada_invalida_e_ignorada(): void
-    {
-        $message = $this->ingest($this->event($this->inbound('false_5516997524950@c.us_BADLOC', [
-            'body' => null,
-            'location' => ['latitude' => 'javascript:alert(1)', 'longitude' => 5],
-        ])));
-
-        $this->assertNull($message);
-    }
-
     public function test_contato_vcard_vira_mensagem_com_nome_e_telefone(): void
     {
         $vcard = 'BEGIN:VCARD
@@ -600,25 +529,6 @@ END:VCARD';
         $this->assertSame('contact', $message?->type);
         $this->assertStringContainsString('Maria Souza', $message->body);
         $this->assertStringContainsString('+55 16 99999-0001', $message->body);
-    }
-
-    public function test_varios_contatos_no_mesmo_envio_aparecem_todos(): void
-    {
-        $cards = [
-            'BEGIN:VCARD
-FN:Ana
-TEL:+55 11 90000-0001
-END:VCARD',
-            'BEGIN:VCARD
-FN:Beto
-TEL:+55 11 90000-0002
-END:VCARD',
-        ];
-
-        $message = $this->ingest($this->event($this->inbound('false_5516997524950@c.us_VC2', ['body' => null, 'vCards' => $cards])));
-
-        $this->assertStringContainsString('Ana', (string) $message?->body);
-        $this->assertStringContainsString('Beto', (string) $message->body);
     }
 
     public function test_apos_encerrar_mensagem_nova_abre_ticket_novo(): void

@@ -1,13 +1,7 @@
 <?php
 
 use App\Settings\UpdateSettings;
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
-
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
 
 // `withoutOverlapping()` sem argumento segura o bloqueio por 24 h se o processo morrer no meio (um deploy mata o container):
 // a tarefa pararia o dia inteiro. Com 10 minutos o bloqueio de uma rodada morta expira sozinho.
