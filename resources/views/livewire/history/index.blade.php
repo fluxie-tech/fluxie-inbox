@@ -99,7 +99,7 @@
             <div class="@container p-3 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-0">
                 {{-- Sem tickets não há tabela: um <td> dentro do card do .table-cards sai deslocado. --}}
                 @if ($tickets->isEmpty())
-                    <x-empty-state icon="archive-box" title="Nenhum ticket encerrado com esses filtros." description="Ajuste o período ou os filtros." />
+                    <x-empty-state title="Nenhum ticket encerrado com esses filtros." description="Ajuste o período ou os filtros." />
                 @else
                     <flux:table data-testid="history-table" role="table" class="table-cards w-full">
                         {{-- <thead> à mão: o flux:table.columns não repassa atributos ao <tr>, e o `role="row"` precisa estar nele. --}}

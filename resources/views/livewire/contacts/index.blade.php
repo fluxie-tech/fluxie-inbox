@@ -34,7 +34,7 @@
             {{-- Sem contatos não há tabela: um <td> dentro do card do .table-cards sai deslocado. --}}
             @if ($contacts->isEmpty())
                 @if ($search === '' && $tagId === null)
-                    <x-empty-state icon="users" title="Nenhum contato ainda" description="Os contatos aparecem aqui quando alguém escreve para a empresa, ou você pode cadastrar o primeiro.">
+                    <x-empty-state title="Nenhum contato ainda" description="Os contatos aparecem aqui quando alguém escreve para a empresa, ou você pode cadastrar o primeiro.">
                         {{-- O "Novo contato" é o do cabeçalho: um botão primário só na tela. --}}
                         @can('admin')
                             <x-slot:action>
@@ -43,7 +43,7 @@
                         @endcan
                     </x-empty-state>
                 @else
-                    <x-empty-state icon="users" title="Nenhum contato encontrado." description="Tente outro nome ou telefone." />
+                    <x-empty-state title="Nenhum contato encontrado." description="Tente outro nome ou telefone." />
                 @endif
             @else
             <flux:table data-testid="contacts-table" role="table" class="table-cards w-full lg:min-w-[52rem]">

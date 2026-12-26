@@ -45,7 +45,7 @@
     <x-panel title="Aguardando resposta além do SLA" subtitle="Clientes esperando resposta humana, perto de estourar ou já estourados (só conta o horário de funcionamento).">
 
         @if ($data['waiting'] === [])
-            <x-empty-state icon="clock" title="Ninguém perto nem além do SLA agora." />
+            <x-empty-state title="Ninguém perto nem além do SLA agora." />
         @else
             {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada espera é um card (nada corta a 390 nem a 768); de `lg` para cima as colunas cabem sem rolar. --}}
             <div class="overflow-x-auto max-lg:p-4">
@@ -84,9 +84,9 @@
     <x-panel title="SLA cumprido por dia" :subtitle="'Respostas dentro de '.$sla.' min, por dia de abertura. A faixa verde é a meta de '.$target.'%.'">
         <div class="p-4">
             @if ($trend === null)
-                <x-empty-state icon="chart-bar" title="Escolha 7 ou 30 dias para ver a tendência." />
+                <x-empty-state title="Escolha 7 ou 30 dias para ver a tendência." />
             @elseif (collect($trend)->whereNotNull('percent')->isEmpty())
-                <x-empty-state icon="chart-bar" title="Sem respostas medidas no período." />
+                <x-empty-state title="Sem respostas medidas no período." />
             @else
                 <x-trend-chart caption="SLA cumprido por dia" :points="$trend" :target="$target" />
             @endif
@@ -103,7 +103,7 @@
         <x-panel title="Motivos de encerramento" subtitle="Os encerrados do período pelo motivo escolhido; sem motivo, por quem encerrou (atendente, Automação ou inatividade).">
             <div class="p-4">
                 @if ($data['by_reason'] === [])
-                    <x-empty-state icon="chart-bar" title="Nenhum encerrado no período." />
+                    <x-empty-state title="Nenhum encerrado no período." />
                 @else
                     <x-bar-chart data-testid="reason-volume" class="max-w-[560px]" caption="Motivos de encerramento" :rows="collect($data['by_reason'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
                 @endif
@@ -113,7 +113,7 @@
         <x-panel title="Volume por etiqueta e por canal" subtitle="Tickets do período por etiqueta da conversa e por número de WhatsApp.">
             <div class="space-y-4 p-4">
                 @if ($data['by_tag'] === [] && $data['by_channel'] === [])
-                    <x-empty-state icon="chart-bar" title="Nenhum ticket no período." />
+                    <x-empty-state title="Nenhum ticket no período." />
                 @else
                     @if ($data['by_tag'] !== [])
                         <x-bar-chart data-testid="tag-volume" class="max-w-[560px]" caption="Volume por etiqueta" :rows="collect($data['by_tag'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
@@ -126,7 +126,7 @@
         <x-panel title="Volume por setor">
             <div class="p-4">
                 @if ($data['by_sector'] === [])
-                    <x-empty-state icon="chart-bar" title="Nenhum ticket no período." />
+                    <x-empty-state title="Nenhum ticket no período." />
                 @else
                     <x-bar-chart data-testid="sector-volume" class="max-w-[560px]" caption="Volume por setor" :rows="collect($data['by_sector'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
                 @endif
@@ -136,7 +136,7 @@
         <x-panel title="Desempenho por atendente" :subtitle="'1ª resposta mediana contra o SLA de '.$sla.' min, assumidos e encerrados no período. Tempos em horário de expediente.'">
             {{-- Sem atendimentos não há tabela: o estado vazio ocupa a largura do painel, inclusive no celular. --}}
             @if (collect($data['by_agent'])->isEmpty())
-                <x-empty-state icon="chart-bar" title="Nenhum atendimento no período." />
+                <x-empty-state title="Nenhum atendimento no período." />
             @else
             {{-- Uma lista por atendente (antes, tabela que rolava de lado no celular e gráfico repetindo a mesma mediana): a barra da 1ª resposta
                  mediana contra o SLA e, sob o nome, assumidos e encerrados. --}}
