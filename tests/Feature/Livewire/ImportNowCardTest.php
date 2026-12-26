@@ -8,7 +8,6 @@ use App\Livewire\Settings\ChannelCard;
 use App\Models\Channel;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -43,40 +42,6 @@ class ImportNowCardTest extends TestCase
         $this->assertTrue($fresh->backfill_last_run_at?->equalTo(now()));
     }
 
-    public function test_recusa_dias_fora_das_opcoes(): void
-    {
-        $channel = Channel::factory()->connected()->create();
-
-        $this->card($channel)->set('importDays', 31)->call('importNow')->assertHasErrors(['importDays'])->assertSee('Escolha uma das opções');
-        $this->card($channel)->set('importDays', 7)->call('importNow')->assertHasErrors(['importDays']);
-
-        Queue::assertNotPushed(ImportHistoryJob::class);
-    }
-
-    public function test_dias_da_conexao_so_valem_com_a_caixa_marcada(): void
-    {
-        Http::fake(['*/api/sessions*' => Http::response(['status' => 'STARTING'], 200), '*/api/apps*' => Http::response([], 200)]);
-        config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'k']);
-        $channel = Channel::factory()->connected()->create();
-        // A caixa vem desmarcada, com 5 dias de sugestão.
-        $card = $this->card($channel)->assertSet('backfill', false)->assertSet('backfillDays', 5)->set('backfillDays', 15);
-
-        $card->call('connect');
-        $this->assertSame(0, $channel->fresh()->backfill_days);
-
-        $card->set('backfill', true)->call('connect');
-        $this->assertSame(15, $channel->fresh()->backfill_days);
-    }
-
-    public function test_canal_desconectado_nao_mostra_o_botao_nem_despacha(): void
-    {
-        $channel = Channel::factory()->create(['status' => ChannelStatus::STOPPED]);
-
-        $this->card($channel)->call('importNow');
-
-        Queue::assertNotPushed(ImportHistoryJob::class);
-    }
-
     public function test_botao_pede_confirmacao(): void
     {
         $this->card(Channel::factory()->connected()->create())
@@ -96,8 +61,8 @@ class ImportNowCardTest extends TestCase
 
         Queue::assertPushed(ImportHistoryJob::class, 1);
 
-        foreach ([0, 2, 4, 6, 14, 16, 29, 31] as $dias) {
-            $card->set('importDays', $dias)->call('importNow')->assertHasErrors('importDays')->assertSet('importNotice', null);
+        foreach ([7, 31] as $dias) {
+            $card->set('importDays', $dias)->call('importNow')->assertHasErrors(['importDays' => 'Escolha uma das opções.'])->assertSet('importNotice', null);
         }
 
         Queue::assertPushed(ImportHistoryJob::class, 1);

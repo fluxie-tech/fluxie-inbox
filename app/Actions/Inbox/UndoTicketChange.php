@@ -2,7 +2,6 @@
 
 namespace App\Actions\Inbox;
 
-use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Events\TicketUpdated;
 use App\Models\Message;
@@ -169,13 +168,11 @@ class UndoTicketChange
         ];
 
         if (array_key_exists('closed_at', $before)) {
-            $closedAt = $this->text($before, 'closed_at');
-            $closedReason = $this->text($before, 'closed_reason');
             $pausedAt = $this->text($before, 'auto_close_paused_at');
 
             $columns += [
-                'closed_at' => $closedAt === null ? null : Carbon::parse($closedAt),
-                'closed_reason' => $closedReason === null ? null : ClosedReason::from($closedReason),
+                'closed_at' => null,
+                'closed_reason' => null,
                 'close_reason_id' => $this->int($before, 'close_reason_id'),
                 'close_summary' => $this->text($before, 'close_summary'),
                 'auto_close_paused_at' => $pausedAt === null ? null : Carbon::parse($pausedAt),

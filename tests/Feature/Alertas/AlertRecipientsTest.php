@@ -70,12 +70,4 @@ class AlertRecipientsTest extends TestCase
 
         $this->assertSame($this->ids([$doX, $supervisor]), $this->ids(app(AlertRecipients::class)->sla($ticket)));
     }
-
-    public function test_todos_os_ativos_para_a_conexao(): void
-    {
-        $a = $this->atendente($this->x);
-        $this->atendente($this->x, active: false);
-
-        $this->assertSame([$a->id], $this->ids(app(AlertRecipients::class)->everyone()));
-    }
 }

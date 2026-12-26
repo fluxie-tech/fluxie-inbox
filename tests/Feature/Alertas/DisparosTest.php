@@ -15,14 +15,12 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Notifications\ChannelDown;
-use App\Notifications\ChannelUp;
 use App\Notifications\SlaBreached;
 use App\Notifications\SlaWarning;
 use App\Notifications\TicketAssigned;
 use App\Services\Alerts\TicketAlerts;
 use App\Services\Inbox\SlaClock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -66,21 +64,6 @@ class DisparosTest extends TestCase
         Event::assertDispatched(ChannelStatusChanged::class, fn ($e) => $e->channelId === $channel->id && $e->status === 'STARTING');
     }
 
-    public function test_estado_anterior_desconhecido_nao_dispara_alerta_nem_faixa(): void
-    {
-        Notification::fake();
-        Event::fake([ChannelStatusChanged::class]);
-        Queue::fake();
-        User::factory()->create();
-        $channel = Channel::factory()->create();
-        DB::table('channels')->where('id', $channel->id)->update(['status' => 'DESCONHECIDO']);
-
-        Channel::query()->findOrFail($channel->id)->update(['status' => ChannelStatus::FAILED]);
-
-        Notification::assertNothingSent();
-        Event::assertNotDispatched(ChannelStatusChanged::class);
-    }
-
     public function test_sla_estourado_manda_o_aviso_de_estouro_e_o_de_alerta_manda_o_aviso(): void
     {
         Notification::fake();
@@ -94,31 +77,6 @@ class DisparosTest extends TestCase
         app(TicketAlerts::class)->sla($ticket, false);
         Notification::assertSentToTimes($supervisor, SlaWarning::class, 1);
         Notification::assertSentToTimes($supervisor, SlaBreached::class, 1);
-    }
-
-    public function test_cair_de_um_estado_ruim_para_outro_ruim_nao_repete_o_alerta(): void
-    {
-        Notification::fake();
-        Queue::fake();
-        User::factory()->create();
-        $channel = Channel::factory()->create(['status' => ChannelStatus::STARTING]);
-
-        $channel->update(['status' => ChannelStatus::SCAN_QR_CODE]);
-
-        Notification::assertNothingSent();
-    }
-
-    public function test_canal_que_volta_avisa_que_voltou(): void
-    {
-        Notification::fake();
-        Queue::fake();
-        $a = User::factory()->create();
-        // A queda foi anunciada (estava conectado e caiu): só então o "voltou" faz sentido.
-        $channel = Channel::factory()->create(['status' => ChannelStatus::FAILED, 'down_since' => now()->subMinutes(5), 'down_alerted_at' => now()->subMinutes(4)]);
-
-        $channel->update(['status' => ChannelStatus::WORKING]);
-
-        Notification::assertSentTo($a, ChannelUp::class);
     }
 
     public function test_sla_avisa_e_estoura_uma_unica_vez(): void

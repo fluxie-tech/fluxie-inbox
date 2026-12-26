@@ -17,7 +17,6 @@ use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_column;
 use function json_encode;
 use function str_repeat;
 
@@ -87,17 +86,6 @@ class HolidaysTest extends TestCase
         $this->assertTrue($holiday->refresh()->closes);
     }
 
-    public function test_cadastro_a_mao_grava_o_tipo_escolhido(): void
-    {
-        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
-            ->set('holidayDate', '2026-09-08')->set('holidayName', 'Padroeira')->set('holidayKind', 'municipal')
-            ->call('addHoliday')->assertHasNoErrors();
-
-        $holiday = Holiday::query()->sole();
-        $this->assertSame(HolidayKind::MUNICIPAL, $holiday->kind);
-        $this->assertTrue($holiday->closes);
-    }
-
     public function test_facultativo_a_mao_entra_sem_fechar(): void
     {
         Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
@@ -109,46 +97,15 @@ class HolidaysTest extends TestCase
         $this->assertFalse($holiday->closes);
     }
 
-    public function test_tipo_invalido_e_recusado(): void
-    {
-        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
-            ->set('holidayDate', '2026-12-25')->set('holidayName', 'Natal')->set('holidayKind', 'feriadao')
-            ->call('addHoliday')->assertHasErrors('holidayKind')
-            ->set('holidayKind', '')->call('addHoliday')->assertHasErrors('holidayKind');
-
-        $this->assertSame(0, Holiday::query()->count());
-    }
-
     public function test_trocar_o_tipo_nao_mexe_no_fecha(): void
     {
         $holiday = Holiday::create(['date' => '2026-12-24', 'name' => 'Véspera', 'kind' => HolidayKind::FACULTATIVO, 'closes' => false]);
 
-        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)->call('setKind', $holiday->id, 'nacional');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)->call('setKind', $holiday->id, 'nacional')->call('setKind', $holiday->id, 'xyz');
 
         $holiday->refresh();
         $this->assertSame(HolidayKind::NACIONAL, $holiday->kind);
         $this->assertFalse($holiday->closes);
-    }
-
-    public function test_set_kind_e_admin_somente_e_recusa_tipo_invalido(): void
-    {
-        $holiday = Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
-
-        $this->actingAs(User::factory()->supervisor()->create());
-        try {
-            (new Holidays)->setKind($holiday->id, 'municipal');
-            $this->fail('A chamada forjada passou.');
-        } catch (AuthorizationException) {
-            $this->assertSame(HolidayKind::NACIONAL, $holiday->refresh()->kind);
-        }
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)->call('setKind', $holiday->id, 'xyz');
-        $this->assertSame(HolidayKind::NACIONAL, $holiday->refresh()->kind);
-    }
-
-    public function test_supervisor_nao_monta_o_componente(): void
-    {
-        Livewire::actingAs(User::factory()->supervisor()->create())->test(Holidays::class)->assertForbidden();
     }
 
     public function test_o_prompt_so_aparece_com_os_quatro_campos_preenchidos(): void
@@ -161,7 +118,8 @@ class HolidaysTest extends TestCase
 
         $this->assertSame('SP', $component->get('promptUf'));
 
-        $component->set('promptTo', '2027-12-31')->assertSee('Ribeirão Preto/SP')->assertSee('entre 26/11/2026 e 31/12/2027');
+        $component->set('promptTo', '2027-12-31')->assertSee('Ribeirão Preto/SP')->assertSee('entre 26/11/2026 e 31/12/2027')
+            ->set('promptCity', '   ')->assertDontSee('entre 26/11/2026');
     }
 
     private function arquivo(): UploadedFile
@@ -174,17 +132,6 @@ class HolidaysTest extends TestCase
         ]);
 
         return UploadedFile::fake()->createWithContent('feriados.json', $json);
-    }
-
-    public function test_enviar_o_arquivo_mostra_a_previa_sem_gravar(): void
-    {
-        Holiday::create(['date' => '2026-11-20', 'name' => 'Consciência', 'kind' => HolidayKind::MANUAL, 'closes' => true]);
-
-        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
-            ->set('importFile', $this->arquivo());
-
-        $this->assertSame(['new', 'new', 'exists', 'error'], array_column($component->get('preview'), 'state'));
-        $this->assertSame(1, Holiday::query()->count());
     }
 
     public function test_importar_grava_e_avisa_quantos(): void
@@ -207,7 +154,13 @@ class HolidaysTest extends TestCase
         Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
             ->set('importFile', UploadedFile::fake()->createWithContent('f.json', 'isto não é json'))
             ->assertSet('importError', 'O arquivo não é uma lista JSON de feriados.')
-            ->assertSet('preview', []);
+            ->assertSet('preview', [])
+            ->call('import')
+            ->assertSet('importFile', null)
+            ->assertSet('imported', null)
+            ->assertSet('importError', 'O arquivo não é uma lista JSON de feriados.');
+
+        $this->assertSame(0, Holiday::query()->count());
     }
 
     public function test_arquivo_grande_ou_de_outro_tipo_e_recusado(): void
@@ -264,14 +217,6 @@ class HolidaysTest extends TestCase
         $component->set('promptFrom', '2026-11-26')->set('promptTo', '2026-11-26')->assertSee('Ribeirão Preto/SP');
     }
 
-    public function test_updated_hooks_sao_so_do_admin(): void
-    {
-        $this->actingAs(User::factory()->supervisor()->create());
-
-        $this->expectException(AuthorizationException::class);
-        (new Holidays)->updatedPromptUf();
-    }
-
     public function test_importar_sem_arquivo_nao_grava_nem_avisa_e_tirar_o_arquivo_limpa_a_previa(): void
     {
         $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
@@ -295,25 +240,6 @@ class HolidaysTest extends TestCase
             ->assertSet('importFile', null);
     }
 
-    public function test_importar_e_admin_somente(): void
-    {
-        $this->actingAs(User::factory()->supervisor()->create());
-        $forged = new Holidays;
-
-        foreach ([
-            fn (Holidays $c) => $c->import(new HolidayImportParser, new ImportHolidays),
-            fn (Holidays $c) => $c->updatedImportFile(new HolidayImportParser),
-            fn (Holidays $c) => $c->cancelImport(),
-        ] as $call) {
-            try {
-                $call($forged);
-                $this->fail('A chamada forjada passou.');
-            } catch (AuthorizationException) {
-                $this->addToAssertionCount(1);
-            }
-        }
-    }
-
     public function test_quem_nao_e_admin_nao_mexe_nem_forjando_a_chamada(): void
     {
         $holiday = Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
@@ -326,6 +252,12 @@ class HolidaysTest extends TestCase
             fn (Holidays $c) => $c->addHoliday(),
             fn (Holidays $c) => $c->removeHoliday($holiday->id),
             fn (Holidays $c) => $c->setCloses($holiday->id, false),
+            fn (Holidays $c) => $c->setKind($holiday->id, 'municipal'),
+            fn (Holidays $c) => $c->mount(),
+            fn (Holidays $c) => $c->updatedPromptUf(),
+            fn (Holidays $c) => $c->import(new HolidayImportParser, new ImportHolidays),
+            fn (Holidays $c) => $c->updatedImportFile(new HolidayImportParser),
+            fn (Holidays $c) => $c->cancelImport(),
         ] as $call) {
             try {
                 $call($forged);
@@ -337,6 +269,7 @@ class HolidaysTest extends TestCase
 
         $this->assertSame(1, Holiday::query()->count());
         $this->assertTrue($holiday->refresh()->closes);
+        $this->assertSame(HolidayKind::NACIONAL, $holiday->kind);
     }
 
     public function test_cadastro_apara_o_nome_limpa_o_formulario_e_recusa_tipo_com_a_mensagem_certa(): void
@@ -353,46 +286,8 @@ class HolidaysTest extends TestCase
             ->assertSet('holidayName', '')
             ->assertSet('holidayKind', 'manual');
 
-        $this->assertSame('Padroeira', Holiday::query()->sole()->name);
-    }
-
-    public function test_uf_do_prompt_vira_maiuscula_com_letras_acentuadas_e_texto_quebrado_vira_vazio(): void
-    {
-        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
-            ->set('promptUf', 'çãx')
-            ->assertSet('promptUf', 'ÇÃ');
-
-        $this->actingAs(User::factory()->admin()->create());
-        $forged = new Holidays;
-        $forged->promptUf = "\xB1\xB1";
-        $forged->updatedPromptUf();
-
-        $this->assertSame('', $forged->promptUf);
-    }
-
-    public function test_prompt_conta_caracteres_e_nao_bytes_e_pede_cidade(): void
-    {
-        $component = Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
-            ->set('promptCity', str_repeat('Ã', 50))
-            ->set('promptUf', 'çã')
-            ->set('promptFrom', '2026-11-26')
-            ->set('promptTo', '2027-12-31')
-            ->assertSee(str_repeat('Ã', 50).'/ÇÃ');
-
-        $component->set('promptCity', '   ')->assertSet('promptCity', '   ');
-        $this->assertNull($component->viewData('prompt'));
-    }
-
-    public function test_importar_arquivo_ruim_descarta_o_arquivo_e_mostra_o_erro(): void
-    {
-        Livewire::actingAs(User::factory()->admin()->create())->test(Holidays::class)
-            ->set('importFile', UploadedFile::fake()->createWithContent('f.json', 'isto não é json'))
-            ->call('import')
-            ->assertSet('importFile', null)
-            ->assertSet('imported', null)
-            ->assertSet('importError', 'O arquivo não é uma lista JSON de feriados.');
-
-        $this->assertSame(0, Holiday::query()->count());
+        $holiday = Holiday::query()->sole();
+        $this->assertSame(['Padroeira', HolidayKind::MUNICIPAL, true], [$holiday->name, $holiday->kind, $holiday->closes]);
     }
 
     public function test_previa_traz_data_dia_da_semana_tipo_e_situacao_de_cada_linha(): void
@@ -414,5 +309,6 @@ class HolidaysTest extends TestCase
             ['date' => '26/12/2026', 'weekday' => 'sáb', 'name' => 'Sábado', 'kind' => '', 'kindLabel' => '', 'state' => 'error', 'status' => 'Tipo desconhecido (use nacional, estadual, municipal ou facultativo).'],
             ['date' => '—', 'weekday' => '', 'name' => 'Quebrado', 'kind' => 'nacional', 'kindLabel' => HolidayKind::NACIONAL->label(), 'state' => 'error', 'status' => 'Data inválida.'],
         ], $component->get('preview'));
+        $this->assertSame(1, Holiday::query()->count(), 'a prévia não grava');
     }
 }

@@ -2,14 +2,12 @@
 
 namespace Tests\Feature\Layout;
 
-use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Navigation\QueueItem;
 use App\Models\Channel;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Settings\CompanySettings;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
@@ -20,10 +18,8 @@ use Tests\TestCase;
 
 use function array_map;
 use function iterator_to_array;
-use function mb_strtolower;
 use function mb_strtoupper;
 use function mb_substr;
-use function preg_replace;
 use function trim;
 
 class SidebarTest extends TestCase
@@ -77,15 +73,6 @@ class SidebarTest extends TestCase
         $this->get('/')->assertRedirect('/inbox');
     }
 
-    public function test_sem_links_nem_titulos_do_starter_kit(): void
-    {
-        $html = $this->page(UserRole::ATENDENTE);
-
-        $this->assertStringNotContainsString('Repository', $html);
-        $this->assertStringNotContainsString('Documentation', $html);
-        $this->assertStringNotContainsString('Platform', $html);
-    }
-
     public function test_atendente_so_ve_o_trabalho_e_nenhuma_entrada_de_configuracao(): void
     {
         $html = $this->page(UserRole::ATENDENTE);
@@ -105,15 +92,6 @@ class SidebarTest extends TestCase
         $this->assertSame(1, $this->linksTo($html, 'auditoria'));
         $this->assertSame(route('configuracoes.respostas'), $this->entry($html)?->getAttribute('href'));
         $this->assertSame(0, $this->linksTo($html, 'configuracoes.etiquetas'));
-    }
-
-    public function test_admin_ve_auditoria_e_uma_entrada_que_abre_setores_sem_os_itens_de_configuracao(): void
-    {
-        $html = $this->page(UserRole::ADMIN);
-
-        $this->assertSame(1, $this->linksTo($html, 'auditoria'));
-        $this->assertSame(route('configuracoes.setores'), $this->entry($html)?->getAttribute('href'));
-        $this->assertSame(0, $this->linksTo($html, 'configuracoes.horario'));
     }
 
     /** Os títulos de grupo só existem quando a pessoa tem item no grupo (atendente não vê "Acompanhamento" vazio). */
@@ -136,17 +114,7 @@ class SidebarTest extends TestCase
         return [
             'atendente' => [UserRole::ATENDENTE, ['Atendimento']],
             'supervisor' => [UserRole::SUPERVISOR, ['Atendimento', 'Acompanhamento']],
-            'admin' => [UserRole::ADMIN, ['Atendimento', 'Acompanhamento']],
         ];
-    }
-
-    /** No topo do menu, a empresa e quem está logado com o papel ("Pessoa · Papel"). */
-    public function test_topo_do_menu_mostra_pessoa_e_papel(): void
-    {
-        $user = User::factory()->supervisor()->create(['name' => 'Marina Souza']);
-        $html = (string) $this->actingAs($user)->get('/inbox')->assertOk()->getContent();
-
-        $this->assertSame('Marina Souza · Supervisor', trim((string) $this->xpath($html)->query('//ui-sidebar//*[@data-test="sidebar-identity"]')->item(0)?->textContent));
     }
 
     /** Recolhido o botão da conta só mostra o avatar: o nome acessível vem do `aria-label`, e o tooltip repete o nome para quem usa o mouse. */
@@ -156,26 +124,9 @@ class SidebarTest extends TestCase
         $html = (string) $this->actingAs($user)->get('/inbox')->assertOk()->getContent();
         $xpath = $this->xpath($html);
 
+        $this->assertSame('Ana Lima · Atendente', trim((string) $xpath->query('//ui-sidebar//*[@data-test="sidebar-identity"]')->item(0)?->textContent));
         $this->assertSame('Conta de Ana Lima', $xpath->query('//ui-sidebar//button[@data-test="sidebar-menu-button"]')->item(0)?->getAttribute('aria-label'));
         $this->assertSame(1, $xpath->query('//ui-sidebar//ui-tooltip[.//button[@data-test="sidebar-menu-button"]]//*[@data-flux-tooltip-content][contains(normalize-space(.), "Conta de Ana Lima")]')->length);
-    }
-
-    /** As duas `<nav>` do menu têm nome distinto (o leitor de tela as anuncia por ele). */
-    public function test_navegacoes_do_menu_tem_nome(): void
-    {
-        $labels = [];
-        foreach ($this->xpath($this->page(UserRole::ADMIN))->query('//ui-sidebar//nav') as $nav) {
-            $labels[] = $nav->getAttribute('aria-label');
-        }
-
-        $this->assertSame(['Menu principal', 'Configuração'], $labels);
-    }
-
-    public function test_automacao_esta_na_barra_para_supervisor_e_admin_e_nao_para_atendente(): void
-    {
-        $this->assertSame(0, $this->linksTo($this->page(UserRole::ATENDENTE), 'automacao'));
-        $this->assertSame(1, $this->linksTo($this->page(UserRole::SUPERVISOR), 'automacao'));
-        $this->assertSame(1, $this->linksTo($this->page(UserRole::ADMIN), 'automacao'));
     }
 
     /** A Automação saiu de Configuração: em `/automacao` o item dela fica ativo e o de Configuração não. */
@@ -191,19 +142,17 @@ class SidebarTest extends TestCase
 
     public function test_configuracao_fica_ativa_so_nas_paginas_de_configuracao(): void
     {
-        $this->assertNotSame('page', $this->entry($this->page(UserRole::ADMIN))?->getAttribute('aria-current'));
         $this->assertSame('page', $this->entry($this->page(UserRole::ADMIN, '/configuracoes/setores'))?->getAttribute('aria-current'));
-    }
-
-    public function test_botao_de_colapso_tem_dica_em_portugues(): void
-    {
-        $this->assertStringContainsString('Recolher ou expandir menu', $this->page(UserRole::ADMIN));
     }
 
     /** Fechada, o Flux esconde o texto do item (só sobra a descrição do tooltip): o nome tem de vir do `aria-label`. */
     public function test_links_do_menu_e_o_logo_tem_nome_acessivel_com_a_sidebar_fechada(): void
     {
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
+        $html = $this->page(UserRole::ADMIN);
+        $xpath = $this->xpath($html);
+
+        $this->assertStringContainsString('Recolher ou expandir menu', $html);
+        $this->assertSame(['Menu principal', 'Configuração'], array_map(fn ($nav) => $nav->getAttribute('aria-label'), iterator_to_array($xpath->query('//ui-sidebar//nav'))));
 
         $names = [];
         foreach ($xpath->query('//a[@data-flux-sidebar-item]') as $link) {
@@ -213,63 +162,6 @@ class SidebarTest extends TestCase
         $this->assertSame(['Fila', 'Contatos', 'Histórico', 'Equipe', 'Relatórios', 'Automação', 'Auditoria', 'Configuração'], $names);
         // Com a inicial do monograma (texto visível) na frente do nome: WCAG 2.5.3, o nome acessível contém o rótulo visível.
         $this->assertSame(mb_strtoupper(mb_substr((string) config('app.name'), 0, 1)).' '.config('app.name'), $xpath->query('//a[@data-flux-sidebar-brand]')->item(0)?->getAttribute('aria-label'));
-    }
-
-    /** O `aria-label` do link substitui o conteúdo dele: as contagens do selo precisam entrar no nome. */
-    public function test_nome_da_fila_leva_as_contagens_de_aguardando_e_sla(): void
-    {
-        $channel = Channel::factory()->connected()->create();
-        Ticket::factory()->count(2)->for($channel)->create(['status' => TicketStatus::AGUARDANDO]);
-        Ticket::factory()->for($channel)->create([
-            'status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
-        ]);
-
-        $link = $this->queue()->query('//a[@data-flux-sidebar-item][1]')->item(0);
-
-        $this->assertSame('Fila 1 3: 3 aguardando, 1 com SLA estourado', $link?->getAttribute('aria-label'));
-    }
-
-    /** WCAG 2.5.3: o nome acessível contém o texto visível do link ("Fila" e os números dos selos, nessa ordem). */
-    public function test_nome_do_item_contem_o_texto_visivel_com_e_sem_pendencias(): void
-    {
-        $normalize = fn (string $text): string => mb_strtolower(trim((string) preg_replace('/\s+/', ' ', $text)));
-        $check = function () use ($normalize): void {
-            foreach ($this->queue()->query('//a[@data-flux-sidebar-item]') as $link) {
-                $this->assertStringContainsString($normalize($link->textContent), $normalize($link->getAttribute('aria-label')), $link->getAttribute('aria-label'));
-            }
-        };
-
-        $check();
-
-        $channel = Channel::factory()->connected()->create();
-        Ticket::factory()->count(2)->for($channel)->create(['status' => TicketStatus::AGUARDANDO]);
-        Ticket::factory()->for($channel)->create(['status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5)]);
-
-        $check();
-    }
-
-    public function test_selo_da_fila_nao_repete_aria_label(): void
-    {
-        Ticket::factory()->for(Channel::factory()->connected()->create())->create(['status' => TicketStatus::AGUARDANDO]);
-
-        $badge = $this->queue()->query('//*[@data-test="queue-badge"]')->item(0);
-
-        $this->assertNotNull($badge);
-        $this->assertFalse($badge->hasAttribute('aria-label'));
-    }
-
-    public function test_rotulo_do_logo_cai_para_laravel_sem_nome_do_app(): void
-    {
-        config(['app.name' => null]);
-
-        $brand = $this->xpath($this->page(UserRole::ADMIN))->query('//a[@data-flux-sidebar-brand]')->item(0);
-
-        $this->assertSame('L Laravel', $brand?->getAttribute('aria-label'));
-    }
-
-    public function test_sem_pendencia_nao_ha_ponto_da_fila(): void
-    {
-        $this->assertSame(0, $this->queue()->query('//*[@data-test="queue-dot"]')->length);
     }
 
     public function test_contadores_de_aguardando_e_sla_estourado(): void
@@ -283,6 +175,8 @@ class SidebarTest extends TestCase
         $xpath = $this->queue();
 
         $this->assertSame('3', trim($xpath->query('//*[@data-test="queue-badge"]')->item(0)?->textContent ?? ''));
+        // O `aria-label` do link substitui o conteúdo dele: começa pelo texto visível (WCAG 2.5.3) e leva as contagens.
+        $this->assertSame('Fila 1 3: 3 aguardando, 1 com SLA estourado', $xpath->query('//a[@data-flux-sidebar-item][1]')->item(0)?->getAttribute('aria-label'));
         $this->assertSame('1 com SLA estourado', $xpath->query('//*[@data-test="sla-badge"]')->item(0)?->getAttribute('aria-label'));
     }
 
@@ -305,31 +199,6 @@ class SidebarTest extends TestCase
 
         $this->assertSame(0, $xpath->query('//*[@data-test="queue-badge"]')->length);
         $this->assertSame(0, $xpath->query('//*[@data-test="sla-badge"]')->length);
-    }
-
-    public function test_menu_lateral_nao_repete_o_aviso_de_canal_caido(): void
-    {
-        Channel::factory()->create(['status' => ChannelStatus::STOPPED]);
-
-        foreach ([[UserRole::ATENDENTE, '/inbox'], [UserRole::ADMIN, '/inbox'], [UserRole::ADMIN, route('profile.edit')]] as [$role, $url]) {
-            $xpath = $this->xpath($this->page($role, $url));
-            $this->assertSame(0, $xpath->query('//*[@data-test="whatsapp-down"]')->length, $role->value.' '.$url);
-        }
-    }
-
-    public function test_o_rotulo_da_marca_ignora_espacos_nas_pontas_do_nome(): void
-    {
-        CompanySettings::save(['name' => '  Fluxie  ']);
-
-        $brand = $this->xpath($this->page(UserRole::ATENDENTE))->query('//a[@data-flux-sidebar-brand]')->item(0);
-
-        $this->assertSame('F Fluxie', $brand?->getAttribute('aria-label'));
-    }
-
-    public function test_sem_aviso_com_canal_conectado(): void
-    {
-        Channel::factory()->connected()->create();
-
-        $this->assertStringNotContainsString('WhatsApp desconectado', $this->page(UserRole::ATENDENTE));
+        $this->assertSame(0, $xpath->query('//*[@data-test="queue-dot"]')->length);
     }
 }

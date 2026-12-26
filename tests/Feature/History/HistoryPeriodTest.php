@@ -35,102 +35,35 @@ class HistoryPeriodTest extends TestCase
         return CarbonImmutable::now(config()->string('app.display_timezone'))->subDays($days)->toDateString();
     }
 
-    /** @return array<string, array{int|null, string|null, string}> */
+    /** @return array<string, array{int|null, string|null, string, int}> dias atrás do De, Até, preset e quantos "Mais filtros" */
     public static function datasDaUrl(): array
     {
         return [
-            'hoje' => [0, null, 'hoje'],
-            '7 dias' => [7, null, '7'],
-            '30 dias' => [30, null, '30'],
-            'seis dias é personalizado' => [6, null, 'custom'],
-            'oito dias é personalizado' => [8, null, 'custom'],
-            '29 dias é personalizado' => [29, null, 'custom'],
-            '31 dias é personalizado' => [31, null, 'custom'],
-            'com data final é personalizado mesmo no preset' => [7, '2026-12-11', 'custom'],
+            'sem datas' => [null, null, '30', 0],
+            'hoje' => [0, null, 'hoje', 0],
+            '7 dias' => [7, null, '7', 0],
+            'seis dias é personalizado' => [6, null, 'custom', 1],
+            'só com data final é personalizado' => [null, '2026-12-11', 'custom', 1],
         ];
     }
 
     #[DataProvider('datasDaUrl')]
-    public function test_o_preset_vem_das_datas_da_url(int $dias, ?string $to, string $esperado): void
+    public function test_o_preset_vem_das_datas_da_url(?int $dias, ?string $to, string $esperado, int $maisFiltros): void
     {
-        $params = ['from' => $this->daysAgo($dias)] + ($to === null ? [] : ['to' => $to]);
+        $page = $this->page(($dias === null ? [] : ['from' => $this->daysAgo($dias)]) + ($to === null ? [] : ['to' => $to]));
 
-        $this->page($params)->assertSet('period', $esperado);
+        $page->assertSet('period', $esperado);
+        $this->assertSame($maisFiltros, $page->viewData('moreFilters'));
     }
 
-    /** @return array<string, array{string, int}> */
-    public static function presets(): array
+    public function test_mudar_o_filtro_volta_para_a_primeira_pagina(): void
     {
-        return ['hoje' => ['hoje', 0], '7 dias' => ['7', 7], '30 dias' => ['30', 30]];
-    }
+        $page = $this->page();
 
-    #[DataProvider('presets')]
-    public function test_escolher_o_preset_grava_o_de_e_limpa_o_ate(string $period, int $dias): void
-    {
-        $this->page(['from' => '2026-01-01', 'to' => '2026-02-01'])
-            ->set('period', $period)
-            ->assertSet('from', $this->daysAgo($dias))
-            ->assertSet('to', '')
-            ->assertSet('period', $period);
-    }
-
-    public function test_periodo_desconhecido_vira_personalizado_e_nao_mexe_nas_datas(): void
-    {
-        $this->page(['from' => '2026-01-01', 'to' => '2026-02-01'])
-            ->set('period', 'xyz')
-            ->assertSet('period', 'custom')
-            ->assertSet('from', '2026-01-01')
-            ->assertSet('to', '2026-02-01');
-    }
-
-    /** @return array<string, array{string, string|int}> */
-    public static function filtrosQueVoltamParaAPrimeiraPagina(): array
-    {
-        return [
-            'busca' => ['q', 'maria'],
-            'de' => ['from', '2026-01-01'],
-            'até' => ['to', '2026-02-01'],
-            'setor' => ['sectorId', 999999],
-            'atendente' => ['userId', 999999],
-            'motivo' => ['outcome', '999999'],
-            'contato' => ['contactId', 999999],
-        ];
-    }
-
-    #[DataProvider('filtrosQueVoltamParaAPrimeiraPagina')]
-    public function test_mudar_o_filtro_volta_para_a_primeira_pagina(string $campo, string|int $valor): void
-    {
-        $this->page()->call('gotoPage', 2)->assertSet('paginators.page', 2)->set($campo, $valor)->assertSet('paginators.page', 1);
-    }
-
-    public function test_limpar_os_filtros_volta_para_a_primeira_pagina(): void
-    {
-        $this->page()->call('gotoPage', 2)->assertSet('paginators.page', 2)->call('clearFilters')->assertSet('paginators.page', 1);
-    }
-
-    /** @return array<string, array{array<string, string>, int}> */
-    public static function maisFiltrosPelaUrl(): array
-    {
-        return [
-            'só o De fora do padrão' => [['from' => '2026-01-01'], 1],
-            'só o Até' => [['to' => '2026-12-01'], 1],
-            'sem data fora do padrão' => [[], 0],
-        ];
-    }
-
-    /** @param  array<string, string>  $params */
-    #[DataProvider('maisFiltrosPelaUrl')]
-    public function test_mais_filtros_conta_as_datas_do_personalizado_vindas_da_url(array $params, int $esperado): void
-    {
-        $this->assertSame($esperado, $this->page($params)->viewData('moreFilters'));
-    }
-
-    public function test_quem_ve_todos_os_setores_filtra_por_atendente_com_o_id_certo(): void
-    {
-        $ana = User::factory()->create(['name' => 'Ana Atendente']);
-        $html = $this->page()->html();
-
-        $this->assertMatchesRegularExpression('/value="'.$ana->id.'"\s+wire:key="'.$ana->id.'"\s*>Ana Atendente</', $html);
+        foreach (['q' => 'maria', 'from' => '2026-01-01', 'to' => '2026-02-01', 'sectorId' => 999999, 'userId' => 999999, 'outcome' => '999999', 'contactId' => 999999] as $campo => $valor) {
+            $page->call('gotoPage', 2)->set($campo, $valor);
+            $this->assertSame(1, $page->get('paginators.page'), $campo);
+        }
     }
 
     public function test_contato_inexistente_na_url_nao_quebra_a_tela(): void

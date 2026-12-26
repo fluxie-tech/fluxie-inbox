@@ -32,14 +32,6 @@ class OutgoingMessagesTest extends TestCase
         Message::factory()->create(['ticket_id' => $this->ticket->id, 'direction' => MessageDirection::IN]);
     }
 
-    public function test_linha_gravada_sem_pedir_nao_e_resposta_automatica(): void
-    {
-        $message = app(OutgoingMessages::class)->record($this->ticket, $this->agent, 'text', 'Oi');
-
-        $this->assertFalse($message->auto_reply);
-        $this->assertTrue(app(OutgoingMessages::class)->record($this->ticket, null, 'text', 'Oi', MessageOrigin::BOT, autoReply: true)->auto_reply);
-    }
-
     /** @return array<string, array{bool, MessageOrigin, bool}> tem autor, origem, se zera as não lidas */
     public static function quemViuAConversa(): array
     {
@@ -55,8 +47,9 @@ class OutgoingMessagesTest extends TestCase
     {
         Event::fake([TicketSeen::class]);
 
-        app(OutgoingMessages::class)->record($this->ticket, $comAutor ? $this->agent : null, 'text', 'Oi', $origem);
+        $message = app(OutgoingMessages::class)->record($this->ticket, $comAutor ? $this->agent : null, 'text', 'Oi', $origem);
 
+        $this->assertFalse($message->auto_reply);
         $this->assertSame($viu, $this->ticket->fresh()?->agent_seen_at !== null);
         Event::assertNotDispatched(TicketSeen::class);
     }

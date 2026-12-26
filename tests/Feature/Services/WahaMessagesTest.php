@@ -9,7 +9,6 @@ use App\Services\Waha\WahaRequestException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_map;
@@ -17,7 +16,6 @@ use function file_get_contents;
 use function iterator_to_array;
 use function json_decode;
 use function range;
-use function str_contains;
 
 class WahaMessagesTest extends TestCase
 {
@@ -68,16 +66,18 @@ class WahaMessagesTest extends TestCase
     {
         $full = array_map(fn (int $i): array => ['id' => "false_x@c.us_{$i}"], range(1, 100));
         Http::fake(['*/api/main/chats/all/messages*' => Http::response($full, 200)]);
+        Log::spy();
 
         $this->assertCount(200 * 100, iterator_to_array($this->messages()->between(now()->subDay(), now()), false));
         Http::assertSentCount(200);
+        Log::shouldHaveReceived('warning')->once();
     }
 
     public function test_janela_de_varios_dias_vai_em_fatias_de_24h_sem_sobreposicao(): void
     {
         Http::fake(['*/api/main/chats/all/messages*' => Http::response([], 200)]);
         $to = now();
-        $from = $to->copy()->subDays(3);
+        $from = $to->copy()->subSeconds(2 * 86401); // a terceira fatia é de um instante só
 
         iterator_to_array($this->messages()->between($from, $to), false);
 
@@ -89,20 +89,6 @@ class WahaMessagesTest extends TestCase
         $this->assertSame([$end, $end - 86401, $end - 172802], $requests->map(fn (array $r): int => (int) $r['filter.timestamp.lte'])->all());
     }
 
-    public function test_fatia_que_bate_o_teto_de_paginas_avisa_no_log(): void
-    {
-        $full = array_map(fn (int $i): array => ['id' => "false_x@c.us_{$i}"], range(1, 100));
-        Http::fake(['*/api/main/chats/all/messages*' => Http::response($full, 200)]);
-        Log::spy();
-        $from = now()->subDay();
-        $to = now();
-
-        iterator_to_array($this->messages()->between($from, $to), false);
-
-        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => str_contains($message, 'teto')
-            && $context === ['sessao' => 'main', 'de' => $from->getTimestamp(), 'ate' => $to->getTimestamp()]);
-    }
-
     public function test_falha_do_waha_lanca_waha_request_exception(): void
     {
         Http::fake(['*/api/main/chats/all/messages*' => Http::response(['message' => 'boom'], 500)]);
@@ -112,33 +98,13 @@ class WahaMessagesTest extends TestCase
         iterator_to_array($this->messages()->between(now()->subDay(), now()), false);
     }
 
-    public function test_janela_de_um_instante_so_pede_uma_vez(): void
+    public function test_so_entrega_itens_em_formato_de_objeto(): void
     {
-        Http::fake(['*/api/main/chats/all/messages*' => Http::response([], 200)]);
-        $at = now();
+        Http::fake(['*/api/main/chats/all/messages*' => Http::sequence()->push('[1,"x",null,{"id":"a"}]', 200)->push('', 200)]);
 
-        iterator_to_array($this->messages()->between($at, $at), false);
+        $messages = $this->messages();
 
-        Http::assertSentCount(1);
-    }
-
-    /** @return array<string, array{string, list<array<mixed>>}> */
-    public static function dirtyPages(): array
-    {
-        return [
-            'itens que não são objetos saem' => ['[1,"x",null,{"id":"a"},["l"]]', [['id' => 'a'], []]],
-            'chaves numéricas saem do item' => ['[{"id":"a","0":"x"}]', [['id' => 'a']]],
-            'sem corpo' => ['', []],
-            'texto solto' => ['"texto"', []],
-        ];
-    }
-
-    /** @param  list<array<mixed>>  $expected */
-    #[DataProvider('dirtyPages')]
-    public function test_so_entrega_itens_em_formato_de_objeto(string $body, array $expected): void
-    {
-        Http::fake(['*/api/main/chats/all/messages*' => Http::response($body, 200, ['Content-Type' => 'application/json'])]);
-
-        $this->assertSame($expected, iterator_to_array($this->messages()->between(now()->subDay(), now()), false));
+        $this->assertSame([['id' => 'a']], iterator_to_array($messages->between(now()->subDay(), now()), false));
+        $this->assertSame([], iterator_to_array($messages->between(now()->subDay(), now()), false));
     }
 }

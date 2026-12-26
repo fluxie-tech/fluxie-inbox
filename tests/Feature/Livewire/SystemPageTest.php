@@ -88,9 +88,15 @@ class SystemPageTest extends TestCase
     public function test_token_nunca_aparece_no_html_nem_no_snapshot(): void
     {
         $component = Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
-            ->set('panelUrl', 'https://outro.example')
-            ->set('tokenInput', '9|token-novo-secreto')
+            ->assertSet('panelUrl', 'https://painel.example')
+            ->set('panelUrl', 'https://outro.example/')
+            ->set('tokenInput', '  9|token-novo-secreto  ')
+            ->set('connectionErrors', ['falhou'])
+            ->set('connectionMessage', 'ok')
             ->call('saveConnection')
+            ->assertHasNoErrors()
+            ->assertSet('connectionErrors', [])
+            ->assertSet('connectionMessage', null)
             ->assertSee('Token salvo em')
             ->assertSee('Trocar');
 
@@ -100,13 +106,6 @@ class SystemPageTest extends TestCase
         $this->assertStringNotContainsString('token-novo-secreto', json_encode($component->snapshot));
         $this->assertStringNotContainsString('segredo-do-token', $component->html());
         $this->assertStringNotContainsString('segredo-do-token', json_encode($component->snapshot));
-    }
-
-    public function test_remover_token(): void
-    {
-        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->call('removeToken');
-
-        $this->assertNull(UpdateSettings::token());
     }
 
     public function test_liga_desliga_a_consulta(): void
@@ -131,22 +130,18 @@ class SystemPageTest extends TestCase
         Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->call('testConnection')->assertSee('read:sensitive');
     }
 
-    public function test_atualizar_sem_a_palavra_nao_dispara(): void
-    {
-        Queue::fake();
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->set('confirm', 'atualizar')->call('update')->assertSet('problem', 'Digite ATUALIZAR para confirmar.');
-
-        $this->assertSame(0, SystemUpdate::query()->count());
-        Queue::assertNothingPushed();
-    }
-
-    public function test_atualizar_com_a_palavra_cria_audita_e_despacha(): void
+    public function test_atualizar_com_sucesso_fecha_a_confirmacao_e_recusada_mantem_aberta(): void
     {
         Queue::fake();
         $admin = User::factory()->admin()->create();
 
-        Livewire::actingAs($admin)->test(System::class)->set('confirm', 'ATUALIZAR')->call('update');
+        $page = Livewire::actingAs($admin)->test(System::class)->set('confirming', true)->set('confirm', 'atualizar')->call('update')
+            ->assertSet('problem', 'Digite ATUALIZAR para confirmar.')
+            ->assertSet('confirming', true);
+        $this->assertSame(0, SystemUpdate::query()->count());
+        Queue::assertNothingPushed();
+
+        $page->set('confirm', 'ATUALIZAR')->call('update')->assertSet('confirming', false)->assertSet('confirm', '')->assertSet('problem', null);
 
         $update = SystemUpdate::query()->sole();
         $this->assertSame(UpdateStatus::Conferindo, $update->status);
@@ -190,7 +185,15 @@ class SystemPageTest extends TestCase
 '];
         $this->fakeWorld();
 
-        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->call('askUpdate')->assertSet('composeEdited', true)->assertSee('editado');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
+            ->set('confirm', 'ATUALIZAR')
+            ->set('problem', 'antigo')
+            ->call('askUpdate')
+            ->assertSet('composeEdited', true)
+            ->assertSee('editado')
+            ->assertSet('confirm', '')
+            ->assertSet('problem', null)
+            ->assertSet('confirming', true);
     }
 
     public function test_atualizacao_aberta_mostra_os_passos(): void
@@ -217,7 +220,7 @@ class SystemPageTest extends TestCase
     {
         SystemUpdate::query()->create(['status' => UpdateStatus::Revertida, 'from_version' => '0.1.0', 'to_version' => '0.2.0', 'message' => 'O sistema não subiu.', 'started_at' => now()->subHour(), 'step_at' => now(), 'finished_at' => now()]);
 
-        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->assertSee('Revertida')->assertSee('O sistema não subiu.');
+        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->assertSee('Revertida')->assertSee('O sistema não subiu.')->assertDontSee('aguardando');
     }
 
     /** @return array<string, array{Closure(): void, string}> */
@@ -269,46 +272,31 @@ class SystemPageTest extends TestCase
     public function test_token_digitado_some_do_snapshot_mesmo_com_erro_de_validacao(): void
     {
         $component = Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
-            ->set('panelUrl', 'sem-esquema')
-            ->set('tokenInput', '9|token-digitado-secreto')
+            ->set('panelUrl', 'http://x.example')
+            ->set('tokenInput', '9|token-digitado-secreto'.str_repeat('a', 500))
             ->call('saveConnection')
-            ->assertHasErrors('panelUrl')
+            ->assertHasErrors(['panelUrl', 'tokenInput'])
+            ->assertSee('Informe a URL completa do painel, com https://.')
             ->assertSet('tokenInput', '');
 
         $this->assertStringNotContainsString('token-digitado-secreto', json_encode($component->snapshot));
         $this->assertSame('7|segredo-do-token', UpdateSettings::token());
-    }
-
-    /** @return array<string, array{string}> */
-    public static function acoesQueNaoSalvam(): array
-    {
-        return ['testar conexão' => ['testConnection'], 'ligar a consulta' => ['toggleCheck'], 'atualizar a tela' => ['$refresh']];
+        $this->assertSame('https://painel.example', UpdateSettings::panelUrl());
     }
 
     /** O polling e as outras ações não apagam o que o admin está digitando no campo do token; o token salvo segue fora da tela. */
-    #[DataProvider('acoesQueNaoSalvam')]
-    public function test_token_em_digitacao_nao_some_em_outra_acao(string $method): void
+    public function test_token_em_digitacao_nao_some_em_outra_acao(): void
     {
         $this->fakeWorld();
-        $component = Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
-            ->set('tokenInput', '9|token-em-digitacao')
-            ->call($method)
-            ->assertSet('tokenInput', '9|token-em-digitacao');
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->set('tokenInput', '9|token-em-digitacao');
+
+        foreach (['testConnection', 'toggleCheck', '$refresh'] as $method) {
+            $component->call($method)->assertSet('tokenInput', '9|token-em-digitacao');
+        }
 
         $this->assertSame('7|segredo-do-token', UpdateSettings::token());
         $this->assertStringNotContainsString('segredo-do-token', $component->html());
         $this->assertStringNotContainsString('segredo-do-token', json_encode($component->snapshot));
-    }
-
-    public function test_token_grande_demais_nao_e_salvo(): void
-    {
-        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
-            ->set('tokenInput', str_repeat('a', 501))
-            ->call('saveConnection')
-            ->assertHasErrors('tokenInput')
-            ->assertSet('tokenInput', '');
-
-        $this->assertSame('7|segredo-do-token', UpdateSettings::token());
     }
 
     public function test_link_das_novidades_so_com_https(): void
@@ -316,15 +304,6 @@ class SystemPageTest extends TestCase
         UpdateSettings::setLatest(['tag' => 'v0.2.0', 'published_at' => '2026-11-17T10:00:00Z', 'notes_url' => 'javascript:alert(1)', 'compose_url' => 'https://github.com/c']);
 
         Livewire::actingAs(User::factory()->admin()->create())->test(System::class)->assertSee('0.2.0')->assertDontSee('Ver novidades')->assertDontSeeHtml('javascript:');
-    }
-
-    public function test_fechada_nao_mostra_os_passos_como_aguardando(): void
-    {
-        SystemUpdate::query()->create(['status' => UpdateStatus::Falhou, 'from_version' => '0.1.0', 'to_version' => '0.2.0', 'message' => 'Falhou no backup.', 'started_at' => now()->subHour(), 'step_at' => now(), 'finished_at' => now()]);
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(System::class)
-            ->assertSee('Falhou no backup.')
-            ->assertDontSee('aguardando');
     }
 
     public function test_consultar_agora_usa_o_github(): void
@@ -339,76 +318,12 @@ class SystemPageTest extends TestCase
         return User::factory()->admin()->create();
     }
 
-    public function test_a_tela_abre_com_a_url_do_painel_salva(): void
-    {
-        Livewire::actingAs($this->admin())->test(System::class)->assertSet('panelUrl', 'https://painel.example');
-    }
-
-    public function test_url_do_painel_so_com_espacos_conta_como_vazia(): void
-    {
-        Livewire::actingAs($this->admin())->test(System::class)->set('panelUrl', '   ')->call('saveConnection')->assertSet('panelUrl', '');
-
-        $this->assertNull(UpdateSettings::panelUrl());
-    }
-
-    public function test_salvar_a_conexao_guarda_url_sem_barra_final_e_token_sem_espacos_e_limpa_o_estado_do_teste(): void
-    {
-        Livewire::actingAs($this->admin())->test(System::class)
-            ->set('panelUrl', 'https://novo.example/')
-            ->set('tokenInput', '  9|token-novo  ')
-            ->set('connectionErrors', ['falhou'])
-            ->set('connectionMessage', 'ok')
-            ->call('saveConnection')
-            ->assertHasNoErrors()
-            ->assertSet('panelUrl', 'https://novo.example')
-            ->assertSet('connectionErrors', [])
-            ->assertSet('connectionMessage', null);
-
-        $this->assertSame('https://novo.example', UpdateSettings::panelUrl());
-        $this->assertSame('9|token-novo', UpdateSettings::token());
-    }
-
     public function test_url_vazia_apaga_a_url_e_token_vazio_mantem_o_token(): void
     {
-        Livewire::actingAs($this->admin())->test(System::class)->set('panelUrl', '')->call('saveConnection')->assertHasNoErrors()->assertSet('panelUrl', '');
+        Livewire::actingAs($this->admin())->test(System::class)->set('panelUrl', '   ')->call('saveConnection')->assertHasNoErrors()->assertSet('panelUrl', '');
 
         $this->assertNull(UpdateSettings::panelUrl());
         $this->assertSame('7|segredo-do-token', UpdateSettings::token());
-    }
-
-    /** @return array<string, array{string, bool}> */
-    public static function urlsDoPainel(): array
-    {
-        return [
-            'https no limite de 255' => ['https://x.example/'.str_repeat('a', 237), true],
-            'https com 256' => ['https://x.example/'.str_repeat('a', 238), false],
-            'http' => ['http://x.example', false],
-            'sem esquema' => ['x.example', false],
-            'espaco nas pontas' => [' https://x.example ', false],
-        ];
-    }
-
-    #[DataProvider('urlsDoPainel')]
-    public function test_a_url_do_painel_e_validada(string $url, bool $valid): void
-    {
-        $page = Livewire::actingAs($this->admin())->test(System::class)->set('panelUrl', $url)->call('saveConnection');
-
-        if ($valid) {
-            $page->assertHasNoErrors();
-            $this->assertNotNull(UpdateSettings::panelUrl());
-
-            return;
-        }
-
-        $page->assertHasErrors('panelUrl');
-        $this->assertSame('https://painel.example', UpdateSettings::panelUrl());
-    }
-
-    public function test_url_sem_https_mostra_a_mensagem_em_portugues(): void
-    {
-        $page = Livewire::actingAs($this->admin())->test(System::class)->set('panelUrl', 'http://x.example')->call('saveConnection');
-
-        $this->assertSame('Informe a URL completa do painel, com https://.', $page->errors()->first('panelUrl'));
     }
 
     public function test_remover_o_token_limpa_o_que_estava_na_tela(): void
@@ -421,17 +336,8 @@ class SystemPageTest extends TestCase
             ->assertSet('tokenInput', '')
             ->assertSet('connectionErrors', [])
             ->assertSet('connectionMessage', null);
-    }
 
-    public function test_abrir_a_confirmacao_limpa_a_palavra_digitada_antes(): void
-    {
-        Livewire::actingAs($this->admin())->test(System::class)
-            ->set('confirm', 'ATUALIZAR')
-            ->set('problem', 'antigo')
-            ->call('askUpdate')
-            ->assertSet('confirm', '')
-            ->assertSet('problem', null)
-            ->assertSet('confirming', true);
+        $this->assertNull(UpdateSettings::token());
     }
 
     public function test_cancelar_a_atualizacao_limpa_a_confirmacao(): void
@@ -446,15 +352,5 @@ class SystemPageTest extends TestCase
             ->assertSet('confirm', '')
             ->assertSet('problem', null)
             ->assertSet('composeEdited', false);
-    }
-
-    public function test_atualizar_com_sucesso_fecha_a_confirmacao_e_recusada_mantem_aberta(): void
-    {
-        Queue::fake();
-        $page = Livewire::actingAs($this->admin())->test(System::class)->set('confirming', true)->set('confirm', 'errada')->call('update');
-
-        $page->assertSet('confirming', true)->assertSet('confirm', 'errada');
-
-        $page->set('confirm', 'ATUALIZAR')->call('update')->assertSet('confirming', false)->assertSet('confirm', '')->assertSet('problem', null);
     }
 }

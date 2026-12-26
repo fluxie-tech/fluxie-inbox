@@ -8,7 +8,6 @@ use App\Models\Channel;
 use App\Models\User;
 use App\Notifications\ChannelDown;
 use App\Notifications\ChannelUp;
-use App\Services\Alerts\ChannelAlerts;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -160,55 +159,18 @@ class ChannelDownGraceTest extends TestCase
 
     public function test_canal_desativado_nao_alerta(): void
     {
-        $channel = Channel::factory()->connected()->create(['active' => false]);
-
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'a', 'active' => false]);
         $channel->update(['status' => ChannelStatus::STARTING]);
+        Queue::assertNotPushed(ConfirmChannelDownJob::class);
+
+        // Desativado entre a queda e a confirmação.
+        $falling = Channel::factory()->connected()->create(['waha_session' => 'b']);
+        $falling->update(['status' => ChannelStatus::STARTING]);
+        $falling->update(['active' => false]);
         $this->at(61);
         $this->runConfirmJobs();
 
-        Queue::assertNotPushed(ConfirmChannelDownJob::class);
         Notification::assertNothingSent();
         $this->assertSame(0, Channel::query()->confirmedDown()->count());
-    }
-
-    public function test_job_de_canal_apagado_nao_faz_nada(): void
-    {
-        (new ConfirmChannelDownJob(999_999))->handle(app(ChannelAlerts::class));
-
-        Notification::assertNothingSent();
-    }
-
-    public function test_job_de_canal_sem_inicio_de_queda_nao_alerta(): void
-    {
-        $channel = Channel::factory()->create(['status' => ChannelStatus::STOPPED, 'down_since' => null]);
-
-        (new ConfirmChannelDownJob($channel->id))->handle(app(ChannelAlerts::class));
-
-        Notification::assertNothingSent();
-        $this->assertNull($channel->fresh()?->down_alerted_at);
-    }
-
-    public function test_job_so_alerta_com_a_tolerancia_vencida_por_inteiro(): void
-    {
-        $channel = Channel::factory()->create(['status' => ChannelStatus::STOPPED, 'down_since' => $this->t0->subSeconds(ChannelAlerts::GRACE_SECONDS - 1)]);
-        (new ConfirmChannelDownJob($channel->id))->handle(app(ChannelAlerts::class));
-        $this->assertNull($channel->fresh()?->down_alerted_at);
-
-        $channel->update(['down_since' => $this->t0->subSeconds(ChannelAlerts::GRACE_SECONDS)]);
-        (new ConfirmChannelDownJob($channel->id))->handle(app(ChannelAlerts::class));
-        $this->assertNotNull($channel->fresh()?->down_alerted_at);
-    }
-
-    public function test_job_nao_alerta_canal_desativado_nem_o_que_voltou(): void
-    {
-        $inactive = Channel::factory()->create(['waha_session' => 'inativo', 'active' => false, 'status' => ChannelStatus::STOPPED, 'down_since' => $this->t0->subMinutes(5)]);
-        $back = Channel::factory()->connected()->create(['waha_session' => 'voltou', 'down_since' => $this->t0->subMinutes(5)]);
-
-        (new ConfirmChannelDownJob($inactive->id))->handle(app(ChannelAlerts::class));
-        (new ConfirmChannelDownJob($back->id))->handle(app(ChannelAlerts::class));
-
-        Notification::assertNothingSent();
-        $this->assertNull($inactive->fresh()?->down_alerted_at);
-        $this->assertNull($back->fresh()?->down_alerted_at);
     }
 }

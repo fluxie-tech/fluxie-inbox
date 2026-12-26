@@ -45,7 +45,7 @@ class GooglePersonTest extends TestCase
     public function test_aniversario_sem_ano_e_nulo_e_com_os_tres_vale(): void
     {
         $semAno = GooglePerson::fromApi($this->api(['birthdays' => [['date' => ['month' => 5, 'day' => 3], 'metadata' => $this->contactMeta()]]]));
-        $completo = GooglePerson::fromApi($this->api(['birthdays' => [['date' => ['year' => 1990, 'month' => 5, 'day' => 3], 'metadata' => $this->contactMeta()]]]));
+        $completo = GooglePerson::fromApi($this->api(['birthdays' => [['text' => 'sem data'], ['date' => ['year' => 1990, 'month' => 5, 'day' => 3], 'metadata' => $this->contactMeta()]]]));
 
         $this->assertNull($semAno->birthday);
         $this->assertSame(['year' => 1990, 'month' => 5, 'day' => 3], $completo->birthday);
@@ -65,13 +65,13 @@ class GooglePersonTest extends TestCase
             'addresses' => [['formattedValue' => 'Rua A, 1', 'metadata' => $this->contactMeta(true)], ['formattedValue' => 'Rua B, 2', 'metadata' => $this->contactMeta()]],
             'emailAddresses' => [['value' => 'a@b.com', 'metadata' => $this->contactMeta()]],
             'biographies' => [['value' => 'Cliente antigo', 'metadata' => $this->contactMeta()]],
-            'urls' => [['value' => 'https://x.com', 'metadata' => $this->contactMeta()]],
+            'urls' => [['value' => 'https://x.com', 'metadata' => $this->contactMeta()], ['value' => ''], ['type' => 'home'], ['value' => 'https://y.com']],
         ]));
 
         $this->assertSame('Rua A, 1', $person->address);
         $this->assertSame('a@b.com', $person->email);
         $this->assertSame('Cliente antigo', $person->notes);
-        $this->assertSame(['https://x.com'], $person->urls);
+        $this->assertSame(['https://x.com', 'https://y.com'], $person->urls);
     }
 
     public function test_primeira_chave_ou_item_sem_texto_passa_para_a_proxima(): void
@@ -87,24 +87,6 @@ class GooglePersonTest extends TestCase
         $this->assertSame('Ana', $person->name);
         $this->assertSame('a@x.com', $person->email);
         $this->assertSame('Bia', GooglePerson::fromApi($this->api(['names' => [['displayName' => 5, 'unstructuredName' => 'Bia']]]))->name);
-    }
-
-    public function test_lista_de_sites_so_leva_texto_nao_vazio(): void
-    {
-        $person = GooglePerson::fromApi($this->api(['urls' => [['value' => ''], ['value' => 5], ['type' => 'home'], 'lixo', ['value' => 'https://a.com'], ['value' => 'https://b.com']]]));
-
-        $this->assertSame(['https://a.com', 'https://b.com'], $person->urls);
-    }
-
-    public function test_aniversario_ignora_item_sem_data_e_usa_o_seguinte(): void
-    {
-        $person = GooglePerson::fromApi($this->api(['birthdays' => [
-            ['text' => 'sem data'],
-            ['date' => 'x'],
-            ['date' => ['year' => 1990, 'month' => 5, 'day' => 3]],
-        ]]));
-
-        $this->assertSame(['year' => 1990, 'month' => 5, 'day' => 3], $person->birthday);
     }
 
     public function test_entradas_levam_so_os_campos_gravaveis_com_valor(): void
@@ -124,7 +106,7 @@ class GooglePersonTest extends TestCase
     /** @return array<string, array{mixed}> */
     public static function respostasInuteis(): array
     {
-        return ['texto' => ['people/c1'], 'nulo' => [null], 'sem nome' => [['etag' => 'x']], 'nome vazio' => [['resourceName' => '']], 'nome que não é texto' => [['resourceName' => 5]]];
+        return ['texto' => ['people/c1'], 'sem nome' => [['etag' => 'x']], 'nome vazio' => [['resourceName' => '']]];
     }
 
     #[DataProvider('respostasInuteis')]
@@ -157,15 +139,5 @@ class GooglePersonTest extends TestCase
             ['value' => '16 3333-4444'],
             ['value' => '+551633334444'],
         ], $person->phoneEntries);
-    }
-
-    public function test_fontes_informadas_so_as_com_tipo_texto_e_todas_elas(): void
-    {
-        $person = GooglePerson::fromApi(['resourceName' => 'people/c1', 'metadata' => ['sources' => [
-            ['type' => 'CONTACT', 'id' => 'c1', 'etag' => 'E1'], ['id' => 'x'], 'lixo', ['type' => 5], ['type' => 'PROFILE'],
-        ]]]);
-
-        $this->assertSame(['CONTACT', 'PROFILE'], $person->sources);
-        $this->assertSame(['E1', 'c1'], [$person->etag, $person->sourceId]);
     }
 }

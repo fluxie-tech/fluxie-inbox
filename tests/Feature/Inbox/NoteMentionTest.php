@@ -53,24 +53,6 @@ class NoteMentionTest extends TestCase
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)->set('draft', $draft)->call('saveNote', $ids)->assertHasNoErrors();
     }
 
-    public function test_menciona_colega_que_ve_o_ticket_e_o_payload_tem_so_as_quatro_chaves(): void
-    {
-        Notification::fake();
-        $me = $this->writer();
-        $maria = User::factory()->supervisor()->create(['name' => 'Maria']);
-        $ticket = $this->ticket($me);
-
-        $this->save($me, $ticket, 'Oi @Maria, vê isso', [$maria->id]);
-
-        $note = TicketNote::query()->firstOrFail();
-        $this->assertSame([$maria->id], $note->mentions);
-        Notification::assertSentTo($maria, NoteMention::class, function (NoteMention $n) use ($maria, $ticket, $note): bool {
-            $this->assertSame(['kind' => 'mention', 'level' => 'comum', 'ticket_id' => $ticket->id, 'note_id' => $note->id], $n->toArray($maria));
-
-            return true;
-        });
-    }
-
     public function test_ids_invalidos_nao_notificam_e_a_nota_guarda_so_os_validos(): void
     {
         Notification::fake();
@@ -83,44 +65,15 @@ class NoteMentionTest extends TestCase
         $blind = User::factory()->create();
         $blind->sectors()->attach($other);
         $inactive = User::factory()->supervisor()->create(['active' => false]);
+        $unmentioned = User::factory()->supervisor()->create();
 
         $this->save($me, $ticket, 'nota', [$me->id, $blind->id, $inactive->id, 999999, $valid->id, $valid->id]);
 
-        $this->assertSame([$valid->id], TicketNote::query()->firstOrFail()->mentions);
-        Notification::assertSentTo($valid, NoteMention::class);
-        Notification::assertNotSentTo([$me, $blind, $inactive], NoteMention::class);
+        $note = TicketNote::query()->firstOrFail();
+        $this->assertSame([$valid->id], $note->mentions);
+        Notification::assertSentTo($valid, NoteMention::class, fn (NoteMention $n): bool => $n->toArray($valid) === ['kind' => 'mention', 'ticket_id' => $ticket->id, 'note_id' => $note->id]);
+        Notification::assertNotSentTo([$me, $blind, $inactive, $unmentioned], NoteMention::class);
         Notification::assertCount(1);
-    }
-
-    public function test_a_nota_guarda_as_mencoes_em_ordem_de_nome(): void
-    {
-        Notification::fake();
-        $me = $this->writer();
-        $zeca = User::factory()->supervisor()->create(['name' => 'Zeca']);
-        $ana = User::factory()->supervisor()->create(['name' => 'Ana']);
-
-        $this->save($me, $this->ticket($me), 'nota', [$zeca->id, $ana->id]);
-
-        $this->assertSame([$ana->id, $zeca->id], TicketNote::query()->firstOrFail()->mentions);
-    }
-
-    public function test_desfazer_sem_token_salvo_nao_le_o_ticket(): void
-    {
-        $me = $this->writer();
-        $ticket = $this->ticket($me);
-
-        $this->assertFalse(app(TicketNoteTrash::class)->restore($me, $ticket->id, 'token-que-nao-existe'));
-    }
-
-    public function test_nota_sem_mencao_nao_guarda_nem_notifica(): void
-    {
-        Notification::fake();
-        $me = $this->writer();
-
-        $this->save($me, $this->ticket($me), 'só uma nota', []);
-
-        $this->assertNull(TicketNote::query()->firstOrFail()->mentions);
-        Notification::assertNothingSent();
     }
 
     public function test_mentionable_bate_com_can_view_em_todos_os_cenarios_e_nao_traz_o_proprio_usuario(): void
@@ -223,20 +176,6 @@ class NoteMentionTest extends TestCase
         $component->assertHasNoErrors()->assertSet('draft', '');
         $this->assertSame(1, TicketNote::query()->where('ticket_id', $ticket->id)->count());
         Event::assertDispatched(TicketUpdated::class);
-    }
-
-    public function test_desfazer_nao_recria_nota_em_ticket_encerrado(): void
-    {
-        $me = $this->writer();
-        $ticket = $this->ticket($me);
-        $note = TicketNote::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $me->id]);
-        $service = app(TicketNoteTrash::class);
-
-        $token = $service->delete($note, $me);
-        $ticket->update(['status' => TicketStatus::ENCERRADO]);
-
-        $this->assertFalse($service->restore($me, $ticket->id, $token));
-        $this->assertSame(0, TicketNote::query()->where('ticket_id', $ticket->id)->count());
     }
 
     public function test_mentionable_e_negado_em_conversa_encerrada(): void

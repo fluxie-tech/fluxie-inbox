@@ -60,22 +60,6 @@ class SecurityTest extends TestCase
         $response->assertRedirect(route('password.confirm'));
     }
 
-    public function test_security_settings_page_renders_without_two_factor_when_feature_is_disabled(): void
-    {
-        config(['fortify.features' => []]);
-
-        $user = User::factory()->create();
-
-        $this->actingAs($user)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->get(route('security.edit'))
-            ->assertOk();
-
-        Livewire::test('pages::settings.security')
-            ->assertSet('canManageTwoFactor', false)
-            ->assertSet('canManagePasskeys', false);
-    }
-
     public function test_two_factor_authentication_disabled_when_confirmation_abandoned_between_requests(): void
     {
         $user = User::factory()->create();

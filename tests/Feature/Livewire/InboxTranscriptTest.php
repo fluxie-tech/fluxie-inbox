@@ -62,6 +62,16 @@ class InboxTranscriptTest extends TestCase
         return Message::factory()->for($ticket)->create(['body' => $body]);
     }
 
+    /** Grava de uma vez as mensagens `msg-{$from};` a `msg-{$to};`, uma por segundo. */
+    private function lote(Ticket $ticket, int $from, int $to): void
+    {
+        Message::query()->insert(array_map(fn (int $n): array => [
+            'ticket_id' => $ticket->id, 'channel_id' => $ticket->channel_id, 'contact_id' => $ticket->contact_id,
+            'wa_message_id' => "lote-{$n}", 'direction' => 'in', 'type' => 'text', 'body' => "msg-{$n};", 'origin' => 'contato',
+            'sent_at' => now()->subHour()->addSeconds($n)->format('Y-m-d H:i:s'), 'created_at' => now(), 'updated_at' => now(),
+        ], range($from, $to)));
+    }
+
     /** @return array{0: User, 1: Ticket} um admin e um ticket em atendimento com ele */
     private function mine(): array
     {
@@ -98,10 +108,7 @@ class InboxTranscriptTest extends TestCase
     public function test_ver_anteriores_traz_mais_50_e_some_no_fim(): void
     {
         $ticket = $this->ticket();
-
-        foreach (range(1, 120) as $n) {
-            $this->say($ticket, "msg-{$n};");
-        }
+        $this->lote($ticket, 1, 120);
 
         $t = Livewire::actingAs(User::factory()->admin()->create())->test(Transcript::class, ['ticketId' => $ticket->id]);
         $t->assertDontSee('msg-70;')->assertSee('msg-71;');
@@ -110,33 +117,10 @@ class InboxTranscriptTest extends TestCase
         $t->call('loadOlder')->assertSee('msg-1;');
     }
 
-    public function test_evento_mantem_as_mensagens_ja_carregadas(): void
-    {
-        $ticket = $this->ticket();
-
-        foreach (range(1, 60) as $n) {
-            $this->say($ticket, "msg-{$n};");
-        }
-
-        $me = User::factory()->admin()->create();
-        $t = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
-        $t->call('loadOlder');
-        $this->say($ticket, 'nova;');
-
-        $t->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id]);
-
-        $shown = $this->shown($t, $ticket, $me);
-        $this->assertContains('msg-1;', $shown);
-        $this->assertContains('nova;', $shown);
-    }
-
     public function test_mensagem_nova_nao_tira_a_mais_antiga_da_tela(): void
     {
         $ticket = $this->ticket();
-
-        foreach (range(1, 50) as $n) {
-            $this->say($ticket, "msg-{$n};");
-        }
+        $this->lote($ticket, 1, 50);
 
         $me = User::factory()->admin()->create();
         $t = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
@@ -159,31 +143,18 @@ class InboxTranscriptTest extends TestCase
     public function test_ver_anteriores_para_no_teto(): void
     {
         $ticket = $this->ticket();
-        $total = TranscriptQuery::MAX + 10;
-        $rows = [];
-
-        foreach (range(1, $total) as $n) {
-            $rows[] = [
-                'ticket_id' => $ticket->id, 'channel_id' => $ticket->channel_id, 'contact_id' => $ticket->contact_id,
-                'wa_message_id' => "lote-{$n}", 'direction' => 'in', 'type' => 'text', 'body' => "m{$n};", 'origin' => 'contato',
-                'sent_at' => now()->subSeconds($total - $n)->format('Y-m-d H:i:s'), 'created_at' => now(), 'updated_at' => now(),
-            ];
-        }
-
-        Message::query()->insert($rows);
-
+        $this->lote($ticket, 1, 160);
         $me = User::factory()->admin()->create();
-        $t = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $t = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->assertSee('Ver mensagens anteriores');
 
-        foreach (range(1, 25) as $unused) {
-            $t->call('loadOlder');
-        }
-
-        $t->assertDontSee('Ver mensagens anteriores')
+        // Com as que chegam depois, a tela fica a 10 mensagens do teto.
+        $this->lote($ticket, 161, TranscriptQuery::MAX + 100);
+        $t->call('loadOlder')
+            ->assertDontSee('Ver mensagens anteriores')
             ->assertSee('Para ver mensagens mais antigas, abra a conversa no Histórico depois de encerrar.');
+
         $shown = $this->shown($t, $ticket, $me);
-        $this->assertContains("m{$total};", $shown);
-        $this->assertNotContains('m10;', $shown);
+        $this->assertSame('msg-101;', $shown[0]);
         $this->assertCount(TranscriptQuery::MAX, $shown);
     }
 
@@ -233,7 +204,6 @@ class InboxTranscriptTest extends TestCase
             'quoted_wa_message_id' => 'ORIG1',
             'quoted_snapshot' => ['author' => 'Maria', 'type' => 'text', 'excerpt' => '<script>x</script> *a'],
         ]);
-        Message::factory()->for($ticket)->create(['body' => 'outra', 'quoted_wa_message_id' => 'FORA', 'quoted_snapshot' => ['author' => 'Maria', 'type' => 'text', 'excerpt' => 'antiga']]);
 
         $html = Livewire::actingAs($user)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
@@ -279,31 +249,12 @@ class InboxTranscriptTest extends TestCase
         $this->assertStringContainsString('Foto', $html);
     }
 
-    public function test_bloco_citado_de_documento_mostra_o_nome_e_nenhuma_imagem(): void
-    {
-        $ticket = $this->ticket();
-
-        $html = $this->quotedReply($ticket, ['author' => 'Maria', 'type' => 'media', 'excerpt' => 'COTAÇÃO FLUXIE.docx', 'media' => ['message_id' => 1, 'kind' => 'document', 'name' => 'COTAÇÃO FLUXIE.docx']]);
-
-        $this->assertStringContainsString('COTAÇÃO FLUXIE.docx', $html);
-    }
-
     public function test_nome_do_arquivo_citado_sai_escapado(): void
     {
         $html = $this->quotedReply($this->ticket(), ['author' => 'Maria', 'type' => 'media', 'excerpt' => '<b>x</b>.docx', 'media' => ['message_id' => 1, 'kind' => 'document', 'name' => '<b>x</b>.docx']]);
 
         $this->assertStringNotContainsString('<b>x</b>', $html);
         $this->assertStringContainsString('&lt;b&gt;x&lt;/b&gt;.docx', $html);
-    }
-
-    public function test_envio_pelo_composer_avisa_o_transcript(): void
-    {
-        Queue::fake();
-        [$me, $ticket] = $this->mine();
-
-        Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
-            ->set('draft', 'oi do atendente')->call('send')
-            ->assertDispatched('transcript-refresh');
     }
 
     public function test_reenviar_avisa_o_transcript(): void

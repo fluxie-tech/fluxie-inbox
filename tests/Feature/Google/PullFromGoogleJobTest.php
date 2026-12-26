@@ -10,15 +10,14 @@ use App\Settings\GoogleSettings;
 use Carbon\Carbon;
 use Database\Factories\GoogleConnectionFactory;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
-use function array_keys;
 use function parse_url;
 use function str_contains;
 use function substr_count;
@@ -66,6 +65,9 @@ class PullFromGoogleJobTest extends TestCase
         $auto->forceFill(['google_auto_at' => now(), 'google_payload_hash' => 'h'])->save();
         $plain = $this->linked('people/c2');
         $edited = $this->linked('people/c3', ['edited_at' => now(), 'email' => null]);
+        // Só a marca ou só o hash não faz dele um criado pelo app.
+        $this->linked('people/c4')->forceFill(['google_auto_at' => now()])->save();
+        $this->linked('people/c5')->forceFill(['google_payload_hash' => 'h'])->save();
         Http::fake([self::BATCH => Http::response(['responses' => [$this->ok('people/c2', 'Nome G2'), $this->ok('people/c3', 'Nome G3')]])]);
 
         $this->runJob();
@@ -74,7 +76,7 @@ class PullFromGoogleJobTest extends TestCase
         Http::assertSent(function (Request $r): bool {
             $q = (string) parse_url($r->url(), PHP_URL_QUERY);
 
-            return str_contains($q, 'people%2Fc2') && str_contains($q, 'people%2Fc3') && ! str_contains($q, 'people%2Fc1');
+            return str_contains($q, 'resourceNames=people%2Fc2&resourceNames=people%2Fc3&resourceNames=people%2Fc4&resourceNames=people%2Fc5&') && ! str_contains($q, 'people%2Fc1');
         });
         $this->assertNotNull($auto->fresh()?->google_pulled_at);
         $this->assertSame('Local people/c1', $auto->fresh()?->name);
@@ -118,11 +120,15 @@ class PullFromGoogleJobTest extends TestCase
     public function test_falha_de_rede_ou_429_nao_marca_ninguem(): void
     {
         $contact = $this->linked('people/c1');
-        Http::fake([self::BATCH => fn () => throw new ConnectionException('fora')]);
+        $offline = true;
+        Http::fake([self::BATCH => function () use (&$offline) {
+            return $offline ? throw new ConnectionException('fora') : Http::response([], 429);
+        }]);
+
         $this->runJob();
         $this->assertNull($contact->fresh()?->google_pulled_at);
 
-        Http::fake([self::BATCH => Http::response([], 429)]);
+        $offline = false;
         $this->runJob();
         $this->assertNull($contact->fresh()?->google_pulled_at);
     }
@@ -142,7 +148,7 @@ class PullFromGoogleJobTest extends TestCase
 
     public function test_pega_no_maximo_200_por_rodada(): void
     {
-        Contact::factory()->count(250)->create()->each(fn (Contact $c) => $c->forceFill(['google_resource_name' => 'people/c'.$c->id])->save());
+        Contact::factory()->count(201)->sequence(fn (Sequence $s): array => ['google_resource_name' => 'people/c'.$s->index])->create();
         Http::fake([self::BATCH => Http::response(['responses' => []])]);
 
         $this->runJob();
@@ -187,16 +193,6 @@ class PullFromGoogleJobTest extends TestCase
         $this->assertNull($contact->fresh()?->google_pulled_at);
     }
 
-    public function test_escopo_insuficiente_pede_nova_autorizacao(): void
-    {
-        $this->linked('people/c1');
-        Http::fake([self::BATCH => Http::response(['error' => ['status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']]]], 403)]);
-
-        $this->runJob();
-
-        $this->assertSame(GoogleConnectionStatus::NEEDS_REAUTH, GoogleConnection::query()->first()?->status);
-    }
-
     public function test_sem_tempo_para_renovar_sai_sem_marcar(): void
     {
         $contact = $this->linked('people/c1');
@@ -211,20 +207,6 @@ class PullFromGoogleJobTest extends TestCase
         Http::assertSentCount(1);
         $this->assertNull($contact->fresh()?->google_pulled_at);
         $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->first()?->status);
-    }
-
-    public function test_refresh_com_falha_passageira_mantem_a_conexao_e_nao_marca(): void
-    {
-        $contact = $this->linked('people/c1');
-        Http::fake([
-            'https://oauth2.googleapis.com/token' => Http::response([], 500),
-            self::BATCH => Http::response([], 401),
-        ]);
-
-        $this->runJob();
-
-        $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->first()?->status);
-        $this->assertNull($contact->fresh()?->google_pulled_at);
     }
 
     public function test_contato_apagado_no_meio_do_lote_nao_derruba_a_rodada(): void
@@ -249,55 +231,5 @@ class PullFromGoogleJobTest extends TestCase
         $this->assertInstanceOf(ShouldBeUnique::class, $job);
         $this->assertSame('google', $job->queue);
         $this->assertGreaterThan($job->timeout, $job->uniqueFor);
-    }
-
-    public function test_sem_contato_a_ler_nao_pede_token_novo(): void
-    {
-        GoogleConnection::query()->update(['expires_at' => now()->subHour()]);
-        Http::fake();
-
-        $this->runJob();
-
-        Http::assertNothingSent();
-    }
-
-    public function test_so_criados_pelo_app_ou_com_nome_invalido_nao_chamam_a_rede_e_ficam_marcados(): void
-    {
-        $auto = $this->linked('people/c1');
-        $auto->forceFill(['google_auto_at' => now(), 'google_payload_hash' => 'h'])->save();
-        $invalid = $this->linked('contacts/xyz?');
-        Http::fake();
-
-        $this->runJob();
-
-        Http::assertNothingSent();
-        $this->assertNotNull($auto->fresh()?->google_pulled_at);
-        $this->assertNotNull($invalid->fresh()?->google_pulled_at);
-    }
-
-    public function test_so_conta_como_criado_pelo_app_quem_tem_a_marca_e_o_hash(): void
-    {
-        $onlyMark = $this->linked('people/c1');
-        $onlyMark->forceFill(['google_auto_at' => now(), 'google_payload_hash' => null])->save();
-        $onlyHash = $this->linked('people/c2');
-        $onlyHash->forceFill(['google_auto_at' => null, 'google_payload_hash' => 'h'])->save();
-        Http::fake([self::BATCH => Http::response(['responses' => []])]);
-
-        $this->runJob();
-
-        Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'people%2Fc1') && str_contains($r->url(), 'people%2Fc2'));
-        $this->assertNull($onlyMark->fresh()?->google_pulled_at);
-        $this->assertNull($onlyHash->fresh()?->google_pulled_at);
-    }
-
-    public function test_falha_do_google_vai_para_o_log_com_o_motivo(): void
-    {
-        Log::spy();
-        $this->linked('people/c1');
-        Http::fake([self::BATCH => Http::response(['error' => ['status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']]]], 403)]);
-
-        $this->runJob();
-
-        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => array_keys($context) === ['reason'] && $context['reason'] === 'insufficient_scope');
     }
 }

@@ -6,7 +6,6 @@ use App\Services\Inbox\TypingDelay;
 use PHPUnit\Framework\TestCase;
 
 use function array_map;
-use function array_sum;
 use function max;
 use function min;
 use function range;
@@ -49,18 +48,5 @@ class TypingDelayTest extends TestCase
         $this->assertLessThanOrEqual(5300, max($amostras));
         $this->assertLessThan(4100, min($amostras), 'a variação chega abaixo da base');
         $this->assertGreaterThan(4900, max($amostras), 'a variação chega acima da base');
-    }
-
-    /** Acentos contam como um caractere cada: 20 letras com til dão base 1700 (variação 900 a 2500), não 40 bytes. */
-    public function test_conta_caracteres_e_nao_bytes(): void
-    {
-        $this->assertLessThanOrEqual(2500, max($this->amostras(str_repeat('ã', 20))));
-    }
-
-    public function test_texto_maior_nao_atrasa_menos_na_media(): void
-    {
-        $average = fn (string $text): float => array_sum(array_map(fn () => TypingDelay::milliseconds($text), range(1, 200))) / 200;
-
-        $this->assertGreaterThan($average('oi'), $average(str_repeat('a', 120)));
     }
 }

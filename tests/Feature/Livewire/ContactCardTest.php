@@ -19,10 +19,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_fill;
@@ -55,8 +55,22 @@ class ContactCardTest extends TestCase
 
     public function test_edita_e_salva_o_perfil_marcando_a_edicao(): void
     {
+        $this->contact->update([
+            'nickname' => 'Mari', 'phone2' => '16 3333-4444', 'email' => 'm@x.com', 'company' => 'Acme', 'job_title' => 'Diretora',
+            'address' => 'Rua A, 1', 'notes' => 'Cliente antiga', 'birthday' => '1985-01-31', 'urls' => ['https://acme.com'],
+        ]);
+
         $this->card()
+            ->assertSet('form.name', 'Push Name')->assertSet('form.nickname', 'Mari')->assertSet('form.phone2', '16 3333-4444')
+            ->assertSet('form.email', 'm@x.com')->assertSet('form.company', 'Acme')->assertSet('form.jobTitle', 'Diretora')
+            ->assertSet('form.address', 'Rua A, 1')->assertSet('form.notes', 'Cliente antiga')
+            ->assertSet('form.birthday', '1985-01-31')->assertSet('form.urls', ['https://acme.com'])
             ->set('form.name', 'Maria Silva')
+            ->set('form.nickname', 'Mari 2')
+            ->set('form.phone2', '16 3333-5555')
+            ->set('form.jobTitle', 'Sócia')
+            ->set('form.address', 'Rua B, 2')
+            ->set('form.notes', 'Nova nota')
             ->set('form.company', 'Metalúrgica Silva')
             ->set('form.email', 'maria@silva.com.br')
             ->set('form.birthday', '1990-02-28')
@@ -71,37 +85,8 @@ class ContactCardTest extends TestCase
         $this->assertSame('maria@silva.com.br', $fresh?->email);
         $this->assertSame('1990-02-28', $fresh?->birthday?->toDateString());
         $this->assertSame(['https://silva.com.br'], $fresh?->urls);
-        $this->assertNotNull($fresh?->edited_at);
-    }
-
-    public function test_mostra_os_dados_atuais_na_abertura(): void
-    {
-        $this->contact->update(['company' => 'Acme']);
-
-        $this->card()->assertSet('form.name', 'Push Name')->assertSet('form.company', 'Acme');
-    }
-
-    public function test_a_ficha_traz_todos_os_campos_e_salva_todos(): void
-    {
-        $this->contact->update([
-            'nickname' => 'Mari', 'phone2' => '16 3333-4444', 'email' => 'm@x.com', 'company' => 'Acme', 'job_title' => 'Diretora',
-            'address' => 'Rua A, 1', 'notes' => 'Cliente antiga', 'birthday' => '1990-02-28', 'urls' => ['https://acme.com'],
-        ]);
-        $card = $this->card()
-            ->assertSet('form.nickname', 'Mari')->assertSet('form.phone2', '16 3333-4444')->assertSet('form.email', 'm@x.com')
-            ->assertSet('form.company', 'Acme')->assertSet('form.jobTitle', 'Diretora')->assertSet('form.address', 'Rua A, 1')
-            ->assertSet('form.notes', 'Cliente antiga')->assertSet('form.birthday', '1990-02-28')->assertSet('form.urls', ['https://acme.com']);
-
-        $card->set('form.nickname', 'Mari 2')->set('form.phone2', '16 3333-5555')->set('form.jobTitle', 'Sócia')
-            ->set('form.address', 'Rua B, 2')->set('form.notes', 'Nova nota')->call('save')->assertHasNoErrors();
-
-        $fresh = $this->contact->fresh();
         $this->assertSame(['Mari 2', '16 3333-5555', 'Sócia', 'Rua B, 2', 'Nova nota'], [$fresh?->nickname, $fresh?->phone2, $fresh?->job_title, $fresh?->address, $fresh?->notes]);
-    }
-
-    public function test_contato_sem_aniversario_nem_sites_abre_o_formulario_vazio(): void
-    {
-        $this->card()->assertSet('form.birthday', '')->assertSet('form.urls', []);
+        $this->assertNotNull($fresh?->edited_at);
     }
 
     public function test_cancelar_a_edicao_volta_ao_que_esta_gravado_e_limpa_os_erros(): void
@@ -110,32 +95,27 @@ class ContactCardTest extends TestCase
             ->call('toggleEdit')->assertHasNoErrors()->assertSet('form.name', 'Push Name');
     }
 
-    /** @return array<string, array{string, mixed, string}> */
-    public static function camposInvalidos(): array
+    public function test_campo_invalido_mostra_o_texto_do_erro_e_nao_grava(): void
     {
-        return [
-            'sem nome' => ['form.name', '', 'Informe o nome.'],
-            'nome com 121 caracteres' => ['form.name', str_repeat('a', 121), 'O nome pode ter até 120 caracteres.'],
-            'e-mail inválido' => ['form.email', 'nao-e-email', 'E-mail inválido.'],
-            'aniversário inválido' => ['form.birthday', '28/02/1990', 'Data de aniversário inválida.'],
-            'sites demais' => ['form.urls', array_fill(0, 6, 'https://a.com'), 'No máximo 5 endereços de site.'],
-            'observações demais' => ['form.notes', str_repeat('a', 4001), 'As observações podem ter até 4000 caracteres.'],
-            'endereço demais' => ['form.address', str_repeat('a', 501), 'O endereço pode ter até 500 caracteres.'],
-        ];
-    }
+        $this->card()->call('toggleEdit')
+            ->set('form', [
+                'name' => '', 'email' => 'nao-e-email', 'birthday' => '28/02/1990', 'urls' => array_fill(0, 6, 'https://a.com'),
+                'notes' => str_repeat('a', 4001), 'address' => str_repeat('a', 501),
+            ])
+            ->call('save')
+            ->assertHasErrors([
+                'form.name' => 'Informe o nome.',
+                'form.email' => 'E-mail inválido.',
+                'form.birthday' => 'Data de aniversário inválida.',
+                'form.urls' => 'No máximo 5 endereços de site.',
+                'form.notes' => 'As observações podem ter até 4000 caracteres.',
+                'form.address' => 'O endereço pode ter até 500 caracteres.',
+            ])
+            ->set('form.name', str_repeat('a', 121))->set('form.urls', ['nao e site'])->call('save')
+            ->assertHasErrors(['form.name' => 'O nome pode ter até 120 caracteres.', 'form.urls.0'])
+            ->assertSet('editing', true);
 
-    #[DataProvider('camposInvalidos')]
-    public function test_campo_invalido_mostra_o_texto_do_erro_e_nao_grava(string $campo, mixed $valor, string $texto): void
-    {
-        $card = $this->card()->set($campo, $valor)->call('save')->assertHasErrors($campo);
-
-        $this->assertSame($texto, $card->errors()->first($campo));
         $this->assertNull($this->contact->fresh()?->edited_at);
-    }
-
-    public function test_telefone_aparece_formatado_e_nao_e_editavel(): void
-    {
-        $this->card()->assertSee('(16) 99752-4950')->assertDontSee('5516997524950@c.us');
     }
 
     public function test_contactid_nao_pode_ser_trocado_pelo_navegador(): void
@@ -155,12 +135,7 @@ class ContactCardTest extends TestCase
             $card->call('addUrl');
         }
 
-        $card->assertCount('form.urls', 5)->call('removeUrl', 0)->assertCount('form.urls', 4);
-    }
-
-    public function test_remover_um_endereco_de_site_renumera_a_lista(): void
-    {
-        $card = $this->card()->set('form.urls', ['https://a.com', 'https://b.com', 'https://c.com'])->call('removeUrl', 0);
+        $card->assertCount('form.urls', 5)->set('form.urls', ['https://a.com', 'https://b.com', 'https://c.com'])->call('removeUrl', 0);
 
         $this->assertSame(['https://b.com', 'https://c.com'], $card->get('form.urls'));
     }
@@ -188,16 +163,11 @@ class ContactCardTest extends TestCase
         $this->card()->assertSee('Google não conectado');
     }
 
-    public function test_contato_nunca_editado_so_vai_depois_da_primeira_edicao(): void
-    {
-        $this->connectGoogle();
-
-        $this->card()->assertSee('depois da primeira edição');
-    }
-
     public function test_ficha_mostra_pendente_sincronizado_e_erro(): void
     {
         $this->connectGoogle();
+        $this->card()->assertSee('depois da primeira edição');
+
         $this->contact->update(['edited_at' => now()]);
         $this->card()->assertSee('Pendente');
 
@@ -260,16 +230,6 @@ class ContactCardTest extends TestCase
             ->assertDontSee('2026-000006');
     }
 
-    public function test_chamado_anterior_mostra_o_selo_cinza_com_o_nome_do_motivo(): void
-    {
-        Ticket::factory()->for($this->contact)->for(Channel::factory()->connected()->create())->create([
-            'status' => TicketStatus::ENCERRADO,
-            'close_reason_id' => CloseReason::query()->where('name', 'Cliente pediu')->value('id'),
-        ]);
-
-        $this->card()->assertSee('Cliente pediu');
-    }
-
     public function test_ticket_aberto_aparece_sem_resumo_e_contato_sem_ticket_avisa(): void
     {
         $this->card()->assertSee('Nenhum atendimento ainda');
@@ -290,26 +250,16 @@ class ContactCardTest extends TestCase
     public function test_gaveta_abre_na_ficha_de_leitura(): void
     {
         $this->contact->update([
-            'email' => 'maria@silva.com.br', 'company' => 'Metalúrgica Silva', 'job_title' => 'Compradora', 'phone2' => '(16) 3333-4444',
+            'nickname' => 'Mari', 'email' => 'maria@silva.com.br', 'company' => 'Metalúrgica Silva', 'job_title' => 'Compradora', 'phone2' => '(16) 3333-4444',
             'birthday' => '1990-02-28', 'address' => 'Rua A, 10', 'urls' => ['https://silva.com.br'],
         ]);
 
         $card = $this->card()->assertSet('editing', false);
-        foreach (['Push Name', '(16) 99752-4950', 'E-mail', 'maria@silva.com.br', 'Empresa', 'Metalúrgica Silva', 'Cargo', 'Compradora',
+        foreach (['Push Name', 'Apelido', 'Mari', '(16) 99752-4950', 'E-mail', 'maria@silva.com.br', 'Empresa', 'Metalúrgica Silva', 'Cargo', 'Compradora',
             'Outro telefone', '(16) 3333-4444', 'Aniversário', '28/02/1990', 'Endereço', 'Rua A, 10', 'Sites', 'Nenhuma observação.'] as $expected) {
             $card->assertSee($expected);
         }
         $this->assertSame(1, $this->xpath($card->html())->query('//a[@href="https://silva.com.br"][@target="_blank"][@rel="noopener"]')->length);
-    }
-
-    public function test_ficha_mostra_o_apelido_quando_existe(): void
-    {
-        $this->contact->update(['nickname' => 'Mari']);
-
-        $text = $this->xpath($this->card()->html())->query('//*[@data-testid="contact-sheet"]')->item(0)?->textContent ?? '';
-
-        $this->assertStringContainsString('Apelido', $text);
-        $this->assertStringContainsString('Mari', $text);
     }
 
     public function test_editar_contato_abre_o_formulario_e_salvar_volta_a_ficha(): void
@@ -322,13 +272,6 @@ class ContactCardTest extends TestCase
             ->assertHasNoErrors()
             ->assertSet('editing', false)
             ->assertSee('Maria Silva');
-    }
-
-    public function test_erro_de_validacao_mantem_o_formulario(): void
-    {
-        $this->card()->call('toggleEdit')->set('form.urls', ['nao e site'])->call('save')
-            ->assertHasErrors()
-            ->assertSet('editing', true);
     }
 
     public function test_ficha_sem_dados_opcionais_nao_mostra_rotulos_vazios(): void
@@ -354,10 +297,7 @@ class ContactCardTest extends TestCase
 
     private function linkGoogle(): void
     {
-        GoogleConnection::query()->create([
-            'account_email' => 'fluxie@gmail.com', 'access_token' => 'tok', 'refresh_token' => 'ref',
-            'expires_at' => now()->addHour(), 'status' => GoogleConnectionStatus::CONNECTED, 'connected_at' => now(),
-        ]);
+        $this->connectGoogle();
         $this->contact->forceFill(['google_resource_name' => 'people/c1'])->save();
     }
 
@@ -424,15 +364,6 @@ class ContactCardTest extends TestCase
             ->assertNotDispatched('modal-show');
     }
 
-    public function test_atualizar_do_google_avisa_quando_o_contato_nao_existe_mais(): void
-    {
-        $this->linkGoogle();
-        Http::fake(['people.googleapis.com/*' => Http::response(['error' => ['status' => 'NOT_FOUND']], 404)]);
-
-        $this->card()->call('previewGoogle')
-            ->assertDispatched('toast-show', fn (string $name, array $params) => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Este contato não está mais no Google.'));
-    }
-
     public function test_confirmar_do_google_com_o_contato_apagado_avisa_fecha_o_modal_e_nao_altera_nada(): void
     {
         $this->linkGoogle();
@@ -450,39 +381,24 @@ class ContactCardTest extends TestCase
     {
         $this->card()->assertDontSee('Atualizar do Google');
         $this->linkGoogle();
-        $this->card()->assertSee('Atualizar do Google');
-        $this->card()->set('compact', true)->assertSee('Atualizar do Google');
+        $button = 'wire:click="previewGoogle"';
+        $this->card()->assertSeeHtml($button);
+        $this->card()->set('compact', true)->assertSeeHtml($button);
+        $this->card()->set('editing', true)->assertSeeHtml($button);
         $readonly = fn () => Livewire::actingAs($this->user)->test(ContactCard::class, ['contactId' => $this->contact->id, 'readonly' => true]);
         $readonly()->assertDontSee('Atualizar do Google')->call('previewGoogle')->assertForbidden();
         $readonly()->call('confirmGoogle')->assertForbidden();
     }
 
-    public function test_atualizar_do_google_mostra_o_aniversario_em_dia_mes_ano(): void
-    {
-        $this->linkGoogle();
-        $this->contact->forceFill(['birthday' => '1990-02-28'])->save();
-        $person = $this->googlePerson('Push Name') + ['birthdays' => [['date' => ['year' => 1991, 'month' => 3, 'day' => 1], 'metadata' => ['source' => ['type' => 'CONTACT']]]]];
-        Http::fake(['people.googleapis.com/*' => Http::response($person)]);
-
-        $this->card()->call('previewGoogle')->assertSee('28/02/1990')->assertSee('01/03/1991');
-    }
-
     public function test_atualizar_do_google_avisa_erro_de_rede_e_nao_abre_o_modal(): void
     {
+        Sleep::fake();
         $this->linkGoogle();
         Http::fake(['people.googleapis.com/*' => Http::response([], 500)]);
 
         $this->card()->call('previewGoogle')
             ->assertDispatched('toast-show', fn (string $name, array $params) => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Nada foi alterado.'))
             ->assertNotDispatched('modal-show');
-    }
-
-    public function test_botao_atualizar_do_google_aparece_na_gaveta_e_no_formulario(): void
-    {
-        $this->linkGoogle();
-
-        $this->card()->assertSet('editing', false)->assertSee('Atualizar do Google');
-        $this->card()->set('editing', true)->assertSee('Atualizar do Google');
     }
 
     public function test_ticket_updated_de_outro_contato_nao_consulta_nem_redesenha(): void

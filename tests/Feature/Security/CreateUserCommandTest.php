@@ -31,7 +31,7 @@ class CreateUserCommandTest extends TestCase
     public function test_o_papel_padrao_e_atendente(): void
     {
         $this->artisan('app:create-user', ['email' => 'bia@example.com', 'name' => 'Bia'])
-            ->expectsQuestion('Senha', 'senha-segura-123')
+            ->expectsQuestion('Senha', '12345678')
             ->assertSuccessful();
 
         $this->assertSame(UserRole::ATENDENTE, User::where('email', 'bia@example.com')->sole()->role);
@@ -62,18 +62,11 @@ class CreateUserCommandTest extends TestCase
 
     public function test_recusa_email_invalido(): void
     {
-        $this->artisan('app:create-user', ['email' => 'nao-e-email', 'name' => 'X'])->assertFailed();
+        foreach (['nao-e-email', ''] as $email) {
+            $this->artisan('app:create-user', ['email' => $email, 'name' => 'X'])->expectsOutputToContain('e-mail')->assertFailed();
+        }
 
         $this->assertSame(0, User::count());
-    }
-
-    public function test_senha_nao_informada_e_recusada(): void
-    {
-        $this->artisan('app:create-user', ['email' => 'ana@example.com', 'name' => 'Ana'])
-            ->expectsQuestion('Senha', null)
-            ->assertFailed();
-
-        $this->assertSame(0, User::query()->count());
     }
 
     public function test_recusa_senha_curta_e_nao_cria_o_usuario(): void
@@ -84,21 +77,5 @@ class CreateUserCommandTest extends TestCase
             ->assertFailed();
 
         $this->assertSame(0, User::count());
-    }
-
-    public function test_recusa_email_vazio(): void
-    {
-        $this->artisan('app:create-user', ['email' => '', 'name' => 'X'])->expectsOutputToContain('e-mail')->assertFailed();
-
-        $this->assertSame(0, User::count());
-    }
-
-    public function test_aceita_senha_de_exatamente_8_caracteres_e_grava_o_nome(): void
-    {
-        $this->artisan('app:create-user', ['email' => 'x@example.com', 'name' => 'Xuxa'])
-            ->expectsQuestion('Senha', '12345678')
-            ->assertSuccessful();
-
-        $this->assertSame('Xuxa', User::where('email', 'x@example.com')->sole()->name);
     }
 }

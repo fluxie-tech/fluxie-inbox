@@ -6,7 +6,6 @@ use App\Actions\Inbox\ClaimTicket;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\AgentTyping;
 use App\Jobs\SendTicketMessageJob;
 use App\Livewire\Inbox\Inbox;
@@ -90,7 +89,8 @@ class ClaimOnReplyTest extends TestCase
 
     public function test_responder_conversa_sem_dono_assume_e_envia(): void
     {
-        $this->inbox()->set('draft', 'oi')->call('send')
+        $this->inbox()->call('quickReplyList')->assertOk()
+            ->set('draft', 'oi')->call('send')
             ->assertSet('draft', '');
 
         $this->ticket->refresh();
@@ -138,16 +138,9 @@ class ClaimOnReplyTest extends TestCase
         $this->assertNotSame($this->me->id, $this->ticket->refresh()->assigned_user_id);
     }
 
-    /** @return array<string, array{UserRole}> */
-    public static function managers(): array
+    public function test_supervisor_e_admin_so_escrevem_em_ticket_alheio_depois_de_assumir(): void
     {
-        return ['supervisor' => [UserRole::SUPERVISOR], 'admin' => [UserRole::ADMIN]];
-    }
-
-    #[DataProvider('managers')]
-    public function test_supervisor_e_admin_so_escrevem_em_ticket_alheio_depois_de_assumir(UserRole $role): void
-    {
-        $boss = User::factory()->create(['role' => $role]);
+        $boss = User::factory()->supervisor()->create();
         $paula = User::factory()->create(['name' => 'Paula Lima']);
         $this->assertTrue((new ClaimTicket)($this->ticket, $paula));
 
@@ -168,17 +161,6 @@ class ClaimOnReplyTest extends TestCase
         $this->assertSame($boss->id, $this->ticket->refresh()->assigned_user_id);
         $this->assertSame(1, Message::query()->where('direction', MessageDirection::OUT->value)->where('author_user_id', $boss->id)->count());
         $this->assertSame(['from_user' => $paula->id, 'to_user' => $boss->id], $this->ticket->events()->where('type', 'taken_over')->sole()->payload);
-    }
-
-    public function test_perdedor_em_ticket_sem_setor_recebe_o_aviso_generico_de_conversa_indisponivel(): void
-    {
-        $ticket = $this->waiting(['sector_id' => null]);
-        $component = $this->inbox(ticket: $ticket)->set('draft', 'oi');
-        $this->maria($ticket);
-
-        $component->call('send')->assertSet('notice', 'Esta conversa não está mais disponível para você.')->assertSet('draft', 'oi');
-
-        $this->assertSame(0, $this->mine());
     }
 
     public function test_voz_perdida_na_corrida_avisa_e_mantem_a_gravacao(): void
@@ -247,10 +229,8 @@ class ClaimOnReplyTest extends TestCase
 
     public function test_atalho_e_erro_de_validacao_nao_assumem(): void
     {
-        $this->inbox()->set('draft', '')->call('send')->assertHasErrors('draft');
-        $this->assertNull($this->ticket->refresh()->assigned_user_id);
-
-        $this->inbox()->set('draft', str_repeat('a', 5000))->call('send')->assertHasErrors('draft');
+        $this->inbox()->set('draft', '')->call('send')->assertHasErrors('draft')
+            ->set('draft', str_repeat('a', 5000))->call('send')->assertHasErrors('draft');
         $this->assertNull($this->ticket->refresh()->assigned_user_id);
     }
 
@@ -259,14 +239,8 @@ class ClaimOnReplyTest extends TestCase
         Event::fake([AgentTyping::class]);
 
         $this->inbox()->call('typing', true, $this->ticket->id)->assertOk();
-        $this->inbox()->call('recording', true, $this->ticket->id)->assertOk();
 
         Event::assertNotDispatched(AgentTyping::class);
-    }
-
-    public function test_campo_ajudantes_aceitam_quem_pode_assumir(): void
-    {
-        $this->inbox()->call('quickReplyList')->assertOk();
     }
 
     public function test_citar_mensagem_vale_para_quem_pode_assumir_e_o_envio_cita(): void
@@ -305,20 +279,16 @@ class ClaimOnReplyTest extends TestCase
 
     public function test_voz_invalida_nao_assume(): void
     {
-        $this->inbox()->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', 'isto nao e ogg'))->call('sendVoice', $this->ticket->id)
+        $component = $this->inbox()->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', 'isto nao e ogg'))->call('sendVoice', $this->ticket->id)
             ->assertReturned(fn ($retorno) => $retorno === false)
             ->assertHasErrors('voice');
 
-        $this->assertNull($this->ticket->refresh()->assigned_user_id);
-    }
-
-    public function test_voz_barrada_pelo_limite_de_chamadas_nao_assume(): void
-    {
+        // Gravação boa, mas com o teto de envios já gasto: também não assume.
         config(['security.send_message_per_minute' => 1]);
         RateLimiter::hit('send-message:'.$this->me->id, 60);
-        $voice = UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat(' ', 64));
-
-        $this->inbox()->set('voice', $voice)->call('sendVoice', $this->ticket->id)->assertReturned(fn ($retorno) => $retorno === false)->assertHasErrors('voice');
+        $component->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat("\0", 64)))->call('sendVoice', $this->ticket->id)
+            ->assertReturned(fn ($retorno) => $retorno === false)
+            ->assertHasErrors('voice');
 
         $this->assertNull($this->ticket->refresh()->assigned_user_id);
         $this->assertSame(0, $this->mine());
@@ -331,7 +301,6 @@ class ClaimOnReplyTest extends TestCase
             'commitUpload' => ['commitUpload', 404],
             'sendVoice' => ['sendVoice', 200],
             'typing' => ['typing', 404],
-            'recording' => ['recording', 404],
         ];
     }
 

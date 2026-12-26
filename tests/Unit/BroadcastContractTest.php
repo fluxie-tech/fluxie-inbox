@@ -87,13 +87,7 @@ class BroadcastContractTest extends TestCase
         $this->assertSame($payload, $event->broadcastWith());
     }
 
-    /**
-     * @param  Closure(self): Evento  $make
-     * @param  list<string>  $channels
-     * @param  array<string, mixed>  $payload
-     */
-    #[DataProvider('eventos')]
-    public function test_nome_do_evento_tem_ouvinte_no_js_ou_no_livewire(Closure $make, array $channels, string $name, array $payload): void
+    public function test_nome_do_evento_tem_ouvinte_no_js_ou_no_livewire(): void
     {
         $listeners = '';
 
@@ -103,19 +97,9 @@ class BroadcastContractTest extends TestCase
             }
         }
 
-        // `.listen('.nome'`, `.listen(".nome"` no JS e `echo-private:canal,.nome'` no Livewire.
-        $this->assertMatchesRegularExpression('/[,\'"]'.preg_quote('.'.$name, '/').'[\'"]/', $listeners, "Nenhum ouvinte de .{$name} em resources/js ou app/Livewire.");
-    }
-
-    public function test_mensagem_de_ticket_sem_responsavel_nao_abre_canal_de_usuario(): void
-    {
-        $semDono = $this->message()->setRelation('ticket', $this->ticket()->forceFill(['assigned_user_id' => null]));
-        $semTicket = $this->message()->setRelation('ticket', null);
-
-        foreach ([$semDono, $semTicket] as $message) {
-            $event = new MessageCreated($message);
-
-            $this->assertSame(['private-inbox', 'private-ticket.5'], array_map(fn ($channel) => $channel->name, $event->broadcastOn()));
+        foreach (self::eventos() as [, , $name]) {
+            // `.listen('.nome'`, `.listen(".nome"` no JS e `echo-private:canal,.nome'` no Livewire.
+            $this->assertMatchesRegularExpression('/[,\'"]'.preg_quote('.'.$name, '/').'[\'"]/', $listeners, "Nenhum ouvinte de .{$name} em resources/js ou app/Livewire.");
         }
     }
 

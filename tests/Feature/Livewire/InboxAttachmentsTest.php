@@ -199,15 +199,6 @@ class InboxAttachmentsTest extends TestCase
         $this->assertSame('b.pdf', $component->get('attachments')[0]->getClientOriginalName());
     }
 
-    public function test_sem_arquivo_o_texto_segue_como_mensagem_normal(): void
-    {
-        $this->inbox()->set('draft', 'so texto')->call('send')->assertHasNoErrors();
-
-        $message = $this->sent()->sole();
-        $this->assertSame('text', $message->type);
-        $this->assertSame('so texto', $message->body);
-    }
-
     public function test_enviar_sem_texto_e_sem_arquivo_pede_uma_mensagem(): void
     {
         $this->inbox()->call('send')->assertHasErrors(['draft' => 'Escreva uma mensagem.']);
@@ -223,7 +214,7 @@ class InboxAttachmentsTest extends TestCase
         $this->assertCount(0, $this->sent());
 
         $component->set('draft', str_repeat('a', 4096))->call('send')->assertHasNoErrors();
-        $this->assertCount(1, $this->sent());
+        $this->assertSame(['text', str_repeat('a', 4096)], [$this->sent()->sole()->type, $this->sent()->sole()->body]);
     }
 
     public function test_so_arquivos_sem_texto_enviam_sem_legenda(): void

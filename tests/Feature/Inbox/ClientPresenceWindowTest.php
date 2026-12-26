@@ -126,22 +126,13 @@ class ClientPresenceWindowTest extends TestCase
         Http::assertNotSent(fn (Request $r) => str_ends_with($r->url(), '/api/main/presence') && $r['presence'] === 'offline');
     }
 
-    public function test_canal_desconectado_nao_assina(): void
-    {
-        Http::fake();
-        $this->channel->update(['status' => 'STOPPED']);
-        $ticket = $this->openTicket();
-
-        app()->call([new SubscribeClientPresenceJob($ticket->id), 'handle']);
-
-        Http::assertNothingSent();
-    }
-
     public function test_ticket_que_nao_existe_mais_nao_assina_nada(): void
     {
         Http::fake();
+        $this->channel->update(['status' => 'STOPPED']);
 
         app()->call([new SubscribeClientPresenceJob(0), 'handle']);
+        app()->call([new SubscribeClientPresenceJob($this->openTicket()->id), 'handle']); // canal desconectado
 
         Http::assertNothingSent();
     }

@@ -40,7 +40,7 @@ class TicketQueueQueryListTest extends TestCase
         $this->me->sectors()->attach($this->mine);
 
         $this->make('pendente', TicketStatus::PENDENTE, $this->other, 'Zeferino Pendente');
-        $this->make('aguardando', TicketStatus::AGUARDANDO, $this->mine);
+        $this->make('aguardando', TicketStatus::AGUARDANDO, $this->mine, 'Zeferino Dois');
         $this->make('alheio', TicketStatus::AGUARDANDO, $this->other);
         $this->make('meu', TicketStatus::EM_ATENDIMENTO, $this->mine, null, $this->me);
         $this->make('colega', TicketStatus::EM_ATENDIMENTO, $this->mine);
@@ -66,11 +66,11 @@ class TicketQueueQueryListTest extends TestCase
             'Meus: só os meus' => ['meus', '', false, ['meu']],
             'Todos ligado: só a Automação' => ['todos', '', true, ['pendente']],
             'Aguardando ligado: só a Automação' => ['aguardando', '', true, ['pendente']],
-            'Todos ligado com busca: a busca vale' => ['todos', 'Zeferino', true, ['pendente']],
             'Todos ligado com busca sem resultado' => ['todos', 'Ninguém', true, []],
             'Meus ligado: o botão não existe, vale a aba' => ['meus', '', true, ['meu']],
-            'Todos com busca e botão desligado: a Automação entra' => ['todos', 'Zeferino', false, ['pendente']],
-            'Aguardando com busca e botão desligado: a Automação entra' => ['aguardando', 'Zeferino', false, ['pendente']],
+            'Todos com busca e botão desligado: a Automação entra' => ['todos', 'Zeferino', false, ['pendente', 'aguardando']],
+            'Todos com busca só de espaços: vale como sem busca' => ['todos', '   ', false, ['aguardando', 'meu', 'colega']],
+            'Aguardando com busca e botão desligado: a Automação entra' => ['aguardando', 'Zeferino', false, ['pendente', 'aguardando']],
             'Meus com busca: a Automação não entra' => ['meus', 'Zeferino', false, []],
         ];
     }
@@ -85,33 +85,6 @@ class TicketQueueQueryListTest extends TestCase
         $expected = fn (array $names): array => $sorted(array_map(fn (string $name): int => $this->ids[$name], $names));
 
         $this->assertSame($expected($list), $sorted($data['list']->modelKeys()));
-    }
-
-    public function test_busca_so_com_espacos_nao_traz_a_automacao(): void
-    {
-        $data = app(TicketQueueQuery::class)->queue($this->me, 'todos', null, '   ', $this->me->queue_sort);
-
-        $this->assertNotContains($this->ids['pendente'], $data['list']->modelKeys());
-        $this->assertContains($this->ids['aguardando'], $data['list']->modelKeys());
-    }
-
-    public function test_busca_na_aba_aguardando_traz_os_aguardando_e_a_automacao_que_casam(): void
-    {
-        $this->make('zef', TicketStatus::AGUARDANDO, $this->mine, 'Zeferino Dois');
-
-        $data = app(TicketQueueQuery::class)->queue($this->me, 'aguardando', null, 'Zeferino', $this->me->queue_sort);
-
-        $this->assertEqualsCanonicalizing([$this->ids['pendente'], $this->ids['zef']], $data['list']->modelKeys());
-    }
-
-    public function test_encerrados_recentes_so_vem_na_aba_encerrados(): void
-    {
-        $this->make('fechado', TicketStatus::ENCERRADO, $this->mine);
-        Ticket::query()->whereKey($this->ids['fechado'])->update(['closed_at' => now()]);
-        $query = app(TicketQueueQuery::class);
-
-        $this->assertSame([], $query->queue($this->me, 'todos', null, '', $this->me->queue_sort)['closed']->modelKeys());
-        $this->assertSame([$this->ids['fechado']], $query->queue($this->me, 'encerrados', null, '', $this->me->queue_sort)['closed']->modelKeys());
     }
 
     public function test_conversa_aberta_leva_o_digitando_do_cliente_so_dela(): void

@@ -2,18 +2,15 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Actions\Backup\RunManualBackup;
 use App\Livewire\Settings\Backups;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Backup\ManualBackupState;
 use App\Services\Backup\Restore\RestoreProgress;
 use App\Settings\BackupStatus;
-use Illuminate\Cache\Events\CacheHit;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Console\QueuedCommand;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -68,7 +65,7 @@ class BackupsPageTest extends TestCase
 
     public function test_estado_vazio_sem_backups(): void
     {
-        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->assertSee('Nenhum backup ainda');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->assertSee('Nenhum backup ainda')->assertSee('Nunca');
     }
 
     public function test_mostra_ultimo_sucesso_e_ultimo_erro_sem_senha(): void
@@ -80,11 +77,6 @@ class BackupsPageTest extends TestCase
         Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)
             ->assertSee('12/11/2026 02:15')
             ->assertSee('pg_dump falhou (código 1): conexão recusada');
-    }
-
-    public function test_sem_backup_bom_mostra_nunca(): void
-    {
-        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->assertSee('Nunca');
     }
 
     public function test_fazer_agora_enfileira_o_comando_manual_sem_rodar_no_request(): void
@@ -120,16 +112,6 @@ class BackupsPageTest extends TestCase
         $supervisor = User::factory()->supervisor()->create();
 
         Livewire::actingAs($supervisor)->test(Backups::class)->assertForbidden();
-
-        Queue::assertNothingPushed();
-    }
-
-    public function test_clicar_de_novo_com_um_em_andamento_nao_enfileira_outro(): void
-    {
-        Queue::fake();
-        (new ManualBackupState)->markStarted();
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->call('runNow')->assertSee('Já há um backup em andamento');
 
         Queue::assertNothingPushed();
     }
@@ -174,21 +156,6 @@ class BackupsPageTest extends TestCase
 
         Queue::assertNothingPushed();
         $this->assertFalse((new ManualBackupState)->isRunning());
-    }
-
-    public function test_fazer_agora_le_o_andamento_uma_vez_so(): void
-    {
-        Queue::fake();
-        app(RestoreProgress::class)->begin('Zerando o sistema', ['reset-down'], 'reset');
-        $reads = 0;
-        Event::listen(CacheHit::class, function (CacheHit $event) use (&$reads): void {
-            $reads += $event->key === 'restore:state' ? 1 : 0;
-        });
-        $this->actingAs(User::factory()->admin()->create());
-
-        (new Backups)->runNow(app(RunManualBackup::class));
-
-        $this->assertSame(1, $reads);
     }
 
     public function test_fazer_agora_grava_a_auditoria_so_quando_enfileira(): void

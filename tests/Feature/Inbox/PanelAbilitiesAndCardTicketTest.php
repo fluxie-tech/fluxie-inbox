@@ -2,11 +2,7 @@
 
 namespace Tests\Feature\Inbox;
 
-use App\Models\Channel;
-use App\Models\Contact;
-use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Contacts\ContactCardData;
 use App\Services\Inbox\TicketPanel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -28,17 +24,5 @@ class PanelAbilitiesAndCardTicketTest extends TestCase
             array_keys($abilities),
         );
         $this->assertSame([false], array_values(array_unique($abilities)));
-    }
-
-    public function test_ficha_diz_se_o_ticket_e_do_contato(): void
-    {
-        $ticket = Ticket::factory()->create([
-            'channel_id' => Channel::factory()->connected()->create()->id,
-            'contact_id' => Contact::factory()->create()->id,
-        ]);
-        $data = app(ContactCardData::class);
-
-        $this->assertTrue($data->hasTicket($ticket->contact_id, $ticket->id));
-        $this->assertFalse($data->hasTicket(Contact::factory()->create()->id, $ticket->id));
     }
 }

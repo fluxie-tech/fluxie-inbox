@@ -20,9 +20,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function range;
-use function substr_count;
-
 /** Uma página da conversa montada direto: só o seu intervalo, só a viva anima e leva a âncora do envio. */
 class TranscriptPageTest extends TestCase
 {
@@ -142,23 +139,6 @@ class TranscriptPageTest extends TestCase
         $this->page(null, null, ['to' => [], 'oldest' => false])->assertOk()->assertDontSee('segredo');
     }
 
-    public function test_a_viva_marca_so_as_20_ultimas_bolhas_para_animar_e_leva_a_ancora(): void
-    {
-        foreach (range(1, 25) as $n) {
-            $ultima = $this->msg($n);
-        }
-
-        $html = $this->page(null, null, ['oldest' => true])->html();
-
-        $this->assertSame(20, substr_count($html, 'wire:transition="message-'));
-        $this->assertStringContainsString('data-newest-message-id="'.$ultima->id.'"', $html);
-    }
-
-    public function test_viva_sem_mensagem_leva_a_ancora_vazia(): void
-    {
-        $this->assertStringContainsString('data-newest-message-id=""', $this->page(null, null, ['oldest' => true])->html());
-    }
-
     public function test_a_selada_nao_leva_ancora_nem_anima(): void
     {
         $um = $this->msg(1);
@@ -168,16 +148,11 @@ class TranscriptPageTest extends TestCase
 
         $this->assertStringNotContainsString('data-newest-message-id', $html);
         $this->assertStringNotContainsString('wire:transition="message-', $html);
-    }
 
-    public function test_so_a_pagina_mais_antiga_abre_o_topo_sem_a_folga_de_linha_do_meio(): void
-    {
-        $this->msg(-3000);
-        $primeira = $this->msg(1);
+        $viva = $this->page($dois, null, ['oldest' => false])->html();
 
-        // Sem item antes, o separador de dia é a primeira linha da conversa; com item antes (o lead), ele leva a folga do meio.
-        $this->assertStringContainsString('text-ink-2 "', $this->page(null, null, ['oldest' => true])->html());
-        $this->assertStringContainsString('text-ink-2 mt-2"', $this->page($primeira, null, ['oldest' => false])->html());
+        $this->assertStringContainsString('data-newest-message-id="'.$dois->id.'"', $viva);
+        $this->assertStringContainsString('wire:transition="message-', $viva);
     }
 
     public function test_abrir_a_viva_nao_anima_e_mensagem_nova_depois_anima(): void

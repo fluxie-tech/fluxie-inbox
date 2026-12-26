@@ -9,6 +9,6 @@ final class NewVersionAvailable extends AlertNotification
 
     public function toArray(object $notifiable): array
     {
-        return ['kind' => 'update', 'level' => 'info', 'state' => 'available', 'version' => $this->version];
+        return ['kind' => 'update', 'state' => 'available', 'version' => $this->version];
     }
 }

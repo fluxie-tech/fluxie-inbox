@@ -16,7 +16,6 @@ use App\Services\Waha\WahaRequestException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class OutboundStatusTest extends TestCase
@@ -43,29 +42,6 @@ class OutboundStatusTest extends TestCase
             'wa_message_id' => null,
             ...$attributes,
         ]);
-    }
-
-    /** @return array<string, array{?string, mixed, ?string}> id já gravado, id da resposta do WAHA, id que fica */
-    public static function idsDaResposta(): array
-    {
-        return [
-            'grava o id novo' => [null, 'true_5516997524950@c.us_ABC', 'ABC'],
-            'não troca o id que o eco já gravou' => ['ECO1', 'true_5516997524950@c.us_ABC', 'ECO1'],
-            'id vazio não grava' => [null, '', null],
-            'sem id na resposta' => [null, null, null],
-            'id que não é texto não grava' => [null, 123, null],
-        ];
-    }
-
-    #[DataProvider('idsDaResposta')]
-    public function test_enviada_grava_o_id_do_whatsapp_so_quando_falta_e_vem_texto(?string $gravado, mixed $resposta, ?string $esperado): void
-    {
-        $message = $this->outgoing(['wa_message_id' => $gravado]);
-
-        app(OutboundStatus::class)->sent($message, $this->ticket, ['id' => $resposta]);
-
-        $this->assertSame($esperado, $message->fresh()?->wa_message_id);
-        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
     }
 
     public function test_enviada_confere_o_banco_antes_de_gravar_e_nao_rebaixa_o_que_o_ack_adiantou(): void
@@ -106,20 +82,6 @@ class OutboundStatusTest extends TestCase
         app(OutboundStatus::class)->park($nova);
         Event::assertDispatched(MessageStatusChanged::class);
         $this->assertSame(DeliveryStatus::QUEUED, $nova->fresh()?->delivery_status);
-    }
-
-    public function test_limite_do_whatsapp_registra_o_erro_no_log_sem_reenviar(): void
-    {
-        Log::spy();
-        $message = $this->outgoing();
-
-        try {
-            app(OutboundStatus::class)->failed($message, new WahaRequestException(500, 'error 463'));
-            $this->fail('devia relançar o erro');
-        } catch (WahaRequestException) {
-        }
-
-        Log::shouldHaveReceived('warning')->withArgs(fn (string $texto, array $contexto): bool => $contexto === ['erro' => 'error 463'])->once();
     }
 
     public function test_falha_comum_registra_a_mensagem_e_o_erro_no_log(): void

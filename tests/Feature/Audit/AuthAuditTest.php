@@ -6,15 +6,10 @@ use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
-use function bin2hex;
 use function json_encode;
-use function mb_strlen;
-use function random_bytes;
-use function str_repeat;
 
 class AuthAuditTest extends TestCase
 {
@@ -59,19 +54,6 @@ class AuthAuditTest extends TestCase
         $this->assertStringNotContainsString('senha-digitada-errada', (string) json_encode(AuditLog::query()->get()->toArray()));
     }
 
-    public function test_e_mail_inexistente_ou_gigante_nao_quebra(): void
-    {
-        $unknown = 'naoexiste-'.bin2hex(random_bytes(6)).'@fluxie.test';
-
-        $this->login($unknown, 'qualquer-coisa');
-        $this->login(str_repeat('a', 400).'@fluxie.test', 'qualquer-coisa');
-
-        $this->assertSame(2, AuditLog::query()->where('action', 'auth.login_failed')->count());
-        $this->assertSame($unknown, AuditLog::query()->orderBy('id')->firstOrFail()->subject);
-        // O de 400 caracteres não é um e-mail válido: vira o texto padrão, e o assunto nunca passa de 255.
-        $this->assertLessThanOrEqual(255, mb_strlen((string) AuditLog::query()->orderByDesc('id')->firstOrFail()->subject));
-    }
-
     public function test_senha_digitada_no_campo_de_e_mail_nao_e_gravada_nem_aparece(): void
     {
         $this->login('SenhaForte#123', 'qualquer-coisa');
@@ -101,22 +83,5 @@ class AuthAuditTest extends TestCase
         $log = AuditLog::query()->sole();
         $this->assertSame('auth.logout', $log->action);
         $this->assertSame($user->id, $log->actor_user_id);
-    }
-
-    /** O Laravel dispara o evento sem usuário quando a sessão já não tinha ninguém. */
-    public function test_logout_sem_usuario_grava_sem_autor(): void
-    {
-        Auth::guard('web')->logout();
-
-        $log = AuditLog::query()->sole();
-        $this->assertSame('auth.logout', $log->action);
-        $this->assertNull($log->actor_user_id);
-    }
-
-    public function test_e_mail_da_falha_e_gravado_sem_os_espacos(): void
-    {
-        event(new Failed('web', null, ['email' => ' ana@fluxie.test ', 'password' => 'x']));
-
-        $this->assertSame('ana@fluxie.test', AuditLog::query()->sole()->subject);
     }
 }

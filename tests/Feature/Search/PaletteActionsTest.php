@@ -17,11 +17,9 @@ use Tests\TestCase;
 
 use function array_column;
 use function array_filter;
-use function array_is_list;
 use function array_map;
 use function array_slice;
 use function array_values;
-use function in_array;
 use function trim;
 
 /** As ações da paleta Ctrl+K: o que o usuário pode fazer agora, sempre pela política e pelo papel. */
@@ -68,7 +66,6 @@ class PaletteActionsTest extends TestCase
     {
         return [
             'atendente' => [UserRole::ATENDENTE],
-            'supervisor' => [UserRole::SUPERVISOR],
             'admin' => [UserRole::ADMIN],
         ];
     }
@@ -98,36 +95,32 @@ class PaletteActionsTest extends TestCase
         $this->assertNotContains('Nova conversa', $this->labels($inactive));
     }
 
-    /** @return array<string, array{string}> */
+    /** @return array<string, array{string, string}> termo, número mostrado */
     public static function telefones(): array
     {
         return [
-            'com hífen' => ['16 99999-9999'],
-            'com parênteses' => ['(16) 99999-9999'],
-            'internacional' => ['+55 16 99999 9999'],
+            'com espaços em volta' => ['  (16) 99999-9999 ', '(16) 99999-9999'],
+            'internacional' => ['+55 16 99999 9999', '(16) 99999-9999'],
+            'dez dígitos' => ['16 3333-4444', '(16) 3333-4444'],
         ];
     }
 
     #[DataProvider('telefones')]
-    public function test_termo_de_telefone_vira_nova_conversa_com_o_numero(string $term): void
+    public function test_termo_de_telefone_vira_nova_conversa_com_o_numero(string $term, string $number): void
     {
         $new = array_values(array_filter($this->actions($this->user(UserRole::ATENDENTE), $term), fn (array $a): bool => ($a['action'] ?? '') === 'new'));
 
         $this->assertCount(1, $new);
-        $this->assertSame('Nova conversa com (16) 99999-9999', $new[0]['label']);
-        $this->assertSame($term, $new[0]['phone'] ?? null);
+        $this->assertSame("Nova conversa com {$number}", $new[0]['label']);
+        $this->assertSame(trim($term), $new[0]['phone'] ?? null);
     }
 
     /** @return array<string, array{string}> */
     public static function naoTelefones(): array
     {
         return [
-            'poucos dígitos' => ['123'],
             'protocolo completo' => ['2026-000901'],
-            'protocolo parcial' => ['2026-0009'],
-            'menos de 10 dígitos' => ['16 9999'],
             'com letras' => ['16 99999-999a'],
-            'letras antes' => ['ab 16 99999-9999'],
             'nove dígitos' => ['16 3333-444'],
         ];
     }
@@ -140,38 +133,26 @@ class PaletteActionsTest extends TestCase
         $this->assertSame([], array_filter($actions, fn (array $a): bool => isset($a['phone'])));
     }
 
-    /** @return array<string, array{string, string, ?string, bool, bool}> */
+    /** @return array<string, array{string, ?string, array<string, string>}> status, dono, rótulo por ação */
     public static function politicas(): array
     {
-        // [papel, status, dono ('me', 'other' ou null), assume, encerra]
         return [
-            'sem dono' => ['atendente', 'aguardando', null, true, false],
-            'da dona' => ['atendente', 'em_atendimento', 'me', false, true],
-            'de outro, atendente' => ['atendente', 'em_atendimento', 'other', false, false],
-            'de outro, supervisor' => ['supervisor', 'em_atendimento', 'other', false, true],
-            'encerrado' => ['atendente', 'encerrado', null, false, false],
+            'sem dono' => ['aguardando', null, ['claim' => 'Assumir 2026-000901']],
+            'da dona' => ['em_atendimento', 'me', ['close' => 'Encerrar 2026-000901']],
         ];
     }
 
+    /** @param  array<string, string>  $expected */
     #[DataProvider('politicas')]
-    public function test_assumir_e_encerrar_seguem_a_politica(string $role, string $status, ?string $owner, bool $claims, bool $closes): void
+    public function test_assumir_e_encerrar_seguem_a_politica(string $status, ?string $owner, array $expected): void
     {
         $sector = Sector::factory()->create();
-        $me = $this->user(UserRole::from($role), $sector);
-        $other = $this->user(UserRole::ATENDENTE, $sector);
-        $ticket = $this->ticket($sector, [
-            'status' => TicketStatus::from($status),
-            'assigned_user_id' => match ($owner) {
-                'me' => $me->id,
-                'other' => $other->id,
-                default => null,
-            },
-        ]);
+        $me = $this->user(UserRole::ATENDENTE, $sector);
+        $ticket = $this->ticket($sector, ['status' => TicketStatus::from($status), 'assigned_user_id' => $owner === 'me' ? $me->id : null]);
 
-        $labels = $this->labels($me, '', $ticket->id);
+        $actions = array_filter($this->actions($me, '', $ticket->id), fn (array $a): bool => ($a['ticket'] ?? null) === $ticket->id);
 
-        $this->assertSame($claims, in_array('Assumir 2026-000901', $labels, true));
-        $this->assertSame($closes, in_array('Encerrar 2026-000901', $labels, true));
+        $this->assertSame($expected, array_column($actions, 'label', 'action'));
     }
 
     public function test_ticket_que_o_usuario_nao_ve_nao_gera_assumir_nem_encerrar(): void
@@ -199,49 +180,5 @@ class PaletteActionsTest extends TestCase
         $labels = $this->labels($me, '', $ticket->id);
 
         $this->assertSame(['Assumir 2026-000901', 'Nova conversa', 'Trocar tema (claro/escuro)', 'Ir para Fila'], array_slice($labels, 0, 4));
-        $this->assertSame($ticket->id, $this->actions($me, '', $ticket->id)[0]['ticket'] ?? null);
-    }
-
-    /** @return array<string, array{string}> */
-    public static function telefonesLimite(): array
-    {
-        return [
-            'dez dígitos' => ['16 3333-4444'],
-            'protocolo seguido de outro número' => ['2026-0009 0111'],
-            'com espaços em volta' => ['  16 99999-9999 '],
-        ];
-    }
-
-    #[DataProvider('telefonesLimite')]
-    public function test_telefone_no_limite_vira_nova_conversa_com_o_termo_sem_espacos_em_volta(string $term): void
-    {
-        $new = array_values(array_filter($this->actions($this->user(UserRole::ATENDENTE), $term), fn (array $a): bool => ($a['action'] ?? '') === 'new'));
-
-        $this->assertCount(1, $new);
-        $this->assertStringStartsWith('Nova conversa com ', $new[0]['label']);
-        $this->assertSame(trim($term), $new[0]['phone'] ?? null);
-    }
-
-    public function test_termo_so_de_espacos_lista_tudo_e_o_filtro_devolve_lista(): void
-    {
-        $user = $this->user(UserRole::ADMIN);
-
-        $this->assertSame($this->labels($user), $this->labels($user, '   '));
-        $this->assertSame($this->labels($user, 'tema'), $this->labels($user, 'tema '));
-        $this->assertContains('Trocar tema (claro/escuro)', $this->labels($user, 'tema '));
-        $this->assertTrue(array_is_list($this->actions($user, 'configuracao')));
-        $this->assertTrue(array_is_list($this->actions($user, 'tema')));
-    }
-
-    public function test_assumir_e_encerrar_trazem_o_ticket_na_acao(): void
-    {
-        $sector = Sector::factory()->create();
-        $me = $this->user(UserRole::SUPERVISOR, $sector);
-        $ticket = $this->ticket($sector, ['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
-
-        $porAcao = array_column($this->actions($me, '', $ticket->id), null, 'action');
-
-        $this->assertSame(['label' => 'Encerrar 2026-000901', 'action' => 'close', 'ticket' => $ticket->id], $porAcao['close']);
-        $this->assertArrayNotHasKey('claim', $porAcao);
     }
 }

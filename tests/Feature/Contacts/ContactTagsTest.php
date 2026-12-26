@@ -54,17 +54,9 @@ class ContactTagsTest extends TestCase
         $this->contact->tags()->attach($tag);
 
         $this->assertSame(['removed' => true, 'name' => 'VIP'], app(ContactTags::class)->remove($this->contact, $tag->id));
+        $this->assertSame(['removed' => false, 'name' => 'VIP'], app(ContactTags::class)->remove($this->contact, $tag->id));
+        $this->assertSame(['removed' => false, 'name' => null], app(ContactTags::class)->remove($this->contact, $tag->id + 999));
 
         Event::assertDispatchedTimes(TicketUpdated::class, 1);
-    }
-
-    public function test_remover_o_que_o_contato_nao_tem_nao_avisa_e_etiqueta_inexistente_nao_tem_nome(): void
-    {
-        $other = Tag::factory()->contato()->create(['name' => 'Solta']);
-
-        $this->assertSame(['removed' => false, 'name' => 'Solta'], app(ContactTags::class)->remove($this->contact, $other->id));
-        $this->assertSame(['removed' => false, 'name' => null], app(ContactTags::class)->remove($this->contact, $other->id + 999));
-
-        Event::assertNotDispatched(TicketUpdated::class);
     }
 }

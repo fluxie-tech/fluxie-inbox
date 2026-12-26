@@ -7,6 +7,6 @@ final class BackupStale extends AlertNotification
 {
     public function toArray(object $notifiable): array
     {
-        return ['kind' => 'backup', 'level' => 'critico', 'state' => 'stale'];
+        return ['kind' => 'backup', 'state' => 'stale'];
     }
 }

@@ -9,6 +9,6 @@ final class UpdateFinished extends AlertNotification
 
     public function toArray(object $notifiable): array
     {
-        return ['update_id' => $this->updateId, 'kind' => 'update', 'level' => $this->state === 'concluida' ? 'info' : 'danger', 'state' => $this->state, 'version' => $this->version];
+        return ['update_id' => $this->updateId, 'kind' => 'update', 'state' => $this->state, 'version' => $this->version];
     }
 }

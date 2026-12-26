@@ -10,7 +10,6 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\ConversationHandoff;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ConversationHandoffTest extends TestCase
@@ -92,18 +91,16 @@ class ConversationHandoffTest extends TestCase
         $this->assertNotNull(ConversationHandoff::pull($this->me, $ticket)['notice']);
     }
 
-    #[TestWith([59, true])]
-    #[TestWith([60, false])]
-    public function test_o_recado_vale_um_minuto(int $seconds, bool $there): void
+    public function test_o_recado_vale_um_minuto(): void
     {
         config(['cache.default' => 'array']); // no Redis do CI o prazo corre no relógio de verdade
         $this->freezeSecond();
         $ticket = $this->mine();
         ConversationHandoff::flashExisting($this->me, $ticket, $this->contact, 'Posso falar agora?');
 
-        $this->travel($seconds)->seconds();
+        $this->travel(1)->minutes();
 
-        $this->assertSame($there, ConversationHandoff::pull($this->me, $ticket)['notice'] !== null);
+        $this->assertNull(ConversationHandoff::pull($this->me, $ticket)['notice']);
     }
 
     public function test_texto_so_de_espacos_nao_vira_rascunho_nem_promessa(): void
@@ -126,13 +123,9 @@ class ConversationHandoffTest extends TestCase
             ['notice' => 'Já existe uma conversa aberta com Maria Souza (de Carlos Dias).', 'draft' => null],
             ConversationHandoff::pull($this->me, $ticket),
         );
-    }
 
-    public function test_conversa_sem_responsavel_diz_que_e_da_fila(): void
-    {
-        $ticket = $this->ticket(null);
+        $ticket->setRelation('assignee', null);
         ConversationHandoff::flashExisting($this->me, $ticket, $this->contact, '');
-
         $this->assertSame('Já existe uma conversa aberta com Maria Souza (na fila).', ConversationHandoff::pull($this->me, $ticket)['notice']);
     }
 

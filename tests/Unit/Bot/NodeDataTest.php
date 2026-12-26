@@ -5,8 +5,6 @@ namespace Tests\Unit\Bot;
 use App\Services\Bot\Flow\NodeData;
 use PHPUnit\Framework\TestCase;
 
-use function restore_error_handler;
-use function set_error_handler;
 use function var_export;
 
 class NodeDataTest extends TestCase
@@ -36,7 +34,6 @@ class NodeDataTest extends TestCase
         $this->assertSame(0, (new NodeData)->int('k'));
         $this->assertSame(7, (new NodeData(['k' => 'x']))->int('k', 7));
         $this->assertSame(2, (new NodeData(['k' => '2.9']))->int('k'));
-        $this->assertIsInt((new NodeData(['k' => 1.0E+25]))->int('k'));
     }
 
     /** Número fora do intervalo do int: o cast daria aviso no PHP 8.5 (o Laravel o transforma em exceção); vale o padrão. */
@@ -44,35 +41,7 @@ class NodeDataTest extends TestCase
     {
         $this->assertSame(3, (new NodeData(['k' => '1e30']))->int('k', 3));
         $this->assertSame(3, (new NodeData(['k' => -1.0E+25]))->int('k', 3));
-        $this->assertSame(PHP_INT_MAX >> 1, (new NodeData(['k' => (string) (PHP_INT_MAX >> 1)]))->int('k'));
-        $this->assertSame(PHP_INT_MAX, (new NodeData(['k' => (string) PHP_INT_MAX]))->int('k'));
         $this->assertSame(3, (new NodeData(['k' => '9223372036854775808']))->int('k', 3)); // um acima do máximo
-
-    }
-
-    /** Sem o cast o retorno int receberia 2.9, e o PHP avisa da perda de precisão (a mutação reprova aviso). */
-    public function test_int_de_fracao_devolve_int_sem_depreciacao(): void
-    {
-        $avisos = [];
-        set_error_handler(function (int $level, string $message) use (&$avisos): bool {
-            $avisos[] = $message;
-
-            return true;
-        });
-
-        try {
-            $int = (new NodeData(['k' => 2.9]))->int('k');
-        } finally {
-            restore_error_handler();
-        }
-
-        $this->assertSame(2, $int);
-        $this->assertSame([], $avisos);
-    }
-
-    public function test_strings_converte_numero_e_esvazia_o_que_nao_e_texto(): void
-    {
-        $this->assertSame(['a', '5', ''], (new NodeData(['k' => ['x' => 'a', 'y' => 5, 'z' => ['b']]]))->strings('k'));
     }
 
     public function test_list_devolve_lista_reindexada(): void

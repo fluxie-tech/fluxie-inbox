@@ -95,35 +95,15 @@ class TranscriptTimelineTest extends TestCase
 
     public function test_separa_dias_com_hoje_ontem_e_dia_da_semana(): void
     {
-        $rows = $this->build([$this->msg('2026-11-24 10:00'), $this->msg('2026-11-29 10:00'), $this->msg('2026-11-30 10:00')]);
+        $rows = $this->build([$this->msg('2025-12-31 10:00'), $this->msg('2026-11-24 10:00'), $this->msg('2026-11-29 10:00'), $this->msg('2026-11-30 10:00')]);
 
-        $this->assertSame(['ter., 24/11', 'Ontem', 'Hoje'], $this->days($rows));
+        $this->assertSame(['31/12/2025', 'ter., 24/11', 'Ontem', 'Hoje'], $this->days($rows));
         $this->assertSame('day', $rows[0]->kind);
-    }
-
-    public function test_outro_ano_mostra_a_data_completa(): void
-    {
-        $this->assertSame(['31/12/2025'], $this->days($this->build([$this->msg('2025-12-31 10:00')])));
     }
 
     public function test_dia_segue_o_fuso_de_exibicao_e_nao_o_utc(): void
     {
         $this->assertSame(['Ontem'], $this->days($this->build([$this->msg('2026-11-30 02:30', [], 'UTC')])));
-    }
-
-    public function test_mensagens_seguidas_do_mesmo_autor_formam_grupo(): void
-    {
-        $items = $this->items($this->build([$this->msg('2026-11-30 15:00'), $this->msg('2026-11-30 15:02'), $this->msg('2026-11-30 15:04')]));
-
-        $this->assertSame([false, true, true], array_map(fn (TimelineRow $r) => $r->continues, $items));
-        $this->assertSame([null, null, null], array_map(fn (TimelineRow $r) => $r->author, $items));
-    }
-
-    public function test_mais_de_cinco_minutos_abre_grupo_novo(): void
-    {
-        $items = $this->items($this->build([$this->msg('2026-11-30 15:00'), $this->msg('2026-11-30 15:06')]));
-
-        $this->assertSame([false, false], array_map(fn (TimelineRow $r) => $r->continues, $items));
     }
 
     /** @return array<string, array{0: string}> */
@@ -297,32 +277,5 @@ class TranscriptTimelineTest extends TestCase
         ]));
 
         $this->assertSame([false, false, true], array_map(fn (TimelineRow $r) => $r->continues, $items));
-    }
-
-    public function test_dia_nota_e_evento_nao_continuam_grupo_nenhum(): void
-    {
-        $rows = $this->build(
-            [$this->msg('2026-11-30 10:00')],
-            [$this->note('2026-11-29 10:00')],
-            events: [$this->event('2026-11-30 11:00')],
-        );
-
-        $this->assertSame(['day', 'note', 'day', 'message', 'event'], array_map(fn (TimelineRow $r) => $r->kind, $rows));
-        $this->assertSame([false, false, false, false, false], array_map(fn (TimelineRow $r) => $r->continues, $rows));
-    }
-
-    public function test_entrega_e_leitura_so_aparecem_nas_enviadas_e_ja_registradas(): void
-    {
-        $at = '2026-11-30 12:49';
-        $out = ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL];
-        $sent = CarbonImmutable::parse($at, self::TZ)->utc();
-
-        $rows = $this->items($this->build([
-            $this->msg($at, $out + ['delivered_at' => null, 'read_at' => null, 'wa_message_id' => 'W1']),
-            $this->msg($at, ['direction' => MessageDirection::IN, 'delivered_at' => $sent, 'read_at' => $sent, 'wa_message_id' => 'W2']),
-        ]));
-
-        $this->assertSame(['sent' => '30/11 12:49', 'delivered' => null, 'read' => null], $rows[0]->stamps);
-        $this->assertSame(['sent' => '30/11 12:49', 'delivered' => null, 'read' => null], $rows[1]->stamps);
     }
 }

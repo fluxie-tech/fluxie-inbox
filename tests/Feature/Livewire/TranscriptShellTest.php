@@ -12,19 +12,12 @@ use App\Models\Ticket;
 use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Inbox\TranscriptQuery;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_column;
-use function array_filter;
-use function array_keys;
-use function array_slice;
-use function json_encode;
-use function str_contains;
+use function array_unique;
 
 /** O casco da conversa: monta uma página por intervalo, só se redesenha quando a lista muda e nunca quebra com snapshot de versão antiga. */
 class TranscriptShellTest extends TestCase
@@ -128,6 +121,8 @@ class TranscriptShellTest extends TestCase
 
         $t->assertSee('msg-1;');
         $this->assertNull($t->get('pages')[0]['from']);
+        $ids = array_column($t->get('pages'), 'id');
+        $this->assertSame(array_unique($ids), $ids, 'cada página tem o seu número');
         $t->assertDontSee('Ver mensagens anteriores');
     }
 
@@ -174,69 +169,6 @@ class TranscriptShellTest extends TestCase
         Message::factory()->for($this->ticket)->create(['sent_at' => now()]);
         $t->dispatch($canal.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'out'])->assertNotDispatched($viva);
     }
-
-    public function test_ver_anteriores_numera_a_pagina_nova_com_as_assinaturas(): void
-    {
-        $this->mensagens(TranscriptQuery::PAGE * 2 + 20);
-        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
-        $proxima = $t->get('nextPage');
-
-        $t->call('loadOlder');
-        $t->call('loadOlder');
-
-        $pages = $t->get('pages');
-        $this->assertSame($proxima + 2, $t->get('nextPage'));
-        $this->assertSame([$proxima + 1, $proxima, ...array_slice(array_column($pages, 'id'), 2)], array_column($pages, 'id'));
-        $this->assertSame(['id', 'from', 'to', 'notes', 'events'], array_keys($pages[0]));
-    }
-
-    public function test_ver_anteriores_nao_repete_a_consulta_do_que_ainda_ha(): void
-    {
-        $this->mensagens(TranscriptQuery::PAGE * 2 + 20);
-        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
-        $count = [];
-        DB::listen(function (QueryExecuted $query) use (&$count): void {
-            $key = $query->sql.json_encode($query->bindings);
-            $count[$key] = ($count[$key] ?? 0) + 1;
-        });
-
-        $t->call('loadOlder');
-
-        $repeated = array_filter($count, fn (int $n, string $sql): bool => $n > 1 && str_contains($sql, '"messages"') && (str_contains($sql, 'exists') || str_contains($sql, 'count(')), ARRAY_FILTER_USE_BOTH);
-        $this->assertSame([], array_keys($repeated));
-    }
-
-    public function test_o_que_o_casco_entrega_a_view(): void
-    {
-        $this->mensagens(3);
-        $nota = TicketNote::factory()->for($this->ticket)->create();
-        $ultima = Message::query()->where('ticket_id', $this->ticket->id)->max('id');
-        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
-
-        $t->assertViewHas('pages', $t->get('pages'))->assertViewHas('hasMore', false)->assertViewHas('capped', false)->assertViewHas('empty', false)
-            ->assertViewHas('newestId', $ultima)->assertViewHas('newestNoteId', $nota->id)->assertViewHas('ticketId', $this->ticket->id)->assertViewHas('liveBase', null);
-
-        $t->set('visible', false)->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
-        $t->assertSet('liveBase', $ultima);
-    }
-
-    /** @return array<string, array{class-string<Transcript>}> */
-    public static function snapshotsPelaMetade(): array
-    {
-        return ['sem as páginas' => [TranscriptSemPaginas::class], 'sem o syncedAt' => [TranscriptSemSyncedAt::class]];
-    }
-
-    /** @param  class-string<Transcript>  $class */
-    #[DataProvider('snapshotsPelaMetade')]
-    public function test_snapshot_com_so_uma_das_duas_propriedades_novas_reconstroi_sem_sincronizar(string $class): void
-    {
-        $this->mensagens(3);
-        $t = Livewire::actingAs($this->me)->test($class, ['ticketId' => $this->ticket->id]);
-
-        $t->dispatch('transcript-refresh')->assertOk()->assertSet('liveBase', null);
-
-        $this->assertNotSame([], $t->get('pages'));
-    }
 }
 
 /** O casco como uma aba aberta antes do deploy o devolve: sem `pages`, `syncedAt` e as demais propriedades novas a cada requisição. */
@@ -253,23 +185,5 @@ class TranscriptSemEstado extends Transcript
         $this->canReply = false;
         $this->day = '';
         $this->empty = true;
-    }
-}
-
-/** Só o `syncedAt` falta no snapshot de antes do deploy. */
-class TranscriptSemSyncedAt extends Transcript
-{
-    public function hydrate(): void
-    {
-        $this->syncedAt = '';
-    }
-}
-
-/** Só as `pages` faltam no snapshot de antes do deploy. */
-class TranscriptSemPaginas extends Transcript
-{
-    public function hydrate(): void
-    {
-        $this->pages = [];
     }
 }

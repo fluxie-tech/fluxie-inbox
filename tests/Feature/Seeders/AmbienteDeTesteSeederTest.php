@@ -33,40 +33,18 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertStringContainsString('storage/framework/testing/', str_replace('\\', '/', MediaDisk::get()->path('seed')));
     }
 
-    public function test_cria_os_usuarios_de_teste(): void
-    {
-        $this->seed(AmbienteDeTesteSeeder::class);
-
-        $admin = User::query()->where('email', AmbienteDeTesteSeeder::ADMIN_EMAIL)->firstOrFail();
-        $atendente = User::query()->where('email', AmbienteDeTesteSeeder::ATENDENTE_EMAIL)->firstOrFail();
-
-        $this->assertSame(Sector::query()->count(), $admin->sectors()->count());
-        $this->assertSame(2, $atendente->sectors()->count());
-        $this->assertTrue($atendente->active);
-        $this->assertTrue(Hash::check(AmbienteDeTesteSeeder::SENHA, $atendente->password));
-        $this->assertTrue(Hash::check(AmbienteDeTesteSeeder::SENHA, $admin->password));
-    }
-
     public function test_usuarios_de_teste_sozinho_tem_setores(): void
     {
         $this->seed(UsuariosDeTeste::class);
 
         $admin = User::query()->where('email', AmbienteDeTesteSeeder::ADMIN_EMAIL)->firstOrFail();
         $atendente = User::query()->where('email', AmbienteDeTesteSeeder::ATENDENTE_EMAIL)->firstOrFail();
+        $this->assertTrue($atendente->active);
+        $this->assertTrue(Hash::check(AmbienteDeTesteSeeder::SENHA, $atendente->password));
+        $this->assertTrue(Hash::check(AmbienteDeTesteSeeder::SENHA, $admin->password));
         $this->assertGreaterThan(2, Sector::query()->count());
         $this->assertSame(Sector::query()->count(), $admin->sectors()->count());
         $this->assertSame(2, $atendente->sectors()->count());
-    }
-
-    public function test_usuarios_de_teste_sozinho_cria_setores_mesmo_com_a_marca(): void
-    {
-        SettingStore::put(DefaultSectors::MARK, true);
-
-        $this->seed(UsuariosDeTeste::class);
-
-        $this->assertEqualsCanonicalizing(DefaultSectors::NAMES, Sector::query()->where('status', SectorStatus::ATIVO)->pluck('name')->all());
-        $atendente = User::query()->where('email', AmbienteDeTesteSeeder::ATENDENTE_EMAIL)->firstOrFail();
-        $this->assertSame(2, $atendente->sectors()->where('status', SectorStatus::ATIVO)->count());
     }
 
     public function test_usuarios_de_teste_reativa_setor_apagado_ou_desativado_pelo_nome(): void
@@ -81,19 +59,14 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertSame(5, Sector::withTrashed()->count());
     }
 
-    public function test_alertas_do_sino_gravam_so_no_banco_sem_broadcast(): void
+    public function test_rodar_duas_vezes_nao_duplica_usuarios_nem_canais_nem_o_cartao_com_detalhes(): void
     {
         Event::fake([BroadcastNotificationCreated::class]);
 
         $this->seed(AmbienteDeTesteSeeder::class);
-
         Event::assertNotDispatched(BroadcastNotificationCreated::class);
         $this->assertSame(3, User::query()->where('email', AmbienteDeTesteSeeder::ADMIN_EMAIL)->firstOrFail()->notifications()->count());
-    }
 
-    public function test_rodar_duas_vezes_nao_duplica_usuarios_nem_canais_nem_o_cartao_com_detalhes(): void
-    {
-        $this->seed(AmbienteDeTesteSeeder::class);
         $this->seed(AmbienteDeTesteSeeder::class);
 
         $this->assertSame(1, User::query()->where('email', AmbienteDeTesteSeeder::ADMIN_EMAIL)->count());

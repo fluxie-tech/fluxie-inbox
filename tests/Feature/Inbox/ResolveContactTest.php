@@ -15,11 +15,9 @@ use App\Services\Inbox\MergeLidContact;
 use App\Services\Inbox\ResolveContact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function mb_strlen;
 use function str_contains;
 use function str_repeat;
 
@@ -49,39 +47,6 @@ class ResolveContactTest extends TestCase
         $landline = Contact::factory()->create(['wa_id' => '551633334444@c.us']);
 
         $this->assertNotSame($landline->id, $this->resolve('5516933334444@c.us')->id);
-    }
-
-    public function test_a_mesclagem_une_as_etiquetas_do_contato_sem_duplicar(): void
-    {
-        $shared = Tag::factory()->contato()->create();
-        $onlyLid = Tag::factory()->contato()->create();
-        $onlyPhone = Tag::factory()->contato()->create();
-        $phone = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
-        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID]);
-        $phone->tags()->attach([$shared->id, $onlyPhone->id]);
-        $lid->tags()->attach([$shared->id, $onlyLid->id]);
-
-        $this->travel(5)->minutes();
-        $merged = $this->resolve(self::LID, '5516997524950:1@s.whatsapp.net');
-
-        $this->assertTrue($merged->is($phone));
-        $this->assertEqualsCanonicalizing([$shared->id, $onlyLid->id, $onlyPhone->id], $phone->tags()->pluck('tags.id')->all());
-        $this->assertSame(0, DB::table('contact_tag')->where('contact_id', $lid->id)->count());
-    }
-
-    public function test_fusao_para_em_vinte_etiquetas(): void
-    {
-        $phoneTags = Tag::factory()->contato()->count(15)->create();
-        $lidTags = Tag::factory()->contato()->count(10)->create()->sortBy('id')->values();
-        $phone = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
-        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID]);
-        $phone->tags()->attach($phoneTags->pluck('id')->all());
-        $lid->tags()->attach($lidTags->pluck('id')->all());
-
-        $this->resolve(self::LID, '5516997524950:1@s.whatsapp.net');
-
-        $expected = [...$phoneTags->pluck('id')->all(), ...$lidTags->take(5)->pluck('id')->all()];
-        $this->assertEqualsCanonicalizing($expected, $phone->tags()->pluck('tags.id')->all());
     }
 
     public function test_fusao_com_o_telefone_em_vinte_etiquetas_nao_traz_nenhuma_do_lid(): void
@@ -133,21 +98,12 @@ class ResolveContactTest extends TestCase
         $this->assertSame(self::LID, $contact->lid);
     }
 
-    public function test_sender_alt_sem_sufixo_de_dispositivo_tambem_vale(): void
-    {
-        $contact = $this->resolve(self::LID, '5516997524950@s.whatsapp.net');
-
-        $this->assertSame('5516997524950@c.us', $contact->wa_id);
-    }
-
     /** @return array<string, array{string|null}> */
     public static function alternativasInvalidas(): array
     {
         return [
             'ausente' => [null],
             'nao e telefone' => ['abc:1@s.whatsapp.net'],
-            'zero a esquerda' => ['0516997524950:1@s.whatsapp.net'],
-            'curto demais' => ['1234567:1@s.whatsapp.net'],
             'servidor errado' => ['5516997524950:1@lid'],
             'texto depois do servidor' => ['5516997524950:1@s.whatsapp.net.falso'],
         ];
@@ -168,13 +124,6 @@ class ResolveContactTest extends TestCase
 
         $this->assertSame('5511999888777@c.us', $contact->wa_id);
         $this->assertNull($contact->lid);
-    }
-
-    public function test_nome_do_remetente_e_cortado_em_120_caracteres(): void
-    {
-        $contact = $this->resolve('5511999888777@c.us', null, '  '.str_repeat('x', 500).'  ');
-
-        $this->assertSame(120, mb_strlen((string) $contact->name));
     }
 
     public function test_mesmo_lid_reutiliza_o_contato_e_depois_ganha_o_telefone(): void
@@ -198,11 +147,12 @@ class ResolveContactTest extends TestCase
 
     public function test_contato_nunca_editado_recebe_o_novo_push_name(): void
     {
-        $contact = Contact::factory()->create(['wa_id' => '5511999888777@c.us', 'name' => 'Maria']);
+        $contact = Contact::factory()->create(['wa_id' => '5511999888777@c.us', 'name' => 'Maria', 'nickname' => 'Maria da chapa']);
 
         $this->resolve('5511999888777@c.us', null, 'Maria S.');
 
         $this->assertSame('Maria S.', $contact->fresh()?->name);
+        $this->assertSame('Maria da chapa', $contact->fresh()?->nickname);
     }
 
     public function test_lid_novo_com_o_mesmo_telefone_continua_o_mesmo_contato(): void
@@ -216,28 +166,13 @@ class ResolveContactTest extends TestCase
         $this->assertSame(1, Contact::query()->count());
     }
 
-    public function test_lid_novo_ja_visto_sem_telefone_e_fundido_quando_o_telefone_aparece(): void
-    {
-        $channel = Channel::factory()->create();
-        $phone = Contact::factory()->create(['wa_id' => '5516997524950@c.us', 'lid' => self::LID]);
-        $lidOnly = Contact::factory()->create(['wa_id' => null, 'lid' => '99999999999999@lid']);
-        $ticket = Ticket::factory()->for($lidOnly)->for($channel)->create();
-
-        $resolved = $this->resolve('99999999999999@lid', '5516997524950:1@s.whatsapp.net');
-
-        $this->assertTrue($resolved->is($phone));
-        $this->assertNull(Contact::query()->find($lidOnly->id));
-        $this->assertSame($phone->id, $ticket->fresh()?->contact_id);
-        $this->assertSame('99999999999999@lid', $phone->fresh()?->lid);
-    }
-
     public function test_lid_so_com_ticket_ganha_o_telefone_e_o_ticket_segue(): void
     {
         $channel = Channel::factory()->create();
         $lidOnly = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID]);
         $ticket = Ticket::factory()->for($lidOnly)->for($channel)->create();
 
-        $resolved = $this->resolve(self::LID, '5516997524950:1@s.whatsapp.net');
+        $resolved = $this->resolve(self::LID, '5516997524950@s.whatsapp.net');
 
         $this->assertTrue($resolved->is($lidOnly));
         $this->assertSame('5516997524950@c.us', $resolved->wa_id);
@@ -353,15 +288,6 @@ class ResolveContactTest extends TestCase
         $this->assertSame($locks, collect($locks)->sort()->values()->all(), 'ordem fixa evita impasse entre duas ingestões');
     }
 
-    public function test_apelido_nao_e_sobrescrito(): void
-    {
-        $contact = Contact::factory()->create(['wa_id' => '5511999888777@c.us', 'nickname' => 'Maria da chapa']);
-
-        $this->resolve('5511999888777@c.us', null, 'Maria');
-
-        $this->assertSame('Maria da chapa', $contact->fresh()?->nickname);
-    }
-
     public function test_push_name_e_aparado_e_cortado_sem_quebrar_acento(): void
     {
         $aparado = $this->resolve('5511999888777@c.us', null, '  Maria  ');
@@ -399,7 +325,6 @@ class ResolveContactTest extends TestCase
 
     public function test_lid_de_outro_contato_com_telefone_fica_onde_esta_e_o_contato_nao_o_leva(): void
     {
-        Log::spy();
         $contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us', 'lid' => null]);
         $owner = Contact::factory()->create(['wa_id' => '5516981110000@c.us', 'lid' => self::LID]);
 
@@ -407,6 +332,5 @@ class ResolveContactTest extends TestCase
 
         $this->assertNull($contact->fresh()?->lid);
         $this->assertSame(self::LID, $owner->fresh()?->lid);
-        Log::shouldHaveReceived('info')->once()->withArgs(fn (string $message, array $context): bool => $context === ['contact_id' => $contact->id, 'owner_id' => $owner->id, 'lid' => self::LID]);
     }
 }

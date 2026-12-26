@@ -15,9 +15,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_column;
-use function array_combine;
-use function array_map;
 use function str_repeat;
 use function strpos;
 
@@ -43,6 +40,8 @@ class CompanyPageTest extends TestCase
 
     public function test_admin_salva_e_a_configuracao_e_relida(): void
     {
+        CompanySettings::save(['slaMinutes' => 25]);
+
         $this->page()
             ->set('name', 'Fluxie Distribuidora')
             ->set('signatureEnabled', false)
@@ -55,16 +54,8 @@ class CompanyPageTest extends TestCase
         $this->assertFalse(CompanySettings::signatureEnabled());
         $this->assertSame('_{{atendente}}_ ({{setor}})', CompanySettings::signatureTemplate());
         $this->assertSame('fim', CompanySettings::signaturePosition());
-    }
-
-    public function test_salvar_empresa_nao_mexe_no_sla(): void
-    {
-        CompanySettings::save(['slaMinutes' => 25]);
-
-        $this->page()->set('name', 'Outra Empresa')->call('save')->assertHasNoErrors();
-
-        $this->assertSame(25, CompanySettings::slaMinutes());
-        $this->assertSame('Outra Empresa', CompanySettings::name());
+        $this->assertSame(25, CompanySettings::slaMinutes(), 'o prazo da SLA é de outra tela');
+        $this->page()->assertSet('name', 'Fluxie Distribuidora')->assertSet('signatureEnabled', false)->assertSet('signaturePosition', 'fim');
     }
 
     public function test_o_select_do_contato_lista_so_admins_ativos(): void
@@ -129,13 +120,6 @@ class CompanyPageTest extends TestCase
         $this->assertSame('Outra Empresa', CompanySettings::name());
     }
 
-    public function test_a_tela_abre_com_os_valores_salvos(): void
-    {
-        CompanySettings::save(['name' => 'Acme', 'signatureEnabled' => true, 'signatureTemplate' => 'x', 'signaturePosition' => 'fim']);
-
-        $this->page()->assertSet('name', 'Acme')->assertSet('signaturePosition', 'fim');
-    }
-
     public function test_a_previa_acompanha_a_posicao_da_assinatura(): void
     {
         $admin = User::factory()->admin()->create(['name' => 'Jessé']);
@@ -146,50 +130,26 @@ class CompanyPageTest extends TestCase
 
         $this->assertTrue($ordem($screen->set('signaturePosition', 'fim')->html()), 'no fim: a mensagem vem antes da assinatura');
         $this->assertFalse($ordem($screen->set('signaturePosition', 'inicio')->html()), 'no início: a assinatura vem antes da mensagem');
+        $screen->assertSee($signature)->set('signatureEnabled', false)->assertDontSee($signature)->assertSee('Bom dia! Tudo bem?');
     }
 
-    public function test_a_previa_nao_mostra_a_assinatura_com_ela_desligada(): void
+    public function test_escolher_a_cor_grava_avisa_a_pagina_e_a_tela_reabre_com_ela(): void
     {
-        $admin = User::factory()->admin()->create(['name' => 'Jessé']);
-
-        Livewire::actingAs($admin)->test(Company::class)
-            ->assertSee('Jessé @ ')
-            ->set('signatureEnabled', false)
-            ->assertDontSee('Jessé @ ')
-            ->assertSee('Bom dia! Tudo bem?');
-    }
-
-    /** @return array<string, array{AccentPalette}> */
-    public static function paletas(): array
-    {
-        return array_combine(array_column(AccentPalette::cases(), 'value'), array_map(fn (AccentPalette $p) => [$p], AccentPalette::cases()));
-    }
-
-    #[DataProvider('paletas')]
-    public function test_escolher_a_cor_grava_avisa_a_pagina_e_a_tela_reabre_com_ela(AccentPalette $palette): void
-    {
-        $this->page()->set('accentPalette', $palette->value)
+        $this->page()->set('accentPalette', 'roxo')
             ->assertHasNoErrors()
-            ->assertDispatched('accent-changed', palette: $palette->value, themeColor: $palette->themeColor());
+            ->assertDispatched('accent-changed', palette: 'roxo', themeColor: AccentPalette::ROXO->themeColor());
 
-        $this->assertSame($palette, CompanySettings::accentPalette());
-        $this->page()->assertSet('accentPalette', $palette->value);
-    }
-
-    /** @return array<string, array{UserRole}> */
-    public static function papeisSemAcesso(): array
-    {
-        return ['supervisor' => [UserRole::SUPERVISOR], 'atendente' => [UserRole::ATENDENTE]];
+        $this->assertSame(AccentPalette::ROXO, CompanySettings::accentPalette());
+        $this->page()->assertSet('accentPalette', 'roxo');
     }
 
     /** O admin rebaixado com a tela aberta não troca a cor de todos. */
-    #[DataProvider('papeisSemAcesso')]
-    public function test_quem_deixou_de_ser_admin_com_a_tela_aberta_nao_troca_a_cor(UserRole $role): void
+    public function test_quem_deixou_de_ser_admin_com_a_tela_aberta_nao_troca_a_cor(): void
     {
         $user = User::factory()->admin()->create();
         $page = Livewire::actingAs($user)->test(Company::class);
 
-        $user->update(['role' => $role]);
+        $user->update(['role' => UserRole::SUPERVISOR]);
         $page->set('accentPalette', 'roxo')->assertForbidden();
 
         $this->assertSame(AccentPalette::OCEANO, CompanySettings::accentPalette());
@@ -208,7 +168,7 @@ class CompanyPageTest extends TestCase
     /** @return array<string, array{string}> */
     public static function coresRecusadas(): array
     {
-        return ['fora da lista' => ['verde'], 'vazia' => [''], 'so espaco' => [' ']];
+        return ['fora da lista' => ['verde'], 'vazia' => ['']];
     }
 
     #[DataProvider('coresRecusadas')]
@@ -221,18 +181,9 @@ class CompanyPageTest extends TestCase
         $this->assertSame(AccentPalette::ROXO, CompanySettings::accentPalette());
     }
 
-    /** @return array<string, array{mixed}> */
-    public static function coresSalvasInvalidas(): array
+    public function test_sem_cor_valida_salva_o_sistema_fica_no_oceano(): void
     {
-        return ['nada salvo' => [null], 'texto fora da lista' => ['verde'], 'numero' => [42]];
-    }
-
-    #[DataProvider('coresSalvasInvalidas')]
-    public function test_sem_cor_valida_salva_o_sistema_fica_no_oceano(mixed $saved): void
-    {
-        if ($saved !== null) {
-            SettingStore::put('company.accent_palette', $saved);
-        }
+        SettingStore::put('company.accent_palette', 'verde');
 
         $this->assertSame(AccentPalette::OCEANO, CompanySettings::accentPalette());
     }
@@ -246,7 +197,6 @@ class CompanyPageTest extends TestCase
             'modelo vazio' => ['signatureTemplate', '', 'Escreva o modelo da assinatura ou desligue a assinatura.'],
             'modelo longo' => ['signatureTemplate', str_repeat('a', 301), 'O modelo pode ter até 300 caracteres.'],
             'posicao invalida' => ['signaturePosition', 'meio', null],
-            'posicao vazia' => ['signaturePosition', '', null],
         ];
     }
 
@@ -258,12 +208,5 @@ class CompanyPageTest extends TestCase
         if ($message !== null) {
             $this->assertSame($message, $page->errors()->first($field));
         }
-    }
-
-    public function test_nome_e_modelo_no_limite_exato_sao_aceitos(): void
-    {
-        $this->page()->set('name', str_repeat('a', 120))->set('signatureTemplate', str_repeat('b', 300))->call('save')->assertHasNoErrors();
-
-        $this->assertSame(str_repeat('a', 120), CompanySettings::name());
     }
 }

@@ -6,13 +6,10 @@ use App\Models\Channel;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Notifications\ChannelDown;
-use App\Notifications\ChannelNumberChanged;
 use App\Notifications\ChannelUp;
-use App\Notifications\MessagesRecovered;
 use App\Notifications\SlaBreached;
 use App\Notifications\SlaWarning;
 use App\Notifications\TicketAssigned;
-use App\Notifications\UpdateFinished;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
@@ -38,33 +35,12 @@ class NotificationsTest extends TestCase
         foreach ([new TicketAssigned($ticket), new SlaWarning($ticket), new SlaBreached($ticket), new ChannelDown($channel), new ChannelUp($channel)] as $n) {
             $payload = $n->toArray($user);
 
-            $this->assertEmpty(array_diff(array_keys($payload), ['kind', 'level', 'ticket_id', 'channel_id', 'channel_name', 'state']), get_class($n));
+            $this->assertEmpty(array_diff(array_keys($payload), ['kind', 'ticket_id', 'channel_id', 'channel_name', 'state']), get_class($n));
             $this->assertContains($n->via($user)[0], ['database']);
             $this->assertContains('broadcast', $n->via($user));
         }
 
-        $this->assertSame(['kind' => 'sla_breached', 'level' => 'grave', 'ticket_id' => $ticket->id], (new SlaBreached($ticket))->toArray($user));
-        $this->assertSame('down', (new ChannelDown($channel))->toArray($user)['state']);
-        $this->assertSame('critico', (new ChannelDown($channel))->toArray($user)['level']);
-    }
-
-    public function test_payload_exato_de_cada_aviso_da_fatia(): void
-    {
-        $ticket = Ticket::factory()->create();
-        $channel = $ticket->channel;
-        $channel->update(['name' => 'Loja']);
-        $user = User::factory()->create();
-        $id = $channel->id;
-
-        $this->assertSame(['kind' => 'connection', 'level' => 'info', 'state' => 'up', 'channel_id' => $id, 'channel_name' => 'Loja'], (new ChannelUp($channel))->toArray($user));
-        $this->assertSame(['kind' => 'connection', 'level' => 'info', 'state' => 'number_changed', 'channel_id' => $id, 'channel_name' => 'Loja'], (new ChannelNumberChanged($channel))->toArray($user));
-        $this->assertSame(['kind' => 'assigned', 'level' => 'comum', 'ticket_id' => $ticket->id], (new TicketAssigned($ticket))->toArray($user));
-        $this->assertSame(['update_id' => 4, 'kind' => 'update', 'level' => 'info', 'state' => 'concluida', 'version' => 'v1.2.0'], (new UpdateFinished('concluida', 'v1.2.0', 4))->toArray($user));
-        $this->assertSame(['update_id' => 4, 'kind' => 'update', 'level' => 'danger', 'state' => 'falhou', 'version' => 'v1.2.0'], (new UpdateFinished('falhou', 'v1.2.0', 4))->toArray($user));
-        $this->assertSame(
-            ['kind' => 'recovery', 'level' => 'info', 'state' => 'imported', 'channel_id' => $id, 'channel_name' => 'Loja', 'messages' => 12, 'conversations' => 4, 'open' => 0],
-            (new MessagesRecovered($channel, 12, 4, 'imported'))->toArray($user),
-        );
+        $this->assertSame(['kind' => 'sla_breached', 'ticket_id' => $ticket->id], (new SlaBreached($ticket))->toArray($user));
     }
 
     public function test_o_broadcast_vai_para_o_canal_do_usuario(): void

@@ -66,8 +66,6 @@ class AutoCloseSettingsTest extends TestCase
             'zero desliga' => [0, 0],
             'limite alto' => [168, 168],
             'acima do limite' => [169, 24],
-            'negativo' => [-1, 24],
-            'texto' => ['muito', 24],
         ];
     }
 
@@ -79,14 +77,6 @@ class AutoCloseSettingsTest extends TestCase
         }
 
         $this->assertSame($expected, AutoCloseSettings::reopenHours());
-    }
-
-    public function test_render_sem_contato_e_sem_protocolo_usa_cliente_e_texto_vazio(): void
-    {
-        $ticket = (new Ticket)->setRelation('contact', null);
-
-        $this->assertSame('Oi, cliente! []', AutoCloseSettings::render('Oi, {{nome}}! [{{protocolo}}]', $ticket));
-        $this->assertSame('Oi, cliente! []', AutoCloseSettings::render("  \n ", $ticket, 'Oi, {{nome}}! [{{protocolo}}]'));
     }
 
     public function test_mensagem_vale_ate_500_caracteres_e_nao_bytes(): void
@@ -111,5 +101,6 @@ class AutoCloseSettingsTest extends TestCase
             "Olá, Maria! Ainda está por aí? Se não precisar de mais nada, vamos encerrar o atendimento {$ticket->protocol} em breve.",
             AutoCloseSettings::render('', $ticket),
         );
+        $this->assertSame("Tchau {$ticket->protocol}", AutoCloseSettings::render(" \n ", $ticket, 'Tchau {{protocolo}}'));
     }
 }

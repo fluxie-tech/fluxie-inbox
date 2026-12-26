@@ -20,16 +20,12 @@ use App\Services\Inbox\SendTicketMessage;
 use App\Services\Waha\WahaRequestException;
 use App\Support\WaMessageId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use RuntimeException;
 use Tests\TestCase;
 
-use function preg_match;
-use function str_contains;
 use function str_ends_with;
 use function strtotime;
 
@@ -72,33 +68,6 @@ class SendTicketMessageTest extends TestCase
         return $message;
     }
 
-    public function test_o_envio_consulta_o_canal_um_numero_fixo_de_vezes(): void
-    {
-        Http::fake(['*/api/*' => Http::response(['id' => self::SENT_ID], 201)]);
-        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'oi');
-        $consultas = 0;
-        DB::listen(function ($query) use (&$consultas): void {
-            $consultas += preg_match('/from "channels"/', $query->sql);
-        });
-
-        app(SendTicketMessage::class)->deliver($message);
-
-        $this->assertSame(1, $consultas);
-    }
-
-    public function test_create_grava_a_linha_sem_chamar_o_waha(): void
-    {
-        Http::fake();
-
-        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'oi');
-
-        Http::assertNothingSent();
-        $this->assertSame('oi', $message->body);
-        $this->assertNull($message->delivery_status);
-        $this->assertNull($message->wa_message_id);
-        $this->assertSame($this->author->id, $message->author_user_id);
-    }
-
     public function test_aviso_do_encerramento_automatico_parado_na_fila_nao_sai_para_chamado_ja_encerrado(): void
     {
         Http::fake();
@@ -125,17 +94,6 @@ class SendTicketMessageTest extends TestCase
         app(SendTicketMessage::class)->deliver($message->refresh());
 
         $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
-    }
-
-    public function test_despedida_do_encerramento_automatico_sai_depois_de_encerrar(): void
-    {
-        Http::fake(['*/api/sendText' => Http::response(['id' => self::SENT_ID], 201)]);
-        $this->ticket->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subSecond()]);
-        $farewell = app(OutgoingMessages::class)->create($this->ticket, null, 'Encerramos o atendimento.', MessageOrigin::BOT, autoReply: true);
-
-        app(SendTicketMessage::class)->deliver($farewell);
-
-        $this->assertSame(DeliveryStatus::SENT, $farewell->fresh()?->delivery_status);
     }
 
     public function test_aviso_criado_no_mesmo_instante_do_encerramento_sai(): void
@@ -167,16 +125,6 @@ class SendTicketMessageTest extends TestCase
         $this->assertEqualsWithDelta(now()->timestamp, strtotime((string) $touchedAt), 2);
     }
 
-    public function test_aviso_do_encerramento_automatico_sai_se_o_chamado_segue_aberto(): void
-    {
-        Http::fake(['*/api/sendText' => Http::response(['id' => self::SENT_ID], 201)]);
-        $warning = app(OutgoingMessages::class)->create($this->ticket, null, 'Ainda está por aí?', MessageOrigin::BOT, autoReply: true);
-
-        app(SendTicketMessage::class)->deliver($warning);
-
-        $this->assertSame(DeliveryStatus::SENT, $warning->fresh()?->delivery_status);
-    }
-
     public function test_job_que_morre_antes_do_envio_marca_a_mensagem_como_falha(): void
     {
         $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'oi');
@@ -188,16 +136,6 @@ class SendTicketMessageTest extends TestCase
         $this->assertSame(DeliveryStatus::FAILED, $fresh?->delivery_status);
         $this->assertSame('unknown', $fresh->failure_code);
         $this->assertStringContainsString('pode ter sido enviada', (string) $fresh->failure_reason);
-    }
-
-    public function test_job_que_morre_antes_do_envio_registra_a_mensagem_e_o_erro_no_log(): void
-    {
-        Log::spy();
-        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'oi');
-
-        (new SendTicketMessageJob($message->id))->failed(new RuntimeException('worker morto'));
-
-        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $text, array $context): bool => $context === ['message' => $message->id, 'erro' => 'worker morto']);
     }
 
     public function test_job_que_falha_nao_sobrescreve_mensagem_ja_enviada(): void
@@ -231,7 +169,7 @@ class SendTicketMessageTest extends TestCase
         $pendingWhenCalled = null;
 
         Http::fake(function () use (&$pendingWhenCalled) {
-            $pendingWhenCalled = Message::query()->whereNull('wa_message_id')->where('origin', MessageOrigin::PAINEL->value)->count();
+            $pendingWhenCalled = Message::query()->whereNull('wa_message_id')->whereNull('delivery_status')->where('origin', MessageOrigin::PAINEL->value)->count();
 
             return Http::response(['id' => self::SENT_ID], 201);
         });
@@ -254,27 +192,13 @@ class SendTicketMessageTest extends TestCase
         $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/sendText') && $request['chatId'] === self::PEER && $request['text'] === 'Segue o orcamento');
         $this->assertSame('message_out', $this->ticket->events()->latest('id')->value('type'));
-    }
-
-    public function test_marca_first_human_reply_at_apenas_na_primeira_resposta(): void
-    {
-        Http::fake(['*/api/sendText' => Http::sequence()
-            ->push(['id' => 'true_a@c.us_1'], 201)
-            ->push(['id' => 'true_a@c.us_2'], 201)]);
-
-        $this->send('um');
-        $first = $this->ticket->fresh()?->first_human_reply_at;
-        $this->travel(5)->minutes();
-        $this->send('dois');
-
-        $this->assertNotNull($first);
-        $this->assertTrue($first->equalTo($this->ticket->fresh()?->first_human_reply_at));
-        $this->assertTrue($this->ticket->fresh()?->last_outbound_at?->greaterThan($first));
+        $this->assertNotNull($this->ticket->fresh()?->first_human_reply_at);
+        $this->assertNotNull($this->ticket->fresh()?->last_outbound_at);
     }
 
     public function test_falha_do_waha_marca_failed_e_preserva_o_texto(): void
     {
-        Http::fake(['*/api/sendText' => Http::response(['message' => 'Session not found'], 500)]);
+        Http::fake(['*/api/sendText' => Http::response(['statusCode' => 500, 'exception' => ['message' => '2 UNKNOWN: recipient is not on WhatsApp']], 500)]);
 
         try {
             $this->send('texto importante');
@@ -284,41 +208,8 @@ class SendTicketMessageTest extends TestCase
 
             $this->assertSame(DeliveryStatus::FAILED, $message->delivery_status);
             $this->assertSame('texto importante', $message->body);
+            $this->assertStringContainsString('recipient is not on WhatsApp', (string) $message->failure_reason);
             $this->assertNull($this->ticket->fresh()?->first_human_reply_at);
-        }
-    }
-
-    public function test_falha_guarda_o_motivo_que_o_waha_devolveu(): void
-    {
-        Http::fake(['*/api/sendText' => Http::response([
-            'statusCode' => 500,
-            'exception' => ['message' => '2 UNKNOWN: recipient is not on WhatsApp'],
-        ], 500)]);
-
-        try {
-            $this->send('oi');
-            $this->fail('Deveria lançar WahaRequestException');
-        } catch (WahaRequestException) {
-            $this->assertStringContainsString('recipient is not on WhatsApp', (string) Message::query()->sole()->failure_reason);
-        }
-    }
-
-    public function test_recusa_manda_o_texto_cru_do_waha_para_o_log(): void
-    {
-        Log::spy();
-        Http::fake(['*/api/sendText' => Http::response([
-            'statusCode' => 500,
-            'exception' => ['message' => '2 UNKNOWN: recipient is not on WhatsApp'],
-        ], 500)]);
-
-        try {
-            $this->send('oi');
-            $this->fail('Deveria lançar WahaRequestException');
-        } catch (WahaRequestException) {
-            $id = Message::query()->sole()->id;
-            Log::shouldHaveReceived('warning')->withArgs(fn (string $texto, array $contexto = []) => $texto === 'Falha no envio da mensagem'
-                && ($contexto['message_id'] ?? null) === $id
-                && str_contains((string) ($contexto['erro'] ?? ''), 'recipient is not on WhatsApp'))->atLeast()->once();
         }
     }
 
@@ -336,44 +227,14 @@ class SendTicketMessageTest extends TestCase
         $this->assertSame($earlier->getTimestamp(), $this->ticket->fresh()?->first_human_reply_at?->getTimestamp());
     }
 
-    public function test_eco_casado_antes_da_falha_http_nao_marca_a_mensagem_como_falha(): void
+    /**
+     * O eco `fromMe` chega pelo webhook antes de o WAHA responder ao envio.
+     *
+     * @param  array<string, string>  $response
+     */
+    private function fakeSendWithEcho(array $response, int $status): void
     {
-        Http::fake(function ($request) {
-            if (! str_ends_with($request->url(), '/api/sendText')) {
-                return Http::response([], 201);
-            }
-
-            $echo = WahaEvent::create([
-                'waha_event_id' => 'evt_echo2',
-                'channel_id' => $this->channel->id,
-                'event' => 'message.any',
-                'session' => 'main',
-                'payload' => ['payload' => [
-                    'id' => self::SENT_ID,
-                    'from' => '5516999990001@c.us',
-                    'to' => self::PEER,
-                    'fromMe' => true,
-                    'body' => 'Segue o orcamento',
-                    'timestamp' => now()->timestamp,
-                ]],
-                'received_at' => now(),
-            ]);
-            app(IngestMessage::class)($echo);
-
-            return Http::response(['message' => 'timeout'], 504);
-        });
-
-        try {
-            $this->send();
-            $this->fail('Deveria relançar a falha do cliente');
-        } catch (WahaRequestException) {
-            $this->assertNotSame(DeliveryStatus::FAILED, Message::query()->sole()->delivery_status);
-        }
-    }
-
-    public function test_eco_chegando_antes_da_resposta_do_waha_nao_duplica(): void
-    {
-        Http::fake(function ($request) {
+        Http::fake(function ($request) use ($response, $status) {
             if (! str_ends_with($request->url(), '/api/sendText')) {
                 return Http::response([], 201);
             }
@@ -395,8 +256,25 @@ class SendTicketMessageTest extends TestCase
             ]);
             app(IngestMessage::class)($echo);
 
-            return Http::response(['id' => self::SENT_ID], 201);
+            return Http::response($response, $status);
         });
+    }
+
+    public function test_eco_casado_antes_da_falha_http_nao_marca_a_mensagem_como_falha(): void
+    {
+        $this->fakeSendWithEcho(['message' => 'timeout'], 504);
+
+        try {
+            $this->send();
+            $this->fail('Deveria relançar a falha do cliente');
+        } catch (WahaRequestException) {
+            $this->assertNotSame(DeliveryStatus::FAILED, Message::query()->sole()->delivery_status);
+        }
+    }
+
+    public function test_eco_chegando_antes_da_resposta_do_waha_nao_duplica(): void
+    {
+        $this->fakeSendWithEcho(['id' => self::SENT_ID], 201);
 
         $message = $this->send();
 

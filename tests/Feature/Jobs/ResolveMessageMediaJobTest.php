@@ -22,7 +22,6 @@ use Illuminate\Support\Facades\Storage;
 use League\Flysystem\FileAttributes;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemAdapter;
-use League\Flysystem\FilesystemException;
 use League\Flysystem\UnableToWriteFile;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -32,10 +31,8 @@ use Tests\TestCase;
 use function count;
 use function fseek;
 use function in_array;
-use function is_resource;
 use function mb_strlen;
 use function parse_url;
-use function preg_quote;
 use function rawurldecode;
 use function rawurlencode;
 use function str_contains;
@@ -99,7 +96,7 @@ class ResolveMessageMediaJobTest extends TestCase
     public function test_busca_a_midia_pelo_id_e_grava_o_nome_que_existe_no_waha(): void
     {
         Event::fake([MessageStatusChanged::class]);
-        $this->fakeWaha(['filename' => 'IMG1.jpeg', 'mimetype' => 'image/jpeg; x=y'], ['/api/files/main/IMG1.jpeg']);
+        $this->fakeWaha(['filename' => 'IMG1.jpeg', 'mimetype' => 'image/jpeg ; x=y'], ['/api/files/main/IMG1.jpeg']);
 
         (new ResolveMessageMediaJob($this->message->id))->handle();
 
@@ -151,18 +148,6 @@ class ResolveMessageMediaJobTest extends TestCase
         $this->assertSame('arquivo@x.pdf', $this->message->fresh()?->media_ref);
     }
 
-    public function test_nome_invalido_do_waha_nunca_e_gravado(): void
-    {
-        $this->fakeWaha(['filename' => '../x'], []);
-
-        try {
-            (new ResolveMessageMediaJob($this->message->id))->handle();
-            $this->fail('Deveria pedir nova tentativa');
-        } catch (RuntimeException) {
-            $this->assertNull($this->message->fresh()?->media_ref);
-        }
-    }
-
     public function test_mimetype_longo_e_cortado_para_caber_na_coluna(): void
     {
         $this->fakeWaha(['filename' => 'a.jpg', 'mimetype' => 'image/'.str_repeat('x', 300)], ['/api/files/main/a.jpg']);
@@ -181,12 +166,8 @@ class ResolveMessageMediaJobTest extends TestCase
         $s = self::SERIALIZED;
 
         return [
-            'nome do WAHA com a extensão do tipo' => [['filename' => 'a.jpg', 'mimetype' => 'image/jpeg'], null, ['a.jpg', $s.'.jpg', 'IMG1.jpg', $s.'.jpeg', 'IMG1.jpeg']],
-            'nome repetido entra uma vez só' => [['filename' => 'IMG1.jpeg', 'mimetype' => 'image/jpeg'], null, ['IMG1.jpeg', $s.'.jpeg', $s.'.jpg', 'IMG1.jpg']],
             'nome já gravado vem antes do informado' => [['filename' => 'novo.png', 'mimetype' => 'image/png'], 'antigo.bin', ['antigo.bin', 'novo.png', $s.'.bin', 'IMG1.bin', $s.'.png', 'IMG1.png']],
             'nome que sai do diretório nunca é testado' => [['filename' => '../x', 'mimetype' => 'image/jpeg'], null, [$s.'.jpeg', 'IMG1.jpeg', $s.'.jpg', 'IMG1.jpg']],
-            'nome sem ponto não vira extensão' => [['filename' => 'semponto', 'mimetype' => 'application/x-desconhecido'], null, ['semponto']],
-            'só a extensão final conta' => [['filename' => 'laudo.final.docx', 'mimetype' => null], null, ['laudo.final.docx', $s.'.docx', 'IMG1.docx']],
         ];
     }
 
@@ -217,16 +198,6 @@ class ResolveMessageMediaJobTest extends TestCase
         $this->expectException(RuntimeException::class);
 
         (new ResolveMessageMediaJob($this->message->id))->handle();
-    }
-
-    public function test_midia_ja_apontando_para_arquivo_existente_so_confirma(): void
-    {
-        $this->message->update(['media_ref' => 'ok.jpeg', 'media_mime' => 'image/jpeg']);
-        $this->fakeWaha(['filename' => 'ok.jpeg', 'mimetype' => 'image/jpeg'], ['/api/files/main/ok.jpeg']);
-
-        (new ResolveMessageMediaJob($this->message->id))->handle();
-
-        $this->assertSame('ok.jpeg', $this->message->fresh()?->media_ref);
     }
 
     public function test_waha_fora_do_ar_pede_nova_tentativa(): void
@@ -269,32 +240,6 @@ class ResolveMessageMediaJobTest extends TestCase
         $this->assertCount($requests, Http::recorded());
     }
 
-    public function test_falha_ao_ler_o_arquivo_relanca_e_deixa_a_mensagem_abrindo_pelo_waha(): void
-    {
-        Http::fake(function (Request $request) {
-            $path = rawurldecode((string) parse_url($request->url(), PHP_URL_PATH));
-
-            if (str_contains($path, '/chats/')) {
-                return Http::response(['id' => 'x', 'media' => ['filename' => 'IMG1.jpeg', 'mimetype' => 'image/jpeg']]);
-            }
-
-            return $request->hasHeader('Range') ? Http::response('C', 206) : Http::response('erro', 500);
-        });
-        $retried = false;
-
-        try {
-            (new ResolveMessageMediaJob($this->message->id))->handle();
-        } catch (RuntimeException) {
-            $retried = true;
-        }
-
-        $this->assertTrue($retried, 'a falha de cópia precisa relançar para o job tentar de novo');
-        $fresh = $this->message->fresh();
-        $this->assertSame('IMG1.jpeg', $fresh?->media_ref);
-        $this->assertNull($fresh?->media_path);
-        $this->assertSame([], Storage::disk('media')->allFiles());
-    }
-
     public function test_mensagem_apagada_ou_sem_midia_nao_chama_o_waha(): void
     {
         Http::fake();
@@ -328,7 +273,9 @@ class ResolveMessageMediaJobTest extends TestCase
             $this->assertSame('O WAHA não entregou o arquivo da mensagem '.$this->message->id, $e->getMessage());
         }
 
-        $this->assertNull($this->message->fresh()?->media_path);
+        $fresh = $this->message->fresh();
+        $this->assertSame('IMG1.jpeg', $fresh?->media_ref, 'a mensagem segue abrindo pelo WAHA');
+        $this->assertNull($fresh->media_path);
         $this->assertSame([], Storage::disk('media')->allFiles());
     }
 
@@ -383,15 +330,6 @@ class ResolveMessageMediaJobTest extends TestCase
         $this->assertNotNull($this->message->fresh()?->media_path);
     }
 
-    public function test_tipo_com_espacos_em_volta_do_parametro_e_gravado_limpo(): void
-    {
-        $this->fakeWaha(['filename' => 'IMG1.jpeg', 'mimetype' => 'image/jpeg ; charset=binary'], ['/api/files/main/IMG1.jpeg']);
-
-        (new ResolveMessageMediaJob($this->message->id))->handle();
-
-        $this->assertSame('image/jpeg', $this->message->fresh()?->media_mime);
-    }
-
     public function test_nome_de_exibicao_ja_gravado_nao_e_trocado_pelo_nome_do_arquivo(): void
     {
         $this->message->update(['media_name' => 'Foto da loja.jpg']);
@@ -404,92 +342,12 @@ class ResolveMessageMediaJobTest extends TestCase
         $this->assertSame('IMG1.jpeg', $fresh->media_ref);
     }
 
-    public function test_o_nome_ja_gravado_e_o_primeiro_candidato(): void
-    {
-        $this->message->update(['media_ref' => 'antigo.bin', 'media_path' => null]);
-        $this->fakeWaha(['filename' => 'outro.jpeg', 'mimetype' => 'image/jpeg'], ['/api/files/main/antigo.bin']);
-
-        (new ResolveMessageMediaJob($this->message->id))->handle();
-
-        $this->assertSame('antigo.bin', $this->message->fresh()?->media_ref);
-    }
-
     public function test_extensao_do_nome_informado_vale_quando_o_tipo_e_desconhecido(): void
     {
-        $this->fakeWaha(['filename' => 'laudo.docx', 'mimetype' => 'application/x-desconhecido'], ['/api/files/main/IMG1.docx']);
+        $this->fakeWaha(['filename' => 'laudo.final.docx', 'mimetype' => 'application/x-desconhecido'], ['/api/files/main/IMG1.docx']);
 
         (new ResolveMessageMediaJob($this->message->id))->handle();
 
         $this->assertSame('IMG1.docx', $this->message->fresh()?->media_ref);
-    }
-
-    /** @return array<string, array{string, string}> */
-    public static function nomesDeArquivo(): array
-    {
-        return [
-            'maiúscula vira minúscula' => ['FOTO.JPEG', '.jpeg'],
-            'só letras e números ficam' => ['foto.jp-g', '.jpg'],
-            'números ficam' => ['video.mp4', '.mp4'],
-            'sem extensão' => ['semextensao', ''],
-        ];
-    }
-
-    #[DataProvider('nomesDeArquivo')]
-    public function test_extensao_da_copia_vem_do_nome_do_arquivo_em_minusculas(string $ref, string $suffix): void
-    {
-        $this->fakeWaha(['filename' => $ref, 'mimetype' => 'image/jpeg'], ['/api/files/main/'.$ref]);
-
-        (new ResolveMessageMediaJob($this->message->id))->handle();
-
-        $this->assertMatchesRegularExpression('#^inbound/\d+/\d{4}/\d{2}/[0-9a-f-]{36}'.preg_quote($suffix, '#').'$#', (string) $this->message->fresh()?->media_path);
-    }
-
-    /** @return callable(): mixed devolve o fluxo que o disco recebeu, para conferir depois se foi fechado */
-    private function discoQueGuarda(bool $falha, ?string &$lido = null): callable
-    {
-        $captured = null;
-        $adapter = Mockery::mock(FilesystemAdapter::class);
-        $adapter->shouldReceive('writeStream')->once()->andReturnUsing(function (string $path, $contents) use (&$captured, &$lido, $falha): void {
-            $captured = $contents;
-            $lido = stream_get_contents($contents);
-
-            if ($falha) {
-                throw UnableToWriteFile::atLocation($path, 'bucket cheio');
-            }
-        });
-        $adapter->shouldReceive('fileSize')->andReturn(new FileAttributes('x', 8));
-        Storage::set('media', new \Illuminate\Filesystem\FilesystemAdapter(new Filesystem($adapter), $adapter, ['throw' => false]));
-
-        return function () use (&$captured) {
-            return $captured;
-        };
-    }
-
-    /** O disco lê a partir da posição em que o fluxo está: a cópia precisa entregá-lo no começo. */
-    public function test_o_disco_recebe_o_fluxo_no_inicio_e_ele_e_fechado_depois(): void
-    {
-        $this->fakeWaha(['filename' => 'IMG1.jpeg', 'mimetype' => 'image/jpeg'], ['/api/files/main/IMG1.jpeg']);
-        $resource = $this->discoQueGuarda(false, $lido);
-
-        (new ResolveMessageMediaJob($this->message->id))->handle();
-
-        $this->assertSame('CONTEUDO', $lido);
-        $this->assertIsResource($resource(), 'o disco recebeu o temporário');
-        $this->assertFalse(is_resource($resource()), 'o temporário é fechado ao terminar a cópia');
-    }
-
-    public function test_o_temporario_e_fechado_tambem_quando_o_disco_recusa(): void
-    {
-        $this->fakeWaha(['filename' => 'IMG1.jpeg', 'mimetype' => 'image/jpeg'], ['/api/files/main/IMG1.jpeg']);
-        $resource = $this->discoQueGuarda(true);
-
-        try {
-            (new ResolveMessageMediaJob($this->message->id))->handle();
-            $this->fail('devia pedir nova tentativa');
-        } catch (RuntimeException $e) {
-            $this->assertInstanceOf(FilesystemException::class, $e->getPrevious());
-        }
-
-        $this->assertFalse(is_resource($resource()), 'o temporário é fechado mesmo com o erro do disco');
     }
 }

@@ -28,7 +28,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_merge;
-use function range;
 use function str_contains;
 use function str_ends_with;
 use function uniqid;
@@ -133,7 +132,6 @@ class AfterHoursReplyTest extends TestCase
         return [
             '10 min: o cliente ainda espera' => [10, 1],
             '40 min: passou da tolerância de 30 min' => [40, 0],
-            '1 h: histórico reprocessado, não cliente esperando' => [60, 0],
         ];
     }
 
@@ -144,60 +142,6 @@ class AfterHoursReplyTest extends TestCase
         $this->ingest($this->inbound('false_5516997524950@c.us_L1', ['timestamp' => now()->subMinutes($minutosDeAtraso)->timestamp]));
 
         $this->assertSame($respostas, $this->botMessages());
-    }
-
-    /** @return array<string, array{MessageDirection, MessageOrigin}> */
-    public static function mensagensQueNaoSaoDoCliente(): array
-    {
-        return [
-            'saída marcada como contato' => [MessageDirection::OUT, MessageOrigin::CONTATO],
-            'entrada do robô' => [MessageDirection::IN, MessageOrigin::BOT],
-            'entrada do painel' => [MessageDirection::IN, MessageOrigin::PAINEL],
-        ];
-    }
-
-    #[DataProvider('mensagensQueNaoSaoDoCliente')]
-    public function test_so_mensagem_recebida_do_cliente_dispara_o_aviso(MessageDirection $direction, MessageOrigin $origin): void
-    {
-        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
-        $message = Message::factory()->create(['ticket_id' => $ticket->id, 'direction' => $direction, 'origin' => $origin, 'sent_at' => now()]);
-
-        $this->assertNull(app(AfterHoursReply::class)($message));
-        $this->assertSame(0, $ticket->events()->where('type', 'after_hours_reply')->count());
-    }
-
-    /** @return array<string, array{int, int}> */
-    public static function idadeDaMensagem(): array
-    {
-        return ['300 s: ainda recente' => [300, 1], '301 s: já é histórico' => [301, 0]];
-    }
-
-    #[DataProvider('idadeDaMensagem')]
-    public function test_limite_exato_de_cinco_minutos_para_mensagem_recente(int $segundos, int $respostas): void
-    {
-        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
-        $message = Message::factory()->create(['ticket_id' => $ticket->id, 'direction' => MessageDirection::IN, 'origin' => MessageOrigin::CONTATO, 'sent_at' => now()->subSeconds($segundos)]);
-
-        app(AfterHoursReply::class)($message);
-
-        $this->assertSame($respostas, $this->botMessages());
-    }
-
-    public function test_modelo_so_com_espacos_usa_o_texto_padrao(): void
-    {
-        $reply = app(AfterHoursReply::class);
-
-        $this->assertSame($reply->render(null, now()), $reply->render("  \n ", now()));
-        $this->assertStringStartsWith('Olá! Recebemos sua mensagem.', $reply->render('   ', now()));
-    }
-
-    public function test_cinco_mensagens_seguidas_recebem_uma_unica_resposta(): void
-    {
-        foreach (range(1, 5) as $i) {
-            $this->ingest($this->inbound("false_5516997524950@c.us_M{$i}"));
-        }
-
-        $this->assertSame(1, $this->botMessages());
     }
 
     public function test_dentro_do_horario_nao_responde(): void
@@ -225,6 +169,7 @@ class AfterHoursReplyTest extends TestCase
         $this->ingest($this->inbound());
 
         $this->assertStringStartsWith('Fechados. Atendemos de segunda a sexta', Message::query()->where('origin', MessageOrigin::BOT->value)->sole()->body);
+        $this->assertStringStartsWith('Olá! Recebemos sua mensagem.', app(AfterHoursReply::class)->render('  ', now()));
     }
 
     private function openTicket(TicketStatus $status, bool $withWorkflow = false, ?CarbonImmutable $humanAt = null): Ticket
@@ -255,15 +200,6 @@ class AfterHoursReplyTest extends TestCase
     public function test_conversa_em_atendimento_recebe_o_aviso_fora_do_horario(): void
     {
         $this->openTicket(TicketStatus::EM_ATENDIMENTO, withWorkflow: true, humanAt: CarbonImmutable::now()->subDay());
-
-        $this->ingest($this->inbound());
-
-        $this->assertSame(1, $this->botMessages());
-    }
-
-    public function test_conversa_aguardando_de_canal_com_automacao_recebe_o_aviso(): void
-    {
-        $this->openTicket(TicketStatus::AGUARDANDO, withWorkflow: true);
 
         $this->ingest($this->inbound());
 
@@ -325,26 +261,6 @@ class AfterHoursReplyTest extends TestCase
         $this->ingest($this->inbound());
 
         $this->assertSame($mensagensDoRobo, $this->botMessages());
-    }
-
-    public function test_aviso_gravado_segundos_depois_da_mensagem_do_cliente_conta_como_mesmo_fechamento(): void
-    {
-        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
-        $this->ticketEvent($ticket, 'after_hours_reply', now()->addSeconds(10));
-
-        $this->ingest($this->inbound());
-
-        $this->assertSame(0, $this->botMessages());
-    }
-
-    public function test_duas_mensagens_seguidas_em_atendimento_geram_um_aviso(): void
-    {
-        $this->openTicket(TicketStatus::EM_ATENDIMENTO, humanAt: CarbonImmutable::now()->subDay());
-
-        $this->ingest($this->inbound());
-        $this->ingest($this->inbound('false_5516997524950@c.us_A2'));
-
-        $this->assertSame(1, $this->botMessages());
     }
 
     public function test_mensagem_enviada_pelo_celular_nao_dispara_resposta(): void

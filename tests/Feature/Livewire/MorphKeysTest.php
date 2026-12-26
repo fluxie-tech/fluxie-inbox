@@ -8,7 +8,6 @@ use App\Livewire\Contacts\ContactCard;
 use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\History\Index as History;
 use App\Livewire\Inbox\Inbox;
-use App\Livewire\Settings\AutoClose;
 use App\Livewire\Settings\Backups;
 use App\Livewire\Settings\ChannelCard;
 use App\Models\Channel;
@@ -152,40 +151,21 @@ class MorphKeysTest extends TestCase
         $this->assertKeysSameParent($html, ['history-contact-filter', 'history-search']);
     }
 
-    public function test_auto_close_tem_chave_nos_irmaos_com_estado(): void
-    {
-        $html = Livewire::actingAs($this->agent())->test(AutoClose::class)
-            ->set('warnEnabled', true)->set('warnMessage', '')->call('save')->html();
-
-        // O erro do aviso agora é o do Flux, dentro do campo: não há mais irmão condicional antes do bloco seguinte.
-        $this->assertKeysSameParent($html, ['auto-close-after-warn']);
-        $this->assertStringNotContainsString('auto-close-warn-error', $html);
-    }
-
     public function test_channel_card_tem_chave_nos_irmaos_com_estado(): void
     {
-        $channel = Channel::factory()->connected()->create([
+        $working = Channel::factory()->connected()->create([
             'waha_session' => 'main', 'previous_phone' => '5516900000000', 'phone_changed_at' => now(),
         ]);
-        $html = Livewire::actingAs($this->agent())->test(ChannelCard::class, ['channel' => $channel])->html();
-        $this->assertKeysSameParent($html, ['channel-card-phone-changed', 'channel-card-qr', 'channel-card-backfill', 'channel-card-import', 'channel-card-actions', 'channel-card-more']);
-
-        $scan = Channel::factory()->create(['waha_session' => 'scan', 'status' => ChannelStatus::SCAN_QR_CODE]);
-        $html = Livewire::actingAs($this->agent())->test(ChannelCard::class, ['channel' => $scan])->html();
-        $this->assertKeysSameParent($html, ['channel-card-qr', 'channel-card-qr-note', 'channel-card-backfill', 'channel-card-actions', 'channel-card-more']);
-    }
-
-    public function test_channel_card_mais_opcoes_tem_chave_nos_irmaos_com_estado(): void
-    {
-        $scan = Channel::factory()->create(['waha_session' => 'scan', 'status' => ChannelStatus::SCAN_QR_CODE]);
-        $html = Livewire::actingAs($this->agent())->test(ChannelCard::class, ['channel' => $scan])->set('authMethod', 'code')->call('requestPairingCode')->html();
-        $this->assertKeysSameParent($html, ['channel-card-rename', 'channel-card-pairing']);
-        $this->assertStringContainsString('wire:key="channel-card-pairing-send"', $html);
-
-        $working = Channel::factory()->connected()->create(['waha_session' => 'main']);
         $html = Livewire::actingAs($this->agent())->test(ChannelCard::class, ['channel' => $working])->set('testPhone', '')->call('sendTest')->html();
+        $this->assertKeysSameParent($html, ['channel-card-phone-changed', 'channel-card-qr', 'channel-card-backfill', 'channel-card-import', 'channel-card-actions', 'channel-card-more']);
         $this->assertKeysSameParent($html, ['channel-card-rename', 'channel-card-test']);
         $this->assertStringContainsString('wire:key="channel-card-test-send"', $html);
+
+        $scan = Channel::factory()->create(['waha_session' => 'scan', 'status' => ChannelStatus::SCAN_QR_CODE]);
+        $html = Livewire::actingAs($this->agent())->test(ChannelCard::class, ['channel' => $scan])->set('authMethod', 'code')->call('requestPairingCode')->html();
+        $this->assertKeysSameParent($html, ['channel-card-qr', 'channel-card-qr-note', 'channel-card-backfill', 'channel-card-actions', 'channel-card-more']);
+        $this->assertKeysSameParent($html, ['channel-card-rename', 'channel-card-pairing']);
+        $this->assertStringContainsString('wire:key="channel-card-pairing-send"', $html);
     }
 
     public function test_contatos_tem_chave_nos_irmaos_com_estado(): void

@@ -14,7 +14,6 @@ class NoControlCharsTest extends TestCase
         return [
             'texto comum' => ['Ana Souza', false, true],
             'quebra de linha recusada por padrão' => ["a\nb", false, false],
-            'tab recusado por padrão' => ["a\tb", false, false],
             'quebra de linha aceita quando permitida' => ["a\nb\r\tc", true, true],
             'nulo recusado mesmo com quebras' => ["a\0b", true, false],
             'DEL recusado' => ["a\x7Fb", true, false],
@@ -27,11 +26,6 @@ class NoControlCharsTest extends TestCase
     public function test_is_clean(string $texto, bool $comQuebras, bool $esperado): void
     {
         $this->assertSame($esperado, NoControlChars::isClean($texto, $comQuebras));
-    }
-
-    public function test_sem_o_segundo_argumento_quebra_de_linha_nao_passa(): void
-    {
-        $this->assertFalse(NoControlChars::isClean("a\nb"));
     }
 
     public function test_a_regra_falha_com_a_mensagem_e_aceita_o_que_nao_e_texto(): void

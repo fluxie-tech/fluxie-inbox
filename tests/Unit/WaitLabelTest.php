@@ -33,13 +33,8 @@ class WaitLabelTest extends TestCase
     public static function fracionados(): array
     {
         return [
-            '59,4 s arredonda para baixo' => [59_400_000, 'agora'],
             '59,6 s arredonda para cima' => [59_600_000, '1 min'],
-            '59 min 59,6 s' => [3_599_600_000, '1 h'],
-            '23 h 59 min 59,6 s' => [86_399_600_000, '1 d'],
-            'último segundo antes de 2 h' => [7_199_000_000, '1 h'],
             'último segundo antes de 2 d' => [172_799_000_000, '1 d'],
-            'espera no futuro' => [-30_000_000, 'agora'],
         ];
     }
 

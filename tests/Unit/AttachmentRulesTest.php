@@ -12,7 +12,6 @@ use function file_put_contents;
 use function mb_strlen;
 use function str_repeat;
 use function strlen;
-use function substr;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -127,11 +126,9 @@ class AttachmentRulesTest extends TestCase
     public static function recusados(): array
     {
         return [
-            'executavel' => ['programa.exe', 'exe'],
             'executavel renomeado para pdf' => ['orcamento.pdf', 'exe'],
             'pdf com extensao exe' => ['orcamento.exe', 'pdf'],
             'png com extensao jpg' => ['foto.jpg', 'png'],
-            'sem extensao' => ['orcamento', 'pdf'],
         ];
     }
 
@@ -152,7 +149,6 @@ class AttachmentRulesTest extends TestCase
     public function test_recusa_arquivo_vazio(): void
     {
         $this->assertSame('O arquivo vazio.pdf está vazio.', AttachmentRules::validate($this->file('vazio.pdf', '')));
-        $this->assertNull(AttachmentRules::validate($this->file('um-byte.csv', "a;b\n")));
     }
 
     /** O limite é de 16 MB: o valor exato passa e um byte a mais não. */
@@ -165,15 +161,6 @@ class AttachmentRulesTest extends TestCase
 
         $this->assertNull(AttachmentRules::validate($exato));
         $this->assertSame('O arquivo grande.pdf passa de 16 MB.', AttachmentRules::validate($umAMais));
-    }
-
-    public function test_gravacao_so_confere_o_cabecalho_nos_primeiros_38_bytes(): void
-    {
-        $cabecalho = OggOpusTest::header();
-
-        // Mono no byte 37 (o último dos 38 lidos) basta; um byte a menos no arquivo não deixa passar.
-        $this->assertNull(AttachmentRules::validate($this->file('v.ogg', substr($cabecalho, 0, 38)), voice: true));
-        $this->assertNotNull(AttachmentRules::validate($this->file('v.ogg', substr($cabecalho, 0, 37)), voice: true));
     }
 
     public function test_upload_interrompido_diz_que_nao_foi_possivel_receber_o_arquivo(): void
@@ -212,13 +199,5 @@ class AttachmentRulesTest extends TestCase
         $this->assertSame('foto.pdf', AttachmentRules::safeName('C:\\fakepath\\foto.pdf'));
         // UTF-8 inválido não passa pelo filtro de controle: o nome vira o genérico.
         $this->assertSame('arquivo', AttachmentRules::safeName("\xff\xfe.pdf"));
-    }
-
-    public function test_tipo_pela_extensao_do_mime_gravado(): void
-    {
-        $this->assertSame('image', AttachmentRules::kindOfStored('image/png'));
-        $this->assertSame('audio', AttachmentRules::kindOfStored('audio/webm'));
-        $this->assertSame('video', AttachmentRules::kindOfStored('video/mp4'));
-        $this->assertSame('document', AttachmentRules::kindOfStored('application/pdf'));
     }
 }

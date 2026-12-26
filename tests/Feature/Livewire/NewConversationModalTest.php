@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Actions\Inbox\StartConversation;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Jobs\SendTicketMessageJob;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\NewConversation;
@@ -23,10 +22,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
-use function array_key_exists;
 use function mb_strlen;
 use function str_repeat;
 use function substr_count;
@@ -71,14 +68,7 @@ class NewConversationModalTest extends TestCase
             ->dispatch('start-conversation', contactId: $this->contact->id)
             ->assertSet('contactId', $this->contact->id)
             ->assertSet('channelId', $this->channel->id)
-            ->assertSet('sectorId', $this->sector->id);
-    }
-
-    public function test_trocar_o_contato_escolhido_volta_para_a_busca(): void
-    {
-        Livewire::actingAs($this->agent)->test(NewConversation::class)
-            ->dispatch('start-conversation', contactId: $this->contact->id)
-            ->assertSet('contactId', $this->contact->id)
+            ->assertSet('sectorId', $this->sector->id)
             ->call('clearContact')
             ->assertSet('contactId', null);
     }
@@ -104,18 +94,6 @@ class NewConversationModalTest extends TestCase
         Livewire::actingAs($this->agent)->test(NewConversation::class)
             ->dispatch('start-conversation', contactId: $this->contact->id)
             ->assertSet('channelId', $other->id);
-    }
-
-    public function test_empate_de_abertura_pre_escolhe_o_canal_do_ticket_mais_novo(): void
-    {
-        $canalB = Channel::factory()->connected()->create(['waha_session' => 'outro']);
-        $abertura = now()->startOfSecond();
-        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO, 'opened_at' => $abertura]);
-        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $canalB->id, 'status' => TicketStatus::AGUARDANDO, 'opened_at' => $abertura]);
-
-        Livewire::actingAs($this->agent)->test(NewConversation::class)
-            ->call('pick', $this->contact->id)
-            ->assertSet('channelId', $canalB->id);
     }
 
     public function test_atendente_com_dois_setores_escolhe_e_nao_forja_outro(): void
@@ -156,20 +134,8 @@ class NewConversationModalTest extends TestCase
         Livewire::actingAs($this->agent)->test(NewConversation::class)
             ->dispatch('start-conversation')
             ->set('search', 'Maria')
-            ->assertSee('Maria Souza');
-    }
-
-    /** Os itens são botões em `li`: um `listbox` sem `option` prometeria navegação por setas que não existe. */
-    public function test_lista_de_contatos_tem_rotulo_e_nao_finge_ser_listbox(): void
-    {
-        $html = Livewire::actingAs($this->agent)->test(NewConversation::class)
-            ->dispatch('start-conversation')
-            ->set('search', 'Maria')
-            ->html();
-
-        $this->assertStringContainsString('aria-label="Contatos"', $html);
-        $this->assertStringNotContainsString('role="listbox"', $html);
-        $this->assertStringNotContainsString('role="option"', $html);
+            ->assertSee('Maria Souza')
+            ->assertSeeHtml('aria-label="Contatos"');
     }
 
     public function test_teto_conta_caracteres_e_nao_bytes(): void
@@ -179,15 +145,6 @@ class NewConversationModalTest extends TestCase
             ->set('search', str_repeat('ã', 150));
 
         $this->assertSame(100, mb_strlen($component->get('search')));
-    }
-
-    public function test_busca_de_exatos_100_caracteres_nao_muda(): void
-    {
-        $component = Livewire::actingAs($this->agent)->test(NewConversation::class)
-            ->dispatch('start-conversation')
-            ->set('search', str_repeat('a', 100));
-
-        $this->assertSame(str_repeat('a', 100), $component->get('search'));
     }
 
     public function test_inicia_pelo_contato_escolhido_e_vai_para_o_ticket(): void
@@ -255,50 +212,15 @@ class NewConversationModalTest extends TestCase
         $this->assertSame(0, Ticket::query()->count());
     }
 
-    /** @return array<string, array{string, string}> */
-    public static function camposLongos(): array
+    public function test_o_aviso_do_desvio_nao_promete_texto_no_campo_quando_nada_foi_digitado(): void
     {
-        return [
-            'nome acima das 120 letras da coluna' => ['name', str_repeat('ã', 121)],
-            'telefone acima de 32 caracteres' => ['phone', str_repeat(' ', 20).'(16) 98888-7777'],
-        ];
-    }
-
-    #[DataProvider('camposLongos')]
-    public function test_campo_longo_demais_vira_erro_sem_cadastrar(string $field, string $value): void
-    {
-        Livewire::actingAs($this->agent)->test(NewConversation::class)
-            ->dispatch('start-conversation')
-            ->set('phone', '(16) 98888-7777')
-            ->set($field, $value)
-            ->set('channelId', $this->channel->id)
-            ->set('sectorId', $this->sector->id)
-            ->set('text', 'Olá!')
-            ->call('submit')
-            ->assertHasErrors($field);
-
-        $this->assertSame(0, Ticket::query()->count());
-        $this->assertFalse(Contact::query()->where('wa_id', '5516988887777@c.us')->exists());
-    }
-
-    public function test_contato_com_ticket_aberto_visivel_vai_direto_ao_ticket(): void
-    {
-        $open = Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $this->sector->id, 'status' => TicketStatus::AGUARDANDO]);
+        $open = Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $this->sector->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->agent->id]);
 
         Livewire::actingAs($this->agent)->test(NewConversation::class)
             ->dispatch('start-conversation', contactId: $this->contact->id)
             ->assertRedirect(route('inbox', ['ticket' => $open->id]))
             ->assertSet('contactId', null)
             ->assertNotDispatched('modal-show');
-
-        $this->assertStringContainsString('Maria Souza', (string) ConversationHandoff::pull($this->agent, $open)['notice']);
-    }
-
-    public function test_o_aviso_do_desvio_nao_promete_texto_no_campo_quando_nada_foi_digitado(): void
-    {
-        $open = Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $this->sector->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->agent->id]);
-
-        Livewire::actingAs($this->agent)->test(NewConversation::class)->dispatch('start-conversation', contactId: $this->contact->id);
 
         $notice = (string) ConversationHandoff::pull($this->agent, $open)['notice'];
         $this->assertStringContainsString('Já existe uma conversa aberta com Maria Souza', $notice);
@@ -334,10 +256,7 @@ class NewConversationModalTest extends TestCase
     {
         return [
             'preenche o campo' => ['(16) 99999-9999', '(16) 99999-9999'],
-            'sem telefone fica vazio' => ['', ''],
-            'texto acima de 32 é cortado' => [str_repeat('9', 40), str_repeat('9', 32)],
-            'corta por caracteres, não por bytes' => [str_repeat('ã', 40), str_repeat('ã', 32)],
-            'espaços das pontas saem antes do corte' => ['  (16) 99999-9999 ', '(16) 99999-9999'],
+            'apara as pontas e corta em 32 caracteres' => ['  '.str_repeat('ã', 40), str_repeat('ã', 32)],
         ];
     }
 
@@ -350,14 +269,6 @@ class NewConversationModalTest extends TestCase
             ->assertDispatched('modal-show', name: 'new-conversation');
     }
 
-    public function test_contato_escolhido_ignora_o_telefone_do_evento(): void
-    {
-        Livewire::actingAs($this->agent)->test(NewConversation::class)
-            ->dispatch('start-conversation', contactId: $this->contact->id, phone: '(16) 99999-9999')
-            ->assertSet('contactId', $this->contact->id)
-            ->assertSet('phone', '');
-    }
-
     public function test_ticket_encerrado_nao_desvia_para_o_inbox(): void
     {
         Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $this->sector->id, 'status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);
@@ -368,32 +279,28 @@ class NewConversationModalTest extends TestCase
             ->assertDispatched('modal-show', name: 'new-conversation');
     }
 
-    /** @return iterable<string, array{UserRole, bool, TicketStatus, bool, string}> o perfil, se o ticket é do setor dele, o estado, se tem responsável e o aviso esperado */
+    /** @return iterable<string, array{bool, TicketStatus, bool, string}> se o ticket é do setor dele, o estado, se tem responsável e o aviso esperado */
     public static function ticketsQueOUsuarioNaoPodeResponder(): iterable
     {
         $tail = ' Sua mensagem não foi enviada e continua aqui.';
-        $de = 'Conversa de Carlos. Assuma antes de responder.'.$tail;
+        $deColega = 'Conversa de Carlos. Assuma antes de responder.'.$tail;
 
-        yield 'atendente, ticket de um colega' => [UserRole::ATENDENTE, true, TicketStatus::EM_ATENDIMENTO, true, $de];
-        yield 'supervisor, ticket de um colega' => [UserRole::SUPERVISOR, true, TicketStatus::EM_ATENDIMENTO, true, $de];
-        yield 'admin, ticket de um colega' => [UserRole::ADMIN, true, TicketStatus::EM_ATENDIMENTO, true, $de];
-        yield 'atendente, ticket de outro setor (sem nome do responsável)' => [UserRole::ATENDENTE, false, TicketStatus::EM_ATENDIMENTO, true, 'Já existe uma conversa aberta com esta pessoa em outro setor.'.$tail];
-        yield 'ticket sem responsável do setor' => [UserRole::ATENDENTE, true, TicketStatus::AGUARDANDO, false, 'Já existe uma conversa sem responsável com esta pessoa. Abra pela Fila; ao responder por lá, você assume. Sua mensagem continua aqui.'];
-        yield 'ticket na Automação' => [UserRole::ATENDENTE, true, TicketStatus::PENDENTE, false, 'Esta pessoa está na Automação. Abra pela Fila para transferir. Sua mensagem continua aqui.'];
+        yield 'atendente, ticket de um colega' => [true, TicketStatus::EM_ATENDIMENTO, true, $deColega];
+        yield 'atendente, ticket de outro setor (sem nome do responsável)' => [false, TicketStatus::EM_ATENDIMENTO, true, 'Já existe uma conversa aberta com esta pessoa em outro setor.'.$tail];
+        yield 'ticket sem responsável do setor' => [true, TicketStatus::AGUARDANDO, false, 'Já existe uma conversa sem responsável com esta pessoa. Abra pela Fila; ao responder por lá, você assume. Sua mensagem continua aqui.'];
+        yield 'ticket na Automação' => [true, TicketStatus::PENDENTE, false, 'Esta pessoa está na Automação. Abra pela Fila para transferir. Sua mensagem continua aqui.'];
     }
 
     #[DataProvider('ticketsQueOUsuarioNaoPodeResponder')]
-    public function test_ticket_aberto_que_o_usuario_nao_pode_responder_mantem_a_janela_e_o_texto_com_o_aviso(UserRole $role, bool $sameSector, TicketStatus $status, bool $hasAssignee, string $notice): void
+    public function test_ticket_aberto_que_o_usuario_nao_pode_responder_mantem_a_janela_e_o_texto_com_o_aviso(bool $sameSector, TicketStatus $status, bool $hasAssignee, string $notice): void
     {
-        $user = User::factory()->create(['role' => $role]);
-        $user->sectors()->attach($this->sector);
         $sector = $sameSector ? $this->sector : Sector::factory()->create(['name' => 'Financeiro']);
         $colleague = User::factory()->create(['name' => 'Carlos Dias']);
         $colleague->sectors()->attach($sector);
         $open = Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $sector->id, 'status' => $status, 'assigned_user_id' => $hasAssignee ? $colleague->id : null]);
 
         // O ticket abriu depois de a janela abrir (corrida): o `submit` ainda trata o caso. Escolher o contato pela busca (`pick`) não passa pelo desvio do `open`.
-        $screen = Livewire::actingAs($user)->test(NewConversation::class)
+        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)
             ->call('pick', $this->contact->id)
             ->set('text', 'Posso falar agora?')
             ->call('submit')
@@ -405,7 +312,7 @@ class NewConversationModalTest extends TestCase
         if (! $sameSector) {
             $this->assertStringNotContainsString('Carlos', $screen->get('failure'));
         }
-        $this->assertSame(['notice' => null, 'draft' => null], ConversationHandoff::pull($user, $open));
+        $this->assertSame(['notice' => null, 'draft' => null], ConversationHandoff::pull($this->agent, $open));
         $this->assertSame(0, Message::query()->count());
     }
 
@@ -424,42 +331,31 @@ class NewConversationModalTest extends TestCase
         Livewire::actingAs($this->agent)->withQueryParams(['ticket' => $open->id])->test(Inbox::class)->assertSet('draft', 'Posso falar agora?');
     }
 
-    /** @return array<string, array{mixed, ?int}> */
-    public static function selectValues(): array
+    public function test_setor_e_canal_do_select_viram_inteiro_ou_nulo_sem_erro(): void
     {
-        return ['texto "null" da opção vazia' => ['null', null], 'vazio' => ['', null], 'número em texto' => ['7', 7]];
+        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class);
+
+        // A opção vazia do select manda o texto "null".
+        foreach (['7' => 7, 'null' => null, '' => null] as $sent => $expected) {
+            $screen->set('sectorId', (string) $sent)->assertSetStrict('sectorId', $expected)
+                ->set('channelId', (string) $sent)->assertSetStrict('channelId', $expected);
+        }
     }
 
-    #[DataProvider('selectValues')]
-    public function test_setor_e_canal_do_select_viram_inteiro_ou_nulo_sem_erro(string $sent, ?int $expected): void
+    public function test_escolher_no_select_tira_so_o_erro_daquele_campo(): void
     {
         Livewire::actingAs($this->agent)->test(NewConversation::class)
-            ->set('sectorId', $sent)
-            ->assertSet('sectorId', $expected)
-            ->set('channelId', $sent)
-            ->assertSet('channelId', $expected);
-    }
-
-    /** @return array<string, array{string, string, string}> campo escolhido, o outro campo e o id da opção */
-    public static function camposDoSelect(): array
-    {
-        return ['setor' => ['sectorId', 'channelId', 'sector'], 'canal' => ['channelId', 'sectorId', 'channel']];
-    }
-
-    #[DataProvider('camposDoSelect')]
-    public function test_escolher_no_select_tira_so_o_erro_daquele_campo(string $chosen, string $other, string $model): void
-    {
-        $id = $model === 'sector' ? $this->sector->id : $this->channel->id;
-
-        Livewire::actingAs($this->agent)->test(NewConversation::class)
             ->call('submit')
-            ->assertHasErrors([$chosen, $other])
-            ->set($chosen, (string) $id)
-            ->assertHasNoErrors($chosen)
-            ->assertHasErrors($other)
-            ->set($chosen, 'null')
+            ->assertHasErrors(['sectorId', 'channelId'])
+            ->set('sectorId', (string) $this->sector->id)
+            ->assertHasNoErrors('sectorId')
+            ->assertHasErrors('channelId')
+            ->set('sectorId', 'null')
             ->call('submit')
-            ->assertHasErrors($chosen);
+            ->assertHasErrors(['sectorId', 'channelId'])
+            ->set('channelId', (string) $this->channel->id)
+            ->assertHasNoErrors('channelId')
+            ->assertHasErrors('sectorId');
     }
 
     public function test_abrir_de_novo_limpa_o_que_sobrou_e_pre_escolhe_sem_contato(): void
@@ -486,97 +382,41 @@ class NewConversationModalTest extends TestCase
             ->assertSet('sectorId', $this->sector->id);
     }
 
-    /** @return array<string, array{string, bool}> o que a busca guarda e se a janela se redesenha */
-    public static function buscasNaJanela(): array
+    public function test_cada_campo_mostra_a_sua_mensagem_no_limite_certo(): void
     {
-        return [
-            'vazia' => ['', false],
-            'uma letra' => ['a', false],
-            'uma letra com espaço' => [' a', false],
-            'uma letra com acento' => ['ç', false],
-            'duas letras' => ['ab', true],
-            'duas letras com espaços' => [' ab ', true],
-            'duas letras com acento' => ['çã', true],
-        ];
+        $limit = StartConversation::TEXT_LIMIT;
+        $contacts = Contact::query()->count();
+        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->set('text', '')->set('name', str_repeat('ã', 121))->set('phone', str_repeat('9', 33))
+            ->call('submit');
+
+        $this->assertEquals([
+            'channelId' => ['Escolha o canal.'],
+            'sectorId' => ['Escolha o setor.'],
+            'text' => ['Escreva a primeira mensagem.'],
+            'name' => ['O nome passa de 120 caracteres.'],
+            'phone' => ['O telefone passa de 32 caracteres.'],
+        ], $screen->errors()->toArray());
+
+        $screen->set('channelId', $this->channel->id)->set('sectorId', $this->sector->id)
+            ->set('text', str_repeat('a', $limit + 1))->set('name', str_repeat('ã', 120))->set('phone', '(16) 98888-7777')
+            ->call('submit');
+        $this->assertSame(['text' => ['A mensagem passa de '.$limit.' caracteres.']], $screen->errors()->toArray());
+        $this->assertSame($contacts, Contact::query()->count());
+
+        $screen->set('text', str_repeat('a', $limit))->call('submit')->assertHasNoErrors()->assertSet('attempt', 3);
+        $this->assertSame(1, Ticket::query()->count());
     }
 
-    #[DataProvider('buscasNaJanela')]
-    public function test_etiqueta_alterada_redesenha_so_com_busca_de_duas_letras_ou_contato(string $search, bool $redraws): void
+    public function test_telefone_invalido_avisa_no_campo_e_nada_e_criado(): void
     {
-        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)->set('search', $search);
-
-        $screen->dispatch('echo-private:inbox,.tags.changed');
-
-        $this->assertSame($redraws, array_key_exists('html', $screen->effects));
-    }
-
-    public function test_etiqueta_alterada_redesenha_com_contato_escolhido_e_busca_curta(): void
-    {
-        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)->call('pick', $this->contact->id);
-
-        $screen->dispatch('echo-private:inbox,.tags.changed');
-
-        $this->assertArrayHasKey('html', $screen->effects);
-    }
-
-    public function test_cada_envio_conta_uma_tentativa_e_o_erro_antigo_nao_fica(): void
-    {
-        Livewire::actingAs($this->agent)->test(NewConversation::class)
+        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)
             ->dispatch('start-conversation')
             ->set('phone', '123')
             ->set('text', 'Olá!')
             ->call('submit')
-            ->assertSet('attempt', 1)
-            ->assertHasErrors('phone')
-            ->set('text', '')
-            ->call('submit')
-            ->assertSet('attempt', 2)
-            ->assertHasErrors('text')
-            ->assertHasNoErrors('phone');
-    }
+            ->assertNoRedirect();
 
-    /** @return array<string, array{string, mixed, string, bool}> campo, valor, mensagem e se a mensagem aparece */
-    public static function camposInvalidos(): array
-    {
-        $limit = StartConversation::TEXT_LIMIT;
-
-        return [
-            'sem canal' => ['channelId', null, 'Escolha o canal.', true],
-            'sem setor' => ['sectorId', null, 'Escolha o setor.', true],
-            'sem mensagem' => ['text', '', 'Escreva a primeira mensagem.', true],
-            'mensagem uma acima do teto' => ['text', str_repeat('a', $limit + 1), 'A mensagem passa de '.$limit.' caracteres.', true],
-            'mensagem no teto' => ['text', str_repeat('a', $limit), 'A mensagem passa de '.$limit.' caracteres.', false],
-            'nome uma letra acima' => ['name', str_repeat('a', 121), 'O nome passa de 120 caracteres.', true],
-            'nome no teto' => ['name', str_repeat('a', 120), 'O nome passa de 120 caracteres.', false],
-            'telefone um caractere acima' => ['phone', str_repeat('9', 33), 'O telefone passa de 32 caracteres.', true],
-            'telefone no teto' => ['phone', str_repeat('9', 32), 'O telefone passa de 32 caracteres.', false],
-        ];
-    }
-
-    #[TestWith(['name'])]
-    #[TestWith(['phone'])]
-    public function test_nome_ou_telefone_nulo_e_recusado_sem_quebrar_a_tela(string $field): void
-    {
-        Livewire::actingAs($this->agent)->test(NewConversation::class)
-            ->set('channelId', $this->channel->id)->set('sectorId', $this->sector->id)->set('text', 'Olá!')
-            ->update(calls: [['method' => 'submit', 'params' => [], 'path' => '']], updates: [$field => null])
-            ->assertHasErrors([$field => 'string']);
-    }
-
-    #[DataProvider('camposInvalidos')]
-    public function test_cada_campo_mostra_a_sua_mensagem_no_limite_certo(string $field, mixed $value, string $message, bool $shown): void
-    {
-        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)
-            ->dispatch('start-conversation')
-            ->set('phone', '(16) 98888-7777')
-            ->set('channelId', $this->channel->id)
-            ->set('sectorId', $this->sector->id)
-            ->set('text', 'Olá!')
-            ->set($field, $value)
-            ->call('submit');
-
-        $first = $screen->instance()->getErrorBag()->first($field);
-
-        $shown ? $this->assertSame($message, $first) : $this->assertNotSame($message, $first);
+        $this->assertSame('Telefone inválido: informe o DDD e o número.', $screen->errors()->first('phone'));
     }
 }

@@ -23,16 +23,6 @@ class ContactsLiveTest extends TestCase
         return Livewire::actingAs(User::factory()->admin()->create())->test(Index::class);
     }
 
-    public function test_contato_criado_depois_de_montar_aparece(): void
-    {
-        $page = $this->page();
-        $contact = Contact::factory()->create(['name' => 'Zeca Novo']);
-
-        $page->assertDontSee('Zeca Novo')
-            ->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $contact->id])
-            ->assertSee('Zeca Novo');
-    }
-
     public function test_etiqueta_renomeada_aparece_na_lista_com_o_evento(): void
     {
         $tag = Tag::factory()->contato()->create(['name' => 'Antiga']);

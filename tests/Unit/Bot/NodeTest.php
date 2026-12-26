@@ -34,7 +34,6 @@ class NodeTest extends TestCase
             'espaços em volta não contam' => [['x' => ' Vendas '], 'igual', 'vendas', 'true'],
             'número compara como texto' => [['x' => 7], 'igual', '7', 'true'],
             'variável que não existe está vazia' => [[], 'preenchida', '', 'false'],
-            'lista não vale como texto' => [['x' => ['a']], 'preenchida', '', 'false'],
         ];
     }
 

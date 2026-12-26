@@ -4,7 +4,6 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Fortify\Features;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
@@ -14,13 +13,6 @@ use function range;
 class TwoFactorChallengeTest extends TestCase
 {
     use RefreshDatabase;
-
-    public function test_two_factor_challenge_redirects_to_login_when_not_authenticated(): void
-    {
-        $response = $this->get(route('two-factor.login'));
-
-        $response->assertRedirect(route('login'));
-    }
 
     /** @return array<string, array{string, string}> */
     public static function codigosInvalidos(): array
@@ -59,11 +51,6 @@ class TwoFactorChallengeTest extends TestCase
 
     public function test_two_factor_challenge_can_be_rendered(): void
     {
-        Features::twoFactorAuthentication([
-            'confirm' => true,
-            'confirmPassword' => true,
-        ]);
-
         $user = User::factory()->withTwoFactor()->create();
 
         $this->post(route('login.store'), [

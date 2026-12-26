@@ -10,6 +10,6 @@ final class SlaWarning extends AlertNotification
 
     public function toArray(object $notifiable): array
     {
-        return ['kind' => 'sla_warn', 'level' => 'comum', 'ticket_id' => $this->ticket->id];
+        return ['kind' => 'sla_warn', 'ticket_id' => $this->ticket->id];
     }
 }

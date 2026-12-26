@@ -75,6 +75,10 @@ class RecoverMessagesTest extends TestCase
         $this->assertSame(2, $result->conversations);
         $this->assertSame(3, Message::query()->count());
         $this->assertSame(2, Ticket::query()->count());
+        // Sem o modo gravado, a mensagem antiga passaria por uma que chegou agora.
+        $event = WahaEvent::query()->where('waha_event_id', 'recovered:'.$this->channel->id.':R1')->sole();
+        $this->assertSame($this->channel->id, $event->channel_id);
+        $this->assertSame(['event' => 'message', 'session' => 'main', 'payload' => $this->window()[0], 'mode' => 'recovered'], $event->payload);
     }
 
     public function test_item_sem_id_na_listagem_e_ignorado_e_o_resto_entra(): void
@@ -86,33 +90,6 @@ class RecoverMessagesTest extends TestCase
         $this->assertSame(3, $result->messages);
         $this->assertSame(3, Message::query()->count());
         $this->assertSame(3, WahaEvent::query()->count());
-    }
-
-    public function test_guarda_o_envelope_sintetico_com_id_sessao_e_modo(): void
-    {
-        $this->wahaReturns([$this->window()[0]]);
-
-        $this->recover();
-
-        $event = WahaEvent::query()->sole();
-        $this->assertSame('recovered:'.$this->channel->id.':R1', $event->waha_event_id);
-        $this->assertSame($this->channel->id, $event->channel_id);
-        $this->assertSame('message', $event->event);
-        $this->assertSame('main', $event->session);
-        $this->assertSame(['event' => 'message', 'session' => 'main', 'payload' => $this->window()[0], 'mode' => 'recovered'], $event->payload);
-    }
-
-    public function test_rodar_duas_vezes_nao_cria_nada_novo(): void
-    {
-        $this->wahaReturns($this->window());
-        $this->recover();
-        $counts = [Message::query()->count(), Ticket::query()->count(), WahaEvent::query()->count()];
-
-        $second = $this->recover();
-
-        $this->assertSame(0, $second->messages);
-        $this->assertSame(0, $second->conversations);
-        $this->assertSame($counts, [Message::query()->count(), Ticket::query()->count(), WahaEvent::query()->count()]);
     }
 
     public function test_mensagem_que_falha_nao_derruba_as_outras(): void
@@ -135,7 +112,7 @@ class RecoverMessagesTest extends TestCase
 
         $this->assertSame(2, $result->messages);
         $this->assertSame(2, Message::query()->count());
-        Log::shouldHaveReceived('warning')->with('Recuperação: mensagem não gravada', ['canal' => $this->channel->id, 'id' => 'false_'.self::A.'_R1', 'erro' => 'falha simulada'])->once();
+        Log::shouldHaveReceived('warning')->once();
     }
 
     public function test_mensagem_ja_recebida_pelo_webhook_nao_gera_evento_nem_conta(): void

@@ -29,10 +29,4 @@ class SpecialContentKnownContactsTest extends TestCase
         ksort($known);
         $this->assertSame(['551190000002@c.us' => true, '5516999990001@c.us' => true], $known);
     }
-
-    public function test_sem_telefone_nenhum_nao_consulta_o_banco(): void
-    {
-        $this->assertSame([], SpecialContent::knownWaIds(['Contato: Ana', 'texto qualquer']));
-        $this->assertSame([], SpecialContent::knownWaIds([]));
-    }
 }

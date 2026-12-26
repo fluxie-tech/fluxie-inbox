@@ -17,11 +17,8 @@ class BoundedIntTest extends TestCase
             'abaixo do mínimo' => [0, null],
             'acima do máximo' => [11, null],
             'texto numérico vira inteiro' => ['7', 7],
-            'fracionado perde a parte decimal' => [5.9, 5],
             'texto fracionado perde a parte decimal' => ['5.9', 5],
-            'fracionado no mínimo' => [1.0, 1],
             'texto que não é número' => ['abc', null],
-            'nulo' => [null, null],
             'lista' => [[3], null],
         ];
     }

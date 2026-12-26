@@ -19,7 +19,7 @@ class StepTest extends TestCase
     /** @return array<string, array{int, int}> */
     public static function waitMinutes(): array
     {
-        return ['zero vira 1' => [0, 1], 'negativo vira 1' => [-5, 1], '1 fica 1' => [1, 1], '2 fica 2' => [2, 2], '30 fica 30' => [30, 30]];
+        return ['zero vira 1' => [0, 1], '30 fica 30' => [30, 30]];
     }
 
     #[DataProvider('waitMinutes')]

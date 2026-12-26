@@ -11,6 +11,6 @@ final class ChannelNumberChanged extends AlertNotification
 
     public function toArray(object $notifiable): array
     {
-        return ['kind' => 'connection', 'level' => 'info', 'state' => 'number_changed', 'channel_id' => $this->channel->id, 'channel_name' => $this->channel->name];
+        return ['kind' => 'connection', 'state' => 'number_changed', 'channel_id' => $this->channel->id, 'channel_name' => $this->channel->name];
     }
 }

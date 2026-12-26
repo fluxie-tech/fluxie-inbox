@@ -57,30 +57,11 @@ class SignatureTest extends TestCase
         CompanySettings::save(array_replace(['name' => 'Fluxie Distribuidora', 'signatureEnabled' => true, 'signatureTemplate' => CompanySettings::DEFAULT_TEMPLATE, 'signaturePosition' => 'inicio', 'slaMinutes' => 10], $override));
     }
 
-    public function test_modelo_sem_espacos_nas_pontas_e_vazio_quando_nada_sobra(): void
-    {
-        $this->assertSame('*Jessé:*', Signature::render(" \n*{{atendente}}:* \n ", 'Jessé', 'Comercial', 'Empresa'));
-        $this->assertSame('', Signature::render(" {{setor}} \n", 'Jessé', '', 'Empresa'));
-    }
-
-    public function test_assinatura_no_inicio_como_no_chatwoot(): void
-    {
-        $this->assertSame("*Jessé @ Fluxie Distribuidora:*\nBom dia! Tudo bem?", Signature::apply('Bom dia! Tudo bem?', $this->me, null));
-    }
-
     public function test_assinatura_no_fim_com_setor(): void
     {
         $this->save(['signatureTemplate' => '_{{atendente}}_ - {{setor}}', 'signaturePosition' => 'fim']);
 
         $this->assertSame("Bom dia!\n_Jessé_ - Comercial", Signature::apply('Bom dia!', $this->me, Sector::query()->firstOrFail()));
-    }
-
-    public function test_a_assinatura_vale_mesmo_com_sign_messages_falso_no_banco(): void
-    {
-        $this->me->forceFill(['sign_messages' => false])->save();
-
-        $this->assertSame('*Jessé @ Fluxie Distribuidora:*
-Oi', Signature::apply('Oi', $this->me->fresh() ?? $this->me, null));
     }
 
     public function test_desligada_na_empresa_ou_sem_texto(): void
@@ -94,16 +75,9 @@ Oi', Signature::apply('Oi', $this->me->fresh() ?? $this->me, null));
 
     public function test_modelo_que_vira_vazio_nao_deixa_linhas_sobrando(): void
     {
-        $this->save(['signatureTemplate' => '{{setor}}']);
+        $this->save(['signatureTemplate' => " {{setor}} \n"]);
 
         $this->assertSame('Oi', Signature::apply('Oi', $this->me, null));
-    }
-
-    public function test_envio_pelo_painel_grava_o_texto_ja_assinado(): void
-    {
-        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->set('draft', 'Bom dia!')->call('send');
-
-        $this->assertSame("*Jessé @ Fluxie Distribuidora:*\nBom dia!", Message::query()->firstOrFail()->body);
     }
 
     public function test_nao_ha_controle_de_assinatura_na_tela_e_o_envio_sai_assinado(): void

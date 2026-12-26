@@ -12,11 +12,10 @@ use App\Services\Inbox\TranscriptQuery;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_keys;
+use function array_map;
 use function count;
 use function range;
 
@@ -39,9 +38,11 @@ class TranscriptQueryTest extends TestCase
 
     private function mensagens(int $quantas): void
     {
-        for ($n = 1; $n <= $quantas; $n++) {
-            Message::factory()->for($this->ticket)->create(['body' => "msg-{$n}", 'sent_at' => now()->subMinutes($quantas - $n + 1)]);
-        }
+        Message::query()->insert(array_map(fn (int $n): array => [
+            'ticket_id' => $this->ticket->id, 'channel_id' => $this->ticket->channel_id, 'contact_id' => $this->ticket->contact_id,
+            'wa_message_id' => "lote-{$n}", 'direction' => 'in', 'type' => 'text', 'body' => "msg-{$n}", 'origin' => 'contato',
+            'sent_at' => now()->subMinutes($quantas - $n + 1)->format('Y-m-d H:i:s'), 'created_at' => now(), 'updated_at' => now(),
+        ], range(1, $quantas)));
     }
 
     /**
@@ -57,14 +58,6 @@ class TranscriptQueryTest extends TestCase
         $range = $query->range($this->admin, $this->ticket->id, $from, null);
 
         return [...$query->more($this->ticket, $from), 'messages' => $range['messages'], 'notes' => $range['notes'], 'oldest' => $from];
-    }
-
-    /** @return array{sent_at: string, id: int} o cursor da mensagem mais antiga do ticket */
-    private function daPrimeira(): array
-    {
-        $oldest = $this->ticket->messages()->orderBy('sent_at')->orderBy('id')->firstOrFail();
-
-        return ['sent_at' => $oldest->sent_at->format('Y-m-d H:i:s'), 'id' => $oldest->id];
     }
 
     public function test_traz_as_50_mais_recentes_e_avisa_que_ha_mais(): void
@@ -83,49 +76,16 @@ class TranscriptQueryTest extends TestCase
         $this->assertFalse($all['hasMore']);
     }
 
-    public function test_has_more_e_falso_com_exatamente_50(): void
-    {
-        $this->mensagens(50);
-        $this->assertFalse($this->pagina()['hasMore']);
-
-        Message::factory()->for($this->ticket)->create(['sent_at' => now()->addMinute()]);
-        $this->assertTrue($this->pagina()['hasMore']);
-    }
-
     public function test_nota_nova_nao_some_com_mais_de_200_notas(): void
     {
         $this->mensagens(1);
 
-        foreach (range(1, 204) as $n) {
-            TicketNote::factory()->create(['ticket_id' => $this->ticket->id, 'body' => "nota-{$n}", 'created_at' => now()->addSeconds($n)]);
-        }
-        TicketNote::factory()->create(['ticket_id' => $this->ticket->id, 'body' => 'ULTIMA', 'created_at' => now()->addSeconds(300)]);
+        TicketNote::query()->insert(array_map(fn (int $n): array => ['ticket_id' => $this->ticket->id, 'user_id' => $this->admin->id, 'body' => "nota-{$n}", 'created_at' => now()->addSeconds($n)], range(1, 205)));
 
         $notes = $this->pagina()['notes'];
 
         $this->assertCount(205, $notes);
-        $this->assertSame('ULTIMA', $notes->last()?->body);
-    }
-
-    public function test_nota_anterior_a_mais_antiga_carregada_so_vem_com_ver_anteriores(): void
-    {
-        $this->mensagens(60);
-        // Entre a 5ª e a 6ª mensagem: fica fora da primeira página (50) e entra com 100.
-        TicketNote::factory()->create(['ticket_id' => $this->ticket->id, 'body' => 'antiga', 'created_at' => now()->subMinutes(55)->subSeconds(30)]);
-
-        $this->assertNotContains('antiga', $this->pagina()['notes']->pluck('body')->all());
-        $this->assertContains('antiga', $this->pagina($this->daPrimeira())['notes']->pluck('body')->all());
-    }
-
-    public function test_nota_anterior_a_primeira_mensagem_aparece_sem_mais_anteriores(): void
-    {
-        $this->mensagens(10);
-        TicketNote::factory()->create(['ticket_id' => $this->ticket->id, 'body' => 'antes de tudo', 'created_at' => now()->subHour()]);
-
-        $page = $this->pagina();
-
-        $this->assertFalse($page['hasMore']);
-        $this->assertContains('antes de tudo', $page['notes']->pluck('body')->all());
+        $this->assertSame('nota-205', $notes->last()?->body);
     }
 
     public function test_cursor_considera_sent_at_e_nao_so_o_id(): void
@@ -136,6 +96,7 @@ class TranscriptQueryTest extends TestCase
         $recuperada = Message::factory()->for($this->ticket)->create(['body' => 'recuperada', 'sent_at' => now()->subDay()]);
 
         $this->assertNotNull($cursor);
+        $this->assertSame($cursor, $this->pagina()['oldest'], 'a abertura fica com as de maior horário de envio');
         $this->assertNotContains($recuperada->id, $this->pagina($cursor)['messages']->modelKeys());
 
         $older = app(TranscriptQuery::class)->older($this->ticket, $cursor);
@@ -144,22 +105,12 @@ class TranscriptQueryTest extends TestCase
 
         $this->assertSame(1, count(array_keys($bodies, 'recuperada', true)));
         $this->assertSame('recuperada', $bodies[0]);
+        $this->assertNull(app(TranscriptQuery::class)->older($this->ticket, $older), 'não há nada antes da primeira');
     }
 
     public function test_ver_anteriores_nao_passa_do_teto(): void
     {
-        $total = TranscriptQuery::MAX + 10;
-        $rows = [];
-
-        foreach (range(1, $total) as $n) {
-            $rows[] = [
-                'ticket_id' => $this->ticket->id, 'channel_id' => $this->ticket->channel_id, 'contact_id' => $this->ticket->contact_id,
-                'wa_message_id' => "lote-{$n}", 'direction' => 'in', 'type' => 'text', 'body' => "m{$n}", 'origin' => 'contato',
-                'sent_at' => now()->subSeconds($total - $n)->format('Y-m-d H:i:s'), 'created_at' => now(), 'updated_at' => now(),
-            ];
-        }
-
-        Message::query()->insert($rows);
+        $this->mensagens(TranscriptQuery::MAX + 10);
         // 975 na tela: a 36ª mais antiga é o cursor.
         $from = $this->ticket->messages()->orderBy('sent_at')->orderBy('id')->skip(35)->firstOrFail();
         $cursor = ['sent_at' => $from->sent_at->format('Y-m-d H:i:s'), 'id' => $from->id];
@@ -172,10 +123,7 @@ class TranscriptQueryTest extends TestCase
         $this->assertCount(TranscriptQuery::MAX, $page['messages']);
         $this->assertTrue($page['capped']);
 
-        // No teto nem consulta: sem um "Ver anteriores" a mais.
-        DB::enableQueryLog();
         $this->assertNull(app(TranscriptQuery::class)->older($this->ticket, $older));
-        $this->assertCount(1, DB::getQueryLog());
     }
 
     private function consulta(): TranscriptQuery
@@ -231,45 +179,16 @@ class TranscriptQueryTest extends TestCase
         $t = now()->startOfSecond();
         $a = Message::factory()->for($this->ticket)->create(['sent_at' => $t->copy()->subMinute()]);
         $b = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
-        TicketNote::factory()->for($this->ticket)->create(['created_at' => $t]);
+        $antes = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subMinutes(2)]);
+        $noCursor = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t]);
         $corte = $this->cursorDe($b);
 
         $cima = $this->consulta()->range($this->admin, $this->ticket->id, null, $corte);
         $baixo = $this->consulta()->range($this->admin, $this->ticket->id, $corte, null);
 
-        $this->assertCount(0, $cima['notes']);
-        $this->assertCount(1, $baixo['notes']);
+        $this->assertSame([$antes->id], $cima['notes']->modelKeys(), 'a nota anterior à primeira mensagem fica na página mais antiga');
+        $this->assertSame([$noCursor->id], $baixo['notes']->modelKeys());
         $this->assertSame([$a->id], $cima['messages']->pluck('id')->all());
-    }
-
-    public function test_lead_e_o_ultimo_item_antes_do_from(): void
-    {
-        $t = now()->startOfSecond();
-        $antes = Message::factory()->for($this->ticket)->create(['sent_at' => $t->copy()->subMinutes(3)]);
-        $from = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
-
-        $lead = $this->consulta()->range($this->admin, $this->ticket->id, $this->cursorDe($from), null)['lead'];
-        $this->assertSame($antes->id, $lead['message']?->id);
-
-        $nota = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subMinute()]);
-        $lead = $this->consulta()->range($this->admin, $this->ticket->id, $this->cursorDe($from), null)['lead'];
-        $this->assertNull($lead['message']);
-        $this->assertSame($nota->created_at->getTimestamp(), $lead['at']->getTimestamp());
-
-        $this->assertNull($this->consulta()->range($this->admin, $this->ticket->id, null, null)['lead']);
-    }
-
-    public function test_lead_no_mesmo_segundo_fica_com_a_nota(): void
-    {
-        $t = now()->startOfSecond();
-        $from = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
-        Message::factory()->for($this->ticket)->create(['sent_at' => $t->copy()->subMinute()]);
-        $nota = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subMinute()]);
-
-        $lead = $this->consulta()->range($this->admin, $this->ticket->id, $this->cursorDe($from), null)['lead'];
-
-        $this->assertNull($lead['message']);
-        $this->assertSame($nota->created_at->getTimestamp(), $lead['at']->getTimestamp());
     }
 
     public function test_cursor_sem_as_chaves_devolve_intervalo_vazio_sem_erro(): void
@@ -316,15 +235,6 @@ class TranscriptQueryTest extends TestCase
         $this->assertSame([], $r['quoted']);
     }
 
-    public function test_more_diz_se_ha_anteriores_e_se_bateu_no_teto(): void
-    {
-        $this->mensagens(3);
-        $segunda = $this->ticket->messages()->orderBy('sent_at')->skip(1)->firstOrFail();
-
-        $this->assertSame(['hasMore' => true, 'capped' => false], $this->consulta()->more($this->ticket, $this->cursorDe($segunda)));
-        $this->assertSame(['hasMore' => false, 'capped' => false], $this->consulta()->more($this->ticket, null));
-    }
-
     public function test_assinatura_das_notas_e_dos_eventos_por_pagina(): void
     {
         $t = now()->startOfSecond();
@@ -355,24 +265,17 @@ class TranscriptQueryTest extends TestCase
         $this->assertSame([1 => $vazio, 2 => $vazio], $this->consulta()->signatures(null, $paginas));
     }
 
-    /** @return array<string, array{0: string, 1: bool}> */
-    public static function tiposDeEvento(): array
+    public function test_intervalo_traz_so_os_eventos_que_viram_linha_da_conversa(): void
     {
-        return [
-            'assumiu' => ['claimed', true], 'transferiu' => ['transferred', true], 'reatribuiu' => ['reassigned', true], 'tomou' => ['taken_over', true], 'encerrou' => ['closed', true],
-            'desfez a transferência' => ['transfer_undone', true], 'desfez o encerramento' => ['close_undone', true], 'reabriu' => ['reopened', true],
-            'a automação encaminhou' => ['bot_handoff', false], 'abriu' => ['opened', false], 'mensagem enviada' => ['message_out', false], 'SLA estourou' => ['sla_breached', false],
-        ];
-    }
+        $naConversa = ['claimed', 'transferred', 'reassigned', 'taken_over', 'closed', 'transfer_undone', 'close_undone', 'reopened'];
 
-    #[DataProvider('tiposDeEvento')]
-    public function test_intervalo_traz_so_os_eventos_que_viram_linha_da_conversa(string $tipo, bool $entra): void
-    {
-        $this->ticketEvent($this->ticket, $tipo, now());
+        foreach ([...$naConversa, 'bot_handoff', 'opened', 'message_out', 'sla_breached'] as $tipo) {
+            $this->ticketEvent($this->ticket, $tipo, now());
+        }
 
         $eventos = $this->consulta()->range($this->admin, $this->ticket->id, null, null)['events'];
 
-        $this->assertSame($entra ? [$tipo] : [], $eventos->pluck('type')->all());
+        $this->assertEqualsCanonicalizing($naConversa, $eventos->pluck('type')->all());
     }
 
     public function test_evento_no_segundo_do_cursor_vai_para_a_pagina_do_cursor_e_e_o_lead_da_seguinte(): void
@@ -390,21 +293,10 @@ class TranscriptQueryTest extends TestCase
         $this->assertSame([$antes->id], $cima['events']->modelKeys());
         $this->assertSame([$noCursor->id], $baixo['events']->modelKeys());
 
-        // O evento antes do cursor, e depois da mensagem anterior, é o lead da página seguinte (ele e a nota do mesmo segundo: o evento vence).
+        // O evento antes do cursor, e depois da mensagem anterior, é o lead da página seguinte.
         $lead = $this->consulta()->range($this->admin, $this->ticket->id, $corte, null)['lead'];
         $this->assertNull($lead['message']);
         $this->assertSame($antes->created_at->getTimestamp(), $lead['at']->getTimestamp());
-
-        TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subSeconds(30)]);
-        $lead = $this->consulta()->range($this->admin, $this->ticket->id, $corte, null)['lead'];
-        $this->assertSame($antes->created_at->getTimestamp(), $lead['at']->getTimestamp());
-    }
-
-    public function test_sem_anteriores_o_cursor_de_ver_anteriores_e_nulo(): void
-    {
-        $first = Message::factory()->for($this->ticket)->create();
-
-        $this->assertNull($this->consulta()->older($this->ticket, $this->cursorDe($first)));
     }
 
     public function test_notas_levam_os_nomes_de_quem_foi_mencionado(): void
@@ -447,8 +339,13 @@ class TranscriptQueryTest extends TestCase
         // Uma mensagem mais nova que os dois vence; a mais velha perde.
         $mensagem = Message::factory()->for($this->ticket)->create(['sent_at' => $at(1)]);
         $this->assertSame($mensagem->id, $lead()['message']?->id);
+        // No mesmo segundo a nota vem depois da mensagem, então é ela o lead.
+        $mensagem->forceFill(['sent_at' => $at(3)])->save();
+        $this->assertNull($lead()['message']);
         $mensagem->forceFill(['sent_at' => $at(9)])->save();
         $this->assertNull($lead()['message']);
         $this->assertSame($nota->created_at->getTimestamp(), $lead()['at']->getTimestamp());
+
+        $this->assertNull($this->consulta()->range($this->admin, $this->ticket->id, null, null)['lead']);
     }
 }

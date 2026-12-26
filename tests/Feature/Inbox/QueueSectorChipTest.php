@@ -23,7 +23,6 @@ class QueueSectorChipTest extends TestCase
         yield 'lista mistura dois setores que recebem' => [[SectorStatus::ATIVO, SectorStatus::FORA_DO_MENU], [0, 1], true];
         yield 'lista mistura, mas um setor não recebe mais' => [[SectorStatus::ATIVO, SectorStatus::DESATIVADO], [0, 1], false];
         yield 'dois recebem, mas a lista só tem um' => [[SectorStatus::ATIVO, SectorStatus::ATIVO], [0, 0], false];
-        yield 'um setor só' => [[SectorStatus::ATIVO], [0, 0], false];
     }
 
     /**

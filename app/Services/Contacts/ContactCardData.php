@@ -80,9 +80,4 @@ class ContactCardData
             return [$past->id => ['mine' => $mine, 'href' => $href, 'select' => $select, 'preview' => $preview]];
         })->all();
     }
-
-    public function hasTicket(int $contactId, int $ticketId): bool
-    {
-        return Ticket::query()->whereKey($ticketId)->where('contact_id', $contactId)->exists();
-    }
 }

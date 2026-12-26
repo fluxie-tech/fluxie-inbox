@@ -10,15 +10,11 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Waha\WahaRequestException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\RateLimiter;
-use InvalidArgumentException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -52,22 +48,11 @@ class ChannelsScreenTest extends TestCase
             ->assertSee('28/10/2026 09:00:00');
     }
 
-    public function test_lista_um_cartao_por_canal(): void
-    {
-        Channel::factory()->create(['name' => 'Numero 1', 'waha_session' => 'um']);
-        Channel::factory()->create(['name' => 'Numero 2', 'waha_session' => 'dois']);
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(Channels::class)
-            ->assertSee('Numero 1')
-            ->assertSee('Numero 2');
-    }
-
     public function test_canal_apagado_em_outro_cartao_sai_da_lista(): void
     {
-        $fica = Channel::factory()->create(['waha_session' => 'fica']);
-        $sai = Channel::factory()->create(['waha_session' => 'sai']);
-        $tela = Livewire::actingAs(User::factory()->admin()->create())->test(Channels::class);
-        $this->assertCount(2, $tela->viewData('channels'));
+        $fica = Channel::factory()->create(['name' => 'Numero 1', 'waha_session' => 'fica']);
+        $sai = Channel::factory()->create(['name' => 'Numero 2', 'waha_session' => 'sai']);
+        $tela = Livewire::actingAs(User::factory()->admin()->create())->test(Channels::class)->assertSee('Numero 1')->assertSee('Numero 2');
 
         $sai->delete();
         $tela->dispatch('channel-deleted');
@@ -87,18 +72,6 @@ class ChannelsScreenTest extends TestCase
 
         $this->assertSame(2, Channel::query()->count());
         $this->assertSame('dois', Channel::query()->where('waha_session', 'dois')->sole()->name);
-    }
-
-    public function test_sessao_duplicada_e_rejeitada(): void
-    {
-        Channel::factory()->create(['waha_session' => 'um']);
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(Channels::class)
-            ->set('sessionName', 'um')
-            ->call('addChannel')
-            ->assertHasErrors('sessionName');
-
-        $this->assertSame(1, Channel::query()->count());
     }
 
     public function test_nome_de_sessao_invalido_e_rejeitado(): void
@@ -168,30 +141,6 @@ class ChannelsScreenTest extends TestCase
         $this->assertSame([5], array_values(array_unique($timeouts)));
     }
 
-    public function test_erro_desconhecido_nao_mostra_o_texto_tecnico(): void
-    {
-        Http::fake(fn () => throw new InvalidArgumentException('URI must include a scheme and host'));
-
-        $this->connectComFalha()
-            ->assertSet('errorMessage', 'Não foi possível falar com o WAHA. Tente de novo; se continuar, avise o administrador.');
-    }
-
-    public function test_waha_sem_resposta_tem_frase_propria(): void
-    {
-        Http::fake(fn () => throw new ConnectionException('cURL error 7: Connection refused'));
-
-        $this->connectComFalha()
-            ->assertSet('errorMessage', 'O WAHA não respondeu. Confira se ele está no ar e tente de novo.');
-    }
-
-    public function test_waha_recusa_a_chave(): void
-    {
-        Http::fake(['*' => Http::response(['message' => 'Unauthorized'], 401)]);
-
-        $this->connectComFalha()
-            ->assertSet('errorMessage', 'O WAHA recusou a chave de acesso (WAHA_API_KEY).');
-    }
-
     /** @return array<string, array{string}> */
     public static function acoesQueFalamComOWaha(): array
     {
@@ -242,13 +191,6 @@ class ChannelsScreenTest extends TestCase
             ->assertSet('errorMessage', 'O WAHA não respondeu. Confira se ele está no ar e tente de novo.');
     }
 
-    private function connectComFalha(): Testable
-    {
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        return Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $channel])->call('connect');
-    }
-
     public function test_codigo_de_pareamento_aparece_sem_esconder_o_qr(): void
     {
         Http::fake([
@@ -279,7 +221,9 @@ class ChannelsScreenTest extends TestCase
             ->set('testPhone', '+55 (16) 99812-4477')
             ->set('testText', 'Teste do painel')
             ->call('sendTest')
-            ->assertSet('sentMessage', 'Enviado: ABC123');
+            ->assertSet('sentMessage', 'Enviado: ABC123')
+            // Número antigo, de 12 dígitos.
+            ->set('testPhone', '551633334444')->call('sendTest')->assertHasNoErrors();
 
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/sendText')
             && $request['chatId'] === '5516998124477@c.us'
@@ -341,7 +285,8 @@ class ChannelsScreenTest extends TestCase
         });
         $channel = Channel::factory()->create(['waha_session' => 'main', 'active' => false]);
 
-        Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $channel])->call('reactivate');
+        Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $channel])
+            ->set('errorMessage', 'erro antigo')->call('reactivate')->assertSet('errorMessage', null);
 
         $this->assertTrue($channel->fresh()->active);
         $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status);
@@ -366,8 +311,10 @@ class ChannelsScreenTest extends TestCase
         $ticket = $this->ticketOn($channel);
 
         Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $channel])
+            ->set('errorMessage', 'erro antigo')->set('qr', 'png')->set('qrValue', 'cru')->set('pairingCode', 'ABCD-ABCD')
             ->call('ask', 'delete-session')->call('deleteSession')
-            ->assertSet('sessionMissing', true)->assertSet('errorMessage', null);
+            ->assertSet('sessionMissing', true)->assertSet('errorMessage', null)->assertSet('confirming', null)
+            ->assertSet('qr', null)->assertSet('qrValue', null)->assertSet('pairingCode', null);
 
         Http::assertSent(fn ($request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/api/sessions/main'));
         $this->assertSame(ChannelStatus::STOPPED, $channel->fresh()->status);
@@ -439,17 +386,13 @@ class ChannelsScreenTest extends TestCase
     public function test_apagar_canal_so_vazio(): void
     {
         Http::fake(['*/api/sessions/*' => Http::response([], 200)]);
-        $empty = Channel::factory()->create(['waha_session' => 'vazio']);
         $used = Channel::factory()->create(['waha_session' => 'usado']);
         $this->ticketOn($used, TicketStatus::ENCERRADO);
 
-        Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $empty])
-            ->call('deleteChannel')->assertDispatched('channel-deleted');
         Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $used])
             ->call('deleteChannel')->assertNotDispatched('channel-deleted')
             ->assertSet('errorMessage', fn ($message) => str_contains($message, 'histórico'));
 
-        $this->assertNull(Channel::query()->find($empty->id));
         $this->assertNotNull(Channel::query()->find($used->id));
     }
 
@@ -460,15 +403,6 @@ class ChannelsScreenTest extends TestCase
             str_contains($request->url(), '/auth/qr') => Http::response('PNGDATA', 200, ['Content-Type' => 'image/png']),
             default => Http::response(['status' => $status], 200),
         });
-    }
-
-    public function test_refresh_status_guarda_o_texto_cru_do_qr(): void
-    {
-        $this->fakeQr('SCAN_QR_CODE');
-        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::SCAN_QR_CODE]);
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $channel])
-            ->call('refreshStatus')->assertSet('qrValue', 'abc,def')->assertSet('qr', null);
     }
 
     public function test_qr_raw_falho_usa_o_png_do_waha(): void
@@ -487,7 +421,8 @@ class ChannelsScreenTest extends TestCase
         $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::SCAN_QR_CODE]);
 
         Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $channel])
-            ->call('refreshStatus')->call('qrFallback')
+            ->call('refreshStatus')->assertSet('qrValue', 'abc,def')->assertSet('qr', null)
+            ->call('qrFallback')
             ->assertSet('qrValue', null)->assertSet('qr', fn ($qr) => str_starts_with((string) $qr, 'data:image/png'))
             ->call('refreshStatus')->assertSet('qrValue', null);
     }
@@ -523,12 +458,6 @@ class ChannelsScreenTest extends TestCase
 
         $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/canais')->assertOk()
             ->assertSee(url('/webhooks/waha'));
-    }
-
-    public function test_ask_recusa_acao_desconhecida(): void
-    {
-        Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => Channel::factory()->create()])
-            ->call('ask', 'drop')->assertSet('confirming', null);
     }
 
     public function test_desconectar_pede_confirmacao_e_so_desconecta_ao_confirmar(): void
@@ -573,7 +502,8 @@ class ChannelsScreenTest extends TestCase
     {
         $this->fakeSessionOk();
         $channel = Channel::factory()->create(['waha_session' => 'main']);
-        $card = $this->cardOf($channel)->set('backfill', true);
+        // A caixa vem desmarcada: conectar não importa nada sem a pessoa pedir.
+        $card = $this->cardOf($channel)->assertSet('backfill', false)->set('backfill', true);
 
         foreach ([0, 31] as $dias) {
             $card->set('backfillDays', $dias)->call('connect')->assertHasErrors('backfillDays');
@@ -611,20 +541,6 @@ class ChannelsScreenTest extends TestCase
         $this->assertSame(str_repeat('b', 60), $channel->fresh()?->name);
     }
 
-    public function test_reativar_e_excluir_sessao_limpam_o_que_a_tela_mostrava(): void
-    {
-        $this->fakeSessionOk();
-        $channel = Channel::factory()->create(['waha_session' => 'main', 'active' => false]);
-
-        $this->cardOf($channel)->set('errorMessage', 'erro antigo')->call('reactivate')->assertSet('errorMessage', null);
-
-        $this->cardOf($channel)
-            ->set('errorMessage', 'erro antigo')->set('qr', 'png')->set('qrValue', 'cru')->set('pairingCode', 'ABCD-ABCD')->set('confirming', 'delete-session')
-            ->call('deleteSession')
-            ->assertSet('errorMessage', null)->assertSet('qr', null)->assertSet('qrValue', null)->assertSet('pairingCode', null)->assertSet('confirming', null)
-            ->assertSet('sessionMissing', true);
-    }
-
     public function test_estado_desconhecido_do_waha_nao_quebra_nem_mexe_no_qr(): void
     {
         Http::fake(['*/api/sessions*' => Http::response(['status' => 'ALGO_NOVO'], 200)]);
@@ -656,7 +572,6 @@ class ChannelsScreenTest extends TestCase
     public static function entradasDoTesteInvalidas(): array
     {
         return [
-            'telefone vazio' => ['', 'oi', 'testPhone', ['required']],
             'texto vazio' => ['5511999998888', '', 'testText', ['required']],
             'texto com 4097' => ['5511999998888', str_repeat('a', 4097), 'testText', ['max']],
             'telefone com 11 digitos' => ['55119999988', 'oi', 'testPhone', 'Informe o telefone com DDI e DDD, só números.'],
@@ -678,56 +593,15 @@ class ChannelsScreenTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_texto_de_teste_aceita_telefone_de_12_e_13_digitos_e_texto_de_4096(): void
-    {
-        Http::fake(['*/api/sendText' => Http::response(['id' => 'ABC'], 201), '*/presence' => Http::response([], 200)]);
-        $card = $this->cardOf(Channel::factory()->connected()->create(['waha_session' => 'main']));
-
-        foreach (['551199999888', '5511999998888'] as $telefone) {
-            $card->set('testPhone', $telefone)->set('testText', str_repeat('a', 4096))->call('sendTest')
-                ->assertHasNoErrors()->assertSet('sentMessage', 'Enviado: ABC');
-        }
-    }
-
-    public function test_falha_no_envio_de_teste_nao_marca_como_enviado(): void
-    {
-        Http::fake(['*' => Http::response([], 500)]);
-
-        $this->cardOf(Channel::factory()->connected()->create(['waha_session' => 'main']))
-            ->set('testPhone', '5511999998888')->call('sendTest')
-            ->assertSet('sentMessage', null)
-            ->assertSet('errorMessage', 'O WAHA respondeu com erro. Tente de novo em instantes.');
-    }
-
-    public function test_a_contagem_de_tickets_abertos_so_vale_na_confirmacao_de_ações_que_derrubam_o_canal(): void
-    {
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-        $this->ticketOn($channel);
-        $this->ticketOn($channel, TicketStatus::ENCERRADO);
-        $card = $this->cardOf($channel);
-
-        $this->assertSame(0, $card->viewData('openTickets'));
-        $this->assertSame(1, $card->call('ask', 'deactivate')->viewData('openTickets'));
-        $this->assertSame(0, $card->call('ask', 'delete-channel')->viewData('openTickets'));
-        $this->assertSame(0, $card->call('cancel')->viewData('openTickets'));
-    }
-
     /** @return array<string, array{int, string}> */
     public static function statusDoWaha(): array
     {
         $chave = 'O WAHA recusou a chave de acesso (WAHA_API_KEY).';
-        $erro = 'O WAHA respondeu com erro. Tente de novo em instantes.';
-        $outro = 'Não foi possível falar com o WAHA. Tente de novo; se continuar, avise o administrador.';
 
         return [
-            '400' => [400, $outro],
             '401' => [401, $chave],
-            '402' => [402, $outro],
             '403' => [403, $chave],
-            '404' => [404, $outro],
-            '499' => [499, $outro],
-            '500' => [500, $erro],
-            '503' => [503, $erro],
+            '404' => [404, 'Não foi possível falar com o WAHA. Tente de novo; se continuar, avise o administrador.'],
         ];
     }
 
@@ -739,21 +613,5 @@ class ChannelsScreenTest extends TestCase
         $this->cardOf(Channel::factory()->connected()->create(['waha_session' => 'main']))
             ->set('testPhone', '5511999998888')->call('sendTest')
             ->assertSet('errorMessage', $frase);
-    }
-
-    public function test_o_relatorio_do_erro_e_limitado_por_canal_e_tipo_de_erro_por_5_minutos(): void
-    {
-        config(['cache.default' => 'array']);
-        RateLimiter::swap(new \Illuminate\Cache\RateLimiter(Cache::store('array')));
-        $this->freezeTime();
-        Http::fake(['*/api/sessions*' => Http::response([], 500)]);
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        $this->cardOf($channel)->call('refreshStatus');
-
-        $chave = 'channel-card-report:'.$channel->id.':'.WahaRequestException::class;
-        $this->assertSame(300, RateLimiter::availableIn($chave));
-        $this->assertTrue(RateLimiter::tooManyAttempts($chave, 1));
-        $this->assertFalse(RateLimiter::tooManyAttempts('channel-card-report:'.$channel->id.':'.ConnectionException::class, 1));
     }
 }

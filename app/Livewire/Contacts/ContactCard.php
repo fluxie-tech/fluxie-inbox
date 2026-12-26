@@ -17,13 +17,11 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 
 use function array_filter;
-use function array_key_exists;
 use function array_reverse;
 use function array_values;
 use function assert;
 use function count;
 use function explode;
-use function filter_var;
 use function implode;
 use function is_array;
 use function is_string;
@@ -242,32 +240,14 @@ class ContactCard extends Component
      * Um ticket do contato mudou (`ticket.updated`) ou o websocket reconectou (`realtime-reconnected`, sem payload, que sempre relê):
      * a lista de atendimentos se atualiza, menos com o formulário aberto. Ticket de outro contato não redesenha.
      *
-     * @param  array{ticket_id?: int|string, contact_id?: int|string|null}  $payload
+     * @param  array{contact_id?: int}  $payload
      */
     #[On('realtime-reconnected')]
     public function refresh(array $payload = []): void
     {
-        if ($this->editing || ! $this->touchesThisContact($payload)) {
+        if ($this->editing || ($payload !== [] && $payload['contact_id'] !== $this->contactId)) {
             $this->skipRender();
         }
-    }
-
-    /**
-     * Com `contact_id` no payload decide sem consultar; só um evento sem ele custa uma consulta.
-     *
-     * @param  array{ticket_id?: int|string, contact_id?: int|string|null}  $payload
-     */
-    private function touchesThisContact(array $payload): bool
-    {
-        if (array_key_exists('contact_id', $payload)) {
-            return filter_var($payload['contact_id'], FILTER_VALIDATE_INT) === $this->contactId;
-        }
-
-        $ticketId = isset($payload['ticket_id']) ? filter_var($payload['ticket_id'], FILTER_VALIDATE_INT) : null;
-
-        // Sem payload (reconexão) sempre relê; contato apagado a `render()` desenha vazio.
-        return $ticketId === null
-            || ($ticketId !== false && app(ContactCardData::class)->hasTicket($this->contactId, $ticketId));
     }
 
     /**

@@ -20,7 +20,6 @@ use App\Services\Inbox\IngestMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_merge;
@@ -91,17 +90,6 @@ class RecoveredModeTest extends TestCase
         Queue::assertNotPushed(AdvanceBotSessionJob::class);
     }
 
-    public function test_resposta_ao_vivo_atrasada_ainda_avanca_o_bot(): void
-    {
-        $this->withWorkflow();
-        $this->ingest('LATE1', 0, [], 'live');
-        Queue::fake();
-
-        $this->ingest('LATE2', 600, [], 'live');
-
-        Queue::assertPushed(AdvanceBotSessionJob::class);
-    }
-
     public function test_mensagem_ao_vivo_que_chegou_atrasada_ainda_passa_pelo_bot(): void
     {
         $this->withWorkflow();
@@ -123,25 +111,6 @@ class RecoveredModeTest extends TestCase
         Queue::assertNotPushed(AdvanceBotSessionJob::class);
     }
 
-    /** @return array<string, array{int, TicketStatus}> */
-    public static function atrasosNoLimiteDe30Min(): array
-    {
-        return [
-            'exatamente 30 min ainda é cliente esperando' => [1800, TicketStatus::PENDENTE],
-            '1 s a mais já é histórico' => [1801, TicketStatus::AGUARDANDO],
-        ];
-    }
-
-    #[DataProvider('atrasosNoLimiteDe30Min')]
-    public function test_o_limite_de_30_min_de_atraso_da_mensagem_ao_vivo_vale_inclusive(int $segundos, TicketStatus $status): void
-    {
-        $this->withWorkflow();
-
-        $this->ingest('LIM1', $segundos, [], 'live');
-
-        $this->assertSame($status, Ticket::query()->sole()->status);
-    }
-
     public function test_resposta_ao_vivo_muito_atrasada_avanca_o_bot_do_mesmo_jeito(): void
     {
         $this->withWorkflow();
@@ -153,53 +122,31 @@ class RecoveredModeTest extends TestCase
         Queue::assertPushed(AdvanceBotSessionJob::class);
     }
 
-    public function test_recuperada_nao_dispara_message_created_mas_atualiza_o_ticket(): void
-    {
-        Event::fake([MessageCreated::class, TicketUpdated::class]);
-
-        $this->ingest('MC1', 7200);
-
-        Event::assertNotDispatched(MessageCreated::class);
-        Event::assertDispatched(TicketUpdated::class);
-    }
-
     public function test_ao_vivo_dispara_message_created(): void
     {
-        Event::fake([MessageCreated::class]);
+        Event::fake([MessageCreated::class, TicketQueued::class]);
 
         $this->ingest('MC2', 0, [], 'live');
 
         Event::assertDispatched(MessageCreated::class);
+        Event::assertDispatched(TicketQueued::class);
     }
 
     public function test_recuperada_sem_ticket_abre_aguardando_sem_som_e_sem_resposta_automatica(): void
     {
-        Event::fake([TicketQueued::class]);
+        Event::fake([MessageCreated::class, TicketQueued::class, TicketUpdated::class]);
         $this->withWorkflow();
 
         $message = $this->ingest('BBB1', 7200);
 
         $ticket = Ticket::query()->sole();
         $this->assertSame(TicketStatus::AGUARDANDO, $ticket->status);
+        $this->assertSame(now()->subSeconds(7200)->timestamp, $ticket->waiting_since?->getTimestamp());
         Event::assertNotDispatched(TicketQueued::class);
+        Event::assertNotDispatched(MessageCreated::class);
+        Event::assertDispatched(TicketUpdated::class);
         $this->assertSame(0, Message::query()->where('origin', MessageOrigin::BOT->value)->count());
         $this->assertSame(now()->subSeconds(7200)->timestamp, $message?->sent_at->getTimestamp());
-    }
-
-    public function test_ao_vivo_continua_tocando_o_som_de_fila(): void
-    {
-        Event::fake([TicketQueued::class]);
-
-        $this->ingest('CCC1', 0, [], 'live');
-
-        Event::assertDispatched(TicketQueued::class);
-    }
-
-    public function test_recuperada_conta_a_espera_desde_a_hora_real(): void
-    {
-        $this->ingest('DDD1', 10800);
-
-        $this->assertSame(now()->subSeconds(10800)->timestamp, Ticket::query()->sole()->waiting_since?->getTimestamp());
     }
 
     public function test_resposta_do_celular_recuperada_depois_do_cliente_encerra_a_espera(): void

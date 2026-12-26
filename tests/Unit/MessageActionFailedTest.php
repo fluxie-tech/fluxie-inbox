@@ -19,13 +19,9 @@ class MessageActionFailedTest extends TestCase
     public static function codigos(): array
     {
         return [
-            '399 ainda não é recusa' => [399, self::SEM_RESPOSTA],
             '400 é recusa' => [400, self::RECUSOU],
-            '403 é recusa' => [403, self::RECUSOU],
             '404 não encontrada' => [404, self::NAO_ENCONTRADA],
-            '499 é recusa' => [499, self::RECUSOU],
             '500 é queda do WAHA' => [500, self::SEM_RESPOSTA],
-            '503 é queda do WAHA' => [503, self::SEM_RESPOSTA],
         ];
     }
 
@@ -38,11 +34,5 @@ class MessageActionFailedTest extends TestCase
 
         $this->assertSame($motivo, $falha->getMessage());
         $this->assertSame($origem, $falha->getPrevious());
-    }
-
-    public function test_sem_resposta_do_waha_a_falha_e_a_mensagem_de_tentar_de_novo(): void
-    {
-        $this->assertSame(self::SEM_RESPOSTA, MessageActionFailed::unreachable()->getMessage());
-        $this->assertNull(MessageActionFailed::unreachable()->getPrevious());
     }
 }

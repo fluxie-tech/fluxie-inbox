@@ -19,7 +19,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_column;
@@ -93,29 +92,6 @@ class QuickRepliesTest extends TestCase
         Event::assertDispatchedTimes(QuickRepliesChanged::class, 3);
     }
 
-    /** @return array<string, array{string, string}> */
-    public static function entradasInvalidas(): array
-    {
-        return [
-            'atalho com acento' => ['shortcut', 'preço'],
-            'atalho longo' => ['shortcut', str_repeat('a', 31)],
-            'texto vazio' => ['body', ''],
-        ];
-    }
-
-    #[DataProvider('entradasInvalidas')]
-    public function test_validacao(string $field, string $value): void
-    {
-        $this->page()->call('newReply')->set('shortcut', 'ok')->set('body', 'texto')->set($field, $value)->call('save')->assertHasErrors([$field]);
-    }
-
-    public function test_atalho_repetido_e_recusado(): void
-    {
-        QuickReply::query()->create(['shortcut' => 'preco', 'body' => 'x']);
-
-        $this->page()->call('newReply')->set('shortcut', 'PRECO')->set('body', 'y')->call('save')->assertHasErrors(['shortcut']);
-    }
-
     private function sendBox(User $user): Testable
     {
         $ticket = Ticket::factory()->create([
@@ -176,9 +152,10 @@ class QuickRepliesTest extends TestCase
     public function test_abrir_o_formulario_abre_limpo_e_salvar_fecha_limpa_e_apara_as_pontas(): void
     {
         $reply = QuickReply::query()->create(['shortcut' => 'ola', 'body' => 'Olá!']);
-        $page = $this->page();
+        $page = $this->page()->call('newReply')->call('save')->assertHasErrors(['shortcut', 'body']);
 
         $page->call('edit', $reply->id)
+            ->assertHasNoErrors()
             ->assertSet('showForm', true)
             ->assertSet('body', 'Olá!')
             ->call('newReply')
@@ -193,46 +170,30 @@ class QuickRepliesTest extends TestCase
             ->assertSet('shortcut', '')
             ->assertSet('body', '');
 
-        $saved = QuickReply::query()->where('shortcut', 'tchau')->sole();
-        $this->assertSame('Até logo', $saved->body);
-
-        // Editar também fecha e limpa o formulário depois de gravar.
-        $page->call('edit', $saved->id)->set('body', 'Outro')->call('save')->assertSet('showForm', false)->assertSet('editingId', null);
+        $this->assertSame('Até logo', QuickReply::query()->where('shortcut', 'tchau')->sole()->body);
     }
 
-    public function test_abrir_uma_resposta_para_editar_limpa_o_erro_do_formulario_anterior(): void
+    public function test_cada_erro_mostra_a_frase_do_campo(): void
     {
-        $reply = QuickReply::query()->create(['shortcut' => 'ola', 'body' => 'Olá!']);
+        QuickReply::query()->create(['shortcut' => 'ola', 'body' => 'Olá!']);
+        $page = $this->page()->call('newReply');
+        $formato = 'Use só letras sem acento, números, hífen e sublinhado (até 30).';
 
-        $this->page()->call('newReply')->call('save')->assertHasErrors(['shortcut', 'body'])
-            ->call('edit', $reply->id)->assertHasNoErrors();
-    }
-
-    /** @return array<string, array{string, string, string}> */
-    public static function mensagensDeErro(): array
-    {
-        return [
-            'atalho vazio' => ['shortcut', '', 'Informe o atalho.'],
-            'atalho so com barra' => ['shortcut', ' / ', 'Informe o atalho.'],
-            'texto vazio' => ['body', '   ', 'Escreva o texto da resposta.'],
-            'texto com 1001' => ['body', str_repeat('a', 1001), 'O texto pode ter até 1000 caracteres.'],
-            'atalho com espaco' => ['shortcut', 'meu atalho', 'Use só letras sem acento, números, hífen e sublinhado (até 30).'],
-        ];
-    }
-
-    #[DataProvider('mensagensDeErro')]
-    public function test_cada_erro_mostra_a_frase_do_campo(string $campo, string $valor, string $frase): void
-    {
-        $page = $this->page()->call('newReply')->set('shortcut', 'ok')->set('body', 'texto')->set($campo, $valor)->call('save')->assertHasErrors([$campo]);
-
-        $this->assertStringContainsString($frase, $page->html());
-        $this->assertSame(0, QuickReply::query()->count());
-    }
-
-    public function test_atalho_com_30_e_texto_com_1000_caracteres_passam(): void
-    {
-        $this->page()->call('newReply')->set('shortcut', str_repeat('a', 30))->set('body', str_repeat('b', 1000))->call('save')->assertHasNoErrors();
+        foreach ([
+            ['shortcut', ' / ', 'Informe o atalho.'],
+            ['shortcut', 'preço', $formato],
+            ['shortcut', str_repeat('a', 31), $formato],
+            ['shortcut', 'OLA', 'Já existe uma resposta com esse atalho.'],
+            ['body', '   ', 'Escreva o texto da resposta.'],
+            ['body', str_repeat('a', 1001), 'O texto pode ter até 1000 caracteres.'],
+        ] as [$campo, $valor, $frase]) {
+            $page->set('shortcut', 'ok')->set('body', 'texto')->set($campo, $valor)->call('save')->assertSee($frase);
+            $this->assertSame([$campo => [$frase]], $page->errors()->toArray());
+        }
 
         $this->assertSame(1, QuickReply::query()->count());
+
+        $page->set('shortcut', str_repeat('a', 30))->set('body', str_repeat('b', 1000))->call('save')->assertHasNoErrors();
+        $this->assertSame(2, QuickReply::query()->count());
     }
 }

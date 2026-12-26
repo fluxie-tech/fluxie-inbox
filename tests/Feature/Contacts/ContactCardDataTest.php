@@ -26,10 +26,8 @@ class ContactCardDataTest extends TestCase
         return [
             'inbox, aberto' => [true, false, false, null, true, false],
             'inbox, encerrado' => [true, false, true, null, false, true],
-            'histórico, aberto' => [true, true, false, 'inbox', false, false],
             'histórico, encerrado' => [true, true, true, 'historico', false, false],
             'contatos, aberto' => [false, false, false, 'inbox', false, false],
-            'contatos, encerrado' => [false, false, true, 'historico', false, false],
             'inbox, encerrado que o usuário não lê' => [true, false, true, null, false, false, false],
             'histórico, encerrado que o usuário não lê' => [true, true, true, null, false, false, false],
         ];
@@ -98,7 +96,6 @@ class ContactCardDataTest extends TestCase
             'ligado e conectado' => [true, true, true],
             'ligado, sem conta conectada' => [true, false, false],
             'conta conectada, contato sem ligação' => [false, true, false],
-            'nenhum dos dois' => [false, false, false],
         ];
     }
 

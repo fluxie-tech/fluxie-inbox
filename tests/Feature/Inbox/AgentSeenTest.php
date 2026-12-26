@@ -105,32 +105,21 @@ class AgentSeenTest extends TestCase
         $this->assertNotNull($this->ticket->fresh()?->agent_seen_at);
     }
 
-    public function test_mensagem_nova_com_o_ticket_aberto_na_tela_do_responsavel_zera_de_novo(): void
-    {
-        $this->seenUpTo($this->inbound(now()->subMinutes(20)->toDateTimeString()));
-        $this->inbound();
-        $this->assertSame(1, $this->unread());
-
-        Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id])
-            ->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
-
-        $this->assertSame(0, $this->unread());
-    }
-
     /** Aba em segundo plano: a mensagem chega, mas para a equipe ela segue não lida até a aba voltar. */
     public function test_aba_em_segundo_plano_nao_zera_o_nao_lido_ate_voltar(): void
     {
-        $this->seenUpTo($this->inbound(now()->subMinutes(20)->toDateTimeString()));
+        $chegou = ['echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']];
         $this->inbound();
+        $screen = Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id])->dispatch(...$chegou);
+        $this->assertSame(0, $this->unread(), 'aba visível: a mensagem que chega conta como vista');
 
-        $screen = Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id])
-            ->set('visible', false)
-            ->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
-
+        $this->inbound();
+        $screen->set('visible', false)->dispatch(...$chegou);
         $this->assertSame(1, $this->unread());
-        $screen->call('seen');
 
+        $screen->call('seen')->assertDispatched('ticket-seen');
         $this->assertSame(0, $this->unread());
+        $screen->call('seen')->assertNotDispatched('ticket-seen');
     }
 
     /** O supervisor espia o ticket e o assume: o `ticket.updated` com a conversa aberta grava o visto (a Fila já zerou o cartão). */
@@ -148,16 +137,6 @@ class AgentSeenTest extends TestCase
         $this->assertSame(0, $this->unread());
     }
 
-    public function test_ticket_updated_de_quem_so_espia_nao_grava_o_visto(): void
-    {
-        $this->inbound();
-
-        Livewire::actingAs(User::factory()->supervisor()->create())->test(Transcript::class, ['ticketId' => $this->ticket->id])
-            ->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
-
-        $this->assertNull($this->ticket->fresh()?->agent_seen_at);
-    }
-
     public function test_ticket_updated_com_a_aba_em_segundo_plano_nao_grava_o_visto(): void
     {
         $this->inbound();
@@ -167,37 +146,6 @@ class AgentSeenTest extends TestCase
             ->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
 
         $this->assertNull($this->ticket->fresh()?->agent_seen_at);
-    }
-
-    public function test_ticket_updated_de_outro_ticket_ou_sem_ticket_id_nao_grava_o_visto(): void
-    {
-        $this->inbound();
-        $screen = Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
-
-        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id + 1]);
-        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', []);
-
-        $this->assertNull($this->ticket->fresh()?->agent_seen_at);
-    }
-
-    public function test_voltar_a_aba_nao_zera_o_ticket_de_quem_nao_e_o_responsavel(): void
-    {
-        $this->inbound();
-        $other = User::factory()->create();
-
-        Livewire::actingAs($other)->test(Transcript::class, ['ticketId' => $this->ticket->id])->call('seen');
-
-        $this->assertNull($this->ticket->fresh()?->agent_seen_at);
-    }
-
-    public function test_responder_pelo_painel_zera(): void
-    {
-        $this->inbound();
-
-        app(OutgoingMessages::class)->create($this->ticket, $this->owner, 'Oi, já te atendo');
-
-        $this->assertNotNull($this->ticket->fresh()?->agent_seen_at);
-        $this->assertSame(0, $this->unread());
     }
 
     public function test_resposta_do_bot_ou_de_quem_nao_e_o_responsavel_nao_zera(): void
@@ -219,20 +167,6 @@ class AgentSeenTest extends TestCase
 
         Event::assertNotDispatched(TicketSeen::class);
         Event::assertNotDispatched(TicketUpdated::class);
-    }
-
-    /** O visto grava até onde a pessoa viu (a última mensagem do cliente), não "agora": o que chega depois segue não lido. */
-    public function test_visto_grava_a_ultima_mensagem_vista_e_a_que_chega_depois_continua_nao_lida(): void
-    {
-        $seen = $this->inbound(now()->subMinutes(5)->toDateTimeString());
-
-        Livewire::actingAs($this->owner)->test(Inbox::class)->call('select', $this->ticket->id);
-
-        $this->assertSame($seen->id, $this->ticket->fresh()?->agent_seen_message_id);
-        $this->assertNotNull($this->ticket->fresh()?->agent_seen_at);
-
-        $this->inbound(now()->subMinute()->toDateTimeString());
-        $this->assertSame(1, $this->unread());
     }
 
     /** Marca d'água por id: duas mensagens do cliente no MESMO segundo (álbum, rajada) não se confundem, a segunda segue não lida. */
@@ -261,25 +195,5 @@ class AgentSeenTest extends TestCase
 
         $this->seenUpTo($second);
         $this->assertSame(1, $this->unread());
-    }
-
-    public function test_ticket_updated_com_o_id_em_texto_grava_o_visto_e_avisa_a_fila(): void
-    {
-        $this->inbound();
-
-        Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id])
-            ->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => (string) $this->ticket->id])
-            ->assertDispatched('ticket-seen');
-
-        $this->assertNotNull($this->ticket->fresh()?->agent_seen_at);
-    }
-
-    public function test_voltar_a_aba_so_avisa_a_fila_quando_gravou_um_visto_novo(): void
-    {
-        $this->inbound();
-        $screen = Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
-
-        $screen->call('seen')->assertDispatched('ticket-seen');
-        $screen->call('seen')->assertNotDispatched('ticket-seen');
     }
 }

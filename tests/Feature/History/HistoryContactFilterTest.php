@@ -38,9 +38,10 @@ class HistoryContactFilterTest extends TestCase
         ], $override));
     }
 
+    /** "Ver todos" do cartão do contato serve justamente para os antigos: sem a janela padrão de 30 dias. */
     public function test_url_com_contact_id_mostra_so_o_contato_e_o_selo(): void
     {
-        $a = $this->closed('Ana Lima');
+        $a = $this->closed('Ana Lima', ['closed_at' => now()->subDays(90)]);
         $b = $this->closed('Bruno Reis');
 
         Livewire::actingAs(User::factory()->supervisor()->create())
@@ -48,7 +49,11 @@ class HistoryContactFilterTest extends TestCase
             ->test(Index::class)
             ->assertSee('Contato: Ana Lima')
             ->assertSee($a->protocol)
-            ->assertDontSee($b->protocol);
+            ->assertDontSee($b->protocol)
+            ->set('contactId', null)
+            ->assertSee($a->protocol)
+            ->assertSee($b->protocol)
+            ->assertDontSee('Contato: Ana Lima');
     }
 
     public function test_contato_de_ticket_que_o_atendente_nao_ve_fica_vazio(): void
@@ -59,31 +64,5 @@ class HistoryContactFilterTest extends TestCase
             ->withQueryParams(['contactId' => $a->contact_id])
             ->test(Index::class)
             ->assertDontSee($a->protocol);
-    }
-
-    public function test_remover_o_filtro_volta_a_lista_toda(): void
-    {
-        $a = $this->closed('Ana Lima');
-        $b = $this->closed('Bruno Reis');
-
-        Livewire::actingAs(User::factory()->supervisor()->create())
-            ->withQueryParams(['contactId' => $a->contact_id])
-            ->test(Index::class)
-            ->set('contactId', null)
-            ->assertSee($a->protocol)
-            ->assertSee($b->protocol)
-            ->assertDontSee('Contato: Ana Lima');
-    }
-
-    /** "Ver todos" do cartão do contato serve justamente para os antigos: sem a janela padrão de 30 dias. */
-    public function test_com_contato_nao_aplica_a_janela_padrao_de_30_dias(): void
-    {
-        $old = $this->closed('Ana Lima', ['closed_at' => now()->subDays(90)]);
-
-        Livewire::actingAs(User::factory()->supervisor()->create())
-            ->withQueryParams(['contactId' => $old->contact_id])
-            ->test(Index::class)
-            ->assertSet('from', '')
-            ->assertSee($old->protocol);
     }
 }

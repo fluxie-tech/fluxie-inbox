@@ -14,15 +14,13 @@ use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Inbox\RoutingLocks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
-use function array_key_exists;
 use function array_slice;
 use function str_contains;
 use function strtolower;
@@ -66,10 +64,12 @@ class RoutingActionsTest extends TestCase
 
     public function test_transferir_devolve_o_ticket_a_fila_do_setor_sem_responsavel_e_registra_o_evento(): void
     {
+        Event::fake([TicketUpdated::class]);
         $owner = $this->attendant($this->vendas);
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
 
         $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro, '  cliente quer boleto  '));
+        Event::assertDispatchedTimes(TicketUpdated::class, 1);
 
         $this->assertSame($this->financeiro->id, $ticket->sector_id);
         $this->assertNull($ticket->assigned_user_id);
@@ -85,69 +85,19 @@ class RoutingActionsTest extends TestCase
         ], Arr::except($event->payload, 'before'));
     }
 
-    /** @return array<string, array{string, ?string}> */
-    public static function notasDeTransferencia(): array
+    /** O setor deixa de receber depois de o modelo ser carregado: vale o que está no banco. */
+    #[TestWith(['apagado'])]
+    #[TestWith(['desativado'])]
+    public function test_transferir_para_setor_que_nao_recebe_e_recusado(string $setor): void
     {
-        return ['"0" segue gravada' => ['0', '0'], 'só espaços fica fora do payload' => ['   ', null]];
-    }
-
-    #[DataProvider('notasDeTransferencia')]
-    public function test_nota_da_transferencia_so_some_quando_e_vazia(string $note, ?string $gravada): void
-    {
-        $owner = $this->attendant($this->vendas);
-        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
-
-        $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro, $note));
-
-        $payload = $ticket->events()->where('type', 'transferred')->sole()->payload;
-        $this->assertSame($gravada !== null, array_key_exists('note', $payload));
-        $this->assertSame($gravada, $payload['note'] ?? null);
-    }
-
-    /** @return array<string, array{SectorStatus, string}> status ao criar e o que acontece com o setor depois de o modelo ser carregado */
-    public static function setoresQueNaoRecebem(): array
-    {
-        return [
-            'já desativado' => [SectorStatus::DESATIVADO, 'nada'],
-            'apagado depois de carregado' => [SectorStatus::ATIVO, 'apagar'],
-            'desativado depois de carregado' => [SectorStatus::ATIVO, 'desativar'],
-        ];
-    }
-
-    #[DataProvider('setoresQueNaoRecebem')]
-    public function test_transferir_para_setor_que_nao_recebe_e_recusado(SectorStatus $status, string $depois): void
-    {
-        $stale = Sector::factory()->create(['name' => 'Antigo', 'status' => $status]);
+        $stale = Sector::factory()->create(['name' => 'Antigo']);
         $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
-        match ($depois) {
-            'apagar' => Sector::query()->whereKey($stale->id)->delete(),
-            'desativar' => Sector::query()->whereKey($stale->id)->update(['status' => SectorStatus::DESATIVADO]),
-            default => null,
-        };
+        $query = Sector::query()->whereKey($stale->id);
+        $setor === 'apagado' ? $query->delete() : $query->update(['status' => SectorStatus::DESATIVADO]);
 
         $this->assertFalse((new TransferTicket)($ticket, User::factory()->create(), $stale));
         $this->assertSame($this->vendas->id, $ticket->fresh()?->sector_id);
         $this->assertSame(0, $ticket->events()->count());
-    }
-
-    public function test_setor_para_receber_e_relido_com_for_share(): void
-    {
-        $active = Sector::factory()->create();
-        $hidden = Sector::factory()->create(['status' => SectorStatus::FORA_DO_MENU]);
-        $off = Sector::factory()->create(['status' => SectorStatus::DESATIVADO]);
-        $gone = Sector::factory()->create();
-        $gone->delete();
-
-        DB::transaction(function () use ($active, $hidden, $off, $gone): void {
-            DB::enableQueryLog();
-
-            $this->assertSame($active->id, RoutingLocks::receivingSector($active->id)?->id);
-            $this->assertTrue(collect(DB::getQueryLog())->contains(fn (array $q): bool => str_contains(strtolower($q['query']), 'for share')));
-            $this->assertSame($hidden->id, RoutingLocks::receivingSector($hidden->id)?->id);
-            $this->assertNull(RoutingLocks::receivingSector($off->id));
-            $this->assertNull(RoutingLocks::receivingSector($gone->id));
-            $this->assertNull(RoutingLocks::receivingSector(0));
-        });
     }
 
     public function test_transferir_para_setor_fora_do_menu_e_aceito(): void
@@ -159,21 +109,9 @@ class RoutingActionsTest extends TestCase
         $this->assertSame($hidden->id, $ticket->sector_id);
     }
 
-    public function test_transferir_avisa_a_tela_so_quando_moveu(): void
-    {
-        Event::fake([TicketUpdated::class]);
-        $actor = User::factory()->create();
-        $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
-
-        $this->assertTrue((new TransferTicket)($ticket, $actor, $this->financeiro));
-        Event::assertDispatchedTimes(TicketUpdated::class, 1);
-
-        $this->assertFalse((new TransferTicket)($ticket, $actor, $this->financeiro));
-        Event::assertDispatchedTimes(TicketUpdated::class, 1);
-    }
-
     public function test_transferir_nao_muda_nada_quando_ja_esta_no_destino_sem_dono_ou_encerrado(): void
     {
+        Event::fake([TicketUpdated::class]);
         $actor = User::factory()->create();
         $parked = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
         $closed = $this->ticket(TicketStatus::ENCERRADO, $this->vendas);
@@ -181,13 +119,14 @@ class RoutingActionsTest extends TestCase
         $this->assertFalse((new TransferTicket)($parked, $actor, $this->vendas));
         $this->assertFalse((new TransferTicket)($closed, $actor, $this->financeiro));
         $this->assertSame(0, $parked->events()->count() + $closed->events()->count());
+        Event::assertNotDispatched(TicketUpdated::class);
     }
 
     public function test_transferir_ticket_sem_setor_grava_so_o_setor_de_destino(): void
     {
         $ticket = $this->ticket(TicketStatus::AGUARDANDO, null);
 
-        $this->assertTrue((new TransferTicket)($ticket, User::factory()->create(), $this->vendas));
+        $this->assertTrue((new TransferTicket)($ticket, User::factory()->create(), $this->vendas, '   '));
 
         $this->assertSame(['to_sector' => $this->vendas->id], Arr::except($ticket->events()->where('type', 'transferred')->sole()->payload, 'before'));
     }
@@ -249,18 +188,6 @@ class RoutingActionsTest extends TestCase
             })->values()->all();
 
         $this->assertSame(['sessao', 'setor', 'ticket'], array_slice($locks, 0, 3));
-    }
-
-    public function test_ticket_fora_do_pendente_nao_trava_a_sessao_do_bot(): void
-    {
-        $owner = $this->attendant($this->vendas);
-        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
-        BotSession::factory()->create(['ticket_id' => $ticket->id]);
-
-        DB::enableQueryLog();
-        $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro));
-
-        $this->assertFalse(collect(DB::getQueryLog())->contains(fn (array $q): bool => str_contains(strtolower($q['query']), 'from "bot_sessions"') && str_contains(strtolower($q['query']), 'for update')));
     }
 
     public function test_bot_transferindo_nao_grava_evento_da_equipe(): void

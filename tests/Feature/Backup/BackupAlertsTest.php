@@ -62,13 +62,13 @@ class BackupAlertsTest extends TestCase
         $this->assertNull(BackupStatus::lastSuccessAt());
     }
 
-    public function test_payload_so_tem_kind_state_e_level(): void
+    public function test_payload_so_tem_kind_e_state(): void
     {
         $user = User::factory()->create();
 
-        $this->assertSame(['kind' => 'backup', 'level' => 'critico', 'state' => 'failed'], (new BackupFailed)->toArray($user));
-        $this->assertSame(['kind' => 'backup', 'level' => 'critico', 'state' => 'stale'], (new BackupStale)->toArray($user));
-        $this->assertSame(['kind' => 'backup', 'level' => 'grave', 'state' => 'skipped'], (new BackupSkipped)->toArray($user));
+        $this->assertSame(['kind' => 'backup', 'state' => 'failed'], (new BackupFailed)->toArray($user));
+        $this->assertSame(['kind' => 'backup', 'state' => 'stale'], (new BackupStale)->toArray($user));
+        $this->assertSame(['kind' => 'backup', 'state' => 'skipped'], (new BackupSkipped)->toArray($user));
     }
 
     public function test_bell_mostra_backup_que_nao_rodou(): void

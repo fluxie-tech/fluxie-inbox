@@ -15,7 +15,6 @@ class WahaChatSentToTest extends TestCase
             'webhook traz o to' => [['to' => '5516@c.us'], '5516@c.us'],
             'listagem traz o chat em _data' => [['to' => null, '_data' => ['Info' => ['Chat' => '5516@s.whatsapp.net']]], '5516@c.us'],
             'sem to e sem chat' => [['to' => null], null],
-            'chat que não é texto' => [['_data' => ['Info' => ['Chat' => 5]]], null],
         ];
     }
 

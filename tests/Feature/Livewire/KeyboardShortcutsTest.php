@@ -6,7 +6,6 @@ use App\Livewire\Account\KeyboardShortcuts;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class KeyboardShortcutsTest extends TestCase
@@ -18,28 +17,14 @@ class KeyboardShortcutsTest extends TestCase
         $this->assertTrue(User::factory()->create()->fresh()->keyboard_shortcuts);
     }
 
-    #[TestWith([false])]
-    #[TestWith([true])]
-    public function test_ligar_e_desligar_grava_na_conta(bool $on): void
+    public function test_ligar_e_desligar_grava_na_conta(): void
     {
         $user = User::factory()->create();
-        $user->forceFill(['keyboard_shortcuts' => ! $on])->save();
 
-        Livewire::actingAs($user)->test(KeyboardShortcuts::class)->set('enabled', $on);
+        Livewire::actingAs($user)->test(KeyboardShortcuts::class)->set('enabled', false);
+        $this->assertFalse($user->fresh()->keyboard_shortcuts);
 
-        $this->assertSame($on, $user->fresh()->keyboard_shortcuts);
-    }
-
-    public function test_abre_com_o_valor_gravado_na_conta(): void
-    {
-        $user = User::factory()->create();
-        $user->forceFill(['keyboard_shortcuts' => false])->save();
-
-        Livewire::actingAs($user)->test(KeyboardShortcuts::class)->assertSet('enabled', false);
-    }
-
-    public function test_sem_usuario_os_atalhos_abrem_ligados(): void
-    {
-        Livewire::test(KeyboardShortcuts::class)->assertSet('enabled', true);
+        Livewire::actingAs($user->fresh())->test(KeyboardShortcuts::class)->assertSet('enabled', false)->set('enabled', true);
+        $this->assertTrue($user->fresh()->keyboard_shortcuts);
     }
 }

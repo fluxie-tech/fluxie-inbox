@@ -54,8 +54,10 @@ class ExpireSessionsTest extends TestCase
         $expired = $this->botSession('-1 minute');
         $fresh = $this->botSession('+5 minutes');
 
-        $this->artisan('app:expire-bot-sessions')->assertSuccessful();
-        $this->artisan('app:expire-bot-sessions')->assertSuccessful();
+        $this->artisan('app:expire-bot-sessions')->expectsOutput('Sessões encaminhadas por silêncio: 1')->assertSuccessful();
+        $this->assertTrue(Cache::lock('bot-ticket-'.$expired->ticket_id, 5)->get(), 'a trava ficou presa');
+        Cache::lock('bot-ticket-'.$expired->ticket_id)->forceRelease();
+        $this->artisan('app:expire-bot-sessions')->expectsOutput('Sessões encaminhadas por silêncio: 0')->assertSuccessful();
 
         $this->assertSame(BotSession::TRANSFERRED, $expired->fresh()?->state);
         $this->assertSame(TicketStatus::AGUARDANDO, $expired->ticket()->first()?->status);
@@ -82,6 +84,7 @@ class ExpireSessionsTest extends TestCase
     /** Uma sessão que falha ao ir para a fila (registro sumido, erro de banco) não segura as outras a cada minuto. */
     public function test_falha_numa_sessao_nao_trava_as_seguintes(): void
     {
+        Exceptions::fake();
         $primeira = $this->botSession('-2 minutes');
         $segunda = $this->botSession('-1 minute');
         $this->mock(BotEngine::class, function ($mock) use ($primeira, $segunda): void {
@@ -89,7 +92,10 @@ class ExpireSessionsTest extends TestCase
             $mock->shouldReceive('handoff')->once()->withArgs(fn (BotSession $s): bool => $s->id === $segunda->id);
         });
 
-        $this->artisan('app:expire-bot-sessions')->assertSuccessful();
+        $this->artisan('app:expire-bot-sessions')->expectsOutput('Sessões encaminhadas por silêncio: 1')->assertSuccessful();
+
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'falhou');
+        $this->assertTrue(Cache::lock('bot-ticket-'.$primeira->ticket_id, 5)->get(), 'a trava ficou presa');
     }
 
     /** O job do bot está processando uma resposta do cliente agora: a varredura não passa por cima, e pega a sessão na próxima rodada. */
@@ -139,33 +145,5 @@ class ExpireSessionsTest extends TestCase
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->status);
         $this->assertSame($agent->id, $ticket->assigned_user_id);
         $this->assertSame(TicketStatus::AGUARDANDO, $queued->ticket()->first()?->status);
-    }
-
-    public function test_conta_as_encaminhadas_e_solta_a_trava_de_cada_uma(): void
-    {
-        $um = $this->botSession('-2 minutes');
-        $dois = $this->botSession('-1 minute');
-
-        $this->artisan('app:expire-bot-sessions')->expectsOutputToContain('silêncio: 2')->assertSuccessful();
-
-        foreach ([$um, $dois] as $session) {
-            $lock = Cache::lock('bot-ticket-'.$session->ticket_id, 5);
-            $this->assertTrue($lock->get(), 'a trava ficou presa');
-            $lock->release();
-        }
-    }
-
-    public function test_sessao_que_falha_e_reportada_e_solta_a_trava_e_nao_conta(): void
-    {
-        Exceptions::fake();
-        $session = $this->botSession('-1 minute');
-        $this->mock(BotEngine::class)->shouldReceive('handoff')->once()->andThrow(new RuntimeException('falhou'));
-
-        $this->artisan('app:expire-bot-sessions')->expectsOutputToContain('silêncio: 0')->assertSuccessful();
-
-        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'falhou');
-        $lock = Cache::lock('bot-ticket-'.$session->ticket_id, 5);
-        $this->assertTrue($lock->get(), 'a trava ficou presa');
-        $lock->release();
     }
 }

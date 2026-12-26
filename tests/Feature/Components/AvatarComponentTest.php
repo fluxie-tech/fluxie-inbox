@@ -20,14 +20,14 @@ class AvatarComponentTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function logo(): void
+    private function image(): string
     {
         Storage::fake(config()->string('media.disk'));
         $image = imagecreatetruecolor(40, 40);
         ob_start();
         imagepng($image);
 
-        CompanySettings::setLogo((new AvatarImage)->fromBinary((string) ob_get_clean(), 64));
+        return (new AvatarImage)->fromBinary((string) ob_get_clean(), 64);
     }
 
     public function test_com_src_renderiza_img_e_um_nome_acessivel_so(): void
@@ -44,11 +44,6 @@ class AvatarComponentTest extends TestCase
             ->assertDontSee('<img', false)
             ->assertSee('MS')
             ->assertSee('aria-label="Maria Souza"', false);
-    }
-
-    public function test_single_usa_so_a_inicial(): void
-    {
-        $this->blade('<x-avatar name="Zeta Corp" single />')->assertSee('select-none">Z<', false);
     }
 
     /** Decorativo ou sem nome: some para o leitor de tela, sem rótulo vazio. */
@@ -76,27 +71,17 @@ class AvatarComponentTest extends TestCase
 
         $this->actingAs($user)->get('/inbox')->assertOk()->assertSee('select-none">Z<', false)->assertDontSee('/marca/logo', false);
 
-        $this->logo();
+        $image = $this->image();
+        CompanySettings::setLogo($image);
+        $user->setAvatar($image);
 
-        $this->actingAs($user)->get('/inbox')->assertOk()->assertSee('/marca/logo', false);
+        $this->actingAs($user)->get('/inbox')->assertOk()->assertSee('/marca/logo', false)->assertSee('/avatares/users/'.$user->id, false);
     }
 
     public function test_login_mostra_o_logo_da_empresa(): void
     {
-        $this->logo();
+        CompanySettings::setLogo($this->image());
 
         $this->get('/login')->assertOk()->assertSee('/marca/logo', false);
-    }
-
-    public function test_menu_do_usuario_usa_a_foto_dele(): void
-    {
-        Storage::fake(config()->string('media.disk'));
-        $image = imagecreatetruecolor(40, 40);
-        ob_start();
-        imagepng($image);
-        $user = User::factory()->create();
-        $user->setAvatar((new AvatarImage)->fromBinary((string) ob_get_clean(), 64));
-
-        $this->actingAs($user)->get('/inbox')->assertOk()->assertSee('/avatares/users/'.$user->id, false);
     }
 }

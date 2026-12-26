@@ -10,6 +10,6 @@ final class ChannelUp extends AlertNotification
 
     public function toArray(object $notifiable): array
     {
-        return ['kind' => 'connection', 'level' => 'info', 'state' => 'up', 'channel_id' => $this->channel->id, 'channel_name' => $this->channel->name];
+        return ['kind' => 'connection', 'state' => 'up', 'channel_id' => $this->channel->id, 'channel_name' => $this->channel->name];
     }
 }

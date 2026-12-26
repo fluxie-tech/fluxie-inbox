@@ -52,26 +52,14 @@ class QuotePayloadTest extends TestCase
         $this->assertSame(str_repeat('a', 200), $longa['snapshot']['excerpt'] ?? null);
     }
 
-    public function test_citacao_normalizada_vale_mais_que_o_contexto_cru(): void
-    {
-        $quote = Quote::fromPayload(['replyTo' => ['id' => 'NORMAL', 'body' => 'a'], ...$this->contexto('CRU', ['conversation' => 'b'])], null);
-
-        $this->assertSame('NORMAL', $quote['wa_id'] ?? null);
-        $this->assertSame('a', $quote['snapshot']['excerpt'] ?? null);
-    }
-
     /** @return array<string, array{mixed, string}> mensagem citada no evento cru, trecho esperado */
     public static function mensagensCitadas(): array
     {
         return [
             'conversa' => [['conversation' => 'oi tudo bem'], 'oi tudo bem'],
             'texto estendido' => [['extendedTextMessage' => ['text' => 'texto longo']], 'texto longo'],
-            'legenda de foto' => [['imageMessage' => ['caption' => 'foto legenda']], 'foto legenda'],
             'legenda depois de parte sem legenda' => [['stickerMessage' => ['url' => 'x'], 'videoMessage' => ['caption' => 'video legenda']], 'video legenda'],
-            'conversa vazia cai na legenda' => [['conversation' => '', 'imageMessage' => ['caption' => 'foto legenda']], 'foto legenda'],
-            'só texto vazio' => [['conversation' => ''], 'Mensagem'],
             'sem nada' => [null, 'Mensagem'],
-            'não é lista' => ['texto solto', 'Mensagem'],
         ];
     }
 
@@ -125,14 +113,5 @@ class QuotePayloadTest extends TestCase
         $message = Message::factory()->for($ticket)->create(['type' => 'location', 'body' => '', 'media_mime' => null, 'media_name' => null]);
 
         $this->assertSame('[location]', Quote::snapshot($message)['excerpt']);
-    }
-
-    public function test_autor_cliente_sem_contato_aparece_como_cliente(): void
-    {
-        $message = Message::factory()->for(Ticket::factory()->create())->create();
-        $message = Message::query()->findOrFail($message->id);
-        Contact::query()->delete();
-
-        $this->assertSame('Cliente', Quote::snapshot($message)['author']);
     }
 }

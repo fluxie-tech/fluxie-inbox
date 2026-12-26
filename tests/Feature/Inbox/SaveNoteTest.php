@@ -22,10 +22,8 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
@@ -97,22 +95,6 @@ class SaveNoteTest extends TestCase
 
         $screen->set('draft', str_repeat('a', 4096))->call('saveNote')->assertHasNoErrors();
         $this->assertSame(1, TicketNote::query()->count());
-    }
-
-    public function test_o_erro_de_uma_tentativa_some_na_seguinte(): void
-    {
-        config(['security.send_message_per_minute' => 1]);
-        $me = User::factory()->create();
-        RateLimiter::clear('send-message:'.$me->id);
-        $ticket = $this->ticket($me);
-        $screen = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
-
-        $screen->set('draft', 'primeira')->call('saveNote');
-        $screen->set('draft', 'segunda')->call('saveNote')->assertHasErrors('draft');
-
-        RateLimiter::clear('send-message:'.$me->id);
-        $screen->call('saveNote')->assertHasNoErrors();
-        $this->assertSame(2, TicketNote::query()->count());
     }
 
     public function test_mencoes_vindas_do_navegador_so_valem_se_forem_ids_de_gente_mencionavel(): void
@@ -218,23 +200,15 @@ class SaveNoteTest extends TestCase
         return $match[1] ?? '';
     }
 
-    public function test_apagar_a_nota_oferece_desfazer(): void
-    {
-        [$autor, $ticket, $note] = $this->noteOf();
-
-        $screen = $this->transcriptPage($autor, $ticket)->call('deleteNote', $note->id);
-
-        $screen->assertDispatched('toast-show', fn (string $event, array $params): bool => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Nota apagada.') && str_contains(json_encode($params), 'undo-note-delete'));
-        $this->assertNotSame('', $this->undoToken($screen));
-        $this->assertDatabaseMissing('ticket_notes', ['id' => $note->id]);
-    }
-
     public function test_desfazer_recria_a_nota_identica_e_registra_o_evento(): void
     {
         [$autor, $ticket, $note] = $this->noteOf();
-        $screen = $this->transcriptPage($autor, $ticket)->call('deleteNote', $note->id);
+        $token = $this->undoToken($this->transcriptPage($autor, $ticket)->call('deleteNote', $note->id));
 
-        $this->casco($autor, $ticket)->call('restoreNote', $this->undoToken($screen));
+        // O painel de outra conversa não recria nem gasta o token; na conversa certa, o segundo clique não duplica.
+        $this->casco($autor, $this->ticket($autor))->call('restoreNote', $token);
+        $this->assertSame(0, TicketNote::query()->count());
+        $this->casco($autor, $ticket)->call('restoreNote', $token)->call('restoreNote', $token);
 
         $restored = TicketNote::query()->where('ticket_id', $ticket->id)->sole();
         $this->assertSame(['Ligar amanhã', $autor->id, NoteOrigin::EQUIPE], [$restored->body, $restored->user_id, $restored->origin]);
@@ -266,18 +240,6 @@ class SaveNoteTest extends TestCase
         $this->assertSame(0, TicketNote::query()->count());
     }
 
-    public function test_o_mesmo_token_nao_recria_duas_vezes(): void
-    {
-        [$autor, $ticket, $note] = $this->noteOf();
-        $screen = $this->transcriptPage($autor, $ticket)->call('deleteNote', $note->id);
-        $token = $this->undoToken($screen);
-
-        $this->casco($autor, $ticket)->call('restoreNote', $token)->call('restoreNote', $token);
-
-        $this->assertSame(1, TicketNote::query()->where('ticket_id', $ticket->id)->count());
-        $this->assertSame(1, TicketEvent::query()->where('type', 'note_restored')->count());
-    }
-
     public function test_token_de_outro_usuario_ou_inventado_ou_vencido_nao_faz_nada(): void
     {
         [$autor, $ticket, $note] = $this->noteOf();
@@ -295,39 +257,9 @@ class SaveNoteTest extends TestCase
         $this->assertSame(0, TicketNote::query()->count());
     }
 
-    public function test_desfazer_so_recria_no_ticket_do_proprio_componente(): void
+    public function test_desfazer_de_usuario_inativado_na_janela_nao_recria(): void
     {
-        [$autor, $ticket, $note] = $this->noteOf();
-        $outroTicket = $this->ticket($autor);
-        $screen = $this->transcriptPage($autor, $ticket)->call('deleteNote', $note->id);
-
-        $token = $this->undoToken($screen);
-        Livewire::actingAs($autor)->test(Transcript::class, ['ticketId' => $outroTicket->id])->call('restoreNote', $token);
-
-        $this->assertSame(0, TicketNote::query()->count());
-
-        // O painel de outro ticket não gasta o token: voltar ao ticket certo ainda desfaz.
-        $this->casco($autor, $ticket)->call('restoreNote', $token);
-        $this->assertSame(1, TicketNote::query()->where('ticket_id', $ticket->id)->count());
-    }
-
-    public function test_desfazer_com_o_ticket_apagado_na_janela_nao_quebra_nem_recria(): void
-    {
-        [$autor, $ticket, $note] = $this->noteOf();
-        $screen = $this->transcriptPage($autor, $ticket)->call('deleteNote', $note->id);
-        $token = $this->undoToken($screen);
-
-        $ticket->delete();
-        $this->casco($autor, $ticket)->call('restoreNote', $token)->assertOk();
-
-        $this->assertSame(0, TicketNote::query()->count());
-    }
-
-    #[TestWith([TicketStatus::EM_ATENDIMENTO])]
-    #[TestWith([TicketStatus::ENCERRADO])]
-    public function test_desfazer_de_usuario_inativado_na_janela_nao_recria(TicketStatus $status): void
-    {
-        [$autor, $ticket, $note] = $this->noteOf($status);
+        [$autor, $ticket, $note] = $this->noteOf(TicketStatus::ENCERRADO);
         $screen = $this->transcriptPage($autor, $ticket)->call('deleteNote', $note->id);
         $token = $this->undoToken($screen);
 

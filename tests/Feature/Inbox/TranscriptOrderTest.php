@@ -13,8 +13,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function range;
-
 /** A conversa segue o horário de envio: mensagem reentregue depois de uma queda não pode aparecer fora de ordem. */
 class TranscriptOrderTest extends TestCase
 {
@@ -37,20 +35,6 @@ class TranscriptOrderTest extends TestCase
 
         Livewire::actingAs($this->admin)->test(Transcript::class, ['ticketId' => $ticket->id])
             ->assertSeeInOrder(['chegou depois enviada antes', 'chegou primeiro enviada depois']);
-    }
-
-    public function test_as_200_mostradas_sao_as_de_maior_horario_de_envio(): void
-    {
-        $ticket = Ticket::factory()->create();
-        foreach (range(1, 200) as $i) {
-            Message::factory()->for($ticket)->create(['body' => 'normal '.$i, 'sent_at' => now()->subMinutes(500 - $i)]);
-        }
-        // A última a chegar (maior id), mas a mais antiga de todas.
-        Message::factory()->for($ticket)->create(['body' => 'ANTIGA RECEBIDA POR ULTIMO', 'sent_at' => now()->subDays(2)]);
-
-        Livewire::actingAs($this->admin)->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertDontSee('ANTIGA RECEBIDA POR ULTIMO')
-            ->assertSee('normal 200');
     }
 
     public function test_historico_tambem_ordena_pelo_horario_de_envio(): void

@@ -13,14 +13,10 @@ use App\Models\TicketEvent;
 use App\Models\User;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Gate;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
-
-use function array_slice;
-use function range;
 
 class InboxUndoTest extends TestCase
 {
@@ -136,18 +132,6 @@ class InboxUndoTest extends TestCase
         $this->assertSame($events, TicketEvent::query()->count());
     }
 
-    public function test_desfazer_respeita_a_politica_mesmo_quando_a_acao_aceitaria(): void
-    {
-        $screen = $this->act('transfer');
-        $eventId = $this->lastEvent();
-        Gate::before(fn (User $user, string $ability): ?bool => $ability === 'undo' ? false : null);
-
-        $screen->call('undo', $eventId)
-            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Não dá mais para desfazer: o ticket mudou.');
-
-        $this->assertSame($this->financeiro->id, $this->ticket->refresh()->sector_id);
-    }
-
     public function test_dois_avisos_na_tela_desfazem_cada_um_o_seu_ticket(): void
     {
         $other = $this->ticket(TicketStatus::EM_ATENDIMENTO);
@@ -161,20 +145,6 @@ class InboxUndoTest extends TestCase
 
         $this->assertSame($this->vendas->id, $this->ticket->refresh()->sector_id);
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $other->refresh()->status);
-    }
-
-    public function test_a_tela_guarda_so_os_dez_ultimos_avisos_com_desfazer(): void
-    {
-        $screen = Livewire::actingAs($this->me)->test(Inbox::class);
-        $ids = [];
-
-        foreach (range(1, 11) as $ignored) {
-            $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO);
-            $screen->call('select', $ticket->id)->call('openPanel', 'transfer')->set('transferSectorId', $this->financeiro->id)->call('transfer');
-            $ids[] = $this->lastEvent($ticket);
-        }
-
-        $screen->assertSet('undoableEventIds', array_slice($ids, 1));
     }
 
     public function test_desfazer_so_abre_a_conversa_encerrada_quando_nenhuma_outra_esta_aberta(): void

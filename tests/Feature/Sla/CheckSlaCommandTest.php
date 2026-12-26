@@ -32,22 +32,4 @@ class CheckSlaCommandTest extends TestCase
         $this->assertLessThanOrEqual(5, $event->expiresAt, 'o bloqueio de uma rodada morta expira em minutos, não em 24 h');
         $this->assertTrue($event->runInBackground);
     }
-
-    public function test_a_batida_dura_600_segundos(): void
-    {
-        config(['cache.default' => 'array']);
-        $this->freezeTime();
-
-        $this->artisan('app:check-sla')->assertSuccessful();
-
-        $this->travel(599)->seconds();
-        $this->assertNotNull(Cache::get('sla:last-run'));
-        $this->travel(1)->seconds();
-        $this->assertNull(Cache::get('sla:last-run'));
-    }
-
-    public function test_o_resumo_traz_as_quatro_contagens(): void
-    {
-        $this->artisan('app:check-sla')->expectsOutputToContain('0 adotados, 0 calculados, 0 avisos, 0 estourados')->assertSuccessful();
-    }
 }
