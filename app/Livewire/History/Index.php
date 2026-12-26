@@ -192,7 +192,7 @@ class Index extends Component
     {
         $this->dropInvalidDates();
 
-        if (in_array($name, ['q', 'from', 'to', 'sectorId', 'userId', 'outcome', 'contactId'], true)) {
+        if (in_array($name, ['q', 'period', 'from', 'to', 'sectorId', 'userId', 'outcome', 'contactId'], true)) {
             $this->resetPage();
         }
     }
