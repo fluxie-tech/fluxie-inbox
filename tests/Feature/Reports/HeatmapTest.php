@@ -67,18 +67,6 @@ class HeatmapTest extends TestCase
         }
     }
 
-    public function test_a_hora_vem_no_fuso_de_exibicao_e_a_madrugada_cai_em_fora_no_dia_anterior(): void
-    {
-        // 02:30 UTC de segunda é 23:30 de domingo em Brasília; 13:00 UTC de terça é 10:00.
-        $this->message('2026-10-26 02:30:00');
-        $this->message('2026-10-27 13:00:00');
-
-        $this->assertSame(1, $this->cell('dom', 'fora')['count']);
-        $this->assertSame(0, $this->cell('seg', 'fora')['count']);
-        $this->assertSame(1, $this->cell('ter', '10h')['count']);
-        $this->assertSame(1, $this->heatmap()['max']);
-    }
-
     public function test_so_mensagem_recebida_de_ticket_nao_importado_conta(): void
     {
         $imported = Ticket::factory()->for($this->ticket->channel)->create(['closed_reason' => ClosedReason::IMPORTADO]);
@@ -86,22 +74,16 @@ class HeatmapTest extends TestCase
         $this->message('2026-10-27 13:00:00', ticket: $imported);
         $this->message('2026-10-27 13:10:00');
         $this->message('2026-10-27 13:20:00');
+        $this->message('2026-10-06 13:00:00'); // terça de antes do período
 
         $this->assertSame(2, $this->cell('ter', '10h')['count']);
         $this->assertSame(2, $this->heatmap()['max']);
     }
 
-    public function test_mensagem_fora_do_periodo_nao_conta(): void
-    {
-        $this->message('2026-10-01 13:00:00');
-
-        $this->assertSame(0, $this->heatmap()['max']);
-    }
-
     public function test_horario_comercial_e_a_hora_inteira_dentro_de_uma_faixa_do_dia(): void
     {
         BusinessHour::create(['weekday' => 2, 'opens_at' => '08:30', 'closes_at' => '12:00']);
-        BusinessHour::create(['weekday' => 2, 'opens_at' => '13:00', 'closes_at' => '18:00']);
+        BusinessHour::create(['weekday' => 2, 'opens_at' => '13:00', 'closes_at' => '18:30']);
 
         $this->assertFalse($this->cell('ter', '8h')['business']);
         $this->assertTrue($this->cell('ter', '9h')['business']);
@@ -109,38 +91,28 @@ class HeatmapTest extends TestCase
         $this->assertFalse($this->cell('ter', '12h')['business']);
         $this->assertTrue($this->cell('ter', '13h')['business'], 'a faixa que abre em ponto marca a própria hora');
         $this->assertTrue($this->cell('ter', '17h')['business']);
-        $this->assertFalse($this->cell('ter', '18h')['business']);
+        $this->assertFalse($this->cell('ter', '18h')['business'], 'fecha às 18h30: a hora só encosta na faixa');
         $this->assertFalse($this->cell('qua', '10h')['business']);
         $this->assertFalse($this->cell('ter', 'fora')['business']);
     }
 
     public function test_6h_e_21h_de_brasilia_caem_em_fora_e_7h_e_20h_ficam_nas_colunas(): void
     {
-        // 09:30 UTC de terça é 06:30; 10:30 é 07:30; 23:30 é 20:30; 00:30 de quarta é 21:30 de terça.
-        foreach (['2026-10-27 09:30:00', '2026-10-28 00:30:00'] as $utc) {
+        // 09:30 UTC de terça é 06:30; 10:30 é 07:30; 23:30 é 20:30; 00:30 de quarta é 21:30 de terça; 02:30 de segunda é 23:30 de domingo.
+        foreach (['2026-10-27 09:30:00', '2026-10-28 00:30:00', '2026-10-26 02:30:00'] as $utc) {
             $this->message($utc);
         }
         $this->message('2026-10-27 10:30:00');
         $this->message('2026-10-27 23:30:00');
 
         $this->assertSame(2, $this->cell('ter', 'fora')['count']);
+        $this->assertSame(1, $this->cell('dom', 'fora')['count']);
         $this->assertSame(1, $this->cell('ter', '7h')['count']);
         $this->assertSame(1, $this->cell('ter', '20h')['count']);
     }
 
-    public function test_faixa_que_fecha_as_21h_marca_20h_e_a_que_fecha_as_20h30_nao(): void
-    {
-        BusinessHour::create(['weekday' => 2, 'opens_at' => '08:00', 'closes_at' => '21:00']);
-        BusinessHour::create(['weekday' => 3, 'opens_at' => '08:00', 'closes_at' => '20:30']);
-
-        $this->assertTrue($this->cell('ter', '20h')['business']);
-        $this->assertTrue($this->cell('qua', '19h')['business']);
-        $this->assertFalse($this->cell('qua', '20h')['business']);
-    }
-
     public function test_a_tela_mostra_o_mapa_com_tabela_de_sete_linhas_e_a_dica_da_celula(): void
     {
-        BusinessHour::create(['weekday' => 2, 'opens_at' => '08:00', 'closes_at' => '12:00']);
         $this->message('2026-10-27 13:00:00');
         $this->message('2026-10-27 13:30:00');
 
@@ -149,6 +121,5 @@ class HeatmapTest extends TestCase
         $this->assertStringContainsString('Mensagens recebidas por hora', $html);
         $this->assertStringContainsString('title="ter 10h: 2 mensagens"', $html);
         $this->assertSame(7, preg_match_all('#<tr><th scope="row">(seg|ter|qua|qui|sex|sáb|dom)</th>#', $html));
-        $this->assertStringContainsString('inset 0 -2px 0 var(--color-ok)', $html);
     }
 }

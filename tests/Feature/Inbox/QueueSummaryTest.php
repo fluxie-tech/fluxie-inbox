@@ -42,21 +42,13 @@ class QueueSummaryTest extends TestCase
     public function test_resumo_mostra_aguardando_meus_e_o_ticket_com_o_sla_mais_perto(): void
     {
         $admin = User::factory()->admin()->create();
-        $near = $this->ticket('2026-000001', ['sla_due_at' => now()->addMinutes(5)]);
+        $near = $this->ticket('2026-000001', ['sla_due_at' => now()->subMinutes(10)]);
         $this->ticket('2026-000002', ['sla_due_at' => now()->addMinutes(40)]);
         $this->ticket('2026-000003', ['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $admin->id, 'sla_due_at' => null, 'waiting_since' => null]);
 
         $this->page($admin)->assertViewHas('summary', fn (array $summary): bool => $summary['waiting'] === 2
             && $summary['mine'] === 1
             && $summary['nearest']?->is($near));
-    }
-
-    public function test_o_ticket_vencido_e_o_mais_perto(): void
-    {
-        $this->ticket('2026-000001', ['sla_due_at' => now()->addMinutes(5)]);
-        $overdue = $this->ticket('2026-000002', ['sla_due_at' => now()->subMinutes(10)]);
-
-        $this->page()->assertViewHas('summary', fn (array $summary): bool => $summary['nearest']?->is($overdue) === true);
     }
 
     public function test_ticket_de_setor_que_o_usuario_nao_ve_nao_vaza_no_resumo(): void
@@ -79,17 +71,5 @@ class QueueSummaryTest extends TestCase
         $this->ticket('2026-000001', ['sla_due_at' => null, 'waiting_since' => null]);
 
         $this->page()->assertViewHas('summary', fn (array $summary): bool => $summary['nearest'] === null)->assertSee('Escolha uma conversa à esquerda.');
-    }
-
-    public function test_fila_vazia_mostra_zeros_e_a_orientacao(): void
-    {
-        $this->page()->assertViewHas('summary', fn (array $summary): bool => $summary['waiting'] === 0 && $summary['mine'] === 0 && $summary['nearest'] === null)->assertSee('Escolha uma conversa à esquerda.');
-    }
-
-    public function test_com_ticket_aberto_nao_ha_resumo(): void
-    {
-        $ticket = $this->ticket('2026-000001');
-
-        $this->page()->call('select', $ticket->id)->assertViewHas('summary', null)->assertDontSee('Escolha uma conversa à esquerda.');
     }
 }

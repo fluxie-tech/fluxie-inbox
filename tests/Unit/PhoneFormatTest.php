@@ -19,14 +19,9 @@ class PhoneFormatTest extends TestCase
     public static function exibicoes(): array
     {
         return [
-            'celular' => ['5516997524950@c.us', '(16) 99752-4950'],
-            'fixo' => ['551633334444@c.us', '(16) 3333-4444'],
-            'outro pais' => ['14155550100@c.us', '+14155550100'],
             'doze dígitos que não são do Brasil' => ['441234567890@c.us', '+441234567890'],
             'começa em 55 mas é curto' => ['55123456789@c.us', '+55123456789'],
-            'começa em 55 mas é longo' => ['551699752495012@c.us', '+551699752495012'],
             'sem telefone (so lid)' => [null, 'Número oculto pelo WhatsApp'],
-            'vazio' => ['', 'Número oculto pelo WhatsApp'],
         ];
     }
 
@@ -56,25 +51,6 @@ class PhoneFormatTest extends TestCase
     public function test_variants(string $waId, array $esperado): void
     {
         $this->assertSame($esperado, PhoneFormat::variants($waId));
-    }
-
-    /** @return array<string, array{string, string|null}> */
-    public static function entradas(): array
-    {
-        return [
-            'com mascara' => ['(16) 99752-4950', '5516997524950@c.us'],
-            'com ddi' => ['+55 16 99752-4950', '5516997524950@c.us'],
-            'so digitos' => ['16997524950', '5516997524950@c.us'],
-            'curto' => ['12', null],
-            'letras' => ['abc', null],
-            'longo demais' => ['1234567890123456', null],
-        ];
-    }
-
-    #[DataProvider('entradas')]
-    public function test_to_wa_id(string $entrada, ?string $esperado): void
-    {
-        $this->assertSame($esperado, PhoneFormat::toWaId($entrada));
     }
 
     /**

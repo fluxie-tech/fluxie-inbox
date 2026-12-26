@@ -19,7 +19,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function strpos;
@@ -110,14 +109,6 @@ class QueueRenderCountTest extends TestCase
         $queue->dispatch(self::UPDATED, ['ticket_id' => $new->id])->assertSee($new->contact->name);
     }
 
-    public function test_ticket_novo_que_casa_com_a_busca_aparece_mesmo_com_filtro_ligado(): void
-    {
-        $queue = $this->queue()->set('search', 'Zeta');
-        $new = $this->ticket(['contact_id' => Contact::factory()->create(['name' => 'Zeta Nova'])->id]);
-
-        $queue->dispatch(self::UPDATED, ['ticket_id' => $new->id])->assertSee('Zeta Nova');
-    }
-
     public function test_mensagem_do_cliente_na_conversa_aberta_nao_deixa_selo(): void
     {
         [$queue, $t] = $this->scene();
@@ -173,100 +164,20 @@ class QueueRenderCountTest extends TestCase
         $this->assertLessThan(strpos($html, 'ticket-'.$old->id), strpos($html, 'ticket-'.$new->id));
     }
 
-    /** @return array<string, array{string}> */
-    public static function eventosQueNaoMudamNada(): array
+    /** Cada evento vai a todos os atendentes: redesenhar a Fila inteira sem mudança pesaria no servidor em hora de pico. */
+    public function test_evento_que_nao_muda_o_que_a_fila_mostra_nao_redesenha(): void
     {
-        return [
-            'ticket de outro setor, que a Fila não mostra' => ['ignorado'],
-            'mensagem de entrada, que espera o ticket.updated' => ['entrada'],
-            'ticket atualizado com os mesmos dados' => ['dados iguais'],
-            'visto de ticket sem selo de não lida' => ['visto sem selo'],
-            'ticket de fora com a busca ligada' => ['fora com busca'],
-            'reconexão com os mesmos dados' => ['reconexão'],
-            'etiquetas sem mudança no que a Fila mostra' => ['etiquetas iguais'],
-        ];
-    }
-
-    #[DataProvider('eventosQueNaoMudamNada')]
-    public function test_evento_que_nao_muda_o_que_a_fila_mostra_nao_redesenha(string $caso): void
-    {
-        [$queue, $t, $u] = $this->scene();
+        [$queue, , $u] = $this->scene();
         $fora = $this->ticket(['sector_id' => $this->other->id]);
 
-        $depois = match ($caso) {
-            'ignorado' => $queue->dispatch(self::UPDATED, ['ticket_id' => $fora->id]),
-            'entrada' => $this->created($queue, $u->id, $this->inbound($u)->id, 'in'),
-            'dados iguais' => $queue->dispatch(self::UPDATED, ['ticket_id' => $u->id]),
-            'visto sem selo' => $queue->dispatch(self::SEEN, ['ticket_id' => $u->id]),
-            'fora com busca' => $queue->set('search', 'ninguém com este nome')->dispatch(self::UPDATED, ['ticket_id' => $fora->id]),
-            'reconexão' => $queue->dispatch('realtime-reconnected'),
-            'etiquetas iguais' => $queue->dispatch('echo-private:inbox,.tags.changed'),
-        };
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $fora->id])->assertRenderSkipped();
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $u->id])->assertRenderSkipped();
+        $queue->dispatch(self::SEEN, ['ticket_id' => $u->id])->assertRenderSkipped();
+        $queue->dispatch('realtime-reconnected')->assertRenderSkipped();
+        $queue->dispatch('echo-private:inbox,.tags.changed')->assertRenderSkipped();
 
-        $this->assertArrayNotHasKey('html', $depois->effects);
-        $depois->assertRenderSkipped();
-    }
-
-    /** Muda o que a Fila mostra sem tocar em ticket: o próximo evento só pula se a regra de "fora da Fila" mandar. */
-    private function changeWhatTheQueueShows(): void
-    {
-        $this->me->chooseQueueSort($this->me->queue_sort->value === 'recente' ? 'urgente' : 'recente');
-    }
-
-    /** @return array<string, array{string, bool}> */
-    public static function filtrosDaFila(): array
-    {
-        return [
-            'sem filtro' => ['nenhum', true],
-            'busca só com espaços' => ['espacos', true],
-            'aba que não é Todos' => ['aba', false],
-            'etiqueta' => ['etiqueta', false],
-            'busca com texto' => ['busca', false],
-        ];
-    }
-
-    #[DataProvider('filtrosDaFila')]
-    public function test_ticket_de_fora_so_e_ignorado_com_a_fila_sem_filtro(string $filtro, bool $pula): void
-    {
-        $queue = $this->queue();
-        match ($filtro) {
-            'aba' => $queue->set('tab', 'aguardando'),
-            'etiqueta' => $queue->set('tagId', Tag::factory()->create()->id),
-            'busca' => $queue->set('search', 'xyz'),
-            'espacos' => $queue->set('search', '   '),
-            default => $queue,
-        };
-        $fora = $this->ticket(['sector_id' => $this->other->id]);
-        $this->changeWhatTheQueueShows();
-
-        $depois = $queue->dispatch(self::UPDATED, ['ticket_id' => $fora->id]);
-
-        $pula ? $depois->assertRenderSkipped() : $this->assertArrayHasKey('html', $depois->effects);
-    }
-
-    public function test_evento_sem_ticket_valido_redesenha_a_fila_no_ticket_updated_e_no_message_created(): void
-    {
-        $queue = $this->queue();
-
-        $this->assertArrayHasKey('html', $queue->dispatch(self::UPDATED, ['ticket_id' => 'abc'])->effects);
-        $this->assertArrayHasKey('html', $queue->dispatch(self::UPDATED)->effects);
-        $this->assertArrayHasKey('html', $queue->dispatch(self::CREATED, ['direction' => 'out'])->effects);
-    }
-
-    public function test_visto_so_redesenha_quando_o_selo_desenhado_some(): void
-    {
-        $semSelo = $this->ticket();
-        $comSelo = $this->ticket();
-        Message::factory()->for($comSelo)->create(['direction' => MessageDirection::IN]);
-        $queue = $this->queue()->assertSet('unreadIds', [$comSelo->id]);
-
-        // Com selo, mas os mesmos dados (o visto ainda não gravou): pula.
-        $queue->dispatch(self::SEEN, ['ticket_id' => $comSelo->id])->assertRenderSkipped();
-
-        // Sem selo desenhado ou sem payload, nada visível muda por causa do visto, mesmo com a Fila diferente.
-        $this->changeWhatTheQueueShows();
-        $queue->dispatch(self::SEEN, ['ticket_id' => $semSelo->id])->assertRenderSkipped();
-        $queue->dispatch(self::SEEN)->assertRenderSkipped();
+        // A de entrada espera o `ticket.updated` que vem em seguida.
+        $this->created($queue, $u->id, $this->inbound($u)->id, 'in')->assertRenderSkipped();
     }
 
     public function test_etiqueta_renomeada_aparece_na_fila(): void

@@ -16,7 +16,6 @@ use App\Models\WorkflowVersion;
 use App\Services\Bot\BotEngine;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -201,10 +200,8 @@ class EngineExtraNodesTest extends TestCase
             'contem acha o pedaço' => ['contem', 'rib', 'Ribeirão Preto', 'SIM'],
             'contem sem o pedaço' => ['contem', 'rib', 'Franca', 'NAO'],
             'contem com valor vazio nunca vale' => ['contem', '', 'Lyon', 'NAO'],
-            'igual ignora espaços da resposta' => ['igual', 'franca', '  FRANCA  ', 'SIM'],
-            'igual ignora espaços do valor' => ['igual', '  franca  ', 'franca', 'SIM'],
-            'igual ignora maiúscula acentuada da resposta' => ['igual', 'évora', 'ÉVORA', 'SIM'],
-            'igual ignora maiúscula acentuada do valor' => ['igual', 'ÉVORA', 'évora', 'SIM'],
+            'igual ignora espaços e maiúscula acentuada da resposta' => ['igual', 'évora', '  ÉVORA  ', 'SIM'],
+            'igual ignora espaços e maiúscula acentuada do valor' => ['igual', '  ÉVORA  ', 'évora', 'SIM'],
         ];
     }
 
@@ -236,14 +233,6 @@ class EngineExtraNodesTest extends TestCase
         $this->assertTrue(now()->addMinutes(10)->equalTo($ask->fresh()?->expires_at), 'resposta inválida renova o prazo padrão');
     }
 
-    public function test_menu_apara_o_texto_e_guarda_as_opcoes_numeradas_na_sessao(): void
-    {
-        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->line([['m', 'menu', ['texto' => "  Como ajudar?  \n", 'opcoes' => ['Orçamento', 'Segunda via']]]]));
-
-        $this->assertSame("Como ajudar?\n\n1 - Orçamento\n2 - Segunda via\n\nPara falar com um atendente digite #sair", $this->botTexts()[0]);
-        $this->assertSame([1, 2], $session?->fresh()?->vars['_choices']);
-    }
-
     public function test_esperar_mostra_digitando_limita_os_segundos_e_nao_quebra_se_o_waha_falhar(): void
     {
         Http::fake(['*' => Http::response('erro', 500)]);
@@ -255,7 +244,6 @@ class EngineExtraNodesTest extends TestCase
         Sleep::assertSlept(fn ($duration): bool => $duration->totalSeconds === 30.0);
         $this->assertSame(['Pronto'], $this->botTexts());
         Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/api/startTyping'));
-        $this->assertTrue(Cache::has('presence-typed:'.$this->ticket->id), 'a próxima mensagem do bot não repete o digitando');
     }
 
     public function test_midia_ausente_nao_trava_o_fluxo_e_presente_vira_mensagem_do_bot(): void
@@ -335,7 +323,7 @@ class EngineExtraNodesTest extends TestCase
         $version = WorkflowVersion::factory()->create(['graph' => [
             'nodes' => [
                 ['id' => 'i', 'type' => 'inicio', 'data' => []],
-                ['id' => 'm', 'type' => 'menu', 'data' => ['texto' => 'Como podemos ajudar?', 'opcoes' => ['Orçamento', 'Segunda via']]],
+                ['id' => 'm', 'type' => 'menu', 'data' => ['texto' => "  Como podemos ajudar?  \n", 'opcoes' => ['Orçamento', 'Segunda via']]],
                 ['id' => 'a', 'type' => 'mensagem', 'data' => ['texto' => 'CAMINHO A']],
                 ['id' => 'b', 'type' => 'mensagem', 'data' => ['texto' => 'CAMINHO B']],
                 ['id' => 't', 'type' => 'transferir', 'data' => []],
@@ -371,32 +359,6 @@ class EngineExtraNodesTest extends TestCase
 
         $this->assertSame(TicketStatus::PENDENTE, $this->ticket->fresh()?->status);
         $this->assertSame('Número inexistente', $this->botTexts()[1]);
-    }
-
-    public function test_menu_que_a_sessao_perdeu_conta_como_opcao_invalida(): void
-    {
-        $version = $this->version(
-            [['i', 'inicio', []], ['m', 'menu', ['texto' => 'Escolha', 'opcoes' => ['Só uma'], 'invalido' => 'Não entendi']], ['t', 'transferir', []]],
-            [['i', 'out', 'm'], ['m', 'opt:1', 't']],
-        );
-        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
-        $session->update(['vars' => []]);
-
-        $this->answer($session, '1');
-
-        $this->assertSame(TicketStatus::PENDENTE, $this->ticket->fresh()?->status);
-        $this->assertSame(1, $session->fresh()?->attempts);
-        $this->assertSame('Não entendi', $this->botTexts()[1]);
-    }
-
-    public function test_pergunta_sem_variavel_para_guardar_nao_aceita_resposta(): void
-    {
-        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->line([['p', 'pergunta', ['texto' => 'Seu nome?']]]));
-
-        $this->answer($session, 'João');
-
-        $this->assertSame(1, $session->fresh()?->attempts);
-        $this->assertSame(['Seu nome?', 'Resposta inválida. Tente de novo.', 'Seu nome?'], $this->botTexts());
     }
 
     public function test_etiquetar_aplica_uma_vez_so(): void

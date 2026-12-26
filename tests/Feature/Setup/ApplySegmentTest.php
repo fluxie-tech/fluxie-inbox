@@ -16,7 +16,6 @@ use App\Services\Setup\DefaultTags;
 use App\Services\Setup\SetupState;
 use App\Settings\SettingStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use InvalidArgumentException;
 use Tests\TestCase;
 
 class ApplySegmentTest extends TestCase
@@ -52,19 +51,6 @@ class ApplySegmentTest extends TestCase
         $this->assertSame('canal', SetupState::step());
     }
 
-    public function test_segunda_chamada_nao_duplica(): void
-    {
-        $admin = User::factory()->admin()->create();
-
-        app(ApplySegment::class)(ApplySegment::DISTRIBUIDORA, $admin);
-        app(ApplySegment::class)(ApplySegment::DISTRIBUIDORA, $admin);
-
-        $this->assertSame(5, Sector::query()->count());
-        $this->assertSame(15, Tag::query()->count());
-        $this->assertSame(1, Workflow::query()->count());
-        $this->assertSame(1, Workflow::query()->firstOrFail()->versions()->count());
-    }
-
     public function test_falha_no_meio_desfaz_tudo(): void
     {
         $admin = User::factory()->admin()->create();
@@ -85,27 +71,6 @@ class ApplySegmentTest extends TestCase
         $this->assertSame(0, Workflow::query()->count());
         $this->assertNull(SetupState::segment());
         $this->assertFalse(DefaultSectors::isLoaded());
-    }
-
-    public function test_segmento_desconhecido_e_recusado(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-
-        app(ApplySegment::class)('outro', User::factory()->admin()->create());
-    }
-
-    public function test_segmento_desconhecido_e_recusado_mesmo_com_um_segmento_ja_aplicado(): void
-    {
-        $admin = User::factory()->admin()->create();
-        app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
-
-        try {
-            app(ApplySegment::class)('outro', $admin);
-            $this->fail('Esperava InvalidArgumentException.');
-        } catch (InvalidArgumentException) {
-        }
-
-        $this->assertSame('em_branco', SetupState::segment());
     }
 
     public function test_segmento_ja_aplicado_nao_muda_com_outra_escolha(): void

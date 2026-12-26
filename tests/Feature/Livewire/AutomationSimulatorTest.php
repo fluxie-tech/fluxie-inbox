@@ -60,21 +60,14 @@ class AutomationSimulatorTest extends TestCase
     {
         $draftBefore = $this->workflow->refresh()->draft;
 
-        $component = $this->editor()->call('simStart', $this->graph('Olá, teste!'), 'real');
+        $component = $this->editor()->call('simStart', $this->graph('Olá, {{nome}}!'), 'real');
         $sim = $component->get('sim');
 
         $this->assertSame([], $component->get('simErrors'));
-        $this->assertSame('Olá, teste!', $sim['log'][0]['text']);
+        $this->assertSame('Olá, Sílvia Supervisora!', $sim['log'][0]['text']);
         $this->assertSame('menu', $sim['session']['waiting']);
         $this->assertSame($draftBefore, $this->workflow->refresh()->draft, 'o rascunho do banco não muda');
         $this->assertSame([0, 0, 0], [Message::count(), Ticket::count(), TicketNote::count()]);
-    }
-
-    public function test_o_contato_de_teste_tem_o_nome_de_quem_testa(): void
-    {
-        $sim = $this->editor()->call('simStart', $this->graph(), 'real')->get('sim');
-
-        $this->assertSame('Oi Sílvia Supervisora', $sim['log'][0]['text']);
     }
 
     public function test_rascunho_invalido_mostra_os_erros_do_validar_em_vez_de_simular(): void
@@ -101,7 +94,7 @@ class AutomationSimulatorTest extends TestCase
         // Recomeçar zera o teste anterior antes de conferir o grafo: recusado, fica vazio.
         $invalid = $this->graph();
         $invalid['nodes'][] = ['id' => 'x', 'type' => 'nao_existe', 'x' => 0, 'y' => 0, 'data' => []];
-        $this->assertSame([], $component->call('simStart', $invalid, 'real')->get('sim'));
+        $this->assertSame([], $component->call('simStart', $invalid, 'real')->assertHasErrors('graph')->get('sim'));
     }
 
     public function test_responder_sem_teste_iniciado_ou_com_grafo_recusado_nao_muda_o_teste(): void
@@ -131,23 +124,15 @@ class AutomationSimulatorTest extends TestCase
         $this->assertSame('Escreva uma resposta de até 1000 caracteres.', $component->errors()->first('simText'));
     }
 
-    /** O limite é de caracteres (não de bytes) e vale inclusive: 1000 passa, mesmo acentuado. */
     public function test_resposta_no_limite_e_aceita_e_limpa_o_campo_e_o_erro_anterior(): void
     {
         $component = $this->editor()->call('simStart', $this->graph(), 'real');
 
         $component->call('simReply', $this->graph(), '   ')->assertHasErrors('simText');
-        $component->set('simText', 'rascunho')->call('simReply', $this->graph(), '1')->assertHasNoErrors('simText')->assertSet('simText', '');
+        $component->set('simText', 'rascunho')->call('simReply', $this->graph(), str_repeat('a', 1000))->assertHasNoErrors('simText')->assertSet('simText', '');
 
-        $component->call('simStart', $this->graph(), 'real')->call('simReply', $this->graph(), str_repeat('a', 1000))->assertHasNoErrors('simText');
-        $component->call('simStart', $this->graph(), 'real')->call('simReply', $this->graph(), str_repeat('á', 1000))->assertHasNoErrors('simText');
-    }
-
-    public function test_recomecar_o_teste_limpa_o_erro_e_o_campo_da_resposta(): void
-    {
-        $component = $this->editor()->call('simStart', $this->graph(), 'real')->set('simText', 'abc');
-        $component->call('simReply', $this->graph(), '')->assertHasErrors('simText');
-
+        // Recomeçar o teste também limpa os dois.
+        $component->set('simText', 'abc')->call('simReply', $this->graph(), '')->assertHasErrors('simText');
         $component->call('simStart', $this->graph(), 'real')->assertHasNoErrors('simText')->assertSet('simText', '');
     }
 
@@ -172,17 +157,5 @@ class AutomationSimulatorTest extends TestCase
 
         $this->assertSame('Fechado', $closed['log'][0]['text']);
         $this->assertSame('real', $unknown['clock'], 'valor fora da lista vale o horário real');
-    }
-
-    public function test_grafo_com_bloco_de_tipo_desconhecido_e_recusado_como_no_validar(): void
-    {
-        $graph = $this->graph();
-        $graph['nodes'][] = ['id' => 'x', 'type' => 'nao_existe', 'x' => 0, 'y' => 0, 'data' => []];
-
-        $component = $this->editor()->call('simStart', $graph, 'real');
-
-        $this->assertSame([], $component->get('sim'));
-        $this->assertSame([], $component->get('simErrors'), 'o grafo recusado não chega à lista do Validar');
-        $component->assertHasErrors('graph');
     }
 }

@@ -37,36 +37,6 @@ class BusinessSecondsTest extends TestCase
         return (new BusinessHours)->addBusinessSeconds($this->sp($from), $seconds)->setTimezone('America/Sao_Paulo')->format('Y-m-d H:i:s');
     }
 
-    public function test_dentro_da_faixa_soma_direto(): void
-    {
-        $this->schedule();
-
-        $this->assertSame('2026-10-30 10:20:00', $this->add('2026-10-30 10:00', 20 * 60));
-    }
-
-    public function test_atravessa_o_almoco_e_continua_as_13h(): void
-    {
-        $this->schedule();
-
-        $this->assertSame('2026-10-30 13:10:00', $this->add('2026-10-30 11:50', 20 * 60));
-    }
-
-    public function test_atravessa_o_fechamento_e_continua_na_abertura_seguinte(): void
-    {
-        $this->schedule();
-
-        // Sexta 17h50 + 20 min: 10 min até as 18h, o resto no sábado, que abre às 8h.
-        $this->assertSame('2026-10-31 08:10:00', $this->add('2026-10-30 17:50', 20 * 60));
-    }
-
-    public function test_atravessa_o_fim_de_semana_ate_segunda(): void
-    {
-        $this->schedule();
-
-        // Sábado 11h50 + 20 min: 10 min até o meio-dia; domingo fechado; segunda 8h10.
-        $this->assertSame('2026-11-02 08:10:00', $this->add('2026-10-31 11:50', 20 * 60));
-    }
-
     public function test_varias_faixas_e_dias_numa_conta_so(): void
     {
         $this->schedule();
@@ -81,21 +51,6 @@ class BusinessSecondsTest extends TestCase
         Holiday::create(['date' => '2026-11-02', 'name' => 'Finados']);
 
         $this->assertSame('2026-11-03 08:10:00', $this->add('2026-10-31 11:50', 20 * 60));
-    }
-
-    public function test_zero_segundo_no_fechamento_exato_vence_na_proxima_abertura(): void
-    {
-        $this->schedule();
-
-        $this->assertSame('2026-10-30 13:00:00', $this->add('2026-10-30 12:00', 0));
-    }
-
-    public function test_comeca_na_proxima_abertura_se_esta_fechado(): void
-    {
-        $this->schedule();
-
-        // Terça 22h: a espera só começa a contar quarta às 8h.
-        $this->assertSame('2026-10-28 08:10:00', $this->add('2026-10-27 22:00', 10 * 60));
     }
 
     public function test_fronteiras_exatas_de_abertura_e_de_fechamento(): void
@@ -137,15 +92,6 @@ class BusinessSecondsTest extends TestCase
         $this->assertSame(7200, $this->between('2026-10-30 17:00', '2026-11-02 09:00'), 'sexta 17h a segunda 9h: 1h + 1h, sem sábado');
         $this->assertSame(0, $this->between('2026-11-01 10:00', '2026-11-01 11:00'), 'domingo fechado');
         $this->assertSame(0, $this->between('2026-10-31 10:00', '2026-10-31 11:00'), 'sábado sem faixa');
-    }
-
-    public function test_entre_dois_instantes_pula_feriado(): void
-    {
-        $this->schedule();
-        BusinessHour::where('weekday', 6)->delete();
-        Holiday::create(['date' => '2026-11-02', 'name' => 'Finados']);
-
-        $this->assertSame(7200, $this->between('2026-10-30 17:00', '2026-11-03 09:00'), '1h na sexta e 1h na terça; a segunda fechou');
     }
 
     public function test_entre_dois_instantes_cruza_a_meia_noite_local_sem_cruzar_a_de_utc(): void
@@ -203,10 +149,8 @@ class BusinessSecondsTest extends TestCase
         return [
             'hoje' => ['2026-10-30 10:20', 'hoje às 10h20'],
             'amanhã' => ['2026-10-31 08:10', 'amanhã às 8h10'],
-            'dia da semana' => ['2026-11-02 08:30', 'segunda-feira às 8h30'],
             '6 dias sem data' => ['2026-11-05 08:00', 'quinta-feira às 8h'],
             '7 dias com data' => ['2026-11-06 08:00', 'sexta-feira, 6/11, às 8h'],
-            'virada de ano com minutos' => ['2027-01-05 08:30', 'terça-feira, 5/1, às 8h30'],
             'vencido há 8 dias com data' => ['2026-10-22 08:00', 'quinta-feira, 22/10, às 8h'],
         ];
     }

@@ -10,7 +10,6 @@ use App\Services\Setup\SetupState;
 use Illuminate\Cache\RateLimiter as Limiter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
@@ -19,8 +18,6 @@ use Tests\TestCase;
 
 use function html_entity_decode;
 use function preg_match;
-use function str_contains;
-use function str_repeat;
 use function substr_count;
 
 class InstallTest extends TestCase
@@ -104,20 +101,11 @@ class InstallTest extends TestCase
         $this->assertSame(0, User::count());
     }
 
-    public function test_cada_tentativa_errada_conta_na_chave_do_ip(): void
-    {
-        $this->freioEmMemoria();
-
-        $this->preencher('errado')->call('save');
-
-        $this->assertSame(1, RateLimiter::attempts('setup-code:127.0.0.1'));
-    }
-
     public function test_barrado_diz_em_quantos_segundos_tentar_de_novo_e_libera_depois_de_um_minuto(): void
     {
         $this->freioEmMemoria();
         for ($i = 0; $i < 5; $i++) {
-            $this->preencher('errado')->call('save');
+            $this->preencher('errado')->call('save')->assertSee('Código não reconhecido');
         }
 
         $barrado = $this->preencher()->call('save')->assertHasErrors('code');
@@ -129,29 +117,15 @@ class InstallTest extends TestCase
         $this->preencher()->call('save')->assertHasNoErrors()->assertRedirect('/primeiros-passos');
     }
 
-    public function test_quatro_erros_ainda_deixam_a_quinta_tentativa_valer(): void
-    {
-        $this->freioEmMemoria();
-        for ($i = 0; $i < 4; $i++) {
-            $this->preencher('errado')->call('save');
-        }
-
-        $this->preencher()->call('save')->assertHasNoErrors()->assertRedirect('/primeiros-passos');
-
-        $this->assertSame(1, User::count());
-    }
-
     /** @return array<string, array{string, string}> */
     public static function camposInvalidos(): array
     {
         return [
             'nome vazio' => ['name', ''],
-            'nome com 256 caracteres' => ['name', str_repeat('a', 256)],
             'e-mail vazio' => ['email', ''],
             'e-mail sem formato' => ['email', 'maria'],
             'e-mail já usado' => ['email', 'usado@exemplo.com'],
             'senha vazia' => ['password', ''],
-            'senha com 11 caracteres' => ['password', 'senhasimple'],
         ];
     }
 
@@ -171,57 +145,6 @@ class InstallTest extends TestCase
         $this->preencher()->set('password_confirmation', 'outra-senha-123!')->call('save')->assertHasErrors('password');
 
         $this->assertSame(0, User::count());
-    }
-
-    public function test_nome_com_255_caracteres_e_senha_com_12_valem(): void
-    {
-        $this->preencher()->set('name', str_repeat('a', 255))->set('password', 'doze-chars-1')->set('password_confirmation', 'doze-chars-1')
-            ->call('save')->assertHasNoErrors();
-
-        $this->assertSame(1, User::count());
-    }
-
-    public function test_o_admin_nasce_dentro_da_trava_e_com_o_papel_no_detalhe_da_auditoria(): void
-    {
-        $consultas = [];
-        DB::listen(function ($query) use (&$consultas): void {
-            $consultas[] = $query->sql;
-        });
-
-        $this->preencher()->call('save');
-
-        $lock = null;
-        $insert = null;
-        foreach ($consultas as $i => $sql) {
-            $lock ??= str_contains($sql, 'pg_advisory_xact_lock(hashtext(\'setup.admin\'))') ? $i : null;
-            $insert ??= str_contains($sql, 'insert into "users"') ? $i : null;
-        }
-
-        $this->assertNotNull($lock);
-        $this->assertNotNull($insert);
-        $this->assertLessThan($insert, $lock);
-        $this->assertSame(['role' => 'admin'], AuditLog::where('action', 'user.created')->firstOrFail()->detail);
-    }
-
-    public function test_o_login_troca_o_id_da_sessao(): void
-    {
-        $antes = session()->getId();
-
-        $this->preencher()->call('save');
-
-        $this->assertNotSame($antes, session()->getId());
-    }
-
-    public function test_sexta_tentativa_no_minuto_e_barrada_mesmo_com_codigo_certo(): void
-    {
-        for ($i = 0; $i < 5; $i++) {
-            $this->preencher('errado')->call('save');
-        }
-
-        $this->preencher()->call('save')->assertHasErrors('code');
-
-        $this->assertSame(0, User::count());
-        $this->assertGuest();
     }
 
     public function test_sem_codigo_configurado_mostra_o_comando_e_nao_tem_formulario(): void

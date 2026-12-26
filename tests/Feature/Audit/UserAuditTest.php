@@ -49,14 +49,16 @@ class UserAuditTest extends TestCase
     public function test_editar_o_nome_grava_user_updated_com_o_campo(): void
     {
         $target = $this->as(UserRole::ATENDENTE);
+        $supervisor = $this->as(UserRole::SUPERVISOR);
 
-        Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)
+        Livewire::actingAs($supervisor)->test(Users::class)
             ->call('edit', $target->id)->set('name', 'Nome Novo')->call('save')->assertHasNoErrors();
 
         $log = AuditLog::query()->sole();
         $this->assertSame('user.updated', $log->action);
         $this->assertSame('Nome Novo', $log->subject);
         $this->assertSame(['fields' => ['name']], $log->detail);
+        $this->assertSame($supervisor->id, $log->actor_user_id);
     }
 
     public function test_mudar_setores_grava_user_updated_com_setores(): void
@@ -77,18 +79,6 @@ class UserAuditTest extends TestCase
         Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)->call('edit', $target->id)->call('save')->assertHasNoErrors();
 
         $this->assertSame([], $this->actions());
-    }
-
-    public function test_mudar_o_papel_grava_user_role_changed_com_de_e_para(): void
-    {
-        $target = $this->as(UserRole::ATENDENTE);
-
-        Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)
-            ->call('edit', $target->id)->set('role', 'supervisor')->call('save')->assertHasNoErrors();
-
-        $log = AuditLog::query()->sole();
-        $this->assertSame('user.role_changed', $log->action);
-        $this->assertSame(['from' => 'atendente', 'to' => 'supervisor'], $log->detail);
     }
 
     public function test_definir_a_senha_grava_password_set_e_nunca_a_senha(): void
@@ -112,7 +102,11 @@ class UserAuditTest extends TestCase
         Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)
             ->call('edit', $target->id)->set('name', 'Nome Novo')->set('role', 'supervisor')->call('save')->assertHasNoErrors();
 
-        $this->assertEqualsCanonicalizing(['user.updated', 'user.role_changed'], $this->actions());
+        $this->assertEquals(
+            ['user.updated' => ['fields' => ['name']], 'user.role_changed' => ['from' => 'atendente', 'to' => 'supervisor']],
+            AuditLog::query()->get()->pluck('detail', 'action')->all(),
+        );
+        $this->assertCount(2, $this->actions());
     }
 
     public function test_desativar_e_reativar_gravam(): void
@@ -124,16 +118,6 @@ class UserAuditTest extends TestCase
 
         $this->assertSame(['user.deactivated', 'user.activated'], $this->actions());
         $this->assertSame($target->name, AuditLog::query()->firstOrFail()->subject);
-    }
-
-    public function test_o_ator_e_quem_esta_logado_e_nao_o_alvo(): void
-    {
-        $supervisor = $this->as(UserRole::SUPERVISOR);
-        $target = $this->as(UserRole::ATENDENTE);
-
-        Livewire::actingAs($supervisor)->test(Users::class)->call('edit', $target->id)->set('name', 'Outro Nome')->call('save');
-
-        $this->assertSame($supervisor->id, AuditLog::query()->sole()->actor_user_id);
     }
 
     public function test_acao_negada_nao_grava(): void

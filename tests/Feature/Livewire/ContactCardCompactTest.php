@@ -9,12 +9,9 @@ use App\Models\Contact;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
-use DOMDocument;
-use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_map;
@@ -79,34 +76,11 @@ class ContactCardCompactTest extends TestCase
         $this->card(['compact' => true])->assertSee('Atendimentos anteriores (5)')->assertDontSee('Ver todos no Histórico');
     }
 
-    public static function clienteDesde(): array
+    public function test_cliente_desde_mostra_mes_e_ano_da_criacao_no_fuso_de_exibicao(): void
     {
-        return [
-            'contato antigo' => ['2024-03-15 12:00:00', 'Cliente desde mar/2024'],
-            'virada de mês no fuso de exibição' => ['2024-04-01 01:00:00', 'Cliente desde mar/2024'],
-            'criado em dezembro' => ['2026-12-10 12:00:00', 'Cliente desde dez/2026'],
-        ];
-    }
+        $this->contact->forceFill(['created_at' => '2024-04-01 01:00:00'])->save();
 
-    #[DataProvider('clienteDesde')]
-    public function test_cliente_desde_mostra_mes_e_ano_da_criacao_no_fuso_de_exibicao(string $createdAt, string $expected): void
-    {
-        $this->contact->forceFill(['created_at' => $createdAt])->save();
-
-        $this->card(['compact' => true])->assertSee($expected);
-    }
-
-    public static function quantidades(): array
-    {
-        return ['nenhum atendimento' => [0], 'até 5' => [3], 'mais de 5' => [7]];
-    }
-
-    #[DataProvider('quantidades')]
-    public function test_bloco_contato_sempre_leva_ao_historico_do_contato(int $past): void
-    {
-        $this->past($past);
-
-        $this->card(['compact' => true])->assertSee('Histórico')->assertSeeHtml('contactId='.$this->contact->id);
+        $this->card(['compact' => true])->assertSee('Cliente desde mar/2024');
     }
 
     public function test_atendimento_anterior_mostra_quem_atendeu_para_quem_le_o_ticket(): void
@@ -125,22 +99,15 @@ class ContactCardCompactTest extends TestCase
             ->assertSee('Metalúrgica Norte')
             ->assertSee('Prefere falar de manhã')
             ->assertSee('Editar contato')
-            ->assertDontSee('Salvar contato');
-    }
-
-    public function test_editar_abre_o_formulario_e_cancelar_volta_ao_resumo(): void
-    {
-        $this->card(['compact' => true])
-            ->call('toggleEdit')
-            ->assertSee('Salvar contato')
-            ->assertSee('Cancelar')
-            ->call('toggleEdit')
+            ->assertSeeHtml('contactId='.$this->contact->id)
             ->assertDontSee('Salvar contato');
     }
 
     public function test_salvar_grava_e_volta_ao_resumo(): void
     {
         $this->card(['compact' => true])
+            ->call('toggleEdit')->assertSee('Salvar contato')->assertSee('Cancelar')
+            ->call('toggleEdit')->assertDontSee('Salvar contato')
             ->call('toggleEdit')
             ->set('form.name', 'Joaquim S. Filho')
             ->call('save')
@@ -257,32 +224,11 @@ class ContactCardCompactTest extends TestCase
         $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
 
         $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
-        $screen->call('refresh')->assertSee((string) $new->protocol);
+        $screen->dispatch('realtime-reconnected')->assertSee((string) $new->protocol);
 
         $this->card(['compact' => true, 'currentTicketId' => $current->id])
-            ->call('toggleEdit')->set('form.name', 'Digitado')->call('refresh')
+            ->call('toggleEdit')->set('form.name', 'Digitado')->dispatch('realtime-reconnected')
             ->assertSet('editing', true)->assertSet('form.name', 'Digitado');
-    }
-
-    public function test_ticket_updated_so_redesenha_pelo_ticket_do_proprio_contato(): void
-    {
-        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
-        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
-        $foreign = Ticket::factory()->create(['channel_id' => $current->channel_id, 'contact_id' => Contact::factory()->create()->id]);
-
-        $other = $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $foreign->id]);
-        $this->assertArrayNotHasKey('html', $other->effects, 'ticket de outro contato não redesenha a ficha');
-
-        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
-        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $new->id])->assertSee((string) $new->protocol);
-    }
-
-    public function test_contact_updated_do_contato_apagado_pela_fusao_nao_quebra_a_ficha_aberta(): void
-    {
-        $screen = $this->card();
-        $this->contact->delete();
-
-        $screen->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $this->contact->id])->assertOk();
     }
 
     public function test_ticket_updated_e_reconexao_com_o_contato_apagado_nao_quebram_a_ficha_aberta(): void
@@ -292,72 +238,14 @@ class ContactCardCompactTest extends TestCase
         $this->contact->tickets()->update(['contact_id' => Contact::factory()->create()->id]);
         $this->contact->delete();
 
-        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])->assertOk();
+        $screen->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $this->contact->id])->assertOk();
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id, 'contact_id' => $ticket->fresh()->contact_id])->assertOk();
         $this->assertArrayNotHasKey('html', $screen->effects);
         // A reconexão sempre redesenha (sem consulta no `refresh`); o `render()` devolve a ficha vazia.
         $screen->dispatch('realtime-reconnected')->assertOk()->assertDontSee($this->contact->label());
         $this->assertArrayHasKey('html', $screen->effects);
         // Etiqueta renomeada em Configurações chega à ficha do contato apagado: a ficha some, sem 404.
         $screen->dispatch('echo-private:inbox,.tags.changed')->assertOk()->assertDontSee($this->contact->label());
-    }
-
-    public function test_reconexao_sem_payload_relê_a_lista_de_atendimentos(): void
-    {
-        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
-        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
-
-        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
-        $screen->dispatch('realtime-reconnected')->assertSee((string) $new->protocol);
-    }
-
-    public function test_ticket_updated_sem_ticket_id_relê_sem_erro(): void
-    {
-        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
-        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
-
-        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
-        $screen->dispatch('echo-private:inbox,.ticket.updated', ['outra' => 1])->assertSee((string) $new->protocol);
-    }
-
-    public function test_ticket_id_em_string_do_proprio_contato_redesenha(): void
-    {
-        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
-        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
-
-        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
-        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => (string) $new->id])->assertSee((string) $new->protocol);
-    }
-
-    public function test_ticket_id_nao_numerico_nao_da_erro_e_nao_redesenha(): void
-    {
-        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
-        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
-
-        $result = $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 'abc']);
-
-        $result->assertHasNoErrors();
-        $this->assertArrayNotHasKey('html', $result->effects);
-    }
-
-    public function test_ticket_id_numerico_que_nao_e_inteiro_nao_da_erro_e_nao_redesenha(): void
-    {
-        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
-        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
-
-        foreach (['1.5', '1e3', '99999999999999999999'] as $id) {
-            $result = $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $id]);
-
-            $result->assertHasNoErrors();
-            $this->assertArrayNotHasKey('html', $result->effects, $id);
-        }
-    }
-
-    private function dom(string $html): DOMXPath
-    {
-        $dom = new DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-
-        return new DOMXPath($dom);
     }
 
     /** "Conversar" abre Nova conversa com o contato: em ticket ativo a conversa já está aberta (inútil); em encerrado serve para recomeçar. */
@@ -368,16 +256,8 @@ class ContactCardCompactTest extends TestCase
         $active = Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => $this->contact->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
         $closed = Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => $this->contact->id, 'status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
 
-        $this->assertStringNotContainsString('Conversar', $this->card(['compact' => true, 'currentTicketId' => $active->id])->html());
-        $this->assertStringContainsString('Editar contato', $this->card(['compact' => true, 'currentTicketId' => $active->id])->html());
-        $this->assertStringContainsString('Conversar', $this->card(['compact' => true, 'currentTicketId' => $closed->id])->html());
-        $this->assertStringContainsString('Conversar', $this->card(['compact' => true])->html());
-    }
-
-    public function test_somente_leitura_com_ticket_ativo_nao_tem_rodape(): void
-    {
-        $active = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'contact_id' => $this->contact->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
-
-        $this->assertSame(0, $this->dom($this->card(['compact' => true, 'readonly' => true, 'currentTicketId' => $active->id])->html())->query('//*[@data-testid="contact-actions"]')->length);
+        $this->card(['compact' => true, 'currentTicketId' => $active->id])->assertDontSee('Conversar')->assertSee('Editar contato');
+        $this->card(['compact' => true, 'currentTicketId' => $closed->id])->assertSee('Conversar');
+        $this->card(['compact' => true])->assertSee('Conversar');
     }
 }

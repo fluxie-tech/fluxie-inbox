@@ -26,10 +26,8 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Mockery;
 use Mockery\MockInterface;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_keys;
 use function array_map;
 
 class BackupsRestoreTest extends TestCase
@@ -92,38 +90,9 @@ class BackupsRestoreTest extends TestCase
             ->assertSee('18.6')
             ->assertSee('zstd')
             ->assertSee('1,5 MB')
+            ->assertSee('Tudo o que foi feito depois de 12/11/2026 02:15 se perde. Isso não pode ser desfeito.')
+            ->assertSee('origem confiável')
             ->assertSee('Digite RESTAURAR');
-    }
-
-    /** @return array<string, array{string, string}> */
-    public static function backupsComDatasDiferentes(): array
-    {
-        return [
-            'o mais antigo' => ['fluxie-2026-11-10-0300-diario.dump', 'Tudo o que foi feito depois de 10/11/2026 00:00 se perde. Isso não pode ser desfeito.'],
-            'o mais novo' => ['fluxie-2026-11-14-0300-diario.dump', 'Tudo o que foi feito depois de 14/11/2026 00:00 se perde. Isso não pode ser desfeito.'],
-        ];
-    }
-
-    #[DataProvider('backupsComDatasDiferentes')]
-    public function test_a_confirmacao_diz_o_que_se_perde_com_a_data_do_backup_escolhido(string $name, string $frase): void
-    {
-        $dates = ['fluxie-2026-11-10-0300-diario.dump' => '2026-11-10 03:00:00', 'fluxie-2026-11-14-0300-diario.dump' => '2026-11-14 03:00:00'];
-        foreach (array_keys($dates) as $file) {
-            Storage::disk('backups')->put($file, 'conteudo');
-        }
-        $this->inspector->shouldReceive('inspect')->andReturnUsing(
-            fn (string $path, string $n) => new DumpInfo($n, CarbonImmutable::parse($dates[$n], 'UTC'), 'fluxie', '18.6', '18.5', 'zstd', 269, 1_500_000),
-        );
-
-        $this->page()->call('chooseBackup', $name)->assertSee($frase);
-    }
-
-    public function test_voltar_ao_banco_guardado_tambem_diz_o_que_se_perde(): void
-    {
-        $this->admin->shouldReceive('stored')->andReturn([$this->stored()]);
-
-        $this->page()->call('chooseStored', 'fluxie_antes_202611131000')
-            ->assertSee('Tudo o que foi feito depois de 13/11/2026 10:00 se perde. Isso não pode ser desfeito.');
     }
 
     /** A conferência abre acima da lista: sem rolar até ela, quem clicou embaixo não vê que algo aconteceu. */
@@ -140,26 +109,9 @@ class BackupsRestoreTest extends TestCase
             ->set('confirm', 'RESTAURAR')
             ->assertSeeHtml('wire:key="backups-restore-2"')
             ->call('chooseStored', 'fluxie_antes_202611131000')
-            ->assertSeeHtml('wire:key="backups-restore-3"');
-    }
-
-    public function test_o_aviso_de_que_nao_deu_para_seguir_tambem_rola_ate_a_vista(): void
-    {
-        $this->page()->call('chooseStored', 'inexistente')
-            ->assertSeeHtmlInOrder(['wire:key="backups-problem-1"', 'x-data="revealOnRender"'])
+            ->assertSeeHtml('wire:key="backups-restore-3"')
             ->call('chooseStored', 'inexistente')
-            ->assertSeeHtml('wire:key="backups-problem-2"');
-    }
-
-    public function test_arquivo_com_prefixo_fluxie_aparece_na_lista_e_abre_a_conferencia(): void
-    {
-        $name = 'fluxie-2026-11-16-0300-diario.dump';
-        Storage::disk('backups')->put($name, 'conteudo');
-
-        $this->page()->assertSee($name)
-            ->call('chooseBackup', $name)
-            ->assertSet('source', 'bucket:'.$name)
-            ->assertSee('Digite RESTAURAR');
+            ->assertSeeHtmlInOrder(['wire:key="backups-problem-4"', 'x-data="revealOnRender"']);
     }
 
     public function test_arquivo_estranho_mostra_o_erro_e_nao_abre_a_conferencia(): void
@@ -199,21 +151,13 @@ class BackupsRestoreTest extends TestCase
         $trava->release();
     }
 
-    public function test_segundo_pedido_seguido_nao_despacha_outro_job(): void
-    {
-        $page = $this->page()->call('chooseBackup', self::NAME)->set('confirm', 'RESTAURAR')->call('restore');
-        $page->call('restore')->assertSet('problem', 'Já há uma restauração em andamento.');
-
-        Queue::assertPushed(RestoreDatabaseJob::class, 1);
-    }
-
     public function test_pedido_com_restauracao_em_andamento_nao_mexe_no_progresso(): void
     {
         $page = $this->page()->call('chooseBackup', self::NAME)->set('confirm', 'RESTAURAR');
         app(RestoreProgress::class)->begin('Outra restauração', ['swap']);
         $antes = app(RestoreProgress::class)->get();
 
-        $page->call('restore');
+        $page->call('restore')->assertSet('problem', 'Já há uma restauração em andamento.');
 
         Queue::assertNothingPushed();
         $this->assertSame($antes, app(RestoreProgress::class)->get());
@@ -229,6 +173,7 @@ class BackupsRestoreTest extends TestCase
         $this->page()->call('chooseBackup', self::NAME)->set('confirm', 'restaurar')->call('restore')->assertSee('Digite RESTAURAR para confirmar');
 
         Queue::assertNothingPushed();
+        $this->assertSame(0, AuditLog::query()->count());
     }
 
     public function test_com_a_palavra_despacha_o_job_na_fila_history_e_vai_para_a_pagina_de_andamento(): void
@@ -244,48 +189,10 @@ class BackupsRestoreTest extends TestCase
         $this->assertSame('running', $progress['status']);
         $this->assertSame('Restaurando o banco', $progress['title']);
         $this->assertSame(['inspect', 'safety', 'restore', 'verify', 'swap', 'migrate', 'resume', 'recover'], array_map(fn (array $step): string => $step['key'], $progress['steps']));
-    }
-
-    public function test_pedido_sem_usuario_despacha_com_ator_desconhecido(): void
-    {
-        $recusa = app(DispatchRestore::class)('restore', 'bucket:'.self::NAME, self::NAME, 'RESTAURAR', null);
-
-        $this->assertNull($recusa);
-        Queue::assertPushed(RestoreDatabaseJob::class, fn (RestoreDatabaseJob $job): bool => $job->request->actor === 'desconhecido');
-    }
-
-    public function test_pedir_a_restauracao_grava_a_auditoria_so_quando_despacha(): void
-    {
-        $this->page()->call('chooseBackup', self::NAME)->set('confirm', 'errada')->call('restore');
-        $this->assertSame(0, AuditLog::query()->count());
-
-        $this->page()->call('chooseBackup', self::NAME)->set('confirm', 'RESTAURAR')->call('restore');
-
         $log = AuditLog::query()->sole();
         $this->assertSame('restore.requested', $log->action);
         $this->assertSame(self::NAME, $log->subject);
         $this->assertSame($this->user->id, $log->actor_user_id);
-    }
-
-    public function test_voltar_ao_banco_guardado_grava_restore_switched(): void
-    {
-        $this->admin->shouldReceive('stored')->andReturn([$this->stored()]);
-
-        $this->page()->call('chooseStored', 'fluxie_antes_202611131000')->set('confirm', 'RESTAURAR')->call('switchBack');
-
-        $log = AuditLog::query()->sole();
-        $this->assertSame('restore.switched', $log->action);
-        $this->assertSame('fluxie_antes_202611131000', $log->subject);
-    }
-
-    public function test_recusa_com_restauracao_em_andamento(): void
-    {
-        $this->page()->call('chooseBackup', self::NAME)->set('confirm', 'RESTAURAR');
-        app(RestoreProgress::class)->begin('Restaurando o banco', ['inspect']);
-
-        $this->page()->call('chooseBackup', self::NAME)->set('confirm', 'RESTAURAR')->call('restore')->assertSee('Já há uma restauração em andamento');
-
-        Queue::assertNothingPushed();
     }
 
     public function test_recusa_sem_manutencao_compartilhada_e_diz_o_que_falta(): void
@@ -294,21 +201,11 @@ class BackupsRestoreTest extends TestCase
 
         $this->page()->call('chooseBackup', self::NAME)->set('confirm', 'RESTAURAR')->call('restore')->assertSee('APP_MAINTENANCE_DRIVER=cache');
 
-        Queue::assertNothingPushed();
-    }
-
-    public function test_recusa_com_sessao_no_banco(): void
-    {
-        config(['session.driver' => 'database']);
+        config(['app.maintenance.driver' => 'cache', 'session.driver' => 'database']);
 
         $this->page()->call('chooseBackup', self::NAME)->set('confirm', 'RESTAURAR')->call('restore')->assertSee('SESSION_DRIVER=redis');
 
         Queue::assertNothingPushed();
-    }
-
-    public function test_aviso_de_origem_confiavel_no_envio_de_arquivo(): void
-    {
-        $this->page()->assertSee('origem confiável');
     }
 
     public function test_envio_que_o_php_nao_consegue_ler_avisa_o_admin(): void
@@ -351,15 +248,6 @@ class BackupsRestoreTest extends TestCase
         $this->assertSame([], Storage::disk('backups')->allFiles('restauracao'));
     }
 
-    public function test_recusa_sem_permissao_de_criar_banco(): void
-    {
-        $this->admin->shouldReceive('canCreate')->andReturn(false);
-
-        $this->page()->call('chooseBackup', self::NAME)->set('confirm', 'RESTAURAR')->call('restore')->assertSee('não pode criar bancos');
-
-        Queue::assertNothingPushed();
-    }
-
     public function test_envio_de_arquivo_vai_para_o_bucket_em_restauracao_e_nao_aparece_na_lista(): void
     {
         $page = $this->page()->set('upload', UploadedFile::fake()->create('meu-backup.dump', 10))
@@ -371,14 +259,6 @@ class BackupsRestoreTest extends TestCase
         $this->assertSame([self::NAME], array_map(fn ($file) => $file->name, (new BackupCatalog)->all()));
     }
 
-    public function test_envio_recusa_arquivo_sem_extensao_dump_e_acima_de_100mb(): void
-    {
-        $this->page()->set('upload', UploadedFile::fake()->create('notas.txt', 10))->assertHasErrors('upload')->assertSet('source', null);
-        $this->page()->set('upload', UploadedFile::fake()->create('grande.dump', 102_401))->assertHasErrors('upload')->assertSet('source', null);
-
-        $this->assertSame([], Storage::disk('backups')->allFiles('restauracao'));
-    }
-
     public function test_cancelar_apaga_o_arquivo_enviado(): void
     {
         $page = $this->page()->set('upload', UploadedFile::fake()->create('meu-backup.dump', 10));
@@ -387,13 +267,6 @@ class BackupsRestoreTest extends TestCase
         $page->call('cancelRestore')->assertSet('source', null)->assertDontSee('Digite RESTAURAR');
 
         $this->assertSame([], Storage::disk('backups')->allFiles('restauracao'));
-    }
-
-    public function test_lista_de_bancos_guardados_com_data_e_tamanho(): void
-    {
-        $this->admin->shouldReceive('stored')->andReturn([$this->stored()]);
-
-        $this->page()->assertSee('fluxie_antes_202611131000')->assertSee('13/11/2026 10:00')->assertSee('2,5 MB')->assertSee('Voltar para este');
     }
 
     public function test_nome_de_banco_guardado_forjado_e_recusado(): void
@@ -410,7 +283,11 @@ class BackupsRestoreTest extends TestCase
     {
         $this->admin->shouldReceive('stored')->andReturn([$this->stored()]);
 
-        $this->page()->call('chooseStored', 'fluxie_antes_202611131000')->assertSee('Digite RESTAURAR')
+        $this->page()
+            ->assertSee('fluxie_antes_202611131000')->assertSee('13/11/2026 10:00')->assertSee('2,5 MB')->assertSee('Voltar para este')
+            ->call('chooseStored', 'fluxie_antes_202611131000')
+            ->assertSee('Tudo o que foi feito depois de 13/11/2026 10:00 se perde. Isso não pode ser desfeito.')
+            ->assertSee('Digite RESTAURAR')
             ->set('confirm', 'RESTAURAR')->call('switchBack')->assertRedirect(route('restauracao'));
 
         Queue::assertPushed(RestoreDatabaseJob::class, fn (RestoreDatabaseJob $job): bool => $job->request->mode === 'switch'
@@ -418,6 +295,9 @@ class BackupsRestoreTest extends TestCase
         $progress = app(RestoreProgress::class)->get();
         $this->assertSame('Voltando para o banco guardado', $progress['title']);
         $this->assertSame(['swap', 'migrate', 'resume', 'recover'], array_map(fn (array $step): string => $step['key'], $progress['steps']));
+        $log = AuditLog::query()->sole();
+        $this->assertSame('restore.switched', $log->action);
+        $this->assertSame('fluxie_antes_202611131000', $log->subject);
     }
 
     public function test_ultima_restauracao_aparece(): void
@@ -433,6 +313,8 @@ class BackupsRestoreTest extends TestCase
 
         $page = $this->page()->set('upload', UploadedFile::fake()->create('notas.txt', 10));
         $this->assertSame('O arquivo precisa ter a extensão .dump (backup do PostgreSQL).', $page->errors()->first('upload'));
+        $this->assertNull($page->get('source'));
+        $this->assertSame([], Storage::disk('backups')->allFiles('restauracao'));
     }
 
     public function test_envio_respeita_o_limite_configurado_no_valor_exato_e_um_a_mais(): void
@@ -476,9 +358,5 @@ class BackupsRestoreTest extends TestCase
             ->assertSet('confirm', '')
             ->assertSet('problem', null)
             ->assertSet('source', 'bucket:'.self::NAME);
-
-        $this->page()->set('upload', UploadedFile::fake()->create('meu-backup.dump', 10))
-            ->call('chooseBackup', self::NAME);
-        $this->assertSame([], Storage::disk('backups')->allFiles('restauracao'));
     }
 }

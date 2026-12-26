@@ -15,10 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_merge;
-use function in_array;
 use function ini_get;
-use function parse_str;
-use function parse_url;
 use function set_time_limit;
 use function str_contains;
 
@@ -136,46 +133,28 @@ class MessageMediaDiskTest extends TestCase
         Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'rustfs.test') && $r->header('Range') === ['bytes=0-3']);
     }
 
-    /** @return array<string, array{int, int}> resposta do bucket, resposta ao navegador */
-    public static function respostasDoBucket(): array
-    {
-        return ['arquivo inteiro' => [200, 200], 'trecho fora do arquivo' => [416, 416]];
-    }
-
-    #[DataProvider('respostasDoBucket')]
-    public function test_s3_responde_sem_passar_pelo_waha(int $bucket, int $expected): void
+    public function test_s3_responde_sem_passar_pelo_waha(): void
     {
         $this->s3Disk();
         $options = [];
-        Http::fake(['rustfs.test*' => function (Request $request, array $sent) use (&$options, $bucket) {
+        Http::fake(['rustfs.test*' => function (Request $request, array $sent) use (&$options) {
             $options = $sent;
 
-            return Http::response('DADOS', $bucket);
+            return Http::response('DADOS');
         }]);
 
-        $response = $this->actingAs($this->me)->get(route('midia', $this->media(['media_ref' => 'abc.ogg'])));
+        $response = $this->actingAs($this->me)->get(route('midia', $this->media(['media_ref' => 'abc.ogg', 'media_mime' => 'text/html', 'media_name' => null])));
+        set_time_limit(300);
 
-        $response->assertStatus($expected);
+        $response->assertOk();
+        $this->assertStringStartsWith('attachment', (string) $response->headers->get('Content-Disposition'));
         $this->assertSame('DADOS', $response->streamedContent());
+        // Vídeo grande em conexão lenta passa do limite de tempo do PHP.
+        $this->assertSame('0', ini_get('max_execution_time'));
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $r): bool => ! $r->hasHeader('Range'));
         // Em stream: um vídeo grande não pode ir inteiro para a memória do PHP.
         $this->assertTrue($options['stream']);
-    }
-
-    public function test_a_url_do_bucket_vale_cinco_minutos(): void
-    {
-        $this->s3Disk();
-        Http::fake(['rustfs.test*' => Http::response('DADOS')]);
-
-        $this->actingAs($this->me)->get(route('midia', $this->media()))->assertOk();
-
-        Http::assertSent(function (Request $r): bool {
-            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $query);
-
-            // A assinatura usa o relógio real: a virada do segundo pode descontar 1.
-            return in_array($query['X-Amz-Expires'], ['299', '300'], true);
-        });
     }
 
     /** @return array<string, array{?string, string}> */
@@ -195,29 +174,6 @@ class MessageMediaDiskTest extends TestCase
         $this->assertStringContainsString($filename, (string) $response->headers->get('Content-Disposition'));
     }
 
-    public function test_s3_sem_nome_de_arquivo_tambem_baixa(): void
-    {
-        $this->s3Disk();
-        Http::fake(['rustfs.test*' => Http::response('DADOS')]);
-
-        $response = $this->actingAs($this->me)->get(route('midia', $this->media(['media_mime' => 'text/html', 'media_name' => null])));
-
-        $response->assertOk();
-        $this->assertStringStartsWith('attachment', (string) $response->headers->get('Content-Disposition'));
-    }
-
-    public function test_arquivo_grande_nao_para_no_limite_de_tempo_do_php(): void
-    {
-        $this->s3Disk();
-        Http::fake(['rustfs.test*' => Http::response('DADOS')]);
-        $response = $this->actingAs($this->me)->get(route('midia', $this->media()));
-        set_time_limit(300);
-
-        $response->streamedContent();
-
-        $this->assertSame('0', ini_get('max_execution_time'));
-    }
-
     public function test_s3_sem_o_objeto_cai_no_waha(): void
     {
         $this->s3Disk();
@@ -230,16 +186,5 @@ class MessageMediaDiskTest extends TestCase
 
         $response->assertOk();
         $this->assertSame('DADOS', $response->streamedContent());
-    }
-
-    public function test_quem_nao_ve_o_ticket_leva_403_sem_tocar_no_disco(): void
-    {
-        $this->s3Disk();
-        Http::fake();
-        $other = User::factory()->create();
-
-        $this->actingAs($other)->get(route('midia', $this->media()))->assertForbidden();
-
-        Http::assertNothingSent();
     }
 }

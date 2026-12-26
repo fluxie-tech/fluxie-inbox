@@ -26,7 +26,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_replace;
@@ -69,44 +68,15 @@ class HistoryPageTest extends TestCase
         ], $override));
     }
 
-    /** A duração do atendimento (abertura até o encerramento) aparece na linha, no formato curto da Fila: minutos, horas ou dias. */
-    #[DataProvider('duracoes')]
-    public function test_a_linha_mostra_a_duracao_do_atendimento(string $opened, string $closed, string $label): void
+    /** A duração do atendimento (abertura até o encerramento) aparece na linha e na faixa do painel, no formato curto da Fila. */
+    public function test_a_linha_mostra_a_duracao_do_atendimento(): void
     {
-        // A lista abre nos últimos 30 dias: sem o relógio fixo, as datas do provedor saem dela com o tempo.
         $this->travelTo('2026-12-11 15:00:00');
-        $this->closed('Maria Duracao', ['opened_at' => $opened, 'closed_at' => $closed]);
+        $this->closed('Maria Dias', ['opened_at' => '2026-12-06 10:00:00', 'closed_at' => '2026-12-10 10:00:00']);
+        $ticket = $this->closed('Maria Segundos', ['opened_at' => '2026-12-10 10:00:00', 'closed_at' => '2026-12-10 10:00:20']);
 
-        $this->page()->assertSee($label);
-    }
-
-    /** @return array<string, array{string, string, string}> */
-    public static function duracoes(): array
-    {
-        return [
-            'mesmo dia, minutos' => ['2026-12-10 10:00:00', '2026-12-10 10:12:00', '12 min'],
-            'mesmo dia, horas' => ['2026-12-10 08:00:00', '2026-12-10 13:20:00', '5 h'],
-            'outro dia' => ['2026-12-06 10:00:00', '2026-12-10 10:00:00', '4 d'],
-            'menos de um minuto' => ['2026-12-10 10:00:00', '2026-12-10 10:00:20', '< 1 min'],
-        ];
-    }
-
-    /** A faixa do painel usa o mesmo formato curto da coluna Duração (nunca minutos puros). */
-    #[DataProvider('duracoesDoPainel')]
-    public function test_a_faixa_do_painel_mostra_a_duracao_no_formato_da_coluna(string $opened, string $closed, string $label): void
-    {
-        $ticket = $this->closed('Maria Painel', ['opened_at' => $opened, 'closed_at' => $closed]);
-
-        $this->page()->set('ticketId', $ticket->id)->assertSeeText("duração {$label}");
-    }
-
-    /** @return array<string, array{string, string, string}> */
-    public static function duracoesDoPainel(): array
-    {
-        return [
-            'horas' => ['2026-12-09 10:00:00', '2026-12-10 05:02:00', '19 h'],
-            'menos de um minuto' => ['2026-12-10 10:00:00', '2026-12-10 10:00:20', '< 1 min'],
-        ];
+        $this->page()->assertSee('4 d')->assertSee('< 1 min')
+            ->set('ticketId', $ticket->id)->assertSeeText('duração < 1 min');
     }
 
     public function test_a_fila_do_historico_mostra_o_motivo_manual_e_por_inatividade_num_selo(): void
@@ -229,9 +199,10 @@ class HistoryPageTest extends TestCase
         $maria = $this->closed('Maria Souza');
         Message::factory()->for($maria)->create(['body' => 'preciso de cotacao de inox']);
 
-        $this->page()->set('q', 'joaquim')->assertSee('Joaquim Pereira')->assertDontSee('Maria Souza');
-        $this->page()->set('q', (string) $maria->protocol)->assertSee('Maria Souza')->assertDontSee('Joaquim Pereira');
-        $this->page()->set('q', 'cotacao')->assertSee('Maria Souza')->assertDontSee('Joaquim Pereira');
+        $this->page()
+            ->set('q', 'joaquim')->assertSee('Joaquim Pereira')->assertDontSee('Maria Souza')
+            ->set('q', (string) $maria->protocol)->assertSee('Maria Souza')->assertDontSee('Joaquim Pereira')
+            ->set('q', 'joaquim')->set('q', 'cotacao')->assertSee('Maria Souza')->assertDontSee('Joaquim Pereira');
     }
 
     public function test_filtros_de_periodo_setor_e_motivo(): void
@@ -242,10 +213,10 @@ class HistoryPageTest extends TestCase
         $this->closed('Resolvido Recente', ['close_reason_id' => $this->reasonId('Resolvido')]);
         $this->closed('Sem Resposta', ['sector_id' => $other->id, 'close_reason_id' => $this->reasonId('Sem resposta')]);
 
-        $this->page()->assertSee('Resolvido Recente')->assertSee('Sem Resposta')->assertDontSee('Resolvido Antigo');
-        $this->page()->set('from', '')->assertSee('Resolvido Antigo');
-        $this->page()->set('outcome', (string) $this->reasonId('Sem resposta'))->assertSee('Sem Resposta')->assertDontSee('Resolvido Recente');
-        $this->page()->set('sectorId', $this->mine->id)->assertDontSee('Sem Resposta')->assertSee('Resolvido Recente');
+        $this->page()->assertSee(['Resolvido Recente', 'Sem Resposta'])->assertDontSee('Resolvido Antigo')
+            ->set('outcome', (string) $this->reasonId('Sem resposta'))->assertSee('Sem Resposta')->assertDontSee('Resolvido Recente')
+            ->set('outcome', '')->set('sectorId', $this->mine->id)->assertDontSee('Sem Resposta')->assertSee('Resolvido Recente')
+            ->set('from', '')->assertSee('Resolvido Antigo');
     }
 
     public function test_lista_vazia_com_filtros_diz_que_nao_ha_ticket_encerrado(): void
@@ -273,7 +244,10 @@ class HistoryPageTest extends TestCase
     public function test_filtro_de_atendente_so_aparece_para_supervisor_e_admin(): void
     {
         $this->page()->assertDontSee('Atendente');
-        $this->page(User::factory()->supervisor()->create())->assertSee('Atendente');
+
+        $ana = User::factory()->create(['name' => 'Ana Lima']);
+        $html = $this->page(User::factory()->supervisor()->create())->assertSee('Atendente')->html();
+        $this->assertMatchesRegularExpression('/value="'.$ana->id.'"[^>]*>\s*Ana Lima/', $html);
     }
 
     public function test_selecionar_mostra_transcricao_eventos_e_resumo_sem_tentar_de_novo(): void

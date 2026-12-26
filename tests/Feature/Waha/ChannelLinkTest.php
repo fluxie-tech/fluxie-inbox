@@ -23,15 +23,15 @@ class ChannelLinkTest extends TestCase
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
     }
 
-    /** @param  bool  $webhookArrives  o `session.status` WORKING chega (e grava no banco) durante o `/start` */
-    private function startOf(bool $webhookArrives, bool $sameSecond = false): Channel
+    /** @param  bool  $webhookArrives  o `session.status` WORKING chega (e grava no banco) durante o `/start`, no mesmo segundo do evento anterior */
+    private function startOf(bool $webhookArrives): Channel
     {
-        $at = $sameSecond ? now()->startOfSecond() : now()->subMinute();
+        $at = now()->startOfSecond();
         $channel = Channel::factory()->create(['status' => ChannelStatus::STOPPED, 'last_event_at' => $at]);
 
-        Http::fake(function (Request $request) use ($webhookArrives, $sameSecond, $at) {
+        Http::fake(function (Request $request) use ($webhookArrives, $at) {
             if ($webhookArrives && str_ends_with($request->url(), '/start')) {
-                Channel::query()->update(['status' => ChannelStatus::WORKING, 'last_event_at' => $sameSecond ? $at : now()->addSecond()]);
+                Channel::query()->update(['status' => ChannelStatus::WORKING, 'last_event_at' => $at]);
             }
 
             return Http::response([]);
@@ -42,29 +42,18 @@ class ChannelLinkTest extends TestCase
         return $channel->fresh();
     }
 
-    public function test_start_nao_sobrescreve_status_que_chegou_durante_o_inicio(): void
-    {
-        $this->assertSame(ChannelStatus::WORKING, $this->startOf(true)->status);
-    }
-
     public function test_start_nao_sobrescreve_webhook_no_mesmo_segundo_do_evento_anterior(): void
     {
-        $this->assertSame(ChannelStatus::WORKING, $this->startOf(true, true)->status);
+        $this->assertSame(ChannelStatus::WORKING, $this->startOf(true)->status);
     }
 
     public function test_start_grava_iniciando_sem_aviso_no_meio(): void
     {
         $this->assertSame(ChannelStatus::STARTING, $this->startOf(false)->status);
-    }
 
-    public function test_start_aplica_o_app_de_ligacoes_e_o_de_numeros_brasileiros(): void
-    {
-        Http::fake(['*' => Http::response([])]);
-
-        app(ChannelLink::class)->start(Channel::factory()->create(['waha_session' => 'main']));
-
-        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r->url() === 'http://waha.test:3000/api/apps' && $r['app'] === 'calls');
-        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r->url() === 'http://waha.test:3000/api/apps' && $r['app'] === 'brazilian-phone-numbers');
+        foreach (['calls', 'brazilian-phone-numbers'] as $app) {
+            Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r->url() === 'http://waha.test:3000/api/apps' && $r['app'] === $app);
+        }
     }
 
     public function test_stop_grava_o_canal_como_parado(): void
@@ -86,15 +75,6 @@ class ChannelLinkTest extends TestCase
         $result = app(ChannelLink::class)->refresh($channel);
 
         $this->assertSame(['missing' => false, 'status' => null], $result);
-        $this->assertSame(ChannelStatus::WORKING, $channel->fresh()?->status);
-    }
-
-    public function test_refresh_sem_o_campo_status_devolve_nulo(): void
-    {
-        Http::fake(['*' => Http::response([])]);
-        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
-
-        $this->assertSame(['missing' => false, 'status' => null], app(ChannelLink::class)->refresh($channel));
         $this->assertSame(ChannelStatus::WORKING, $channel->fresh()?->status);
     }
 

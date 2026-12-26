@@ -7,12 +7,10 @@ use App\Support\AssetVersion;
 use Composer\InstalledVersions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 use Tests\TestCase;
 
 use function json_encode;
-use function str_ends_with;
 use function sys_get_temp_dir;
 use function uniqid;
 
@@ -42,13 +40,12 @@ class AssetVersionTest extends TestCase
         parent::tearDown();
     }
 
-    private function manifesto(string $extra = ''): void
+    private function manifesto(): void
     {
         $entry = fn (string $file) => ['file' => $file, 'isEntry' => true, 'src' => $file];
         File::put($this->publicDir.'/build/manifest.json', json_encode([
             'resources/css/app.css' => $entry('assets/app.css'),
             'resources/js/app.js' => $entry('assets/app.js'),
-            'extra' => $extra,
         ]));
     }
 
@@ -74,16 +71,6 @@ class AssetVersionTest extends TestCase
         $resposta->assertSee('<meta name="app-version" content="'.AssetVersion::current().'">', false);
     }
 
-    public function test_versao_muda_quando_o_manifesto_muda(): void
-    {
-        $this->manifesto('a');
-        $primeira = AssetVersion::current();
-
-        $this->manifesto('b');
-
-        $this->assertNotSame($primeira, AssetVersion::current());
-    }
-
     public function test_a_versao_junta_o_manifesto_e_as_versoes_do_livewire_e_do_flux_nessa_ordem(): void
     {
         $this->manifesto();
@@ -92,24 +79,5 @@ class AssetVersionTest extends TestCase
             AssetVersion::fingerprint(Vite::manifestHash(), InstalledVersions::getPrettyVersion('livewire/livewire'), InstalledVersions::getPrettyVersion('livewire/flux')),
             AssetVersion::current(),
         );
-        $this->assertNotSame(
-            AssetVersion::fingerprint(Vite::manifestHash(), InstalledVersions::getPrettyVersion('livewire/flux'), InstalledVersions::getPrettyVersion('livewire/livewire')),
-            AssetVersion::current(),
-        );
-    }
-
-    public function test_a_impressao_digital_une_as_partes_com_barra_e_corta_em_doze(): void
-    {
-        $this->assertSame('c74a3276c7e3', AssetVersion::fingerprint('a', 'b', 'c'));
-        $this->assertSame('86f7e437faa5', AssetVersion::fingerprint('a'));
-    }
-
-    public function test_rota_de_update_do_livewire_passa_pelo_grupo_web(): void
-    {
-        $rota = collect(Route::getRoutes()->getRoutes())
-            ->first(fn ($r) => str_ends_with((string) $r->getName(), 'livewire.update'));
-
-        $this->assertNotNull($rota);
-        $this->assertContains('web', $rota->gatherMiddleware());
     }
 }

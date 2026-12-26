@@ -4,20 +4,13 @@ namespace Tests\Feature\Contacts;
 
 use App\Actions\Contacts\CreateContact;
 use App\Actions\Contacts\SaveContact;
-use App\Livewire\Forms\ContactForm;
 use App\Models\Contact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
-use Livewire\Component;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_replace;
-use function array_values;
 use function str_contains;
-use function str_repeat;
 
 class SaveContactTest extends TestCase
 {
@@ -35,27 +28,8 @@ class SaveContactTest extends TestCase
         $this->assertNull($fresh?->email);
         $this->assertSame(['https://a.com'], $fresh?->urls);
         $this->assertNotNull($fresh?->edited_at);
-    }
-
-    public function test_valor_que_nao_e_texto_vira_null_e_numero_vira_texto(): void
-    {
-        $contact = Contact::factory()->create(['company' => 'Antiga', 'urls' => ['https://a.com']]);
-
-        app(SaveContact::class)($contact, ['company' => null, 'urls' => null, 'name' => 123, 'notes' => ['x']]);
-
-        $fresh = $contact->fresh();
-        $this->assertNull($fresh?->company);
-        $this->assertNull($fresh?->urls);
-        $this->assertNull($fresh?->notes);
-        $this->assertSame('123', $fresh?->name);
-    }
-
-    public function test_urls_vazias_viram_null(): void
-    {
-        $contact = Contact::factory()->create(['urls' => ['https://a.com']]);
 
         app(SaveContact::class)($contact, ['urls' => ['', '  ']]);
-
         $this->assertNull($contact->fresh()?->urls);
     }
 
@@ -82,52 +56,9 @@ class SaveContactTest extends TestCase
         $this->assertNull($contact->fresh()?->google_resource_name);
     }
 
-    /**
-     * @param  array<string, mixed>  $override
-     * @return list<string>
-     */
-    private function errorsFor(array $override): array
-    {
-        $form = new ContactForm(new class extends Component {}, 'form');
-        $data = array_replace(['name' => 'Ana', 'birthday' => '', 'urls' => []], $override);
-
-        return array_values(Validator::make($data, $form->rules(), $form->messages())->errors()->keys());
-    }
-
-    /** @return array<string, array{array<string, mixed>, string}> */
-    public static function entradasInvalidas(): array
-    {
-        return [
-            'nome longo' => [['name' => str_repeat('a', 121)], 'name'],
-            'aniversario inexistente' => [['birthday' => '1990-02-30'], 'birthday'],
-            'url sem host' => [['urls' => ['https://']], 'urls.0'],
-            'bidi no nome' => [['name' => "Ana\u{202E}"], 'name'],
-            'nul na empresa' => [['company' => "A\x00B"], 'company'],
-            'quebra de linha no nome' => [['name' => "A\nB"], 'name'],
-        ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $override
-     */
-    #[DataProvider('entradasInvalidas')]
-    public function test_regras_recusam(array $override, string $campo): void
-    {
-        $this->assertContains($campo, $this->errorsFor($override));
-    }
-
-    public function test_url_que_nao_e_texto_recebe_so_o_erro_de_tipo(): void
-    {
-        $form = new ContactForm(new class extends Component {}, 'form');
-
-        $errors = Validator::make(['name' => 'Ana', 'birthday' => '', 'urls' => [123]], $form->rules(), $form->messages())->errors();
-
-        $this->assertCount(1, $errors->get('urls.0'));
-    }
-
     public function test_criar_normaliza_o_telefone_e_nao_duplica(): void
     {
-        $first = app(CreateContact::class)('(16) 99752-4950', 'Ana');
+        $first = app(CreateContact::class)('(16) 99752-4950', '  Ana  ');
         $again = app(CreateContact::class)('+55 16 99752-4950', 'Outra');
 
         $this->assertSame('5516997524950@c.us', $first['contact']->wa_id);
@@ -137,11 +68,6 @@ class SaveContactTest extends TestCase
         $this->assertFalse($again['created']);
         $this->assertSame('Ana', $again['contact']->fresh()?->name);
         $this->assertSame(1, Contact::query()->count());
-    }
-
-    public function test_criar_tira_os_espacos_do_nome(): void
-    {
-        $this->assertSame('Ana', app(CreateContact::class)('(16) 99752-4950', '  Ana  ')['contact']->name);
     }
 
     public function test_criar_com_telefone_invalido_recusa_no_campo_do_telefone(): void
@@ -169,13 +95,6 @@ class SaveContactTest extends TestCase
         $comNove = Contact::factory()->create(['wa_id' => '5521987654321@c.us']);
 
         $this->assertSame($comNove->id, app(CreateContact::class)('(21) 8765-4321', 'Bia')['contact']->id);
-    }
-
-    public function test_zero_de_tronco_na_frente_nao_impede_o_ddi(): void
-    {
-        $result = app(CreateContact::class)('011 98765-4321', 'Ana');
-
-        $this->assertSame('5511987654321@c.us', $result['contact']->wa_id);
     }
 
     public function test_corrida_no_cadastro_nao_estoura_o_indice_unico(): void

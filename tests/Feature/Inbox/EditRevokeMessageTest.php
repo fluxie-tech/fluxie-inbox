@@ -99,20 +99,6 @@ class EditRevokeMessageTest extends TestCase
         $this->assertSame(0, MessageEdit::count());
     }
 
-    public function test_editar_aos_15_min_e_1_s_e_recusado_sem_chamar_o_waha(): void
-    {
-        $late = $this->own(['wa_message_id' => 'LATE1', 'sent_at' => now()->subSeconds(901)]);
-
-        $this->refuses(fn () => $this->edit('x', $late));
-    }
-
-    public function test_texto_vazio_igual_ou_acima_do_limite_e_recusado(): void
-    {
-        foreach (['', '   ', 'Texto original', str_repeat('a', 4097)] as $text) {
-            $this->refuses(fn () => $this->edit($text));
-        }
-    }
-
     public function test_cada_recusa_da_edicao_diz_o_motivo(): void
     {
         $late = $this->own(['wa_message_id' => 'LATE1', 'sent_at' => now()->subSeconds(901)]);
@@ -129,15 +115,15 @@ class EditRevokeMessageTest extends TestCase
         $this->assertSame('Escreva o novo texto.', $reason(fn () => $this->edit('   ')));
         $this->assertSame('O texto não mudou.', $reason(fn () => $this->edit('Texto original')));
         $this->assertSame('A mensagem passa de 4096 caracteres.', $reason(fn () => $this->edit(str_repeat('a', 4097))));
+        Http::assertNothingSent();
     }
 
     public function test_texto_no_limite_de_4096_caracteres_e_aceito_mesmo_com_acento(): void
     {
-        $this->edit(str_repeat('a', 4096));
         $this->edit(str_repeat('ã', 4096));
 
-        Http::assertSentCount(2);
-        $this->assertSame(2, TicketEvent::query()->where('type', 'message_edited')->count());
+        Http::assertSentCount(1);
+        $this->assertSame(1, TicketEvent::query()->where('type', 'message_edited')->count());
     }
 
     public function test_editar_mensagem_de_outro_atendente_ou_do_cliente_e_recusado(): void

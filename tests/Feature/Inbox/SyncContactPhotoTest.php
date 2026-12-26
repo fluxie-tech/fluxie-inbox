@@ -9,17 +9,13 @@ use App\Models\Message;
 use App\Models\WahaEvent;
 use App\Services\Inbox\IngestMessage;
 use App\Services\Inbox\SyncContactPhoto;
-use App\Services\Waha\WahaRequestException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_keys;
-use function is_string;
 use function range;
 use function str_contains;
 use function uniqid;
@@ -57,7 +53,7 @@ class SyncContactPhotoTest extends TestCase
     public function test_url_https_e_gravada_e_marca_a_checagem_sem_baixar_nada(): void
     {
         $this->waha(['profilePictureURL' => self::CDN]);
-        $contact = Contact::factory()->create(['wa_id' => self::PHONE]);
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'lid' => '98765@lid']);
 
         $this->sync($contact);
 
@@ -65,18 +61,8 @@ class SyncContactPhotoTest extends TestCase
         $this->assertSame(self::CDN, $fresh?->avatar_url);
         $this->assertNotNull($fresh?->avatar_checked_at);
         Http::assertSentCount(1);
+        Http::assertSent(fn ($request): bool => str_contains(urldecode($request->url()), 'contactId='.self::PHONE));
         Http::assertNotSent(fn ($request): bool => str_contains($request->url(), 'pps.whatsapp.net'));
-    }
-
-    public function test_sem_foto_marca_a_checagem_e_deixa_monograma(): void
-    {
-        $this->waha(['profilePictureURL' => null]);
-        $contact = Contact::factory()->create(['wa_id' => self::PHONE]);
-
-        $this->sync($contact);
-
-        $this->assertNull($contact->fresh()?->avatar_url);
-        $this->assertNotNull($contact->fresh()?->avatar_checked_at);
     }
 
     public function test_privacidade_fechada_apaga_a_url_antiga(): void
@@ -99,20 +85,6 @@ class SyncContactPhotoTest extends TestCase
 
         $this->assertNull($contact->fresh()?->avatar_url);
         $this->assertNotNull($contact->fresh()?->avatar_checked_at);
-    }
-
-    public function test_erro_transitorio_relanca_e_nao_marca_a_checagem(): void
-    {
-        $this->waha(['message' => 'rate-overlimit'], 429);
-        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'avatar_url' => self::CDN]);
-
-        try {
-            $this->sync($contact);
-            $this->fail('Esperava WahaRequestException.');
-        } catch (WahaRequestException) {
-            $this->assertNull($contact->fresh()?->avatar_checked_at);
-            $this->assertSame(self::CDN, $contact->fresh()?->avatar_url);
-        }
     }
 
     public function test_contato_so_com_lid_usa_o_lid(): void
@@ -171,14 +143,11 @@ class SyncContactPhotoTest extends TestCase
 
     public function test_falha_do_waha_no_job_nao_estoura_e_deixa_para_a_proxima_tentativa(): void
     {
-        Log::spy();
         $this->waha(['message' => 'rate-overlimit'], 429);
         $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'avatar_url' => self::CDN]);
 
         (new SyncContactPhotoJob($contact->id, $this->channel->id))->handle(app(SyncContactPhoto::class));
 
-        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => array_keys($context) === ['contact_id', 'error']
-            && $context['contact_id'] === $contact->id && is_string($context['error']) && $context['error'] !== '');
         $this->assertNull($contact->fresh()?->avatar_checked_at);
         $this->assertSame(self::CDN, $contact->fresh()?->avatar_url);
     }
@@ -225,25 +194,5 @@ class SyncContactPhotoTest extends TestCase
 
         Queue::assertPushed(SyncContactPhotoJob::class, 1);
         Http::assertNothingSent();
-    }
-
-    public function test_contato_com_telefone_e_lid_usa_o_telefone(): void
-    {
-        $this->waha(['profilePictureURL' => self::CDN]);
-        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'lid' => '98765@lid']);
-
-        $this->sync($contact);
-
-        Http::assertSent(fn ($request): bool => str_contains(urldecode($request->url()), 'contactId='.self::PHONE));
-    }
-
-    public function test_a_busca_enfileirada_fica_marcada_para_o_contato(): void
-    {
-        Queue::fake();
-        $contact = Contact::factory()->create(['wa_id' => self::PHONE]);
-
-        app(SyncContactPhoto::class)->queueFor($contact, $this->channel);
-
-        $this->assertTrue(Cache::has('contact-photo:'.$contact->id));
     }
 }

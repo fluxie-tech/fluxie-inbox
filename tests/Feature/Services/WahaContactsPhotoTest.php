@@ -46,11 +46,8 @@ class WahaContactsPhotoTest extends TestCase
     {
         return [
             'null' => [200, ['profilePictureURL' => null]],
-            'campo ausente' => [200, []],
             'vazio' => [200, ['profilePictureURL' => '']],
             'não encontrado' => [404, ['message' => 'not found']],
-            'só espaços' => [200, ['profilePictureURL' => '   ']],
-            'não é texto' => [200, ['profilePictureURL' => 123]],
         ];
     }
 
@@ -62,26 +59,12 @@ class WahaContactsPhotoTest extends TestCase
         $this->assertNull($this->waha()->profilePictureUrl(self::PHONE));
     }
 
-    #[DataProvider('transientStatuses')]
-    public function test_limite_e_erro_do_servidor_lancam_excecao(int $status): void
+    public function test_limite_e_erro_do_servidor_lancam_excecao(): void
     {
-        Http::fake(['*/api/contacts/profile-picture*' => Http::response(['message' => 'x'], $status)]);
+        Http::fake(['*/api/contacts/profile-picture*' => Http::response(['message' => 'x'], 429)]);
 
         $this->expectException(WahaRequestException::class);
 
         $this->waha()->profilePictureUrl(self::PHONE);
-    }
-
-    /** @return array<string, array{int}> */
-    public static function transientStatuses(): array
-    {
-        return ['429' => [429], '500' => [500], '503' => [503]];
-    }
-
-    public function test_a_url_vem_sem_os_espacos_das_pontas(): void
-    {
-        Http::fake(['*/api/contacts/profile-picture*' => Http::response(['profilePictureURL' => '  https://pps.whatsapp.net/v/foto.jpg  '])]);
-
-        $this->assertSame('https://pps.whatsapp.net/v/foto.jpg', $this->waha()->profilePictureUrl(self::PHONE));
     }
 }

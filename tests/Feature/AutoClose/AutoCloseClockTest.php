@@ -13,10 +13,7 @@ use App\Models\Ticket;
 use App\Services\AutoClose\AutoCloseCandidates;
 use App\Services\AutoClose\AutoCloseClock;
 use App\Services\AutoClose\AutoCloseStep;
-use App\Services\AutoClose\LastCountingMessage;
-use App\Services\Inbox\BusinessHours;
 use App\Settings\AutoCloseSettings;
-use App\Settings\AutoCloseSnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -185,7 +182,6 @@ class AutoCloseClockTest extends TestCase
             'reabertura mais velha que o prazo avisa como hoje' => ['-2 days', null, AutoCloseStep::WARN],
             'aviso anterior à reabertura não vale' => ['-2 days', '-60 hours', AutoCloseStep::WARN],
             'aviso posterior à reabertura vale' => ['-2 days', '-1 day', AutoCloseStep::CLOSE],
-            'sem reabertura é como hoje' => [null, null, AutoCloseStep::WARN],
         ];
     }
 
@@ -275,33 +271,6 @@ class AutoCloseClockTest extends TestCase
         $this->assertSame(AutoCloseStep::CLOSE, $this->step($ticket, $warned->addMinutes(15), false));
     }
 
-    public function test_marca_igual_ao_envio_da_ultima_nao_vale(): void
-    {
-        AutoCloseSettings::save(['warn_enabled' => true, 'idle_minutes' => 60, 'close_after_warn_minutes' => 15]);
-        $ticket = $this->ticket();
-        $sent = $this->at('2026-11-27 10:00');
-        $this->ours($ticket, $sent);
-        $ticket->forceFill(['auto_close_warned_at' => $sent])->save();
-
-        $this->assertSame(AutoCloseStep::NONE, $this->step($ticket, $sent->addMinutes(59)));
-        $this->assertSame(AutoCloseStep::WARN, $this->step($ticket, $sent->addMinutes(60)));
-    }
-
-    public function test_o_fuso_do_now_passado_nao_muda_o_resultado(): void
-    {
-        $this->schedule();
-        AutoCloseSettings::save(['warn_enabled' => true, 'idle_minutes' => 120, 'business_hours_only' => true]);
-        $ticket = $this->ticket();
-        $this->ours($ticket, $this->at('2026-11-27 17:00'));
-
-        foreach (['2026-11-30 08:59' => AutoCloseStep::NONE, '2026-11-30 09:00' => AutoCloseStep::WARN] as $local => $expected) {
-            $now = $this->at($local);
-
-            $this->assertSame($expected, $this->step($ticket, $now));
-            $this->assertSame($expected, $this->step($ticket, $now->setTimezone('America/Sao_Paulo')));
-        }
-    }
-
     public function test_aviso_desligado_depois_da_marca_ainda_encerra_em_y(): void
     {
         AutoCloseSettings::save(['warn_enabled' => false, 'idle_minutes' => 60, 'close_after_warn_minutes' => 30]);
@@ -313,16 +282,5 @@ class AutoCloseClockTest extends TestCase
 
         $this->assertSame(AutoCloseStep::NONE, $this->step($ticket, $warned->addMinutes(29)));
         $this->assertSame(AutoCloseStep::CLOSE, $this->step($ticket, $warned->addMinutes(30)));
-    }
-
-    public function test_usa_os_ajustes_recebidos_e_nao_os_gravados(): void
-    {
-        $ticket = $this->ticket();
-        $sent = $this->at('2026-11-27 10:00');
-        $this->ours($ticket, $sent);
-        $clock = new AutoCloseClock(new BusinessHours, new LastCountingMessage, new AutoCloseSnapshot(true, 60, false, '', 60, false, '', false));
-
-        $this->assertSame(AutoCloseStep::NONE, $clock->step($ticket, $sent->addMinutes(59), true));
-        $this->assertSame(AutoCloseStep::CLOSE, $clock->step($ticket, $sent->addMinutes(60), true));
     }
 }

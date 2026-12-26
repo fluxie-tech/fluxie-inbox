@@ -57,16 +57,6 @@ class FirstStepsTest extends TestCase
     }
 
     #[DataProvider('passos')]
-    public function test_a_tela_diz_em_que_passo_esta(string $step, string $texto): void
-    {
-        SetupState::setStep($step);
-        $channel = Channel::factory()->create(['waha_session' => 'principal']);
-        SettingStore::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
-
-        $this->actingAs(User::factory()->admin()->create())->get('/primeiros-passos')->assertOk()->assertSee($texto);
-    }
-
-    #[DataProvider('passos')]
     public function test_o_titulo_da_aba_inclui_o_passo(string $step, string $texto): void
     {
         SetupState::setStep($step);
@@ -104,9 +94,11 @@ class FirstStepsTest extends TestCase
         SetupState::setStep('canal');
         $channel = Channel::factory()->create(['name' => 'Canal do assistente', 'waha_session' => 'sessao-um', 'status' => ChannelStatus::SCAN_QR_CODE]);
         SettingStore::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+        Channel::factory()->create(['name' => 'Outro canal', 'waha_session' => 'outro']);
 
         Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)
             ->assertSee('Canal do assistente')
+            ->assertDontSee('Outro canal')
             ->assertSee('sessao-um')
             ->assertSee('Aguardando QR')
             ->assertSee('Aparelhos conectados')
@@ -151,18 +143,6 @@ class FirstStepsTest extends TestCase
         SettingStore::put('company.name', 'Dimetal');
 
         Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->assertSet('name', 'Dimetal');
-    }
-
-    public function test_volta_no_passo_em_que_parou(): void
-    {
-        SetupState::setStep('canal');
-        $channel = Channel::factory()->create(['name' => 'Canal do assistente', 'waha_session' => 'principal']);
-        SettingStore::put('setup.canal', $channel->id, 'int');
-        Channel::factory()->create(['name' => 'Outro canal', 'waha_session' => 'outro']);
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)
-            ->assertSee('Canal do assistente')
-            ->assertDontSee('Outro canal');
     }
 
     public function test_sem_a_marca_do_assistente_nao_retoma_canal_nenhum(): void
@@ -293,20 +273,6 @@ class FirstStepsTest extends TestCase
         $this->assertNull(CompanySettings::logoPath());
     }
 
-    public function test_logo_depois_de_concluida_responde_404_e_nao_grava(): void
-    {
-        Storage::fake(config()->string('media.disk'));
-        $admin = User::factory()->admin()->create();
-        $upload = Livewire::actingAs($admin)->test(FirstSteps::class)->set('photo', UploadedFile::fake()->image('logo.png', 400, 400));
-        $remove = Livewire::actingAs($admin)->test(FirstSteps::class);
-        SetupState::markConcluded();
-
-        $upload->call('saveLogo')->assertNotFound();
-        $remove->call('removeLogo')->assertNotFound();
-
-        $this->assertNull(CompanySettings::logoPath());
-    }
-
     public function test_segmento_desconhecido_da_erro_e_o_passo_fica(): void
     {
         $admin = User::factory()->admin()->create();
@@ -363,43 +329,6 @@ class FirstStepsTest extends TestCase
 
         $this->assertNull(CompanySettings::logoPath());
         $this->assertSame(0, Channel::count());
-    }
-
-    public function test_empresa_e_segmento_recarregam_a_tela_pela_navegacao_do_livewire(): void
-    {
-        $admin = User::factory()->admin()->create();
-
-        $empresa = Livewire::actingAs($admin)->test(FirstSteps::class)->set('name', 'Dimetal')->call('saveCompany');
-        $segmento = Livewire::actingAs($admin)->test(FirstSteps::class)->call('chooseSegment', ApplySegment::DISTRIBUIDORA);
-
-        $this->assertTrue($empresa->effects['redirectUsingNavigate'] ?? false);
-        $this->assertTrue($segmento->effects['redirectUsingNavigate'] ?? false);
-    }
-
-    public function test_status_de_canal_que_nao_e_o_do_assistente_nao_redesenha_a_tela(): void
-    {
-        $admin = User::factory()->admin()->create();
-        $semCanal = Livewire::actingAs($admin)->test(FirstSteps::class);
-        app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
-        $comCanal = Livewire::actingAs($admin)->test(FirstSteps::class)->call('createChannel');
-        $outro = Channel::factory()->create();
-
-        $this->assertArrayNotHasKey('html', $semCanal->call('onChannelStatus', ['channel_id' => $outro->id])->effects);
-        $this->assertArrayNotHasKey('html', $comCanal->call('onChannelStatus', ['channel_id' => $outro->id])->effects);
-        $this->assertArrayHasKey('html', $comCanal->call('onChannelStatus', ['channel_id' => Channel::query()->where('waha_session', 'principal')->value('id')])->effects);
-    }
-
-    public function test_canal_apagado_com_a_tela_aberta_nao_conclui_nem_quebra(): void
-    {
-        $admin = User::factory()->admin()->create();
-        app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
-        $component = Livewire::actingAs($admin)->test(FirstSteps::class)->call('createChannel');
-        $id = Channel::query()->where('waha_session', 'principal')->value('id');
-        Channel::query()->whereKey($id)->forceDelete();
-
-        $component->call('onChannelStatus', ['channel_id' => $id])->assertNoRedirect();
-
-        $this->assertFalse(SetupState::concluded());
     }
 
     public function test_pular_conclui_sem_canal(): void

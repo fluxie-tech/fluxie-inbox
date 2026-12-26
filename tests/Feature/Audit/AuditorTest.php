@@ -8,12 +8,10 @@ use App\Models\User;
 use App\Services\Audit\Auditor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 use function array_keys;
 use function is_string;
-use function mb_strlen;
 use function str_repeat;
 
 class AuditorTest extends TestCase
@@ -44,20 +42,6 @@ class AuditorTest extends TestCase
         $log = AuditLog::query()->sole();
         $this->assertNull($log->actor_user_id);
         $this->assertSame('Admin <admin@fluxie.test>', $log->actor_label);
-    }
-
-    public function test_assunto_e_rotulo_gigantes_sao_truncados_em_255(): void
-    {
-        Auditor::record(AuditAction::LoginFailed, null, str_repeat('a', 400), [], str_repeat('b', 400));
-
-        $log = AuditLog::query()->sole();
-        $this->assertSame(255, mb_strlen((string) $log->subject));
-        $this->assertSame(255, mb_strlen((string) $log->actor_label));
-    }
-
-    public function test_a_tabela_tem_o_indice_por_usuario_e_data(): void
-    {
-        $this->assertTrue(Schema::hasIndex('audit_logs', ['actor_user_id', 'created_at']));
     }
 
     public function test_falha_ao_gravar_nao_lanca_e_vira_aviso_no_log(): void

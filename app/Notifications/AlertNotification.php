@@ -5,7 +5,7 @@ namespace App\Notifications;
 use Illuminate\Notifications\Notification;
 
 /**
- * Base dos alertas guardados no sino (banco) e entregues na hora (broadcast). O payload leva só ids, `kind` e `level`:
+ * Base dos alertas guardados no sino (banco) e entregues na hora (broadcast). O payload leva só ids e `kind`:
  * texto de cliente nunca entra aqui. A tela e o módulo de som decidem o que mostrar a partir do `kind`.
  */
 abstract class AlertNotification extends Notification

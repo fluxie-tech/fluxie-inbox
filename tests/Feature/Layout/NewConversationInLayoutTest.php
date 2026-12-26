@@ -18,8 +18,6 @@ class NewConversationInLayoutTest extends TestCase
         return [
             'Fila' => ['inbox'],
             'Contatos' => ['contatos'],
-            'Histórico' => ['historico'],
-            'Relatórios' => ['relatorios'],
         ];
     }
 

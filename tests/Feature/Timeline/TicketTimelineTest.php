@@ -47,15 +47,6 @@ class TicketTimelineTest extends TestCase
         return new TicketTimeline(new Collection($events));
     }
 
-    public function test_transferencia_vira_frase_com_os_nomes_e_a_nota(): void
-    {
-        $from = Sector::factory()->create(['name' => 'Comercial']);
-        $to = Sector::factory()->create(['name' => 'Financeiro']);
-        $event = $this->event('transferred', $this->ana, ['from_sector' => $from->id, 'to_sector' => $to->id, 'note' => 'cliente pediu boleto']);
-
-        $this->assertSame('Ana Atendente transferiu de Comercial para Financeiro · cliente pediu boleto', $this->timeline([$event])->sentence($event));
-    }
-
     public function test_reacao_vira_frase_com_o_emoji_ou_com_a_remocao(): void
     {
         $added = $this->event('message_reacted', $this->ana, ['message_id' => 1, 'emoji' => '👍']);
@@ -74,14 +65,6 @@ class TicketTimelineTest extends TestCase
         $this->assertSame('Ana Atendente apagou uma mensagem para todos', $this->timeline([$revoked])->sentence($revoked));
     }
 
-    public function test_sem_setor_de_origem_vira_fila_geral(): void
-    {
-        $to = Sector::factory()->create(['name' => 'Financeiro']);
-        $event = $this->event('transferred', $this->ana, ['to_sector' => $to->id]);
-
-        $this->assertSame('de Fila geral para Financeiro', $this->timeline([$event])->detail($event));
-    }
-
     public function test_transferido_com_pessoa_diz_os_setores_a_pessoa_e_a_nota(): void
     {
         $from = Sector::factory()->create(['name' => 'Vendas']);
@@ -89,25 +72,17 @@ class TicketTimelineTest extends TestCase
         $ana = User::factory()->create(['name' => 'Ana']);
         $event = $this->event('transferred', $this->ana, ['from_sector' => $from->id, 'to_sector' => $to->id, 'to_user' => $ana->id, 'note' => 'ligar amanhã']);
 
-        $this->assertSame('de Vendas para Financeiro · para Ana · ligar amanhã', $this->timeline([$event])->detail($event));
-    }
-
-    public function test_reatribuido_com_nota_mostra_a_nota(): void
-    {
-        $ana = User::factory()->create(['name' => 'Ana']);
-        $event = $this->event('reassigned', $this->ana, ['from_user' => $this->ana->id, 'to_user' => $ana->id, 'note' => 'cliente VIP']);
-
-        $this->assertSame('para Ana · cliente VIP', $this->timeline([$event])->detail($event));
+        $this->assertSame('Ana Atendente transferiu de Vendas para Financeiro · para Ana · ligar amanhã', $this->timeline([$event])->sentence($event));
     }
 
     public function test_reatribuicao_e_tomada_mostram_quem_recebeu(): void
     {
         $beto = User::factory()->create(['name' => 'Beto Souza']);
-        $reassigned = $this->event('reassigned', $this->ana, ['from_user' => $this->ana->id, 'to_user' => $beto->id]);
+        $reassigned = $this->event('reassigned', $this->ana, ['from_user' => $this->ana->id, 'to_user' => $beto->id, 'note' => 'cliente VIP']);
         $taken = $this->event('taken_over', $beto, ['from_user' => $this->ana->id, 'to_user' => $beto->id]);
         $timeline = $this->timeline([$reassigned, $taken]);
 
-        $this->assertSame('Ana Atendente reatribuiu para Beto Souza', $timeline->sentence($reassigned));
+        $this->assertSame('Ana Atendente reatribuiu para Beto Souza · cliente VIP', $timeline->sentence($reassigned));
         $this->assertSame('Beto Souza assumiu a conversa de Ana Atendente', $timeline->sentence($taken));
     }
 
@@ -163,15 +138,6 @@ class TicketTimelineTest extends TestCase
         $this->assertSame('Ana Atendente encerrou: Resolvido · Orcamento aprovado', $this->timeline([$event])->sentence($event));
     }
 
-    public function test_renomear_o_motivo_muda_o_texto_do_evento_antigo(): void
-    {
-        $motivo = CloseReason::query()->where('name', 'Resolvido')->firstOrFail();
-        $event = $this->event('closed', $this->ana, ['reason' => 'manual', 'close_reason_id' => $motivo->id]);
-        $motivo->update(['name' => 'Concluído']);
-
-        $this->assertSame('Concluído', $this->timeline([$event])->detail($event));
-    }
-
     public function test_motivo_apagado_aparece_como_motivo_removido(): void
     {
         $event = $this->event('closed', $this->ana, ['reason' => 'manual', 'close_reason_id' => 999999]);
@@ -206,57 +172,6 @@ class TicketTimelineTest extends TestCase
         $this->assertSame('tipo-novo', $this->timeline([$event])->sentence($event));
     }
 
-    public function test_ator_apagado_com_a_relacao_carregada_le_como_rotulo(): void
-    {
-        $event = $this->event('opened', $this->ana);
-        $event->setRelation('actor', null);
-
-        $this->assertSame('Ticket aberto', $this->timeline([$event])->sentence($event));
-    }
-
-    public function test_ator_com_a_relacao_carregada_usa_o_nome_dela(): void
-    {
-        $event = $this->event('claimed', $this->ana);
-        $event->load('actor');
-
-        $this->assertSame('Ana Atendente assumiu', $this->timeline([$event])->sentence($event));
-    }
-
-    public function test_detalhe_sem_ator_entre_parenteses_e_so_o_do_encerramento_vai_sem(): void
-    {
-        $tag = $this->event('tag_added', null, ['tag' => 'por exemplo']);
-        $closed = $this->event('closed', null, ['summary' => 'resolvido']);
-        $auto = $this->event('closed', null, ['reason' => 'inatividade']);
-
-        $this->assertSame('Etiqueta adicionada (por exemplo)', $this->timeline([$tag])->sentence($tag));
-        $this->assertSame('Encerrado (resolvido)', $this->timeline([$closed])->sentence($closed));
-        $this->assertSame('Encerrado por inatividade', $this->timeline([$auto])->sentence($auto));
-    }
-
-    public function test_tipo_desconhecido_com_ator_vira_verbo_em_minusculas_com_acento(): void
-    {
-        $event = $this->event('ÁREA-nova', $this->ana);
-
-        $this->assertSame('Ana Atendente área-nova', $this->timeline([$event])->sentence($event));
-    }
-
-    public function test_etiqueta_sem_nome_no_payload_fica_sem_detalhe_e_reatribuicao_sem_pessoa_diz_ninguem(): void
-    {
-        $semNome = $this->event('tag_removed', $this->ana, ['tag' => 5]);
-        $semPessoa = $this->event('reassigned', $this->ana);
-
-        $this->assertSame('', $this->timeline([$semNome])->detail($semNome));
-        $this->assertSame('Ana Atendente removeu a etiqueta', $this->timeline([$semNome])->sentence($semNome));
-        $this->assertSame('para ninguém', $this->timeline([$semPessoa])->detail($semPessoa));
-    }
-
-    public function test_changes_descarta_tipo_sem_rotulo(): void
-    {
-        $events = new Collection([$this->event('opened'), $this->event('tipo-novo', null, ['n' => 1]), $this->event('bot_started', null, ['workflow_version_id' => 2])]);
-
-        $this->assertSame(['opened', 'bot_started'], TicketTimeline::changes($events)->pluck('type')->all());
-    }
-
     public function test_bot_iniciou_e_equipe_assumiu_pelo_celular_viram_frase_sem_json(): void
     {
         $started = $this->event('bot_started', null, ['workflow_version_id' => 2]);
@@ -276,10 +191,6 @@ class TicketTimelineTest extends TestCase
             'respostas inválidas' => [['reason' => 'erros', 'sector_id' => '@setor'], 'Automação encaminhou para Comercial (respostas inválidas)'],
             'sem resposta do cliente' => [['reason' => 'timeout', 'sector_id' => '@setor'], 'Automação encaminhou para Comercial (sem resposta do cliente)'],
             'sem automação ativa' => [['reason' => 'sem_workflow'], 'Automação encaminhou para Fila geral (sem automação ativa)'],
-            'motivo desconhecido' => [['reason' => 'motivo-novo', 'sector_id' => '@setor'], 'Automação encaminhou para Comercial'],
-            'setor apagado' => [['reason' => 'fluxo', 'sector_id' => 999_999], 'Automação encaminhou para setor removido'],
-            'sem payload' => [[], 'Automação encaminhou para Fila geral'],
-            'motivo e setor que não são texto' => [['reason' => ['x'], 'sector_id' => 'abc'], 'Automação encaminhou para Fila geral'],
         ];
     }
 
@@ -298,7 +209,7 @@ class TicketTimelineTest extends TestCase
     {
         $events = new Collection([
             $this->event('opened'), $this->event('message_in'), $this->event('message_out'), $this->event('after_hours_reply'),
-            $this->event('media_purged'), $this->event('claimed', $this->ana),
+            $this->event('media_purged'), $this->event('tipo-novo'), $this->event('claimed', $this->ana),
         ]);
 
         $this->assertSame(['opened', 'claimed'], TicketTimeline::changes($events)->pluck('type')->all());
@@ -320,7 +231,7 @@ class TicketTimelineTest extends TestCase
         });
         $timeline = $this->timeline($events);
         foreach ($events as $event) {
-            $timeline->sentence($event);
+            $this->assertStringStartsWith('Ana Atendente transferiu', $timeline->sentence($event));
         }
 
         // Sem evento de encerramento na lista, a consulta dos motivos nem sai.

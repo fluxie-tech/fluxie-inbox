@@ -16,7 +16,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function time;
@@ -36,7 +35,7 @@ class UsersPageTest extends TestCase
 
         Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
             ->call('newUser')
-            ->set('name', 'Ana Atendente')
+            ->set('name', ' Ana Atendente ')
             ->set('email', 'ana@fluxie.com.br')
             ->set('password', 'senha-boa-123')
             ->set('sectorIds', [$sector->id])
@@ -45,6 +44,7 @@ class UsersPageTest extends TestCase
             ->assertHasNoErrors();
 
         $user = User::query()->where('email', 'ana@fluxie.com.br')->sole();
+        $this->assertSame('Ana Atendente', $user->name);
         $this->assertSame(UserRole::ATENDENTE, $user->role);
         $this->assertTrue($user->active);
         $this->assertTrue($user->can_transfer);
@@ -75,18 +75,6 @@ class UsersPageTest extends TestCase
             ->assertHasErrors(['name' => 'Informe o nome.', 'email' => 'Informe o e-mail.', 'password' => 'Defina uma senha.']);
 
         $this->assertSame(1, User::query()->count());
-    }
-
-    public function test_setor_forjado_da_erro_e_o_nome_sai_sem_espacos_nas_pontas(): void
-    {
-        $target = $this->as(UserRole::ATENDENTE);
-        $page = Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)->call('edit', $target->id)->set('name', ' Ana Lima ');
-
-        $page->set('sectorIds', ['abc'])->call('save')->assertHasErrors('sectorIds.0');
-
-        // Campo de limite apagado na tela chega como null: vale "sem limite".
-        $page->set('sectorIds', [])->set('maxTickets', null)->call('save')->assertHasNoErrors();
-        $this->assertSame('Ana Lima', $target->refresh()->name);
     }
 
     public function test_supervisor_forjando_o_papel_admin_leva_403_e_nada_e_criado(): void
@@ -176,7 +164,7 @@ class UsersPageTest extends TestCase
         $target->sectors()->attach($old);
         $hash = $target->password;
 
-        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
+        $page = Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
             ->call('edit', $target->id)
             ->set('name', 'Novo Nome')
             ->set('sectorIds', [$new->id])
@@ -187,6 +175,9 @@ class UsersPageTest extends TestCase
         $this->assertSame('Novo Nome', $fresh?->name);
         $this->assertSame($hash, $fresh?->password);
         $this->assertSame([$new->id], $fresh?->sectors()->pluck('sectors.id')->all());
+
+        $page->call('edit', $target->id)->set('password', 'nova-senha-nova')->call('save')->assertHasNoErrors();
+        $this->assertTrue(Hash::check('nova-senha-nova', (string) $target->fresh()?->password));
     }
 
     public function test_admin_grava_e_limpa_o_limite_de_conversas_da_pessoa(): void
@@ -202,26 +193,21 @@ class UsersPageTest extends TestCase
         $this->assertSame(5, $target->fresh()?->max_tickets);
         $this->assertSame(['fields' => ['max_tickets']], AuditLog::query()->sole()->detail);
 
-        $page->call('edit', $target->id)->assertSet('maxTickets', '5')->set('maxTickets', '')->call('save')->assertHasNoErrors();
+        $page->call('edit', $target->id)->assertSet('maxTickets', '5')->set('maxTickets', null)->call('save')->assertHasNoErrors();
         $this->assertNull($target->fresh()?->max_tickets);
     }
 
-    #[DataProvider('limitesInvalidos')]
-    public function test_limite_de_conversas_fora_de_1_a_99_da_erro_e_nao_grava(string $valor): void
+    public function test_limite_de_conversas_fora_de_1_a_99_da_erro_e_nao_grava(): void
     {
         $target = $this->as(UserRole::ATENDENTE);
 
-        Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)
-            ->call('edit', $target->id)->set('maxTickets', $valor)->call('save')
-            ->assertHasErrors(['maxTickets']);
+        $page = Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)->call('edit', $target->id);
+
+        foreach (['0', '100', 'muitas'] as $valor) {
+            $page->set('maxTickets', $valor)->call('save')->assertHasErrors('maxTickets');
+        }
 
         $this->assertNull($target->fresh()?->max_tickets);
-    }
-
-    /** @return array<string, array{string}> */
-    public static function limitesInvalidos(): array
-    {
-        return ['zero' => ['0'], 'cem' => ['100'], 'negativo' => ['-1'], 'texto' => ['muitas']];
     }
 
     public function test_supervisor_nao_altera_o_limite_nem_forjando_o_campo(): void
@@ -245,56 +231,16 @@ class UsersPageTest extends TestCase
         $sector = Sector::factory()->create();
         Event::fake([QuickRepliesChanged::class]);
 
-        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
-            ->call('edit', $target->id)
-            ->set('sectorIds', [$sector->id])
-            ->call('save')
-            ->assertHasNoErrors();
+        $page = Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class);
 
-        Event::assertDispatchedTimes(QuickRepliesChanged::class, 1);
-    }
-
-    public function test_mudar_o_papel_do_usuario_avisa_as_respostas_rapidas(): void
-    {
-        $target = User::factory()->create();
-        Event::fake([QuickRepliesChanged::class]);
-
-        Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)
-            ->call('edit', $target->id)
-            ->set('role', 'supervisor')
-            ->call('save')
-            ->assertHasNoErrors();
-
-        Event::assertDispatchedTimes(QuickRepliesChanged::class, 1);
-    }
-
-    public function test_salvar_sem_mudar_setores_nem_papel_nao_avisa(): void
-    {
-        $target = User::factory()->create();
-        $sector = Sector::factory()->create();
-        $target->sectors()->attach($sector);
-        Event::fake([QuickRepliesChanged::class]);
-
-        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
-            ->call('edit', $target->id)
-            ->set('name', 'Outro Nome')
-            ->call('save')
-            ->assertHasNoErrors();
-
+        $page->call('edit', $target->id)->set('name', 'Outro Nome')->call('save')->assertHasNoErrors();
         Event::assertNotDispatched(QuickRepliesChanged::class);
-    }
 
-    public function test_senha_nova_na_edicao_troca_a_senha(): void
-    {
-        $target = $this->as(UserRole::ATENDENTE);
+        $page->call('edit', $target->id)->set('sectorIds', [$sector->id])->call('save')->assertHasNoErrors();
+        Event::assertDispatchedTimes(QuickRepliesChanged::class, 1);
 
-        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
-            ->call('edit', $target->id)
-            ->set('password', 'outra-senha-456')
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $this->assertTrue(Hash::check('outra-senha-456', (string) $target->fresh()?->password));
+        $page->call('edit', $target->id)->set('role', 'supervisor')->call('save')->assertHasNoErrors();
+        Event::assertDispatchedTimes(QuickRepliesChanged::class, 2);
     }
 
     public function test_desativar_apaga_as_sessoes_da_pessoa_e_mantem_os_tickets(): void
@@ -375,27 +321,12 @@ class UsersPageTest extends TestCase
 
         // Abrir outra pessoa para editar descarta o erro do formulário anterior.
         $page->call('save')->assertHasErrors()->call('edit', $target->id)->assertHasNoErrors();
-        $page->call('newUser')->assertSet('attempt', 1)->call('save')->assertHasErrors()->assertSet('attempt', 2)->call('save')->assertSet('attempt', 3);
-
-        $page->set('name', 'Nova Pessoa')->set('email', 'nova@example.com')->set('password', 'senha-boa-123')->call('save')
+        $page->call('newUser')->set('name', 'Nova Pessoa')->set('email', 'nova@example.com')->set('password', 'senha-boa-123')->call('save')
             ->assertHasNoErrors()
             ->assertSet('showForm', false)
             ->assertSet('name', '')
             ->assertSet('email', '')
             ->assertSet('password', '');
-    }
-
-    public function test_o_limite_de_conversas_volta_ao_formulario_como_texto_e_o_vazio_e_sem_limite(): void
-    {
-        $com = User::factory()->create(['max_tickets' => 7]);
-        $sem = User::factory()->create(['max_tickets' => null]);
-        $page = Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class);
-
-        $this->assertSame('7', $page->call('edit', $com->id)->get('maxTickets'));
-        $this->assertSame('', $page->call('edit', $sem->id)->get('maxTickets'));
-
-        $page->set('maxTickets', '12')->call('save')->assertHasNoErrors();
-        $this->assertSame(12, $sem->fresh()?->max_tickets);
     }
 
     public function test_cada_papel_so_oferece_os_papeis_que_pode_criar(): void

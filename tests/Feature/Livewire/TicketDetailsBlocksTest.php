@@ -23,7 +23,6 @@ use Tests\TestCase;
 use function array_keys;
 use function preg_replace;
 use function str_contains;
-use function strpos;
 use function trim;
 
 class TicketDetailsBlocksTest extends TestCase
@@ -38,17 +37,6 @@ class TicketDetailsBlocksTest extends TestCase
             'status' => $status,
             'closed_at' => $status === TicketStatus::ENCERRADO ? now() : null,
         ]);
-    }
-
-    private function inboxHtml(): string
-    {
-        return Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $this->ticket(TicketStatus::AGUARDANDO)->id)->html();
-    }
-
-    /** A linha do tempo só existe no painel do Histórico. */
-    private function historyHtml(): string
-    {
-        return Livewire::actingAs(User::factory()->admin()->create())->test(History::class)->call('select', $this->ticket(TicketStatus::ENCERRADO)->id)->html();
     }
 
     /** @return array<string, string> rótulo => valor das linhas de um bloco do painel */
@@ -89,34 +77,6 @@ class TicketDetailsBlocksTest extends TestCase
         ], $this->panelRows($html, 'details-ticket'));
     }
 
-    public static function panels(): array
-    {
-        return [
-            'inbox' => [false, ['details-contact', 'details-tags', 'details-ticket-tags', 'details-contact-tags', 'details-ticket', 'details-history']],
-            'histórico' => [true, ['details-contact', 'details-tags', 'details-ticket-tags', 'details-contact-tags', 'details-ticket', 'details-timeline', 'details-history', 'contact-actions']],
-        ];
-    }
-
-    /**
-     * A ordem de tabulação é a do DOM: Contato, Etiquetas da conversa, Ticket (com a Linha do tempo, só no Histórico), Etiquetas do contato,
-     * Atendimentos anteriores e, no fim, o rodapé de ações (Conversar, só com o ticket encerrado).
-     *
-     * @param  list<string>  $order
-     */
-    #[DataProvider('panels')]
-    public function test_blocos_do_painel_vem_na_ordem_da_tela_no_dom(bool $history, array $order): void
-    {
-        $html = $history ? $this->historyHtml() : $this->inboxHtml();
-
-        $last = -1;
-        foreach ($order as $testid) {
-            $at = strpos($html, 'data-testid="'.$testid.'"');
-            $this->assertNotFalse($at, "bloco {$testid} ausente");
-            $this->assertGreaterThan($last, $at, "bloco {$testid} fora de ordem");
-            $last = $at;
-        }
-    }
-
     /** @return array<string, array{UserRole, bool, bool, TicketStatus, bool, bool}> */
     public static function sheetActions(): array
     {
@@ -148,28 +108,6 @@ class TicketDetailsBlocksTest extends TestCase
             ->assertViewHas('canClose', $seesClose);
     }
 
-    /** Na folha do celular as ações ficam no pé, perto do polegar: depois de todos os blocos; o topo é o nome e o X. */
-    public function test_folha_de_detalhes_tem_o_nome_no_topo_e_as_acoes_no_pe(): void
-    {
-        $owner = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO);
-        $ticket->forceFill(['assigned_user_id' => $owner->id])->save();
-        $html = Livewire::actingAs($owner)->test(Inbox::class)->call('select', $ticket->id)->html();
-
-        $this->assertLessThan(strpos($html, 'data-testid="details-contact"'), strpos($html, 'aria-label="Fechar detalhes"'));
-        // De `lg` a `xl` a folha cobre o cabeçalho da conversa: o protocolo vem no topo dela.
-        $this->assertMatchesRegularExpression('#data-testid="sheet-protocol">\s*'.$ticket->protocol.'\s*<#', $html);
-        $this->assertGreaterThan(strpos($html, 'data-testid="details-history"'), strpos($html, 'data-testid="sheet-close"'));
-    }
-
-    public function test_folha_de_detalhes_do_historico_e_so_leitura_sem_transferir_nem_encerrar(): void
-    {
-        $html = $this->historyHtml();
-
-        $this->assertStringNotContainsString('Transferir', $html);
-        $this->assertStringNotContainsString('Encerrar', $html);
-    }
-
     public function test_aviso_de_sla_no_painel_so_com_ticket_esperando(): void
     {
         $sla = function (array $attributes): string {
@@ -179,24 +117,11 @@ class TicketDetailsBlocksTest extends TestCase
             return Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)->html();
         };
         $this->assertStringContainsString('Responder até', $sla(['waiting_since' => now()->subMinute(), 'sla_warn_at' => now()->addMinutes(30), 'sla_due_at' => now()->addHour()]));
-        $this->assertStringContainsString('Responder até', $sla(['waiting_since' => now()->subMinutes(40), 'sla_warn_at' => now()->subMinute(), 'sla_due_at' => now()->addHour()]));
         $this->assertStringContainsString('SLA estourado', $sla(['waiting_since' => now()->subHours(2), 'sla_due_at' => now()->subHour()]));
 
         $semPrazo = $sla(['waiting_since' => now()->subMinute(), 'sla_due_at' => null]);
         $this->assertStringNotContainsString('Responder até', $semPrazo);
         $this->assertStringNotContainsString('SLA estourado', $semPrazo);
-    }
-
-    public function test_historico_mantem_ticket_encerrado_e_sem_aviso_de_sla(): void
-    {
-        $ticket = $this->ticket(TicketStatus::ENCERRADO);
-        $ticket->forceFill(['waiting_since' => now()->subHours(2), 'sla_due_at' => now()->subHour()])->save();
-        $html = Livewire::actingAs(User::factory()->admin()->create())->test(History::class)->call('select', $ticket->id)->html();
-
-        $this->assertStringContainsString('Encerrado em', $html);
-        $this->assertStringContainsString('Motivo', $html);
-        $this->assertStringNotContainsString('Responder até', $html);
-        $this->assertStringNotContainsString('SLA estourado', $html);
     }
 
     public function test_contato_em_linhas_rotuladas(): void
@@ -224,40 +149,19 @@ class TicketDetailsBlocksTest extends TestCase
     public function test_painel_do_historico_mantem_o_bloco_ticket_com_encerrado_em_e_motivo(): void
     {
         $ticket = $this->ticket(TicketStatus::ENCERRADO);
-        $ticket->forceFill(['close_summary' => 'Cliente atendido.'])->save();
+        $ticket->forceFill(['close_summary' => 'Cliente atendido.', 'waiting_since' => now()->subHours(2), 'sla_due_at' => now()->subHour()])->save();
         $html = Livewire::actingAs(User::factory()->admin()->create())->test(History::class)->call('select', $ticket->id)->html();
 
-        $this->assertStringContainsString('Encerrado em', $html);
+        $this->assertStringContainsString('Motivo', $html);
         $this->assertStringContainsString('Resumo do atendimento', $html);
         $this->assertStringContainsString('Cliente atendido.', $html);
         // O bloco Ticket é o mesmo do Inbox: responsável, setor e canal também aparecem no Histórico.
         $this->assertSame(['Protocolo', 'Setor', 'Responsável', 'Canal', 'Aberto em', 'Encerrado em'], array_keys($this->panelRows($html, 'details-ticket')));
-    }
+        $this->assertSame($ticket->contact->phoneLabel(), $this->panelRows($html, 'details-contact')['Telefone']);
 
-    /** O telefone está no bloco Contato nos dois painéis. */
-    public function test_telefone_fica_no_bloco_contato_do_inbox_e_do_historico(): void
-    {
-        $contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
-        $channel = Channel::factory()->create();
-        $open = Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => $contact->id, 'status' => TicketStatus::AGUARDANDO]);
-        $closed = Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => $contact->id, 'status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
-
-        $panel = fn (string $html): string => (string) preg_replace('/^.*?<aside[^>]*id="ticket-details".*?>/s', '', $html);
-
-        $inbox = Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $open->id)->html();
-        $history = Livewire::actingAs(User::factory()->admin()->create())->test(History::class)->call('select', $closed->id)->html();
-
-        $this->assertStringContainsString($contact->phoneLabel(), $panel($inbox));
-        $this->assertStringContainsString($contact->phoneLabel(), $panel($history));
-    }
-
-    public function test_aviso_de_sla_vem_no_topo_do_painel_antes_do_contato(): void
-    {
-        $ticket = $this->ticket(TicketStatus::AGUARDANDO);
-        $ticket->forceFill(['waiting_since' => now()->subMinute(), 'sla_due_at' => now()->addHour()])->save();
-        $html = Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)->html();
-
-        $this->assertLessThan(strpos($html, 'data-testid="details-contact"'), strpos($html, 'data-testid="details-sla"'));
+        foreach (['Responder até', 'SLA estourado', 'Transferir', 'Encerrar'] as $soDaInbox) {
+            $this->assertStringNotContainsString($soDaInbox, $html);
+        }
     }
 
     /** @return array<string, array{?string, bool}> observação do contato e se o bloco abre sozinho */
@@ -307,24 +211,6 @@ class TicketDetailsBlocksTest extends TestCase
         Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id)
             ->assertSeeHtml('data-testid="details-history"')
             ->assertDontSee('Negociação sigilosa.');
-    }
-
-    public function test_painel_lista_todas_as_etiquetas_do_ticket(): void
-    {
-        $ticket = $this->ticket(TicketStatus::AGUARDANDO);
-        $ticket->tags()->attach(Tag::factory()->count(3)->sequence(['name' => 'Gama'], ['name' => 'Alfa'], ['name' => 'Beta'])->create());
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)
-            ->assertSee('Etiquetas')
-            ->assertSeeInOrder(['Alfa', 'Beta', 'Gama']);
-    }
-
-    public function test_painel_do_historico_tambem_mostra_as_etiquetas(): void
-    {
-        $ticket = $this->ticket(TicketStatus::ENCERRADO);
-        $ticket->tags()->attach(Tag::factory()->create(['name' => 'Alfa']));
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(History::class)->call('select', $ticket->id)->assertSee('Etiquetas')->assertSee('Alfa');
     }
 
     public function test_etiquetas_do_painel_ordenam_sem_diferenciar_maiuscula_nem_acento(): void

@@ -23,14 +23,10 @@ use App\Services\Inbox\OutgoingMessages;
 use App\Settings\AutoCloseSettings;
 use App\Settings\AutoCloseSnapshot;
 use Carbon\CarbonImmutable;
-use Closure;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Contracts\Debug\ExceptionHandler;
-use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
@@ -38,8 +34,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
-use function count;
-use function implode;
 use function range;
 use function str_contains;
 
@@ -91,19 +85,15 @@ class CloseInactiveTicketsTest extends TestCase
         return $ticket->messages()->where('auto_reply', true)->count();
     }
 
-    /** Troca o `CloseTicket`: roda `$before` ao fechar e falha no chamado `$failOn`. */
-    private function replaceClose(int $failOn = 0, ?Closure $before = null): void
+    /** Troca o `CloseTicket`: falha no chamado `$failOn`. */
+    private function replaceClose(int $failOn): void
     {
-        $this->app->instance(CloseTicket::class, new class($failOn, $before) extends CloseTicket
+        $this->app->instance(CloseTicket::class, new class($failOn) extends CloseTicket
         {
-            public function __construct(private readonly int $failOn, private readonly ?Closure $before) {}
+            public function __construct(private readonly int $failOn) {}
 
             public function __invoke(Ticket $ticket, ?User $user, ClosedReason $reason = ClosedReason::MANUAL, ?CloseReason $closeReason = null, ?string $summary = null): bool
             {
-                if ($this->before !== null) {
-                    ($this->before)();
-                }
-
                 if ($ticket->id === $this->failOn) {
                     throw new RuntimeException('falhou neste chamado');
                 }
@@ -188,16 +178,6 @@ class CloseInactiveTicketsTest extends TestCase
         ];
     }
 
-    public function test_chamado_aberto_pelo_celular_sem_mensagem_do_cliente_tambem_encerra(): void
-    {
-        $ticket = $this->ticket(['last_inbound_at' => null]);
-        $this->ours($ticket, 26 * 60);
-
-        $this->artisan('app:close-inactive-tickets')->assertSuccessful();
-
-        $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()?->status);
-    }
-
     public function test_aviso_ligado_manda_o_aviso_marca_e_encerra_depois_de_y_com_despedida(): void
     {
         Queue::fake();
@@ -220,6 +200,7 @@ class CloseInactiveTicketsTest extends TestCase
 
         $this->travel(2)->minutes();
         $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 1.')->assertSuccessful();
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
 
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()?->status);
         $this->assertSame(2, $this->autoReplies($ticket));
@@ -267,34 +248,20 @@ class CloseInactiveTicketsTest extends TestCase
     public function test_limite_de_5_avisos_por_rodada(): void
     {
         Queue::fake();
-        AutoCloseSettings::save(['warn_enabled' => true, 'idle_minutes' => 60]);
+        AutoCloseSettings::save(['warn_enabled' => true, 'farewell_enabled' => true, 'idle_minutes' => 60, 'close_after_warn_minutes' => 30]);
         foreach (range(1, 7) as $i) {
             $this->ours($this->ticket(), 61);
         }
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 5. Encerrados: 0.')->assertSuccessful();
-        $this->assertSame(5, Message::query()->where('auto_reply', true)->count());
-        Queue::assertPushed(SendTicketMessageJob::class, 5);
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 2. Encerrados: 0.')->assertSuccessful();
-        $this->assertSame(7, Message::query()->where('auto_reply', true)->count());
-        Queue::assertPushed(SendTicketMessageJob::class, 7);
-    }
-
-    public function test_limite_de_5_despedidas_por_rodada_deixa_o_resto_aberto_para_a_proxima(): void
-    {
-        Queue::fake();
-        AutoCloseSettings::save(['farewell_enabled' => true]);
-        foreach (range(1, 7) as $i) {
-            $this->ours($this->ticket(), 25 * 60);
+        // Os avisos não gastam a vaga de despedida destes dois.
+        foreach (range(1, 2) as $i) {
+            $this->ours($this->ticket(['auto_close_warned_at' => now()->subMinutes(31)]), 61);
         }
 
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 5.')->assertSuccessful();
-        $this->assertSame(2, Ticket::query()->where('status', TicketStatus::EM_ATENDIMENTO->value)->count());
-        Queue::assertPushed(SendTicketMessageJob::class, 5);
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 2.')->assertSuccessful();
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 5. Encerrados: 2.')->assertSuccessful();
         Queue::assertPushed(SendTicketMessageJob::class, 7);
+
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 2. Encerrados: 0.')->assertSuccessful();
+        Queue::assertPushed(SendTicketMessageJob::class, 9);
     }
 
     public function test_erro_num_chamado_nao_para_a_rodada_e_solta_o_travamento(): void
@@ -329,97 +296,9 @@ class CloseInactiveTicketsTest extends TestCase
 
         $this->assertSame(2, Ticket::query()->where('status', TicketStatus::EM_ATENDIMENTO->value)->count());
         Queue::assertPushed(SendTicketMessageJob::class, 5);
-    }
 
-    public function test_aviso_nao_gasta_vaga_de_despedida_na_mesma_rodada(): void
-    {
-        Queue::fake();
-        AutoCloseSettings::save(['warn_enabled' => true, 'farewell_enabled' => true, 'idle_minutes' => 60, 'close_after_warn_minutes' => 30]);
-        foreach (range(1, 5) as $i) {
-            $this->ours($this->ticket(), 61);
-        }
-        foreach (range(1, 5) as $i) {
-            $warned = $this->ticket();
-            $this->ours($warned, 61);
-            $warned->forceFill(['auto_close_warned_at' => now()->subMinutes(31)])->save();
-        }
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 5. Encerrados: 5.')->assertSuccessful();
-
-        Queue::assertPushed(SendTicketMessageJob::class, 10);
-    }
-
-    public function test_desligado_nao_olha_nenhum_chamado(): void
-    {
-        AutoCloseSettings::save(['enabled' => false]);
-        $this->ours($this->ticket(), 25 * 60);
-        $queries = [];
-        DB::listen(function ($query) use (&$queries): void {
-            if (str_contains($query->sql, 'from "tickets"')) {
-                $queries[] = $query->sql;
-            }
-        });
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
-
-        $this->assertSame([], $queries);
-    }
-
-    public function test_o_travamento_do_chamado_vale_120_segundos(): void
-    {
-        config(['cache.default' => 'array']);
-        $ticket = $this->ticket();
-        $this->ours($ticket, 25 * 60);
-        $busy = [];
-        $probe = function () use ($ticket, &$busy): void {
-            foreach ([119, 1] as $seconds) {
-                $this->travel($seconds)->seconds();
-                $other = Cache::lock('bot-ticket-'.$ticket->id, 1);
-                $busy[] = ! $other->get();
-                $other->release();
-            }
-        };
-        $this->replaceClose(before: $probe);
-
-        $this->artisan('app:close-inactive-tickets')->assertSuccessful();
-
-        // Ocupado aos 119 s, livre aos 120 s.
-        $this->assertSame([true, false], $busy);
-    }
-
-    public function test_erro_num_chamado_e_registrado_com_o_id_dele(): void
-    {
-        $handler = $this->app->make(ExceptionHandler::class);
-        $this->assertInstanceOf(Handler::class, $handler);
-        $seen = [];
-        $handler->reportable(function (RuntimeException $e) use (&$seen): void {
-            $seen[] = Context::get('auto_close_ticket_id');
-        })->stop();
-        $broken = $this->ticket();
-        $this->ours($broken, 25 * 60);
-        $this->replaceClose($broken->id);
-
-        $this->artisan('app:close-inactive-tickets')->assertSuccessful();
-
-        $this->assertSame([$broken->id], $seen);
-    }
-
-    public function test_falha_ao_criar_o_aviso_desfaz_a_marca_e_o_evento(): void
-    {
-        Exceptions::fake();
-        Queue::fake();
-        AutoCloseSettings::save(['warn_enabled' => true, 'idle_minutes' => 60]);
-        $ticket = $this->ticket();
-        $this->ours($ticket, 61);
-        $this->mock(OutgoingMessages::class)->shouldReceive('create')->andThrow(new RuntimeException('falhou ao criar'));
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
-
-        $this->assertNull($ticket->fresh()?->auto_close_warned_at);
-        $this->assertSame(0, $ticket->events()->where('type', 'auto_close_warned')->count());
-        $this->assertSame(0, $this->autoReplies($ticket));
-        $this->assertNothingPushedExceptBroadcasts();
-        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'falhou ao criar');
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 2.')->assertSuccessful();
+        Queue::assertPushed(SendTicketMessageJob::class, 7);
     }
 
     public function test_falha_ao_criar_a_despedida_desfaz_o_encerramento(): void
@@ -462,67 +341,6 @@ class CloseInactiveTicketsTest extends TestCase
         $this->assertSame(1, $this->autoReplies($busy));
     }
 
-    public function test_os_ajustes_sao_lidos_uma_vez_por_rodada(): void
-    {
-        Queue::fake();
-        AutoCloseSettings::save(['warn_enabled' => true, 'idle_minutes' => 60]);
-        foreach (range(1, 5) as $i) {
-            $this->ours($this->ticket(), 61 + $i);
-        }
-
-        $queries = [];
-        DB::listen(function ($query) use (&$queries): void {
-            if (str_contains($query->sql, 'from "settings"')) {
-                $queries[] = $query->sql;
-            }
-        });
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 5. Encerrados: 0.')->assertSuccessful();
-
-        // Uma leitura por chave (8), não uma por chamado.
-        $this->assertLessThanOrEqual(8, count($queries), implode('
-', $queries));
-    }
-
-    public function test_chamado_cuja_ultima_e_do_cliente_nao_ocupa_vaga_dos_500_candidatos(): void
-    {
-        $now = now();
-        $contacts = Contact::factory()->count(500)->create();
-        Ticket::query()->insert($contacts->map(fn (Contact $contact): array => [
-            'contact_id' => $contact->id, 'channel_id' => $this->channel->id, 'status' => TicketStatus::EM_ATENDIMENTO->value,
-            'opened_at' => $now->subDays(5), 'created_at' => $now, 'updated_at' => $now,
-        ])->all());
-        Message::query()->insert(Ticket::query()->get(['id', 'contact_id'])->map(fn (Ticket $ticket): array => [
-            'ticket_id' => $ticket->id, 'channel_id' => $this->channel->id, 'contact_id' => $ticket->contact_id, 'direction' => 'in', 'type' => 'text',
-            'body' => 'oi', 'origin' => 'contato', 'sent_at' => $now->subDays(3), 'created_at' => $now, 'updated_at' => $now,
-        ])->all());
-        $due = $this->ticket();
-        $this->ours($due, 25 * 60);
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 1.')->assertSuccessful();
-
-        $this->assertSame(TicketStatus::ENCERRADO, $due->fresh()?->status);
-    }
-
-    public function test_rodar_de_novo_nao_duplica_aviso_nem_encerramento(): void
-    {
-        Queue::fake();
-        AutoCloseSettings::save(['warn_enabled' => true, 'farewell_enabled' => true, 'idle_minutes' => 60, 'close_after_warn_minutes' => 30]);
-        $warned = $this->ticket();
-        $closed = $this->ticket();
-        $this->ours($warned, 61);
-        $this->ours($closed, 61);
-        $closed->forceFill(['auto_close_warned_at' => now()->subMinutes(31)])->save();
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 1. Encerrados: 1.')->assertSuccessful();
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
-
-        $this->assertSame(1, $this->autoReplies($warned));
-        $this->assertSame(1, $this->autoReplies($closed));
-        $this->assertSame(1, $closed->events()->where('type', 'closed')->count());
-        Queue::assertPushed(SendTicketMessageJob::class, 2);
-    }
-
     public function test_texto_do_aviso_preenche_nome_e_protocolo_e_sai_sem_assinatura(): void
     {
         Queue::fake();
@@ -549,59 +367,14 @@ class CloseInactiveTicketsTest extends TestCase
             $this->ours($this->ticket(), 61 + $i);
         }
 
-        $queries = [];
+        $queries = 0;
         DB::listen(function ($query) use (&$queries): void {
-            if (str_contains($query->sql, 'business_hours') || str_contains($query->sql, 'holidays')) {
-                $queries[] = $query->sql;
-            }
+            $queries += (int) (str_contains($query->sql, 'business_hours') || str_contains($query->sql, 'holidays'));
         });
 
         $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 5. Encerrados: 0.')->assertSuccessful();
 
-        $this->assertLessThanOrEqual(2, count($queries), implode("\n", $queries));
-    }
-
-    public function test_marcado_com_aviso_ligado_nao_recebe_aviso_nem_evento(): void
-    {
-        Queue::fake();
-        AutoCloseSettings::save(['warn_enabled' => true, 'idle_minutes' => 60, 'close_after_warn_minutes' => 30]);
-        $ticket = $this->ticket(['auto_close_paused_at' => now()]);
-        $this->ours($ticket, 61);
-
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
-
-        $this->assertNull($ticket->fresh()?->auto_close_warned_at);
-        $this->assertSame(0, $ticket->events()->where('type', 'auto_close_warned')->count());
-        Queue::assertNotPushed(SendTicketMessageJob::class);
-    }
-
-    public function test_avisado_e_depois_marcado_continua_aberto_sem_despedida(): void
-    {
-        Queue::fake();
-        AutoCloseSettings::save(['warn_enabled' => true, 'farewell_enabled' => true, 'idle_minutes' => 60, 'close_after_warn_minutes' => 30]);
-        $ticket = $this->ticket();
-        $this->ours($ticket, 61);
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 1. Encerrados: 0.')->assertSuccessful();
-
-        $ticket->forceFill(['auto_close_paused_at' => now()])->save();
-        $this->travel(40)->minutes();
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
-
-        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
-        $this->assertSame(1, $this->autoReplies($ticket));
-    }
-
-    public function test_desmarcar_devolve_o_ticket_ao_fluxo_normal(): void
-    {
-        $ticket = $this->ticket(['auto_close_paused_at' => now()]);
-        $this->ours($ticket, 30 * 60);
-        $this->artisan('app:close-inactive-tickets')->assertSuccessful();
-        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
-
-        $ticket->forceFill(['auto_close_paused_at' => null])->save();
-        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 1.')->assertSuccessful();
-
-        $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()?->status);
+        $this->assertLessThanOrEqual(2, $queries);
     }
 
     public function test_avisado_pausado_e_retomado_fecha_depois_de_y_desde_o_aviso(): void

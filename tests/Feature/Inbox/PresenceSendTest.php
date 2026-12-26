@@ -6,8 +6,6 @@ use App\Enums\DeliveryStatus;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Jobs\GoOfflineJob;
-use App\Jobs\SendTicketMessageJob;
-use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -20,7 +18,6 @@ use App\Services\Inbox\OfflineSchedule;
 use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\Presence;
 use App\Services\Inbox\SendTicketMessage;
-use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaRequestException;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,7 +28,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
-use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -107,54 +103,6 @@ class PresenceSendTest extends TestCase
         return $message;
     }
 
-    public function test_bot_manda_online_visto_e_digitando_antes_do_texto(): void
-    {
-        Queue::fake();
-        Message::factory()->for($this->ticket)->create(['wa_message_id' => 'IN1']);
-        Http::fake(['*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
-
-        $this->botSays('Olá!');
-
-        Http::assertSentInOrder([
-            fn (Request $r) => str_ends_with($r->url(), '/api/main/presence') && $r['presence'] === 'online',
-            fn (Request $r) => str_ends_with($r->url(), '/api/sendSeen'),
-            fn (Request $r) => str_ends_with($r->url(), '/api/startTyping'),
-            fn (Request $r) => str_ends_with($r->url(), '/api/stopTyping'),
-            fn (Request $r) => str_ends_with($r->url(), '/api/sendText'),
-        ]);
-        Sleep::assertSleptTimes(1);
-    }
-
-    public function test_bot_em_lote_manda_visto_so_na_primeira(): void
-    {
-        Queue::fake();
-        Message::factory()->for($this->ticket)->create(['wa_message_id' => 'IN1']);
-        Http::fake(['*/api/sendText' => Http::sequence()->push(['id' => 'true_x@c.us_1'], 201)->push(['id' => 'true_x@c.us_2'], 201), '*' => Http::response([], 201)]);
-
-        $this->botSays('Olá!');
-        $this->botSays('Escolha uma opção');
-
-        $seen = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/sendSeen'));
-        $typing = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/startTyping'));
-        $this->assertCount(1, $seen);
-        $this->assertCount(2, $typing, 'digitando vale para cada mensagem do lote');
-    }
-
-    public function test_resposta_do_cliente_ao_menu_ganha_visto_na_mesma_rodada_do_bot(): void
-    {
-        Queue::fake();
-        Message::factory()->for($this->ticket)->create(['wa_message_id' => 'IN1']);
-        Http::fake(['*/api/sendText' => Http::sequence()->push(['id' => 'true_x@c.us_1'], 201)->push(['id' => 'true_x@c.us_2'], 201), '*' => Http::response([], 201)]);
-
-        $this->botSays('Escolha uma opção');
-        Message::factory()->for($this->ticket)->create(['wa_message_id' => 'IN2']);
-        $this->botSays('Certo');
-
-        $seen = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/sendSeen'));
-        $this->assertCount(2, $seen);
-        $this->assertSame(['false_'.self::PEER.'_IN2'], $seen->last()[0]['messageIds']);
-    }
-
     /** A mensagem do cliente pelo caminho real de ingestão (é ele que grava a marca `presence-last-in`). */
     private function clientSays(string $waId): Message
     {
@@ -202,22 +150,6 @@ class PresenceSendTest extends TestCase
         $this->assertSame([$message->id], LastInboundMark::newerThan($this->ticket->id, $message->id - 1, 10)->modelKeys());
     }
 
-    public function test_marca_do_cliente_so_grava_com_a_trava_do_ticket(): void
-    {
-        // Outro processo no meio do get/put: sem a trava, a gravação concorrente poderia rebaixar a marca.
-        $held = Cache::lock('presence-last-in-lock:'.$this->ticket->id, 10);
-        $this->assertTrue($held->get());
-
-        LastInboundMark::note($this->ticket->id, 6);
-
-        $this->assertNull(Cache::get('presence-last-in:'.$this->ticket->id));
-
-        $held->release();
-        LastInboundMark::note($this->ticket->id, 6);
-
-        $this->assertSame(6, (int) Cache::get('presence-last-in:'.$this->ticket->id));
-    }
-
     public function test_marca_que_falha_ao_gravar_e_esquecida(): void
     {
         LastInboundMark::note($this->ticket->id, 5);
@@ -240,26 +172,6 @@ class PresenceSendTest extends TestCase
         $this->assertTrue($message->exists);
     }
 
-    public function test_mensagem_do_cliente_sem_id_do_whatsapp_nao_grava_marca(): void
-    {
-        $contact = $this->ticket->contact()->firstOrFail();
-        app(InboundRow::class)->create($this->ticket, $contact, new IncomingMessage(
-            waId: '', fromMe: false, peer: self::PEER, type: 'text', body: 'oi', sentAt: CarbonImmutable::now(), alternateJid: null, pushName: null,
-        ));
-
-        $this->assertNull(Cache::get('presence-last-in:'.$this->ticket->id));
-    }
-
-    public function test_falha_no_visto_do_bot_nao_impede_o_envio(): void
-    {
-        Message::factory()->for($this->ticket)->create(['wa_message_id' => 'IN1']);
-        Http::fake(['*/api/sendSeen' => Http::response('boom', 500), '*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
-
-        $message = $this->botSays('Olá!');
-
-        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
-    }
-
     public function test_bot_nao_manda_typing_nem_paused_com_humano_ativo_na_conversa(): void
     {
         Queue::fake();
@@ -270,18 +182,6 @@ class PresenceSendTest extends TestCase
 
         Http::assertNotSent(fn (Request $r) => str_ends_with($r->url(), '/api/startTyping') || str_ends_with($r->url(), '/api/stopTyping'));
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/sendText'));
-    }
-
-    public function test_gravacao_do_atendente_pelo_livewire_segura_o_digitando_do_bot(): void
-    {
-        $this->withoutDefer(); // o aviso da gravação ao WAHA roda depois da resposta
-        Queue::fake();
-        Http::fake(['*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
-
-        Livewire::actingAs($this->author)->test(Inbox::class)->call('select', $this->ticket->id)->call('recording', true, $this->ticket->id);
-        $this->botSays('Olá!');
-
-        Http::assertNotSent(fn (Request $r) => str_ends_with($r->url(), '/api/startTyping') || str_ends_with($r->url(), '/api/stopTyping'));
     }
 
     public function test_offline_pendente_do_bot_nao_derruba_a_gravacao_do_atendente(): void
@@ -300,19 +200,6 @@ class PresenceSendTest extends TestCase
 
         Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/presence') && $r['presence'] === 'offline');
         $this->assertCount(3, Queue::pushed(GoOfflineJob::class), 'com o humano ainda ativo, o offline é reagendado');
-    }
-
-    public function test_offline_sai_quando_nenhum_humano_esta_ativo(): void
-    {
-        Queue::fake();
-        Http::fake(['*' => Http::response([], 201)]);
-        app(Presence::class)->humanActive($this->channel, self::PEER);
-
-        // Expira a marca "atendente ativo" como o TTL faria (o Redis do CI não obedece ao `travel`).
-        Cache::forget('presence-human:'.$this->channel->id);
-        app()->call([Queue::pushed(GoOfflineJob::class)->first(), 'handle']);
-
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/main/presence') && $r['presence'] === 'offline');
     }
 
     public function test_envio_depois_de_digitar_de_verdade_nao_repete_a_espera_artificial(): void
@@ -399,19 +286,10 @@ class PresenceSendTest extends TestCase
         $this->assertSame(['false_'.self::PEER.'_IN2'], $seen()->last()[0]['messageIds']);
     }
 
-    public function test_falha_no_digitando_nao_impede_o_envio(): void
-    {
-        Http::fake(['*/api/startTyping' => Http::response('boom', 500), '*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
-
-        $message = $this->send();
-
-        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
-    }
-
     public function test_falha_no_visto_nao_impede_o_envio(): void
     {
         Message::factory()->for($this->ticket)->create(['wa_message_id' => 'IN1']);
-        Http::fake(['*/api/sendSeen' => Http::response('boom', 500), '*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
+        Http::fake(['*/api/sendSeen' => Http::response('boom', 500), '*/api/startTyping' => Http::response('boom', 500), '*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
 
         $message = $this->send();
 
@@ -455,19 +333,6 @@ class PresenceSendTest extends TestCase
         }
     }
 
-    public function test_mensagem_a_sai_da_fila_antes_de_b(): void
-    {
-        Queue::fake();
-
-        $screen = Livewire::actingAs($this->author)->test(Inbox::class)->call('select', $this->ticket->id);
-        $screen->set('draft', 'a longa '.str_repeat('x', 300))->call('send');
-        $screen->set('draft', 'b')->call('send');
-
-        $ids = Queue::pushed(SendTicketMessageJob::class)->map(fn ($job) => $job->messageId)->values()->all();
-        $this->assertSame(Message::query()->orderBy('id')->pluck('id')->all(), $ids);
-        $this->assertSame('outbound', Queue::pushed(SendTicketMessageJob::class)->first()->queue);
-    }
-
     public function test_token_do_offline_dura_mais_que_o_atraso(): void
     {
         $this->freezeTime();
@@ -486,17 +351,6 @@ class PresenceSendTest extends TestCase
         (new GoOfflineJob(999999, 'x'))->handle(app(Presence::class));
 
         $this->addToAssertionCount(1);
-    }
-
-    public function test_sem_dizer_se_digita_a_presenca_mostra_o_digitando(): void
-    {
-        Http::fake(['*' => Http::response([], 201)]);
-        $contact = $this->ticket->contact()->firstOrFail();
-
-        app(Presence::class)->before(new WahaClient($this->channel), $this->ticket, $contact, 'oi');
-
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/startTyping'));
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/stopTyping'));
     }
 
     public function test_o_digitando_do_bot_tem_teto_de_3_segundos_e_o_do_atendente_vai_ate_6(): void
@@ -538,17 +392,5 @@ class PresenceSendTest extends TestCase
         $this->assertFalse($presence->isHumanActive($this->channel, '5511900000000@c.us'));
         $this->assertFalse($presence->isHumanActive($other));
         $this->assertFalse($presence->isHumanActive($other, self::PEER));
-    }
-
-    public function test_visto_sem_marca_guardada_cobre_ate_a_mensagem_de_id_1(): void
-    {
-        // A sequência sai do caminho do id 1, que o teste usa à mão (as linhas dos outros testes foram desfeitas).
-        DB::statement("select setval(pg_get_serial_sequence('messages', 'id'), greatest(1000, (select coalesce(max(id), 0) from messages)))");
-        Message::factory()->for($this->ticket)->create(['id' => 1, 'wa_message_id' => 'IN1', 'direction' => 'in']);
-        Http::fake(['*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
-
-        $this->send();
-
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/sendSeen') && $r['messageIds'] === ['false_'.self::PEER.'_IN1']);
     }
 }

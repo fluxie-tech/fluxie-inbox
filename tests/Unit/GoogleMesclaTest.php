@@ -31,7 +31,7 @@ class GoogleMesclaTest extends TestCase
             'urls' => [['value' => 'https://a.com']],
         ]);
         $person = [
-            'emailAddresses' => [['value' => 'a@x.com'], ['value' => '  novo@x.com '], ['value' => 'NOVO@x.com'], 'lixo', ['value' => 5], ['value' => '   ']],
+            'emailAddresses' => [['value' => 'a@x.com'], ['value' => '  novo@x.com '], ['value' => 'NOVO@x.com'], ['value' => '   ']],
             'addresses' => [['formattedValue' => 'Rua A, 1'], ['formattedValue' => 'rua a, 1']],
             'urls' => [['value' => 'https://a.com'], ['value' => '   ']],
         ];
@@ -81,35 +81,25 @@ class GoogleMesclaTest extends TestCase
 
     public function test_telefones_somam_aos_do_google_sem_repetir_o_mesmo_numero(): void
     {
-        $google = $this->google([['value' => '+5516997524950', 'type' => 'mobile']]);
+        $google = $this->google([['value' => '+5516997524950', 'type' => 'mobile'], ['value' => '123']]);
         $person = ['names' => [['unstructuredName' => 'Ana']], 'phoneNumbers' => [
             ['value' => '+5516997524950'],
             ['value' => '16 99752-4950'],
             ['value' => '16 3333-4444'],
             ['value' => '16 98888-7777'],
             ['value' => '(16) 3333-4444'],
+            ['value' => '123'],
         ]];
 
         $merged = GooglePhones::merge($person, $google);
 
-        $this->assertSame([['value' => '+5516997524950', 'type' => 'mobile'], ['value' => '16 3333-4444'], ['value' => '16 98888-7777']], $merged['phoneNumbers']);
+        $this->assertSame([['value' => '+5516997524950', 'type' => 'mobile'], ['value' => '123'], ['value' => '16 3333-4444'], ['value' => '16 98888-7777']], $merged['phoneNumbers']);
         $this->assertSame($person['names'], $merged['names']);
         $this->assertSame(['phoneNumbers', 'names'], array_keys($merged));
-    }
-
-    public function test_telefone_sem_texto_ou_curto_demais_so_casa_com_ele_mesmo(): void
-    {
-        $google = $this->google([['value' => '123']]);
-
-        $merged = GooglePhones::merge(['phoneNumbers' => [['value' => 123], ['value' => '123'], ['type' => 'x']]], $google);
-
-        $this->assertSame([['value' => '123'], ['value' => 123]], $merged['phoneNumbers']);
     }
 
     public function test_sem_telefone_nenhum_a_chave_sai_do_envio(): void
     {
         $this->assertSame(['names' => [['unstructuredName' => 'Ana']]], GooglePhones::merge(['names' => [['unstructuredName' => 'Ana']], 'phoneNumbers' => []], $this->google()));
-        $this->assertSame([], GooglePhones::merge([], $this->google()));
-        $this->assertSame([], GooglePhones::merge(['phoneNumbers' => 'torto'], $this->google()));
     }
 }

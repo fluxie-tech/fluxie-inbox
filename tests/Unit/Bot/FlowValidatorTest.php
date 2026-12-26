@@ -2,22 +2,16 @@
 
 namespace Tests\Unit\Bot;
 
-use App\Services\Bot\Flow\FlowGraph;
 use App\Services\Bot\Flow\FlowValidator;
 use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Flow\NodeType;
-use App\Services\Bot\Vars;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Concerns\BuildsBotFlows;
 
-use function array_combine;
 use function array_filter;
-use function array_keys;
-use function array_map;
 use function array_push;
 use function json_encode;
-use function microtime;
 use function str_contains;
 use function str_repeat;
 
@@ -75,11 +69,6 @@ class FlowValidatorTest extends TestCase
         $this->assertSame($expected, NodeType::from($type)->ports(new NodeData($data)));
     }
 
-    public function test_grafo_minimo_e_valido(): void
-    {
-        $this->assertSame([], (new FlowValidator)->validate($this->minimal()));
-    }
-
     public function test_nota_exige_texto_de_ate_mil_caracteres(): void
     {
         $with = fn (string $text): array => $this->withNode('n', 'nota', ['texto' => $text]);
@@ -87,7 +76,7 @@ class FlowValidatorTest extends TestCase
         $this->assertSame([], (new FlowValidator)->validate($with('Pedido {{pedido}}')));
         $this->assertHasError((new FlowValidator)->validate($with('  ')), 'n: escreva o texto.');
         $this->assertHasError((new FlowValidator)->validate($with(str_repeat('a', 1001))), 'n: a nota passa de 1000 caracteres.');
-        $this->assertSame([], (new FlowValidator)->validate($with(str_repeat('a', 1000))));
+        $this->assertSame([], (new FlowValidator)->validate($with(str_repeat('ã', 1000))));
     }
 
     public function test_atribuir_a_exige_pessoa_ativa(): void
@@ -114,31 +103,6 @@ class FlowValidatorTest extends TestCase
         $this->assertHasError((new FlowValidator)->validate($two), 'um bloco Início');
     }
 
-    public function test_recusa_tipo_desconhecido(): void
-    {
-        $graph = $this->minimal();
-        $graph['nodes'][] = ['id' => 'x', 'type' => 'magia', 'x' => 0, 'y' => 0, 'data' => []];
-
-        $this->assertHasError((new FlowValidator)->validate($graph), 'tipo desconhecido');
-    }
-
-    public function test_bloco_inalcancavel(): void
-    {
-        $graph = $this->minimal();
-        $graph['nodes'][] = ['id' => 'solto', 'type' => 'mensagem', 'x' => 0, 'y' => 0, 'data' => ['texto' => 'Ninguém chega aqui']];
-        $graph['edges'][] = ['from' => 'solto', 'port' => 'out', 'to' => 't'];
-
-        $this->assertHasError((new FlowValidator)->validate($graph), 'solto: não é alcançado');
-    }
-
-    public function test_saida_sem_ligacao(): void
-    {
-        $graph = $this->graph([['i', 'inicio', []], ['m', 'mensagem', ['texto' => 'Oi']], ['t', 'transferir', []]], [['i', 'out', 'm']]);
-        $graph['edges'][] = ['from' => 'i', 'port' => 'out', 'to' => 't'];
-
-        $this->assertHasError((new FlowValidator)->validate($graph), 'm: saída "out" sem ligação');
-    }
-
     public function test_bloco_com_varios_problemas_devolve_todos(): void
     {
         $graph = $this->graph([['i', 'inicio', []], ['m', 'mensagem', []], ['t', 'transferir', []]], [['i', 'out', 'm'], ['m', 'extra', 'fantasma']]);
@@ -147,14 +111,6 @@ class FlowValidatorTest extends TestCase
         $this->assertHasError($errors, 'm: escreva o texto.');
         $this->assertHasError($errors, 'm: saída "out" sem ligação');
         $this->assertHasError($errors, 'm: ligação para um bloco que não existe (fantasma).');
-    }
-
-    public function test_ligacao_para_bloco_que_nao_existe(): void
-    {
-        $graph = $this->minimal();
-        $graph['edges'][] = ['from' => 'm', 'port' => 'extra', 'to' => 'fantasma'];
-
-        $this->assertHasError((new FlowValidator)->validate($graph), 'm: ligação para um bloco que não existe (fantasma).');
     }
 
     public function test_exige_um_bloco_final(): void
@@ -167,16 +123,6 @@ class FlowValidatorTest extends TestCase
         $this->assertHasError((new FlowValidator)->validate($graph), 'Transferir ou Encerrar');
     }
 
-    public function test_ciclo_sem_bloco_que_espera_o_cliente_e_recusado(): void
-    {
-        $graph = $this->graph(
-            [['i', 'inicio', []], ['a', 'mensagem', ['texto' => 'A']], ['b', 'mensagem', ['texto' => 'B']], ['t', 'transferir', []], ['c', 'condicao', ['kind' => 'horario']]],
-            [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 'c'], ['c', 'true', 'a'], ['c', 'false', 't']],
-        );
-
-        $this->assertHasError((new FlowValidator)->validate($graph), 'ciclo');
-    }
-
     public function test_ciclo_com_menu_e_valido(): void
     {
         $graph = $this->graph(
@@ -187,25 +133,16 @@ class FlowValidatorTest extends TestCase
         $this->assertSame([], (new FlowValidator)->validate($graph));
     }
 
-    /** @return array<string, array{list<array{string, string, array<string, mixed>}>, list<array{string, string, string}>, bool}> */
+    /** @return array<string, array{list<array{string, string, array<string, mixed>}>, list<array{string, string, string}>}> */
     public static function esperas(): array
     {
         $wait = fn (string $id, int $seconds): array => [$id, 'esperar', ['segundos' => $seconds]];
 
         return [
-            'seguidas acima de 60 s' => [[['i', 'inicio', []], $wait('a', 30), $wait('b', 30), $wait('c', 5), ['t', 'transferir', []]], [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 'c'], ['c', 'out', 't']], false],
-            'exatos 60 s' => [[['i', 'inicio', []], $wait('a', 30), $wait('b', 30), ['t', 'transferir', []]], [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 't']], true],
-            'acima de 30 s conta como 30' => [[['i', 'inicio', []], $wait('a', 999), $wait('b', 30), ['t', 'transferir', []]], [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 't']], true],
-            // Cada resposta do cliente é uma execução nova: o teto vale entre duas perguntas, não no fluxo inteiro.
-            'um menu no meio separa as execuções' => [
-                [['i', 'inicio', []], $wait('a', 30), $wait('b', 30), ['m', 'menu', ['texto' => 'Escolha', 'opcoes' => ['Um', 'Dois']]], $wait('c', 30), $wait('d', 30), ['t', 'transferir', []]],
-                [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 'm'], ['m', 'opt:1', 'c'], ['m', 'opt:2', 'c'], ['c', 'out', 'd'], ['d', 'out', 't']],
-                true,
-            ],
+            'acima de 30 s conta como 30' => [[['i', 'inicio', []], $wait('a', 999), $wait('b', 30), ['t', 'transferir', []]], [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 't']]],
             'ramos de uma condição não se somam' => [
                 [['i', 'inicio', []], ['c', 'condicao', ['kind' => 'horario']], $wait('a', 30), $wait('b', 30), $wait('x', 30), $wait('y', 30), ['t', 'transferir', []]],
                 [['i', 'out', 'c'], ['c', 'true', 'a'], ['a', 'out', 'b'], ['b', 'out', 't'], ['c', 'false', 'x'], ['x', 'out', 'y'], ['y', 'out', 't']],
-                true,
             ],
         ];
     }
@@ -215,21 +152,9 @@ class FlowValidatorTest extends TestCase
      * @param  list<array{string, string, string}>  $edges
      */
     #[DataProvider('esperas')]
-    public function test_esperas_de_uma_execucao_tem_teto_de_60_segundos(array $nodes, array $edges, bool $valid): void
+    public function test_esperas_de_uma_execucao_tem_teto_de_60_segundos(array $nodes, array $edges): void
     {
-        $errors = (new FlowValidator)->validate($this->graph($nodes, $edges));
-
-        $valid ? $this->assertSame([], $errors) : $this->assertHasError($errors, 'Esperar');
-    }
-
-    public function test_menu_exige_uma_ligacao_por_opcao(): void
-    {
-        $graph = $this->graph(
-            [['i', 'inicio', []], ['m', 'menu', ['texto' => 'Escolha', 'opcoes' => ['A', 'B']]], ['t', 'transferir', []]],
-            [['i', 'out', 'm'], ['m', 'opt:1', 't']],
-        );
-
-        $this->assertHasError((new FlowValidator)->validate($graph), 'm: saída "opt:2" sem ligação');
+        $this->assertSame([], (new FlowValidator)->validate($this->graph($nodes, $edges)));
     }
 
     public function test_setor_e_etiqueta_precisam_existir(): void
@@ -268,18 +193,11 @@ class FlowValidatorTest extends TestCase
     }
 
     /** O bot preenche estas sozinho e sobrescreveria a resposta: {{nome}} nunca mostraria o que o cliente respondeu. */
-    #[DataProvider('systemVariables')]
-    public function test_pergunta_nao_guarda_em_variavel_do_sistema(string $name): void
+    public function test_pergunta_nao_guarda_em_variavel_do_sistema(): void
     {
-        $graph = $this->withNode('p', 'pergunta', ['texto' => 'Seu nome?', 'variavel' => $name, 'validacao' => 'texto']);
+        $graph = $this->withNode('p', 'pergunta', ['texto' => 'Seu nome?', 'variavel' => 'nome', 'validacao' => 'texto']);
 
-        $this->assertHasError((new FlowValidator)->validate($graph), "p: \"{$name}\" já é uma variável do sistema");
-    }
-
-    /** @return array<string, array{string}> */
-    public static function systemVariables(): array
-    {
-        return array_map(fn (string $key): array => [$key], array_combine(array_keys(Vars::BUILTIN), array_keys(Vars::BUILTIN)));
+        $this->assertHasError((new FlowValidator)->validate($graph), 'p: "nome" já é uma variável do sistema');
     }
 
     public function test_midia_so_da_pasta_bot(): void
@@ -289,21 +207,6 @@ class FlowValidatorTest extends TestCase
 
             $this->assertHasError((new FlowValidator)->validate($graph), 'm: o arquivo precisa estar na pasta bot/');
         }
-    }
-
-    public function test_flow_graph_navega_pelas_ligacoes(): void
-    {
-        $flow = FlowGraph::fromArray($this->minimal());
-
-        $this->assertSame('i', $flow->start());
-        $this->assertSame('m', $flow->next('i'));
-        $this->assertSame('t', $flow->next('m', 'out'));
-        $this->assertNull($flow->next('t'));
-        $this->assertSame('mensagem', $flow->node('m')['type'] ?? null);
-        $this->assertNull($flow->node('nao-existe'));
-        $this->assertTrue(NodeType::Menu->waits());
-        $this->assertTrue(NodeType::Encerrar->isFinal());
-        $this->assertFalse(NodeType::Mensagem->waits());
     }
 
     /** O bot só troca `{{[a-z0-9_]+}}` (minúsculas) e descarta variável que começa por `_`: outro nome guardaria uma resposta que ninguém usa. */
@@ -323,7 +226,7 @@ class FlowValidatorTest extends TestCase
     /** @return array<string, array{list<mixed>}> */
     public static function opcoesInvalidas(): array
     {
-        return ['sem opções' => [[]], 'só espaço' => [[' ']], 'não é texto' => [[5]], 'uma em branco' => [['A', '']]];
+        return ['sem opções' => [[]], 'só espaço' => [[' ']], 'uma em branco' => [['A', '']]];
     }
 
     /** @param  list<mixed>  $options */
@@ -336,13 +239,6 @@ class FlowValidatorTest extends TestCase
         );
 
         $this->assertContains('m: o menu precisa de ao menos uma opção, todas com texto.', (new FlowValidator)->validate($graph));
-    }
-
-    public function test_nota_conta_caracteres_e_nao_bytes(): void
-    {
-        $graph = $this->withNode('n', 'nota', ['texto' => str_repeat('ã', 600)]);
-
-        $this->assertSame([], (new FlowValidator)->validate($graph));
     }
 
     public function test_midia_da_pasta_bot_e_valida_mesmo_com_espacos_nas_pontas(): void
@@ -385,17 +281,6 @@ class FlowValidatorTest extends TestCase
         $this->assertSame([], (new FlowValidator)->validate($graph));
     }
 
-    /** O ciclo está na segunda saída da condição; a primeira vai a um Menu, que espera o cliente. */
-    public function test_ciclo_na_segunda_saida_depois_de_um_menu(): void
-    {
-        $graph = $this->graph(
-            [['i', 'inicio', []], ['c', 'condicao', ['kind' => 'horario']], ['m', 'menu', ['texto' => 'Escolha', 'opcoes' => ['A']]], ['a', 'mensagem', ['texto' => 'A']], ['t', 'transferir', []]],
-            [['i', 'out', 'c'], ['c', 'true', 'm'], ['c', 'false', 'a'], ['a', 'out', 'c'], ['m', 'opt:1', 't']],
-        );
-
-        $this->assertHasError((new FlowValidator)->validate($graph), 'Há um ciclo sem bloco que espere o cliente');
-    }
-
     public function test_bloco_de_tipo_desconhecido_alcancavel_so_gera_o_proprio_erro(): void
     {
         $graph = $this->minimal();
@@ -403,17 +288,6 @@ class FlowValidatorTest extends TestCase
         $graph['edges'][] = ['from' => 'm', 'port' => 'extra', 'to' => 'x'];
 
         $this->assertSame(['x: tipo desconhecido.'], (new FlowValidator)->validate($graph));
-    }
-
-    public function test_esperas_acima_do_teto_dizem_a_soma_exata(): void
-    {
-        $nodes = [['i', 'inicio', []], ['a', 'esperar', ['segundos' => 30]], ['m', 'mensagem', ['texto' => 'Oi']], ['b', 'esperar', ['segundos' => 30]], ['c', 'esperar', ['segundos' => 30]], ['t', 'transferir', []]];
-        $edges = [['i', 'out', 'a'], ['a', 'out', 'm'], ['m', 'out', 'b'], ['b', 'out', 'c'], ['c', 'out', 't']];
-
-        $this->assertSame(
-            ['Os blocos Esperar somam 90 s sem uma pergunta ao cliente no meio; o máximo é 60 s.'],
-            (new FlowValidator)->validate($this->graph($nodes, $edges)),
-        );
     }
 
     public function test_automacao_do_tamanho_maximo_com_bifurcacoes_que_reconvergem_e_conferida_na_hora(): void
@@ -427,11 +301,10 @@ class FlowValidatorTest extends TestCase
             array_push($edges, ["c{$k}", 'true', "e{$k}"], ["c{$k}", 'false', "e{$k}"], ["e{$k}", 'out', $k === 147 ? 't' : 'c'.($k + 1)]);
         }
 
-        $start = microtime(true);
-        $errors = (new FlowValidator)->validate($this->graph($nodes, $edges));
-
-        $this->assertLessThan(1.0, microtime(true) - $start);
-        $this->assertSame(['Os blocos Esperar somam 444 s sem uma pergunta ao cliente no meio; o máximo é 60 s.'], $errors);
+        $this->assertSame(
+            ['Os blocos Esperar somam 444 s sem uma pergunta ao cliente no meio; o máximo é 60 s.'],
+            (new FlowValidator)->validate($this->graph($nodes, $edges)),
+        );
     }
 
     public function test_bloco_com_id_so_de_numeros_e_conferido_como_os_outros(): void

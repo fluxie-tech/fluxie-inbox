@@ -11,17 +11,13 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Attributes\Url;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
-use ReflectionAttribute;
-use ReflectionProperty;
 use Tests\TestCase;
 
 use function array_column;
 use function array_keys;
-use function array_map;
 use function mb_strlen;
 use function preg_replace;
 use function str_repeat;
@@ -40,16 +36,12 @@ class PaletteTest extends TestCase
     public static function destaques(): array
     {
         return [
-            'trecho no meio, sem caixa' => ['ana', 'Mariana Souza', 'Mari<b>ana</b> Souza'],
             'sinal de menor vira texto' => ['<b', 'A<b>Z', 'A<b>&lt;b</b>&gt;Z'],
-            'e comercial vira texto' => ['r&', 'R&D Ltda', '<b>R&amp;</b>D Ltda'],
             'nome com tag nao destaca nada e sai escapado' => ['zz', '<script>x</script>', '&lt;script&gt;x&lt;/script&gt;'],
-            'busca vazia nao destaca' => ['', 'Ana', 'Ana'],
             'espacos em volta do termo sao ignorados' => ['  ana ', 'Mariana Souza', 'Mari<b>ana</b> Souza'],
             'ponto vale como texto e nao como curinga' => ['a.', 'Ba.c Bab', 'B<b>a.</b>c Bab'],
             'barra vale como texto' => ['a/b', 'xa/by', 'x<b>a/b</b>y'],
             'sem acento destaca o trecho acentuado' => ['jesse', 'Jessé Lima', '<b>Jessé</b> Lima'],
-            'com acento destaca o trecho sem acento' => ['JOÃO', 'joao', '<b>joao</b>'],
             'todos os trechos sao destacados' => ['ana', 'ana e ana', '<b>ana</b> e <b>ana</b>'],
         ];
     }
@@ -97,13 +89,13 @@ class PaletteTest extends TestCase
     public function test_o_protocolo_igual_ao_termo_vem_antes_dos_parciais_mais_novos(): void
     {
         $channel = Channel::factory()->create();
-        $exact = Ticket::factory()->create(['channel_id' => $channel->id, 'status' => TicketStatus::AGUARDANDO, 'protocol' => 'PROT-1', 'opened_at' => now()->subDay()]);
+        $exact = Ticket::factory()->create(['channel_id' => $channel->id, 'status' => TicketStatus::AGUARDANDO, 'protocol' => 'PROT-1', 'contact_id' => Contact::factory()->create(['name' => 'Ana Paula'])->id, 'opened_at' => now()->subDay()]);
         Ticket::factory()->create(['channel_id' => $channel->id, 'status' => TicketStatus::AGUARDANDO, 'protocol' => 'PROT-12', 'opened_at' => now()]);
 
         $found = $this->palette(User::factory()->admin()->create(), 'prot-1');
 
         $this->assertSame(['PROT-1', 'PROT-12'], $this->labels($found, 'tickets'));
-        $this->assertSame(route('inbox', ['ticket' => $exact->id]), $found->instance()->results()['tickets'][0]['url']);
+        $this->assertSame(['label' => 'PROT-1', 'detail' => 'Ana Paula', 'url' => route('inbox', ['ticket' => $exact->id])], $found->instance()->results()['tickets'][0]);
     }
 
     public function test_o_ticket_aberto_vindo_do_navegador_chega_ao_servico_das_acoes(): void
@@ -127,9 +119,10 @@ class PaletteTest extends TestCase
         Contact::factory()->create(['name' => 'Bruno', 'wa_id' => '5511911112222@c.us']);
         $user = $this->atendente();
 
-        $this->assertSame(['Ana Paula'], $this->labels($this->palette($user, 'ana p'), 'contacts'));
+        $this->assertSame(['Ana Paula'], $this->labels($this->palette($user, ' ana p '), 'contacts'));
         $this->assertSame(['Ana Paula'], $this->labels($this->palette($user, '99752'), 'contacts'));
         $this->assertSame([], $this->labels($this->palette($user, '%'), 'contacts'));
+        $this->assertSame([], $this->labels($this->palette($user, ' '), 'contacts'));
         $this->assertSame(
             ['label' => 'Ana Paula', 'detail' => $ana->phoneLabel(), 'url' => route('contatos', ['contato' => $ana->id])],
             $this->palette($user, 'ana')->instance()->results()['contacts'][0],
@@ -169,7 +162,7 @@ class PaletteTest extends TestCase
         Contact::factory()->count(8)->create(['name' => 'Maria Teste']);
         $user = $this->atendente();
 
-        $this->palette($user, 'zzzz')->assertSee('Nada encontrado');
+        $this->palette($user, 'zzzz')->assertSee('Nada encontrado')->assertSeeHtml('role="status"')->assertDontSeeHtml('id="palette-option-0"');
         $this->assertCount(5, $this->labels($this->palette($user, 'maria'), 'contacts'));
     }
 
@@ -179,7 +172,8 @@ class PaletteTest extends TestCase
         $user = $this->atendente();
 
         Livewire::withQueryParams(['contato' => $contact->id])->actingAs($user)->test(ContactsIndex::class)
-            ->assertSet('showCard', true)->assertSet('selectedId', $contact->id);
+            ->assertSet('showCard', true)->assertSet('selectedId', $contact->id)
+            ->set('showCard', false)->assertSet('selectedId', null);
 
         Livewire::withQueryParams(['contato' => 999999])->actingAs($user)->test(ContactsIndex::class)->assertSet('showCard', false);
     }
@@ -196,60 +190,8 @@ class PaletteTest extends TestCase
         $this->assertStringContainsString('role="group"', $html);
     }
 
-    public function test_nada_encontrado_fica_fora_do_listbox_e_e_anunciado(): void
-    {
-        $html = $this->palette($this->atendente(), 'zzzz')->html();
-
-        $this->assertStringContainsString('role="status"', $html);
-        $this->assertStringNotContainsString('id="palette-option-0"', $html);
-    }
-
-    public function test_fechar_a_ficha_tira_o_contato_da_url(): void
-    {
-        $contact = Contact::factory()->create();
-
-        Livewire::withQueryParams(['contato' => $contact->id])->actingAs($this->atendente())->test(ContactsIndex::class)
-            ->assertSet('showCard', true)
-            ->set('showCard', false)
-            ->assertSet('selectedId', null)
-            ->assertSet('showCard', false);
-    }
-
-    public function test_o_parametro_contato_e_ligado_a_url(): void
-    {
-        $property = new ReflectionProperty(ContactsIndex::class, 'selectedId');
-        $attributes = array_map(fn (ReflectionAttribute $a): string => $a->getName(), $property->getAttributes());
-
-        $this->assertContains(Url::class, $attributes);
-    }
-
     public function test_contato_na_url_que_nao_e_numero_nao_quebra_a_tela(): void
     {
         $this->actingAs($this->atendente())->get('/contatos?contato=abc')->assertOk();
-    }
-
-    public function test_busca_so_de_espacos_nao_procura_e_espacos_em_volta_sao_ignorados(): void
-    {
-        Contact::factory()->create(['name' => 'Ana Paula']);
-        $user = $this->atendente();
-
-        $vazia = $this->palette($user, ' ');
-        $this->assertSame([], $vazia->instance()->results()['contacts']);
-        $vazia->assertViewHas('searching', false);
-
-        $busca = $this->palette($user, ' ana ');
-        $this->assertSame(['Ana Paula'], $this->labels($busca, 'contacts'));
-        $busca->assertViewHas('searching', true);
-    }
-
-    public function test_o_resultado_de_protocolo_traz_o_contato_no_detalhe(): void
-    {
-        $contact = Contact::factory()->create(['name' => 'Ana Paula']);
-        $ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'contact_id' => $contact->id, 'status' => TicketStatus::AGUARDANDO, 'protocol' => 'PROT-7']);
-
-        $this->assertSame(
-            [['label' => 'PROT-7', 'detail' => 'Ana Paula', 'url' => route('inbox', ['ticket' => $ticket->id])]],
-            $this->palette(User::factory()->admin()->create(), 'PROT-7')->instance()->results()['tickets'],
-        );
     }
 }

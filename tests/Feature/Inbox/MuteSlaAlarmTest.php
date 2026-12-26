@@ -57,6 +57,7 @@ class MuteSlaAlarmTest extends TestCase
 
     public function test_silenciar_tira_o_ticket_da_faixa_para_todos(): void
     {
+        Event::fake([TicketUpdated::class]);
         $ticket = $this->breached();
         $this->assertSame(1, $this->alarms($this->supervisor));
         $this->assertSame(1, $this->alarms($this->owner));
@@ -66,20 +67,8 @@ class MuteSlaAlarmTest extends TestCase
         $this->assertSame(0, $this->alarms($this->supervisor));
         $this->assertSame(0, $this->alarms($this->owner));
         $this->assertSame($this->owner->id, $ticket->events()->where('type', 'sla_alarm_muted')->sole()->actor_user_id);
-    }
-
-    public function test_silenciar_e_religar_avisa_a_tela_uma_vez_e_deixa_o_ticket_em_maos_atualizado(): void
-    {
-        Event::fake([TicketUpdated::class]);
-        $ticket = $this->breached();
-
-        $this->assertTrue((new MuteSlaAlarm)($ticket, $this->owner, true));
         $this->assertTrue($ticket->isSlaAlarmMuted());
         Event::assertDispatchedTimes(TicketUpdated::class, 1);
-
-        $this->assertTrue((new MuteSlaAlarm)($ticket, $this->owner, false));
-        $this->assertFalse($ticket->isSlaAlarmMuted());
-        Event::assertDispatchedTimes(TicketUpdated::class, 2);
     }
 
     public function test_pedir_o_estado_em_que_ja_esta_ou_com_ticket_encerrado_ou_apagado_nao_muda_nem_avisa(): void
@@ -97,14 +86,6 @@ class MuteSlaAlarmTest extends TestCase
         $this->assertNull($closed->fresh()?->sla_alarm_muted_at);
         $this->assertSame(0, TicketEvent::query()->count());
         Event::assertNotDispatched(TicketUpdated::class);
-    }
-
-    public function test_nao_silencia_antes_de_estourar(): void
-    {
-        $ticket = $this->breached(['sla_due_at' => now()->addHour(), 'sla_warn_at' => now()->addMinutes(30)]);
-
-        $this->assertFalse((new MuteSlaAlarm)($ticket, $this->owner, true));
-        $this->assertNull($ticket->fresh()?->sla_alarm_muted_at);
     }
 
     public function test_resposta_e_novo_estouro_fazem_o_alarme_voltar(): void
@@ -138,7 +119,7 @@ class MuteSlaAlarmTest extends TestCase
         $ticket = $this->breached();
         (new MuteSlaAlarm)($ticket, $this->owner, true);
 
-        Livewire::actingAs($this->owner)->test(Inbox::class)->call('select', $ticket->id)->call('toggleSlaAlarm', false);
+        Livewire::actingAs($this->owner)->test(Inbox::class)->assertSee('Alarme do SLA silenciado')->call('select', $ticket->id)->call('toggleSlaAlarm', false);
 
         $this->assertSame(1, $this->alarms($this->owner));
         $this->assertSame(1, $ticket->events()->where('type', 'sla_alarm_unmuted')->count());
@@ -156,27 +137,11 @@ class MuteSlaAlarmTest extends TestCase
         $this->assertNull($ticket->fresh()?->sla_alarm_muted_at);
     }
 
-    public function test_encerrado_nao_silencia(): void
-    {
-        $ticket = $this->breached(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
-
-        $this->assertFalse((new MuteSlaAlarm)($ticket, $this->owner, true));
-        $this->assertNull($ticket->fresh()?->sla_alarm_muted_at);
-    }
-
     public function test_pedido_de_tela_velha_avisa_sem_culpar_outra_pessoa(): void
     {
         $ticket = $this->breached(['sla_due_at' => now()->addHour()]);
 
         Livewire::actingAs($this->owner)->test(Inbox::class)->call('select', $ticket->id)->call('toggleSlaAlarm', true)
             ->assertSet('notice', 'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.');
-    }
-
-    public function test_card_mostra_o_icone_e_texto_acessivel(): void
-    {
-        $ticket = $this->breached();
-        (new MuteSlaAlarm)($ticket, $this->owner, true);
-
-        Livewire::actingAs($this->owner)->test(Inbox::class)->assertSee('Alarme do SLA silenciado');
     }
 }

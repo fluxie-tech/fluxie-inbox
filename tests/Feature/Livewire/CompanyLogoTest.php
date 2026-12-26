@@ -64,6 +64,9 @@ class CompanyLogoTest extends TestCase
 
     public function test_admin_envia_logo_e_ele_vira_256_webp_no_disco(): void
     {
+        $this->seedLogo();
+        $old = (string) CompanySettings::logoPath();
+
         $this->page()
             ->set('photo', UploadedFile::fake()->image('logo.png', 800, 500))
             ->call('saveLogo')
@@ -72,6 +75,8 @@ class CompanyLogoTest extends TestCase
         $path = CompanySettings::logoPath();
         $this->assertNotNull($path);
         $this->assertStringStartsWith('branding/', (string) $path);
+        $this->assertNotSame($old, $path);
+        Storage::disk(config()->string('media.disk'))->assertMissing($old);
         $info = getimagesizefromstring((string) Storage::disk(config()->string('media.disk'))->get((string) $path));
         $this->assertSame([256, 256, 'image/webp'], [$info[0], $info[1], $info['mime']]);
         $this->assertNotNull(CompanySettings::logoUrl());
@@ -86,17 +91,6 @@ class CompanyLogoTest extends TestCase
 
         $this->assertNull(CompanySettings::logoUrl());
         Storage::disk(config()->string('media.disk'))->assertMissing($path);
-    }
-
-    public function test_trocar_o_logo_apaga_o_antigo(): void
-    {
-        $this->seedLogo();
-        $old = (string) CompanySettings::logoPath();
-
-        $this->page()->set('photo', UploadedFile::fake()->image('novo.png', 300, 300))->call('saveLogo');
-
-        Storage::disk(config()->string('media.disk'))->assertMissing($old);
-        $this->assertNotSame($old, CompanySettings::logoPath());
     }
 
     public function test_nao_admin_recebe_403_ao_enviar_e_ao_remover(): void

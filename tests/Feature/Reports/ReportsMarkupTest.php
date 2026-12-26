@@ -21,13 +21,6 @@ class ReportsMarkupTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_a_view_recebe_a_meta_de_sla(): void
-    {
-        CompanySettings::save(['slaTargetPercent' => 85]);
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)->assertViewHas('target', 85);
-    }
-
     private function page(): DOMXPath
     {
         $html = Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)->html();
@@ -45,19 +38,23 @@ class ReportsMarkupTest extends TestCase
 
     public function test_os_quatro_cartoes_e_os_paineis_aparecem_com_os_rotulos_novos(): void
     {
+        CompanySettings::save(['slaTargetPercent' => 85]);
+
         Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)
             ->assertSee(['Atendimentos', 'Primeira resposta (mediana)', 'SLA cumprido', 'Sem resposta além do SLA', 'Aguardando resposta além do SLA', 'Volume por setor', 'Desempenho por atendente'])
-            ->assertDontSee('Tickets abertos');
+            ->assertSee(['a meta de 85%', 'Ninguém perto nem além do SLA agora.', 'Nenhum ticket no período.', 'Nenhum atendimento no período.']);
     }
 
     public function test_tabelas_dos_paineis_tem_nome_acessivel(): void
     {
         $agent = User::factory()->create(['name' => 'Ana Lima']);
         Ticket::factory()->for(Channel::factory()->connected()->create())->create([
-            'assigned_user_id' => $agent->id, 'opened_at' => now(), 'status' => 'aguardando',
+            'sector_id' => Sector::factory()->create(['name' => 'Comercial'])->id, 'assigned_user_id' => $agent->id, 'opened_at' => now(), 'status' => 'aguardando',
             'waiting_since' => now()->subHour(), 'sla_warn_at' => now()->subMinutes(30), 'sla_due_at' => now()->subMinutes(10),
         ]);
         $xpath = $this->page();
+
+        $this->assertStringContainsString('Comercial: 1 · 100% do total', (string) $xpath->document->textContent);
 
         foreach (['Aguardando resposta além do SLA', 'Desempenho por atendente'] as $title) {
             $table = $xpath->query($this->panel($title).'//table')->item(0);
@@ -65,23 +62,5 @@ class ReportsMarkupTest extends TestCase
             // O nome da tabela vem do <caption> ou, na que vira card no celular (`.table-cards`), do aria-label.
             $this->assertSame($title, $table->getAttribute('aria-label') ?: trim($xpath->query('./caption', $table)->item(0)?->textContent ?? ''));
         }
-    }
-
-    public function test_paineis_vazios_dizem_o_que_falta(): void
-    {
-        Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
-            ->assertSeeText('Ninguém perto nem além do SLA agora.')
-            ->assertSeeText('Nenhum ticket no período.')
-            ->assertSeeText('Nenhum atendimento no período.');
-    }
-
-    public function test_volume_por_setor_usa_o_grafico_de_barras(): void
-    {
-        $sector = Sector::factory()->create(['name' => 'Comercial']);
-        Ticket::factory()->for(Channel::factory()->connected()->create())->create(['sector_id' => $sector->id, 'opened_at' => now()]);
-
-        $screen = Livewire::actingAs(User::factory()->admin()->create())->test(Index::class);
-
-        $screen->assertSeeText('Comercial: 1 · 100% do total');
     }
 }

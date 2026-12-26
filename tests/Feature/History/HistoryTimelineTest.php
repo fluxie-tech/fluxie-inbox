@@ -15,7 +15,6 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Inbox\HistoryTicketView;
-use App\Support\TicketTimeline;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -67,9 +66,14 @@ class HistoryTimelineTest extends TestCase
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'message_in', 'payload' => ['message_id' => 55]]);
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'message_out', 'actor_user_id' => $this->agent->id, 'payload' => ['message_id' => 56]]);
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'transferred', 'actor_user_id' => $this->agent->id, 'payload' => ['from_sector' => $this->sector->id, 'to_sector' => $financeiro->id]]);
+        TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_started', 'payload' => ['workflow_version_id' => 2]]);
+        TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'algo_novo', 'payload' => ['x' => 1]]);
 
         Livewire::actingAs($this->agent)->test(Index::class)->call('select', $ticket->id)
             ->assertSee('transferiu de Comercial para Financeiro')
+            ->assertSee('Automação iniciou o atendimento')
+            ->assertDontSee('algo_novo')
+            ->assertDontSee('workflow_version_id')
             ->assertDontSee('Mensagem enviada')
             ->assertDontSee('Mensagem recebida')
             ->assertDontSee('message_id');
@@ -80,45 +84,17 @@ class HistoryTimelineTest extends TestCase
         $ticket = $this->closed('Joaquim');
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'message_in', 'payload' => ['message_id' => 55]]);
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'message_out', 'actor_user_id' => $this->agent->id, 'payload' => ['message_id' => 56]]);
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(AuditIndex::class)
-            ->assertSee('recebeu uma mensagem')
-            ->assertSee('enviou uma mensagem')
-            ->assertDontSee('message_id');
-    }
-
-    public function test_historico_mostra_o_bot_em_portugues_e_esconde_tipo_desconhecido(): void
-    {
-        $ticket = $this->closed('Joaquim');
-        TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_started', 'payload' => ['workflow_version_id' => 2]]);
-        TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'algo_novo', 'payload' => ['x' => 1]]);
-
-        Livewire::actingAs($this->agent)->test(Index::class)->call('select', $ticket->id)
-            ->assertSee('Automação iniciou o atendimento')
-            ->assertDontSee('algo_novo')
-            ->assertDontSee('workflow_version_id');
-    }
-
-    public function test_auditoria_mostra_tipo_desconhecido_sem_json(): void
-    {
-        $ticket = $this->closed('Joaquim');
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'algo_novo', 'payload' => ['coisa' => 1]]);
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_started', 'payload' => ['workflow_version_id' => 2]]);
 
         Livewire::actingAs(User::factory()->admin()->create())->test(AuditIndex::class)
+            ->assertSee('recebeu uma mensagem')
+            ->assertSee('enviou uma mensagem')
             ->assertSee('algo_novo')
             ->assertSee('iniciou o atendimento')
             ->assertDontSee('coisa')
-            ->assertDontSee('workflow_version_id');
-    }
-
-    public function test_ticket_pela_url_abre_quando_o_usuario_pode_ver(): void
-    {
-        $ticket = $this->closed('Cliente Da Url');
-
-        Livewire::actingAs($this->agent)->withQueryParams(['ticketId' => $ticket->id])->test(Index::class)
-            ->assertSet('ticketId', $ticket->id)
-            ->assertSee('Cliente Da Url');
+            ->assertDontSee('workflow_version_id')
+            ->assertDontSee('message_id');
     }
 
     /** @return array{0: Ticket, 1: Message, 2: Message} */
@@ -144,34 +120,27 @@ class HistoryTimelineTest extends TestCase
     {
         [$ticket, $first] = $this->conversation();
 
-        Livewire::actingAs($this->agent)->test(Index::class)->call('select', $ticket->id)
+        Livewire::actingAs($this->agent)->withQueryParams(['ticketId' => $ticket->id])->test(Index::class)
+            ->assertSet('ticketId', $ticket->id)
             ->assertSeeInOrder(['Ontem', 'Bom dia, preciso de ajuda', 'Hoje', 'Claro, o que houve?'], false)
             ->assertSeeHtml('data-quote-target="'.$first->id.'"');
     }
 
-    public function test_for_devolve_a_conversa_montada_e_as_ancoras_das_citadas(): void
-    {
-        [$ticket, $first, $second] = $this->conversation();
-
-        $view = app(HistoryTicketView::class)->for($this->agent, $ticket->id);
-
-        $this->assertSame(['day', 'message', 'day', 'message'], array_map(fn ($row) => $row->kind, $view['conversation']));
-        $this->assertSame([$first->wa_message_id => $first->id, $second->wa_message_id => $second->id], $view['quoted']);
-        $this->assertInstanceOf(TicketTimeline::class, $view['timeline']);
-    }
-
     public function test_for_intercala_so_os_eventos_da_conversa_na_linha_do_tempo(): void
     {
-        [$ticket] = $this->conversation();
+        [$ticket, $first, $second] = $this->conversation();
         $ana = User::factory()->create(['name' => 'Ana']);
+        $this->ticketEvent($ticket, 'closed', now()->subHours(3), User::factory()->create(['name' => 'Bia']));
         $this->ticketEvent($ticket, 'claimed', now()->subHours(2), $ana);
         $this->ticketEvent($ticket, 'bot_handoff', now()->subHours(2), null, ['sector_id' => $this->sector->id]);
         $this->ticketEvent($ticket, 'sla_breached', now()->subHours(2));
 
         $view = app(HistoryTicketView::class)->for($this->agent, $ticket->id);
 
-        $this->assertSame(['day', 'message', 'day', 'event', 'message'], array_map(fn ($row) => $row->kind, $view['conversation']));
-        $this->assertSame('Ana assumiu', $view['conversation'][3]->sentence);
+        $this->assertSame(['day', 'message', 'day', 'event', 'event', 'message'], array_map(fn ($row) => $row->kind, $view['conversation']));
+        $this->assertSame('Ana assumiu', $view['conversation'][4]->sentence);
+        $this->assertSame('Bia', $view['closer']);
+        $this->assertSame([$first->wa_message_id => $first->id, $second->wa_message_id => $second->id], $view['quoted']);
         // O painel de eventos segue com o que mudou o ticket.
         $this->assertContains('claimed', $view['events']->pluck('type')->all());
     }
@@ -192,16 +161,8 @@ class HistoryTimelineTest extends TestCase
 
         $this->assertTrue($view['hasMore']);
         $this->assertSame(['Bia assumiu', 'Cris assumiu'], array_values(array_map(fn ($row) => $row->sentence, array_filter($view['conversation'], fn ($row) => $row->kind === 'event'))));
-    }
 
-    public function test_com_exatamente_o_limite_de_mensagens_nao_ha_anteriores(): void
-    {
-        $ticket = $this->closed('Joaquim');
-        $start = now()->subDays(2)->startOfMinute();
-        foreach (range(1, HistoryTicketView::MESSAGE_LIMIT) as $i) {
-            Message::factory()->create(['ticket_id' => $ticket->id, 'sent_at' => $start->copy()->addMinutes($i)]);
-        }
-
+        $ticket->messages()->oldest('sent_at')->firstOrFail()->delete();
         $view = app(HistoryTicketView::class)->for($this->agent, $ticket->id);
 
         $this->assertFalse($view['hasMore']);
@@ -212,24 +173,15 @@ class HistoryTimelineTest extends TestCase
     {
         $open = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $this->sector->id]);
 
-        foreach ([null, $open->id] as $id) {
+        $foreign = $this->closed('Cliente Alheio', Sector::factory()->create(['name' => 'Outro']));
+
+        foreach ([null, $open->id, $foreign->id] as $id) {
             $view = app(HistoryTicketView::class)->for($this->agent, $id);
 
             $this->assertNull($view['ticket']);
             $this->assertFalse($view['hasMore']);
             $this->assertNull($view['closer']);
         }
-    }
-
-    public function test_quem_encerrou_e_o_autor_do_ultimo_evento_de_encerramento(): void
-    {
-        $ticket = $this->closed('Joaquim');
-        $ana = User::factory()->create(['name' => 'Ana']);
-        $bia = User::factory()->create(['name' => 'Bia']);
-        $this->ticketEvent($ticket, 'closed', now()->subHours(3), $ana);
-        $this->ticketEvent($ticket, 'claimed', now()->subHours(2), $bia);
-
-        $this->assertSame('Ana', app(HistoryTicketView::class)->for($this->agent, $ticket->id)['closer']);
     }
 
     public function test_o_ticket_traz_etiquetas_e_reacoes_de_uma_vez(): void
@@ -245,26 +197,5 @@ class HistoryTimelineTest extends TestCase
 
         $this->assertTrue($view['ticket']->contact->relationLoaded('tags'));
         $this->assertCount(1, array_filter($queries, fn (string $sql) => str_contains($sql, 'message_reactions')));
-    }
-
-    public function test_ticket_pela_url_de_outro_setor_nao_abre(): void
-    {
-        $foreign = $this->closed('Cliente Alheio', Sector::factory()->create(['name' => 'Outro']));
-
-        Livewire::actingAs($this->agent)->withQueryParams(['ticketId' => $foreign->id])->test(Index::class)
-            ->assertDontSee('Cliente Alheio');
-    }
-
-    public function test_ticket_aberto_pela_url_nao_abre(): void
-    {
-        $open = Ticket::factory()->create([
-            'channel_id' => $this->channel->id,
-            'contact_id' => Contact::factory()->create(['name' => 'Cliente Aberto'])->id,
-            'status' => TicketStatus::AGUARDANDO,
-            'sector_id' => $this->sector->id,
-        ]);
-
-        Livewire::actingAs($this->agent)->withQueryParams(['ticketId' => $open->id])->test(Index::class)
-            ->assertDontSee('Cliente Aberto');
     }
 }

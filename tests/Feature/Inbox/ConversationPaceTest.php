@@ -39,15 +39,6 @@ class ConversationPaceTest extends TestCase
         return 'start-conversation:contact:'.$this->contact->id;
     }
 
-    public function test_reserva_segura_o_canal_por_30_segundos_e_o_contato_por_uma_hora(): void
-    {
-        $this->pace->reserve($this->contact, $this->channel);
-
-        $this->assertSame(30, RateLimiter::availableIn('start-conversation:channel:'.$this->channel->id));
-        $this->assertSame(3600, RateLimiter::availableIn($this->contactKey()));
-        $this->assertSame(1, RateLimiter::attempts($this->contactKey()));
-    }
-
     public function test_recusa_diz_quantos_segundos_faltam_e_de_quem_e_o_limite(): void
     {
         $this->pace->reserve($this->contact, $this->channel);
@@ -80,10 +71,6 @@ class ConversationPaceTest extends TestCase
         $this->pace->release($this->contact, $this->channel);
 
         $this->assertSame(0, RateLimiter::attempts($this->contactKey()));
-
-        // A devolução sem reserva grava a chave com a mesma validade das reservas.
-        $other = Contact::factory()->create();
-        $this->pace->release($other, $this->channel);
-        $this->assertSame(3600, RateLimiter::availableIn('start-conversation:contact:'.$other->id));
+        $this->pace->reserve($this->contact, $this->channel); // o canal também ficou livre
     }
 }

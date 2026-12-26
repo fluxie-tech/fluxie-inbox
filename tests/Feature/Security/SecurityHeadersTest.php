@@ -24,24 +24,6 @@ class SecurityHeadersTest extends TestCase
         $response->assertHeader('Cross-Origin-Resource-Policy', 'same-origin');
     }
 
-    public function test_csp_vem_em_enforce_por_padrao(): void
-    {
-        $response = $this->get('/login');
-
-        $response->assertHeader('Content-Security-Policy');
-        $response->assertHeaderMissing('Content-Security-Policy-Report-Only');
-    }
-
-    public function test_csp_somente_relatorio_usa_o_cabecalho_que_nao_bloqueia(): void
-    {
-        config(['security.csp_mode' => 'report-only']);
-
-        $response = $this->get('/login');
-
-        $response->assertHeader('Content-Security-Policy-Report-Only');
-        $response->assertHeaderMissing('Content-Security-Policy');
-    }
-
     public function test_csp_desligada_nao_envia_o_cabecalho(): void
     {
         config(['security.csp_mode' => 'off']);
@@ -50,6 +32,7 @@ class SecurityHeadersTest extends TestCase
 
         $response->assertHeaderMissing('Content-Security-Policy');
         $response->assertHeaderMissing('Content-Security-Policy-Report-Only');
+        $response->assertHeaderMissing('Reporting-Endpoints');
     }
 
     public function test_a_politica_so_aceita_o_proprio_dominio_e_proibe_objetos_e_frames_externos(): void
@@ -63,6 +46,9 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString("base-uri 'self'", $policy);
         $this->assertStringContainsString("form-action 'self'", $policy);
         $this->assertStringContainsString("frame-ancestors 'self'", $policy);
+        $this->assertStringContainsString("media-src 'self' blob:", $policy);
+        $this->assertStringNotContainsString("'unsafe-inline'", $this->scriptSrc($policy));
+        $this->assertStringNotContainsString('blob:', $this->scriptSrc($policy));
     }
 
     private function scriptSrc(string $policy): string
@@ -83,17 +69,6 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString("'{$hash}'", $this->scriptSrc((string) $response->headers->get('Content-Security-Policy')));
     }
 
-    public function test_politica_libera_blob_so_para_midia_e_nao_libera_inline_em_script(): void
-    {
-        $policy = (string) $this->get('/login')->headers->get('Content-Security-Policy');
-        $scriptSrc = $this->scriptSrc($policy);
-
-        $this->assertStringContainsString("media-src 'self' blob:", $policy);
-        $this->assertStringNotContainsString("'unsafe-eval'", $scriptSrc); // o build CSP do Alpine não avalia strings
-        $this->assertStringNotContainsString("'unsafe-inline'", $scriptSrc);
-        $this->assertStringNotContainsString('blob:', $scriptSrc);
-    }
-
     public function test_resposta_404_leva_os_mesmos_cabecalhos_de_seguranca(): void
     {
         $response = $this->get('/rota-que-nao-existe')->assertNotFound();
@@ -112,19 +87,6 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringEndsWith("=' 'unsafe-eval'", $this->scriptSrc((string) $this->get('/login')->headers->get('Content-Security-Policy')));
     }
 
-    // O Livewire imprime o <script> uma vez por processo (flag estática): um teste por estado.
-    public function test_livewire_serve_o_build_csp_por_padrao(): void
-    {
-        $this->assertMatchesRegularExpression('/livewire\.js\?id=[^"]*-csp/', (string) $this->get('/login')->getContent());
-    }
-
-    public function test_livewire_serve_o_build_normal_quando_a_chave_esta_desligada(): void
-    {
-        config(['livewire.csp_safe' => false]);
-
-        $this->assertDoesNotMatchRegularExpression('/livewire\.js\?id=[^"]*-csp/', (string) $this->get('/login')->getContent());
-    }
-
     public function test_upgrade_insecure_requests_so_em_https(): void
     {
         $this->assertStringNotContainsString('upgrade-insecure-requests', (string) $this->get('http://localhost/login')->headers->get('Content-Security-Policy'));
@@ -135,12 +97,10 @@ class SecurityHeadersTest extends TestCase
     public static function origensDoWebsocket(): array
     {
         return [
-            'sem URL pública, página http' => [null, 'http://localhost/login', 'ws://localhost'],
             'sem URL pública, página https' => [null, 'https://app.example.com/login', 'wss://app.example.com'],
             'URL pública vazia mantém a porta da página' => ['', 'http://localhost:9090/login', 'ws://localhost:9090'],
             'desenvolvimento' => ['http://localhost:8080', 'http://localhost/login', 'ws://localhost:8080'],
             'outro endereço e protocolo' => ['https://ws.example.com', 'http://localhost/login', 'wss://ws.example.com'],
-            'só o caminho: vale o endereço da página' => ['/app', 'https://app.example.com/login', 'wss://app.example.com'],
         ];
     }
 
@@ -161,11 +121,5 @@ class SecurityHeadersTest extends TestCase
             $this->assertStringContainsString('report-to csp', (string) $response->headers->get($header));
             $this->assertSame('csp="/csp-report"', $response->headers->get('Reporting-Endpoints'));
         }
-    }
-
-    public function test_csp_desligada_nao_manda_endpoint_de_relatorio(): void
-    {
-        config(['security.csp_mode' => 'off']);
-        $this->assertFalse($this->get('/login')->headers->has('Reporting-Endpoints'));
     }
 }

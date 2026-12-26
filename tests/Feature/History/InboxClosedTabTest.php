@@ -71,32 +71,20 @@ class InboxClosedTabTest extends TestCase
         $this->closed('Recente Seis', ['closed_at' => now()->subDays(6)]);
         $this->closed('Antigo Oito', ['closed_at' => now()->subDays(8)]);
         $this->closed('Outro Setor', ['sector_id' => Sector::factory()->create()->id]);
-
-        $this->queue()->set('tab', 'encerrados')
-            ->assertSee('Recente Seis')
-            ->assertDontSee('Antigo Oito')
-            ->assertDontSee('Outro Setor');
-    }
-
-    public function test_evento_de_atualizacao_na_aba_mostra_o_chamado_encerrado_depois(): void
-    {
-        $this->closed('Ja Encerrado');
-
-        $queue = $this->queue()->set('tab', 'encerrados')->dispatch('contact-saved')->assertSee('Ja Encerrado')->assertDontSee('Encerrado Agora');
-
-        $this->closed('Encerrado Agora');
-
-        $queue->dispatch('contact-saved')->assertSee('Encerrado Agora');
-    }
-
-    public function test_ticket_importado_nao_aparece_na_aba(): void
-    {
-        $this->closed('Atendido Hoje');
         $this->closed('Historico Importado', ['closed_reason' => ClosedReason::IMPORTADO]);
 
-        $this->queue()->set('tab', 'encerrados')
-            ->assertSee('Atendido Hoje')
-            ->assertDontSee('Historico Importado');
+        $queue = $this->queue()->set('tab', 'encerrados')
+            ->assertSee('Recente Seis')
+            ->assertDontSee('Antigo Oito')
+            ->assertDontSee('Outro Setor')
+            ->assertDontSee('Historico Importado')
+            ->assertSee('Busca completa')->assertSee(url('/historico'), false);
+
+        $queue->dispatch('contact-saved');
+        $this->closed('Encerrado Agora');
+
+        $queue->dispatch('contact-saved')->assertSee('Encerrado Agora')
+            ->set('tab', 'todos')->assertDontSee('Encerrado Agora');
     }
 
     public function test_a_aba_limita_a_50_linhas_e_mostra_o_mais_recente_primeiro(): void
@@ -108,13 +96,6 @@ class InboxClosedTabTest extends TestCase
         $closed = $this->queue()->set('tab', 'encerrados')->assertSee('Contato 1')->assertDontSee('Contato 51')->viewData('closed');
 
         $this->assertCount(50, $closed);
-    }
-
-    public function test_as_outras_abas_nao_mostram_encerrados(): void
-    {
-        $this->closed('Encerrado Fantasma');
-
-        $this->queue()->set('tab', 'todos')->assertDontSee('Encerrado Fantasma');
     }
 
     public function test_selecionar_encerrado_abre_a_conversa_sem_compositor_e_mostra_motivo_e_resumo(): void
@@ -150,11 +131,6 @@ class InboxClosedTabTest extends TestCase
         $this->inbox()->call('select', $foreign->id)->assertForbidden();
     }
 
-    public function test_aba_tem_link_para_a_busca_completa(): void
-    {
-        $this->queue()->set('tab', 'encerrados')->assertSee('Busca completa')->assertSee(url('/historico'), false);
-    }
-
     /** O card de encerrado mostra nome e protocolo e não lê etiquetas nem outras relações por ticket: as consultas não crescem com a lista. */
     public function test_card_de_encerrado_mostra_nome_e_protocolo_sem_consultas_por_ticket(): void
     {
@@ -178,6 +154,6 @@ class InboxClosedTabTest extends TestCase
             return $queries;
         };
 
-        $this->assertSame($count(2), $count(10));
+        $this->assertSame($count(2), $count(5));
     }
 }

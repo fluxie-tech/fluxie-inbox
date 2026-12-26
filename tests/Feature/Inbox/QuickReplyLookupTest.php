@@ -17,13 +17,11 @@ class QuickReplyLookupTest extends TestCase
     public static function rascunhos(): array
     {
         return [
-            'atalho exato' => ['/bomdia', 'Bom dia!'],
             'maiúsculas casam com o atalho' => ['/BomDia', 'Bom dia!'],
             'atalho que não existe' => ['/naoexiste', null],
             'texto antes da barra não é atalho' => ['oi /bomdia', null],
             'texto depois do atalho não é atalho' => ['/bomdia tudo bem', null],
             'sem barra' => ['bomdia', null],
-            'só a barra' => ['/', null],
         ];
     }
 

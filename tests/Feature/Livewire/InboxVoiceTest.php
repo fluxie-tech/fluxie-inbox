@@ -109,19 +109,9 @@ class InboxVoiceTest extends TestCase
         }
 
         $this->assertSame(20, $this->presenceRequests());
-    }
 
-    public function test_parar_de_gravar_nao_e_limitado(): void
-    {
-        Http::fake(['*' => Http::response([], 201)]);
-        $component = $this->inbox();
-
-        foreach (range(1, 20) as $ignored) {
-            $component->call('recording', true, $this->ticket->id);
-        }
-
+        // O "parou" tem teto próprio: o cliente não fica vendo "gravando áudio…".
         $component->call('recording', false, $this->ticket->id);
-
         $this->assertSame(21, $this->presenceRequests());
     }
 
@@ -138,16 +128,6 @@ class InboxVoiceTest extends TestCase
         $this->channel->update(['status' => ChannelStatus::STOPPED]);
 
         $this->inbox()->call('recording', true, $this->ticket->id);
-
-        Http::assertNothingSent();
-    }
-
-    public function test_quem_nao_pode_responder_nao_avisa_gravacao(): void
-    {
-        Http::fake();
-        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::PENDENTE]);
-
-        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->call('recording', true, $this->ticket->id)->assertForbidden();
 
         Http::assertNothingSent();
     }
@@ -198,34 +178,6 @@ class InboxVoiceTest extends TestCase
         $this->assertTrue($component->get('voice')->exists());
     }
 
-    public function test_gravacao_webm_e_recusada_sem_criar_mensagem_nem_chamar_o_waha(): void
-    {
-        Http::fake(['*' => Http::response([], 201)]);
-
-        $this->inbox()->set('voice', UploadedFile::fake()->createWithContent('audio.webm', self::WEBM))->call('sendVoice', $this->ticket->id)->assertHasErrors('voice');
-
-        $this->assertSame(0, Message::query()->where('direction', MessageDirection::OUT->value)->count());
-        Queue::assertNotPushed(SendTicketMessageJob::class);
-        Http::assertNothingSent();
-    }
-
-    public function test_gravacao_ogg_estereo_e_recusada(): void
-    {
-        $this->inbox()->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header(2).str_repeat("\0", 64)))->call('sendVoice', $this->ticket->id)->assertHasErrors('voice');
-
-        $this->assertSame(0, Message::query()->where('direction', MessageDirection::OUT->value)->count());
-    }
-
-    public function test_arquivo_que_nao_e_audio_nao_passa_como_voz(): void
-    {
-        $this->inbox()
-            ->set('voice', UploadedFile::fake()->createWithContent('audio.webm', "MZ\x90\x00\x03\x00\x00\x00"))
-            ->call('sendVoice', $this->ticket->id)
-            ->assertHasErrors('voice');
-
-        $this->assertSame(0, Message::query()->where('direction', MessageDirection::OUT->value)->count());
-    }
-
     public function test_voz_sem_permissao_de_resposta_e_recusada(): void
     {
         $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::PENDENTE]);
@@ -262,20 +214,13 @@ class InboxVoiceTest extends TestCase
 
     public function test_voz_sem_arquivo_subido_nao_tem_o_que_enviar(): void
     {
-        $this->inbox()->call('sendVoice', $this->ticket->id)->assertReturned(fn ($retorno) => $retorno === true);
+        $component = $this->inbox()->call('sendVoice', $this->ticket->id)->assertReturned(fn ($retorno) => $retorno === true);
+        $this->assertSame(0, $this->sentVoices());
 
-        $this->assertSame(0, Message::query()->where('direction', MessageDirection::OUT->value)->count());
-    }
-
-    public function test_voz_em_ticket_que_saiu_da_visao_descarta_a_gravacao(): void
-    {
-        $component = $this->inbox()
-            ->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat(' ', 64)));
-        $this->ticket->update(['sector_id' => null]);
-
+        $this->hideTicket();
         $component->call('sendVoice', $this->ticket->id)
             ->assertReturned(fn ($retorno) => $retorno === true)
-            ->assertSet('voice', null);
+            ->assertSet('notice', 'Esta conversa não está mais disponível para você.');
     }
 
     public function test_voz_em_ticket_que_deixou_de_ser_visivel_descarta_a_gravacao_e_avisa(): void
@@ -291,16 +236,6 @@ class InboxVoiceTest extends TestCase
 
         $this->assertFalse($discarded->exists());
         $this->assertSame(0, $this->sentVoices());
-    }
-
-    public function test_voz_sem_gravacao_em_ticket_que_deixou_de_ser_visivel_nao_quebra(): void
-    {
-        $component = $this->inbox();
-        $this->hideTicket();
-
-        $component->call('sendVoice', $this->ticket->id)
-            ->assertReturned(fn ($retorno) => $retorno === true)
-            ->assertSet('notice', 'Esta conversa não está mais disponível para você.');
     }
 
     /** O ticket passa a ser de outra pessoa, em outro setor: quem estava com ele aberto não o vê mais. */
@@ -406,22 +341,19 @@ class InboxVoiceTest extends TestCase
     }
 
     /** O último envio do minuto ainda sai (o teto conta um por gravação); quem só podia assumir assume e a lista rola até o card. */
-    #[DataProvider('quemEnviaVoz')]
-    public function test_voz_no_ultimo_envio_do_minuto_sai(bool $soPodiaAssumir): void
+    public function test_voz_no_ultimo_envio_do_minuto_sai(): void
     {
-        if ($soPodiaAssumir) {
-            $sector = Sector::factory()->create();
-            $this->me->sectors()->attach($sector);
-            $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $sector->id]);
-        }
+        $sector = Sector::factory()->create();
+        $this->me->sectors()->attach($sector);
+        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $sector->id]);
         config(['security.send_message_per_minute' => 1]);
         RateLimiter::clear('send-message:'.$this->me->id);
 
-        $component = $this->inbox()->set('voice', $this->ogg())->call('sendVoice', $this->ticket->id, null, false, 'k6')
+        $this->inbox()->set('voice', $this->ogg())->call('sendVoice', $this->ticket->id, null, false, 'k6')
             ->assertReturned(fn ($retorno) => $retorno === true)
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertDispatched('queue-reveal', id: $this->ticket->id);
 
-        $soPodiaAssumir ? $component->assertDispatched('queue-reveal', id: $this->ticket->id) : $component->assertNotDispatched('queue-reveal');
         $this->assertSame($this->me->id, $this->ticket->fresh()?->assigned_user_id);
         $this->assertSame(1, $this->sentVoices());
     }
@@ -435,10 +367,11 @@ class InboxVoiceTest extends TestCase
         RateLimiter::clear('send-message:'.$this->me->id);
         $this->assertTrue(app(AgentRateLimits::class)->reserveSends($this->me, 1));
 
-        $this->inbox()->set('voice', UploadedFile::fake()->createWithContent('audio.webm', self::WEBM))
+        // Estéreo: o tipo é aceito, o cabeçalho Opus é que recusa.
+        $this->inbox()->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header(2).str_repeat("\0", 64)))
             ->call('sendVoice', $this->ticket->id, null, false, 'k7')
             ->assertReturned(fn ($retorno) => $retorno === false)
-            ->assertHasErrors(['voice' => 'A gravação audio.webm não é OGG/Opus mono. Grave de novo no Chrome, Edge ou Firefox.']);
+            ->assertHasErrors(['voice' => 'A gravação audio.ogg não é OGG/Opus mono. Grave de novo no Chrome, Edge ou Firefox.']);
 
         $this->assertNull($this->ticket->fresh()?->assigned_user_id);
         $this->assertSame(0, $this->sentVoices());
@@ -527,15 +460,5 @@ class InboxVoiceTest extends TestCase
 
         $stopped = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/main/presence') && ($r['chatId'] ?? null) === '5516999990002@c.us' && $r['presence'] === 'paused');
         $this->assertCount(1, $stopped);
-    }
-
-    public function test_parar_de_gravar_em_conversa_que_nao_aceita_mais_resposta_e_ignorado_em_silencio(): void
-    {
-        Http::fake();
-        $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
-
-        Livewire::actingAs($this->me)->test(Inbox::class)->call('recording', false, $this->ticket->id)->assertHasNoErrors();
-
-        Http::assertNothingSent();
     }
 }

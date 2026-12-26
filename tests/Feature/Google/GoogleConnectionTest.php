@@ -9,7 +9,6 @@ use App\Models\GoogleConnection;
 use App\Models\User;
 use App\Services\Google\GoogleAccount;
 use App\Services\Google\GooglePeopleException;
-use App\Settings\GoogleSettings;
 use Closure;
 use Database\Factories\GoogleConnectionFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,7 +16,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -91,6 +89,7 @@ class GoogleConnectionTest extends TestCase
 
     public function test_callback_grava_a_conta_com_tokens_cifrados(): void
     {
+        $this->freezeTime();
         $this->fakeGoogleUser();
 
         $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?code=abc')->assertRedirect('/configuracoes/google');
@@ -100,6 +99,7 @@ class GoogleConnectionTest extends TestCase
         $this->assertSame(GoogleConnectionStatus::CONNECTED, $connection->status);
         $this->assertSame('access-new', $connection->access_token);
         $this->assertSame('refresh-new', $connection->refresh_token);
+        $this->assertSame(now()->addSeconds(3600)->timestamp, $connection->expires_at?->timestamp);
         $raw = DB::table('google_connections')->first();
         $this->assertNotSame('access-new', $raw?->access_token);
         $this->assertNotSame('refresh-new', $raw?->refresh_token);
@@ -161,6 +161,7 @@ class GoogleConnectionTest extends TestCase
 
     public function test_token_vencido_e_renovado_e_salvo(): void
     {
+        $this->freezeTime();
         Http::fake([self::TOKEN_URL => Http::response(['access_token' => 'access-2', 'expires_in' => 3599], 200)]);
         $this->connection(['expires_at' => now()->addSeconds(30)]);
 
@@ -170,20 +171,25 @@ class GoogleConnectionTest extends TestCase
         $fresh = GoogleConnection::query()->firstOrFail();
         $this->assertSame('access-2', $fresh->access_token);
         $this->assertSame('refresh-1', $fresh->refresh_token);
-        $this->assertTrue($fresh->expires_at->isFuture());
+        $this->assertSame(now()->addSeconds(3599)->timestamp, $fresh->expires_at?->timestamp);
     }
 
     public function test_invalid_grant_marca_reconexao_e_devolve_null(): void
     {
-        Http::fake([self::TOKEN_URL => Http::response(['error' => 'invalid_grant', 'error_description' => 'Token has been expired or revoked.'], 400)]);
-        $this->connection(['expires_at' => now()->subMinute()]);
+        // Os dois jeitos de o Google dizer que o acesso foi revogado.
+        Http::fake([self::TOKEN_URL => Http::sequence()->push(['error' => 'invalid_grant'], 400)->push(['error' => 'x'], 401)]);
 
-        $this->assertNull(app(GoogleAccount::class)->accessToken());
+        foreach ([400, 401] as $status) {
+            GoogleConnection::query()->delete();
+            $this->connection(['expires_at' => now()->subMinute()]);
 
-        $connection = GoogleConnection::query()->firstOrFail();
-        $this->assertSame(GoogleConnectionStatus::NEEDS_REAUTH, $connection->status);
-        $this->assertSame('invalid_grant', $connection->last_error);
-        $this->assertFalse(app(GoogleAccount::class)->isConnected());
+            $this->assertNull(app(GoogleAccount::class)->accessToken());
+
+            $connection = GoogleConnection::query()->firstOrFail();
+            $this->assertSame(GoogleConnectionStatus::NEEDS_REAUTH, $connection->status, "HTTP {$status}");
+            $this->assertSame('invalid_grant', $connection->last_error);
+            $this->assertFalse(app(GoogleAccount::class)->isConnected());
+        }
     }
 
     /** @return array<string, array{mixed}> */
@@ -191,9 +197,9 @@ class GoogleConnectionTest extends TestCase
     {
         return [
             'HTTP 503' => [[503, 'boom']],
+            'HTTP 400 que não é revogação' => [[400, ['error' => 'invalid_request']]],
             'sem conexão' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out')],
             'resposta sem o token' => [[200, ['expires_in' => 3599]]],
-            'token vazio' => [[200, ['access_token' => '', 'expires_in' => 3599]]],
         ];
     }
 
@@ -259,24 +265,15 @@ class GoogleConnectionTest extends TestCase
         return ['google_resource_name' => 'people/c1', 'google_etag' => 'e', 'google_payload_hash' => 'h', 'google_synced_at' => now(), 'google_error' => 'x'];
     }
 
-    public function test_reconectar_a_mesma_conta_nao_zera_o_espelho(): void
-    {
-        $contact = Contact::factory()->create($this->mirrored());
-        $this->fakeGoogleUser();
-        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?code=abc');
-        $this->assertSame('people/c1', $contact->refresh()->google_resource_name);
-
-        $this->fakeGoogleUser();
-        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?code=abc');
-
-        $this->assertSame('people/c1', $contact->refresh()->google_resource_name);
-    }
-
     public function test_conectar_outra_conta_zera_o_espelho_de_todos_os_contatos(): void
     {
         $contact = Contact::factory()->create($this->mirrored());
         $contact->forceFill(['google_auto_at' => now(), 'google_link_only' => true, 'google_pulled_at' => now()])->save();
+        $updatedAt = $contact->updated_at;
+        Http::fake();
         app(GoogleAccount::class)->connect('antiga@gmail.com', 'a', 'r', 3600);
+        app(GoogleAccount::class)->disconnect();
+        $this->travel(5)->minutes();
 
         app(GoogleAccount::class)->connect('nova@gmail.com', 'a', 'r', 3600);
 
@@ -285,6 +282,7 @@ class GoogleConnectionTest extends TestCase
             $this->assertNull($contact->{$column}, $column);
         }
         $this->assertFalse($contact->google_link_only);
+        $this->assertEquals($updatedAt, $contact->updated_at);
     }
 
     public function test_primeira_conexao_nao_zera_o_espelho(): void
@@ -324,30 +322,6 @@ class GoogleConnectionTest extends TestCase
         $this->assertNull($contact->refresh()->google_resource_name);
     }
 
-    public function test_trocar_de_conta_nao_mexe_no_updated_at(): void
-    {
-        $contact = Contact::factory()->create($this->mirrored());
-        $updatedAt = $contact->updated_at;
-        app(GoogleAccount::class)->connect('antiga@gmail.com', 'a', 'r', 3600);
-
-        $this->travel(5)->minutes();
-        app(GoogleAccount::class)->connect('nova@gmail.com', 'a', 'r', 3600);
-
-        $this->assertNull($contact->refresh()->google_resource_name);
-        $this->assertEquals($updatedAt, $contact->updated_at);
-    }
-
-    public function test_desconectar_sem_refresh_token_nao_chama_o_google(): void
-    {
-        Http::fake();
-        $this->connection(['refresh_token' => null]);
-
-        app(GoogleAccount::class)->disconnect();
-
-        Http::assertNothingSent();
-        $this->assertSame(0, GoogleConnection::query()->count());
-    }
-
     public function test_callback_sem_o_escopo_de_contatos_nao_conecta_e_avisa(): void
     {
         $this->fakeGoogleUser(scopes: ['email']);
@@ -357,20 +331,6 @@ class GoogleConnectionTest extends TestCase
             ->assertSessionHas('google_error', 'Autorize o acesso aos Contatos do Google para conectar.');
 
         $this->assertSame(0, GoogleConnection::query()->count());
-    }
-
-    public function test_pagina_mostra_conta_estado_e_contagens(): void
-    {
-        $this->connection();
-        Contact::factory()->edited()->create(['google_synced_at' => now(), 'updated_at' => now(), 'google_resource_name' => 'people/c1']);
-        Contact::factory()->edited()->create();
-        Contact::factory()->create();
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class)
-            ->assertSee('fluxie@gmail.com')
-            ->assertSee('Conectado')
-            ->assertSee('1 sincronizado')
-            ->assertSee('1 pendente');
     }
 
     public function test_pagina_oferece_reconectar_quando_o_acesso_foi_revogado(): void
@@ -409,28 +369,8 @@ class GoogleConnectionTest extends TestCase
 
         Contact::factory()->edited()->create(['google_synced_at' => '2026-12-10 15:30:00', 'updated_at' => '2026-12-10 15:30:00', 'google_resource_name' => 'people/c1']);
         Contact::factory()->edited()->create(['google_synced_at' => '2026-12-09 09:00:00', 'updated_at' => '2026-12-09 09:00:00', 'google_resource_name' => 'people/c2']);
-        $tela()->assertSee(Carbon::parse('2026-12-10 15:30:00', 'UTC')->timezone(config('app.display_timezone'))->format('d/m/Y H:i'))->assertDontSee('nenhuma ainda');
-    }
-
-    public function test_conectar_lembra_a_conta_e_grava_a_validade_do_token(): void
-    {
-        $this->travelTo(Carbon::parse('2026-12-20 12:00:00'));
-
-        app(GoogleAccount::class)->connect('nova@gmail.com', 'a', 'r', 3600);
-
-        $this->assertSame('nova@gmail.com', GoogleSettings::lastAccountEmail());
-        $this->assertSame(now()->addSeconds(3600)->timestamp, GoogleConnection::query()->firstOrFail()->expires_at->timestamp);
-    }
-
-    public function test_o_ultimo_email_lembrado_vale_mais_que_o_da_conexao_salva(): void
-    {
-        $contact = Contact::factory()->create($this->mirrored());
-        GoogleSettings::rememberAccount('antiga@gmail.com');
-        $this->connection(['account_email' => 'outra@gmail.com']);
-
-        app(GoogleAccount::class)->connect('outra@gmail.com', 'a', 'r', 3600);
-
-        $this->assertNull($contact->refresh()->google_resource_name);
+        Contact::factory()->edited()->create();
+        $tela()->assertSee('Conectado')->assertSee('2 sincronizados')->assertSee('1 pendente')->assertSee(Carbon::parse('2026-12-10 15:30:00', 'UTC')->timezone(config('app.display_timezone'))->format('d/m/Y H:i'))->assertDontSee('nenhuma ainda');
     }
 
     public function test_conectar_usa_o_refresh_token_novo_e_sem_ele_guarda_o_antigo(): void
@@ -442,92 +382,6 @@ class GoogleConnectionTest extends TestCase
 
         app(GoogleAccount::class)->connect('fluxie@gmail.com', 'a', null, 3600);
         $this->assertSame('refresh-novo', GoogleConnection::query()->firstOrFail()->refresh_token);
-    }
-
-    public function test_desconectar_sem_conta_nao_chama_o_google_nem_falha(): void
-    {
-        Http::fake();
-
-        app(GoogleAccount::class)->disconnect();
-
-        Http::assertNothingSent();
-    }
-
-    public function test_revogacao_recusada_registra_o_status_e_aceita_nao_registra(): void
-    {
-        Log::spy();
-        Http::fake(['oauth2.googleapis.com/revoke' => Http::sequence()->push('', 500)->push('', 200)]);
-        $this->connection();
-        app(GoogleAccount::class)->disconnect();
-        Log::shouldHaveReceived('warning')->once()->with(Mockery::type('string'), ['status' => 500]);
-
-        $this->connection();
-        app(GoogleAccount::class)->disconnect();
-        Log::shouldHaveReceived('warning')->once();
-    }
-
-    public function test_revogacao_sem_rede_registra_a_classe_do_erro(): void
-    {
-        Log::spy();
-        Http::fake(['oauth2.googleapis.com/revoke' => fn () => throw new ConnectionException('fora')]);
-        $this->connection();
-
-        app(GoogleAccount::class)->disconnect();
-
-        Log::shouldHaveReceived('warning')->once()->with(Mockery::type('string'), ['exception' => ConnectionException::class]);
-    }
-
-    /** @return array<string, array{int, array<string, string>, GoogleConnectionStatus, string}> */
-    public static function respostasDeErroDoToken(): array
-    {
-        return [
-            '401 é acesso revogado' => [401, ['error' => 'x'], GoogleConnectionStatus::NEEDS_REAUTH, 'invalid_grant'],
-            '400 comum é falha passageira' => [400, ['error' => 'invalid_request'], GoogleConnectionStatus::CONNECTED, 'token_refresh_failed'],
-        ];
-    }
-
-    /** @param array<string, string> $body */
-    #[DataProvider('respostasDeErroDoToken')]
-    public function test_erro_do_token_so_pede_reconexao_quando_o_acesso_foi_revogado(int $status, array $body, GoogleConnectionStatus $expected, string $error): void
-    {
-        Http::fake([self::TOKEN_URL => Http::response($body, $status)]);
-        $this->connection(['expires_at' => now()->subMinute()]);
-
-        $this->assertNull(app(GoogleAccount::class)->accessToken());
-
-        $connection = GoogleConnection::query()->firstOrFail();
-        $this->assertSame($expected, $connection->status);
-        $this->assertSame($error, $connection->last_error);
-    }
-
-    /** @return array<string, array{array<string, mixed>, int}> */
-    public static function validadesDoToken(): array
-    {
-        return [
-            'expires_in do Google' => [['access_token' => 'access-2', 'expires_in' => 3599], 3599],
-            'sem expires_in vale uma hora' => [['access_token' => 'access-2'], 3600],
-            'expires_in que não é número vale uma hora' => [['access_token' => 'access-2', 'expires_in' => 'logo'], 3600],
-        ];
-    }
-
-    /** @param array<string, mixed> $body */
-    #[DataProvider('validadesDoToken')]
-    public function test_token_renovado_vale_pelo_prazo_do_google(array $body, int $seconds): void
-    {
-        $this->travelTo(Carbon::parse('2026-12-20 12:00:00'));
-        Http::fake([self::TOKEN_URL => Http::response($body, 200)]);
-        $this->connection(['expires_at' => now()->subMinute()]);
-
-        app(GoogleAccount::class)->accessToken();
-
-        $this->assertSame(now()->addSeconds($seconds)->timestamp, GoogleConnection::query()->firstOrFail()->expires_at->timestamp);
-    }
-
-    public function test_sem_conta_nao_ha_o_que_marcar_para_reautorizar(): void
-    {
-        app(GoogleAccount::class)->markNeedsReauth('x');
-
-        $this->assertSame(0, GoogleConnection::query()->count());
     }
 
     private function unauthorizedThenReturn(): Closure

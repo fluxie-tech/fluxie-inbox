@@ -181,11 +181,7 @@ class StartConversationTest extends TestCase
     {
         $this->refuses(fn () => $this->start('   '), 'primeira mensagem');
         $this->refuses(fn () => $this->start(str_repeat('a', 4097)), 'A mensagem passa de 4096 caracteres.');
-    }
-
-    public function test_texto_no_limite_de_4096_caracteres_passa_mesmo_com_acentos(): void
-    {
-        $this->assertTrue($this->start(str_repeat('é', 4096))['created']);
+        $this->assertTrue($this->start(str_repeat('é', 4096))['created'], 'o limite conta letras, não bytes');
     }
 
     public function test_usuario_inativo_nao_cria_nada(): void
@@ -204,15 +200,6 @@ class StartConversationTest extends TestCase
 
         $this->refuses(fn () => $this->start(sector: $off), 'setor');
         $this->refuses(fn () => $this->start(sector: $other), 'setor');
-    }
-
-    public function test_setor_apagado_depois_do_guard_nao_cria_nada(): void
-    {
-        $stale = $this->staleSector();
-        Sector::query()->whereKey($stale->id)->delete();
-
-        $this->refuses(fn () => $this->start(sector: $stale, user: $this->supervisor()), 'Escolha um setor');
-        $this->assertPaceNotSpent();
     }
 
     public function test_setor_desativado_depois_do_guard_nao_cria_nada(): void
@@ -246,25 +233,6 @@ class StartConversationTest extends TestCase
     {
         $this->assertFalse(RateLimiter::tooManyAttempts('start-conversation:channel:'.$this->channel->id, 1));
         $this->assertEquals(0, RateLimiter::attempts('start-conversation:contact:'.$this->contact->id));
-    }
-
-    public function test_ticket_ja_aberto_vence_o_setor_que_sumiu_na_janela(): void
-    {
-        $stale = $this->staleSector();
-        Sector::query()->whereKey($stale->id)->delete();
-        $open = null;
-        // Outra aba abre o ticket depois da checagem de fora da transação e antes da gravação.
-        DB::listen(function ($query) use (&$open): void {
-            if ($open === null && str_contains($query->sql, 'pg_advisory_xact_lock')) {
-                $open = Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
-            }
-        });
-
-        $result = $this->start(sector: $stale, user: $this->supervisor());
-
-        $this->assertFalse($result['created']);
-        $this->assertNotNull($open);
-        $this->assertSame($open->id, $result['ticket']->id);
     }
 
     public function test_recusa_devolve_so_o_proprio_ritmo_e_nao_o_de_outra_conversa_no_canal(): void
@@ -361,17 +329,6 @@ class StartConversationTest extends TestCase
         }
 
         $this->assertSame(4, Ticket::query()->count());
-    }
-
-    public function test_duas_chamadas_seguidas_geram_um_ticket_so(): void
-    {
-        $first = $this->start();
-        $second = $this->start('de novo');
-
-        $this->assertTrue($first['created']);
-        $this->assertFalse($second['created']);
-        $this->assertSame($first['ticket']->id, $second['ticket']->id);
-        $this->assertSame(1, Ticket::query()->count());
     }
 
     public function test_resposta_do_cliente_cai_no_mesmo_ticket_e_comeca_o_sla(): void

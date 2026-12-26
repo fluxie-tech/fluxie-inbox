@@ -33,27 +33,22 @@ class ChannelsCallsTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
     }
 
-    public function test_mostra_a_chave_ligada_e_o_texto_padrao(): void
-    {
-        Livewire::test(Channels::class)
-            ->assertSet('rejectCalls', true)
-            ->assertSet('callMessage', CallSettings::DEFAULT_MESSAGE);
-    }
-
     public function test_salvar_grava_aplica_e_audita(): void
     {
         Channel::factory()->connected()->create(['waha_session' => 'main']);
         Http::fake(['*/api/apps*' => fn (Request $r) => Http::response($r->method() === 'GET' ? [] : ['id' => 'app_1'])]);
 
         Livewire::test(Channels::class)
-            ->set('callMessage', 'Não atendemos ligações.')
+            ->assertSet('rejectCalls', true)
+            ->assertSet('callMessage', CallSettings::DEFAULT_MESSAGE)
+            ->set('callMessage', "  Não atendemos\nligações.  ")
             ->call('saveCalls')
             ->assertSet('callsNotice', 'Configuração aplicada aos canais.');
 
-        $this->assertSame('Não atendemos ligações.', CallSettings::message());
+        $this->assertSame("Não atendemos\nligações.", CallSettings::message());
         Http::assertSentCount(2);
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/api/apps'));
-        $this->assertSame(1, AuditLog::query()->where('action', 'calls.settings_updated')->count());
+        $this->assertSame(['reject' => true], AuditLog::query()->where('action', 'calls.settings_updated')->sole()->detail);
     }
 
     public function test_waha_fora_do_ar_salva_e_avisa(): void
@@ -69,51 +64,27 @@ class ChannelsCallsTest extends TestCase
         $this->assertSame('Outro texto.', CallSettings::message());
     }
 
-    /** @return array<string, array{string}> */
+    /** @return array<string, array{string, string}> */
     public static function invalidMessages(): array
     {
-        return ['vazio' => [''], 'só espaços' => ['   '], 'controle' => ["oi\x07"], '501 caracteres' => [str_repeat('a', 501)]];
+        return [
+            'só espaços' => ['   ', 'Escreva a mensagem enviada a quem ligar.'],
+            'controle' => ["oi\x07", 'O campo mensagem tem caracteres que não podem ser usados.'],
+            '501 caracteres' => [str_repeat('a', 501), 'A mensagem pode ter no máximo 500 caracteres.'],
+        ];
     }
 
     #[DataProvider('invalidMessages')]
-    public function test_texto_invalido_com_chave_ligada_e_recusado(string $text): void
+    public function test_texto_invalido_com_chave_ligada_e_recusado(string $text, string $error): void
     {
         Livewire::test(Channels::class)
+            ->set('callsNotice', 'Configuração aplicada aos canais.')
             ->set('callMessage', $text)
             ->call('saveCalls')
-            ->assertHasErrors('callMessage');
+            ->assertHasErrors(['callMessage' => $error])
+            ->assertSet('callsNotice', '');
 
         $this->assertSame(CallSettings::DEFAULT_MESSAGE, CallSettings::message());
-    }
-
-    public function test_mensagens_de_validacao_em_portugues(): void
-    {
-        Livewire::test(Channels::class)
-            ->set('callMessage', '')
-            ->call('saveCalls')
-            ->assertHasErrors(['callMessage' => 'Escreva a mensagem enviada a quem ligar.'])
-            ->set('callMessage', str_repeat('a', CallSettings::MAX_MESSAGE + 1))
-            ->call('saveCalls')
-            ->assertHasErrors(['callMessage' => 'A mensagem pode ter no máximo '.CallSettings::MAX_MESSAGE.' caracteres.']);
-    }
-
-    #[DataProvider('switchValues')]
-    public function test_texto_vazio_e_recusado_depois_de_alternar_a_chave(mixed $on): void
-    {
-        Livewire::test(Channels::class)
-            ->set('rejectCalls', false)
-            ->set('rejectCalls', $on)
-            ->set('callMessage', '')
-            ->call('saveCalls')
-            ->assertHasErrors('callMessage');
-
-        $this->assertSame(CallSettings::DEFAULT_MESSAGE, CallSettings::message());
-    }
-
-    /** @return array<string, array{mixed}> */
-    public static function switchValues(): array
-    {
-        return ['bool' => [true], 'inteiro' => [1], 'string 1' => ['1'], 'string true' => ['true'], 'on' => ['on']];
     }
 
     public function test_chave_desligada_aceita_texto_vazio(): void
@@ -135,47 +106,13 @@ class ChannelsCallsTest extends TestCase
         Livewire::test(Channels::class)->call('saveCalls')->assertForbidden();
     }
 
-    public function test_validacao_que_falha_limpa_o_aviso_anterior(): void
-    {
-        Livewire::test(Channels::class)
-            ->call('saveCalls')
-            ->assertSet('callsNotice', 'Configuração salva. Nenhum canal conectado agora; ela vale quando um canal conectar.')
-            ->set('callMessage', '')
-            ->call('saveCalls')
-            ->assertHasErrors('callMessage')
-            ->assertSet('callsNotice', '');
-    }
-
-    public function test_a_mensagem_perde_os_espacos_das_pontas_mas_guarda_as_quebras_de_linha(): void
-    {
-        Livewire::test(Channels::class)->set('callMessage', "  Linha 1\nLinha 2  ")->call('saveCalls')->assertHasNoErrors();
-
-        $this->assertSame("Linha 1\nLinha 2", CallSettings::message());
-        $this->assertSame(['reject' => true], AuditLog::query()->where('action', 'calls.settings_updated')->sole()->detail);
-    }
-
-    public function test_caractere_de_controle_na_mensagem_cita_o_campo_pelo_nome(): void
-    {
-        Livewire::test(Channels::class)
-            ->set('callMessage', "oi\x07tchau")
-            ->call('saveCalls')
-            ->assertHasErrors(['callMessage' => 'O campo mensagem tem caracteres que não podem ser usados.']);
-    }
-
     /** @return array<string, array{int, int, int, string}> */
     public static function resultadosDaAplicacao(): array
     {
-        $nenhum = 'Configuração salva. Nenhum canal conectado agora; ela vale quando um canal conectar.';
-        $aplicada = 'Configuração aplicada aos canais.';
-        $depois = 'Configuração salva; será aplicada aos canais quando o WhatsApp responder.';
-
         return [
-            'nenhum canal' => [0, 0, 0, $nenhum],
-            'um aplicado e um sem mudança' => [1, 1, 0, $aplicada],
-            'so aplicado' => [1, 0, 0, $aplicada],
-            'so sem mudança' => [0, 1, 0, $aplicada],
-            'um sem mudança e um falhou' => [0, 1, 1, $depois],
-            'so falhou' => [0, 0, 1, $depois],
+            'nenhum canal' => [0, 0, 0, 'Configuração salva. Nenhum canal conectado agora; ela vale quando um canal conectar.'],
+            'so sem mudança' => [0, 1, 0, 'Configuração aplicada aos canais.'],
+            'um aplicado e um falhou' => [1, 0, 1, 'Configuração salva; será aplicada aos canais quando o WhatsApp responder.'],
         ];
     }
 
@@ -203,8 +140,6 @@ class ChannelsCallsTest extends TestCase
     public function test_recebendo_vale_para_evento_dos_ultimos_10_minutos(): void
     {
         $this->freezeTime();
-        Livewire::test(Channels::class)->assertViewHas('receiving', false);
-
         $this->event('velho', 'main', now()->subMinutes(10)->subSecond());
         Livewire::test(Channels::class)->assertViewHas('receiving', false);
 

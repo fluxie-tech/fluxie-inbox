@@ -4,7 +4,6 @@ namespace App\Settings;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
-use Throwable;
 
 use function is_array;
 use function is_string;
@@ -125,14 +124,6 @@ final class UpdateSettings
 
     private static function instant(mixed $value): ?CarbonImmutable
     {
-        if (! is_string($value) || $value === '') {
-            return null;
-        }
-
-        try {
-            return CarbonImmutable::parse($value);
-        } catch (Throwable) {
-            return null;
-        }
+        return is_string($value) && $value !== '' ? CarbonImmutable::parse($value) : null;
     }
 }

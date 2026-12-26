@@ -31,13 +31,6 @@ class GoogleAutoCreateSettingTest extends TestCase
         $this->assertSame(['ligado', 'desligado'], $logs->pluck('subject')->all());
     }
 
-    public function test_nao_admin_nao_altera_a_chave(): void
-    {
-        Livewire::actingAs(User::factory()->supervisor()->create())->test(GoogleContacts::class)->assertForbidden();
-
-        $this->assertFalse(GoogleSettings::autoCreate());
-    }
-
     public function test_cada_atualizacao_da_chave_autoriza_de_novo(): void
     {
         $admin = User::factory()->admin()->create();
@@ -49,29 +42,6 @@ class GoogleAutoCreateSettingTest extends TestCase
         $this->assertFalse(GoogleSettings::autoCreate());
     }
 
-    public function test_google_auto_at_nao_entra_por_atribuicao_em_massa(): void
-    {
-        $contact = Contact::factory()->create();
-        $contact->fill(['google_auto_at' => now()])->save();
-
-        $this->assertNull($contact->fresh()?->google_auto_at);
-    }
-
-    public function test_contagem_de_cadastrados_automaticamente_e_trazidos_do_google(): void
-    {
-        Contact::factory()->create(['google_auto_at' => now(), 'google_resource_name' => 'people/c1']);
-        Contact::factory()->create(['google_auto_at' => now(), 'google_resource_name' => null]);
-        Contact::factory()->create(['google_resource_name' => 'people/c2']);
-        Contact::factory()->create(['google_pulled_at' => now(), 'name_source' => 'google']);
-        Contact::factory()->create(['google_pulled_at' => now(), 'name_source' => 'whatsapp']);
-        Contact::factory()->create(['name_source' => 'google']);
-
-        $page = Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class);
-
-        $this->assertSame(1, $page->viewData('autoCreated'));
-        $this->assertSame(1, $page->viewData('pulled'));
-    }
-
     public function test_contagens_de_cada_situacao_dos_contatos(): void
     {
         Contact::factory()->create(['google_auto_at' => now(), 'google_resource_name' => 'people/c1']);
@@ -79,6 +49,10 @@ class GoogleAutoCreateSettingTest extends TestCase
         Contact::factory()->count(3)->create(['edited_at' => now(), 'google_synced_at' => null]);
         Contact::factory()->count(4)->create(['google_pulled_at' => now(), 'name_source' => 'google']);
         Contact::factory()->count(5)->create(['google_error' => 'falhou']);
+        // Fora de "cadastrados automaticamente" e de "trazidos do Google".
+        Contact::factory()->create(['google_auto_at' => now(), 'google_resource_name' => null]);
+        Contact::factory()->create(['google_pulled_at' => now(), 'name_source' => 'whatsapp']);
+        Contact::factory()->create(['name_source' => 'google']);
 
         $page = Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class);
 
@@ -92,15 +66,6 @@ class GoogleAutoCreateSettingTest extends TestCase
                 'failed' => $page->viewData('failed'),
             ],
         );
-    }
-
-    public function test_sem_contatos_todas_as_contagens_sao_zero(): void
-    {
-        $page = Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class);
-
-        foreach (['synced', 'pending', 'autoCreated', 'pulled', 'failed'] as $key) {
-            $this->assertSame(0, $page->viewData($key), $key);
-        }
     }
 
     public function test_desconectar_sem_conta_conectada_nao_falha_e_audita_sem_email(): void

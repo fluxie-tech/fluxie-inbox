@@ -7,6 +7,7 @@ use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\History\Index as HistoryIndex;
 use App\Livewire\Inbox\NewConversation;
 use App\Models\Channel;
+use App\Models\CloseReason;
 use App\Models\Contact;
 use App\Models\Tag;
 use App\Models\Ticket;
@@ -15,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+use function strip_tags;
 use function substr_count;
 
 /** A etiqueta do contato aparece nas listas além da Fila: Contatos (com filtro), Histórico (lista e painel) e Nova conversa. */
@@ -54,23 +56,16 @@ class ContactTagsEverywhereTest extends TestCase
             'channel_id' => Channel::factory()->create()->id,
             'status' => TicketStatus::ENCERRADO,
             'closed_at' => now()->subHour(),
+            'close_reason_id' => CloseReason::query()->where('name', 'Resolvido')->value('id'),
         ]);
 
         $screen = Livewire::actingAs($this->admin)->test(HistoryIndex::class)->assertSee('Inadimplente');
         $naLista = substr_count($screen->html(), 'Inadimplente');
+        $this->assertSame(2, substr_count(strip_tags($screen->html()), 'Resolvido'), 'a opção do filtro e a linha da lista');
 
         $screen->call('select', $ticket->id);
 
         $this->assertGreaterThan($naLista, substr_count($screen->html(), 'Inadimplente'), 'o painel também mostra a etiqueta do contato');
-    }
-
-    public function test_nova_conversa_mostra_a_etiqueta_do_contato_nos_resultados(): void
-    {
-        Contact::factory()->create(['name' => 'Maria Souza'])->tags()->attach(Tag::factory()->contato()->create(['name' => 'VIP']));
-
-        Livewire::actingAs($this->admin)->test(NewConversation::class)
-            ->set('search', 'Maria')
-            ->assertSee('VIP');
     }
 
     public function test_nova_conversa_aberta_rele_a_etiqueta_renomeada_com_o_evento(): void

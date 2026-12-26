@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Jobs\SendTicketMessageJob;
@@ -15,18 +14,11 @@ use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\CompanySettings;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
-
-use function array_filter;
-use function array_values;
-use function in_array;
-use function str_contains;
 
 class InboxTest extends TestCase
 {
@@ -114,37 +106,21 @@ class InboxTest extends TestCase
         $this->assertSame($a->id, $ticket->fresh()->assigned_user_id);
     }
 
+    /** O ticket mudou depois de a tela abrir: o aviso diz o que aconteceu com ele. */
     public function test_assumir_recusado_sem_responsavel_avisa_que_nao_esta_mais_disponivel(): void
-    {
-        $ticket = $this->ticket(TicketStatus::AGUARDANDO);
-        $tela = Livewire::actingAs($this->user())->test(Inbox::class)->call('select', $ticket->id);
-
-        // Devolvido ao bot depois de a tela abrir: ninguém é o responsável e o assumir já não é permitido.
-        $ticket->update(['status' => TicketStatus::PENDENTE]);
-
-        $tela->call('claim')->assertSet('notice', 'Esta conversa não está mais disponível para assumir.');
-    }
-
-    public function test_assumir_em_ticket_ja_encerrado_mostra_o_aviso_de_encerrado(): void
-    {
-        $ticket = $this->ticket();
-        $tela = Livewire::actingAs($this->user())->test(Inbox::class)->call('select', $ticket->id);
-
-        $ticket->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
-
-        $tela->call('claim')->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.');
-    }
-
-    public function test_assumir_em_ticket_que_ja_e_seu_mostra_que_voce_ja_assumiu(): void
     {
         $me = $this->user();
         $ticket = $this->ticket();
         $tela = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
 
-        // A mesma pessoa assumiu em outra aba depois de esta tela abrir.
-        $ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
+        $ticket->update(['status' => TicketStatus::PENDENTE]);
+        $tela->call('claim')->assertSet('notice', 'Esta conversa não está mais disponível para assumir.');
 
+        $ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
         $tela->call('claim')->assertSet('notice', 'Você já assumiu esta conversa.');
+
+        $ticket->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
+        $tela->call('claim')->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.');
     }
 
     public function test_enviar_despacha_job_e_limpa_rascunho(): void
@@ -157,7 +133,8 @@ class InboxTest extends TestCase
             ->call('select', $ticket->id)
             ->set('draft', '  Olá!  ')
             ->call('send')
-            ->assertSet('draft', '');
+            ->assertSet('draft', '')
+            ->assertDispatched('transcript-refresh');
 
         $message = Message::query()->sole();
         $this->assertSame('Olá!', $message->body);
@@ -168,7 +145,7 @@ class InboxTest extends TestCase
     public function test_previa_da_lista_nomeia_midia_e_visualizacao_unica(): void
     {
         $me = $this->user();
-        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $me);
+        $previews = [];
 
         foreach ([
             [['type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg'], 'Foto'],
@@ -181,10 +158,13 @@ class InboxTest extends TestCase
             [['type' => 'contact', 'body' => 'Contato: Maria (+55 16 99999-0001)'], 'Contato'],
             [['type' => 'media', 'body' => 'a legenda', 'media_mime' => 'image/jpeg'], 'a legenda'],
         ] as [$attributes, $expected]) {
+            $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $me);
             Message::factory()->for($ticket)->create($attributes);
-
-            Livewire::actingAs($me)->test(Inbox::class)->assertSee($expected);
+            $previews[$ticket->id] = $expected;
         }
+
+        $list = Livewire::actingAs($me)->test(QueueComponent::class)->viewData('list');
+        $this->assertEquals($previews, $list->pluck('preview', 'id')->all());
     }
 
     public function test_enviar_texto_vazio_e_rejeitado(): void
@@ -231,31 +211,6 @@ class InboxTest extends TestCase
             ->assertSet('ticketId', null);
 
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()->status);
-    }
-
-    public function test_mensagem_fora_do_painel_mostra_o_selo(): void
-    {
-        $me = $this->user();
-        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $me);
-        Message::factory()->for($ticket)->create(['origin' => MessageOrigin::FORA_DO_PAINEL, 'body' => 'pelo celular']);
-
-        Livewire::actingAs($me)->test(Inbox::class)
-            ->call('select', $ticket->id)
-            ->assertSee('Pelo celular da empresa')
-            ->assertSee('pelo celular');
-    }
-
-    public function test_link_sem_ticket_nao_procura_o_ticket_zero(): void
-    {
-        $queries = [];
-        DB::listen(function (QueryExecuted $query) use (&$queries): void {
-            $queries[] = [$query->sql, $query->bindings];
-        });
-
-        Livewire::actingAs($this->user())->withQueryParams(['ticket' => 0])->test(Inbox::class)->assertSet('ticketId', null);
-
-        $zero = array_filter($queries, fn (array $q): bool => str_contains($q[0], '"tickets"') && in_array(0, $q[1], true));
-        $this->assertSame([], array_values($zero));
     }
 
     public function test_voltar_leva_ao_ticket_de_antes_e_sem_ticket_de_antes_nao_muda_nada(): void

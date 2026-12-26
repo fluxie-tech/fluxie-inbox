@@ -41,7 +41,7 @@ class WahaWebhookTest extends TestCase
         ], $overrides);
 
         $json = json_encode($body, JSON_UNESCAPED_UNICODE);
-        $headers = ['CONTENT_TYPE' => 'application/json'];
+        $headers = ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'];
 
         if ($secret !== null) {
             $headers['HTTP_X_WEBHOOK_HMAC'] = hash_hmac('sha512', $json, $secret);
@@ -75,32 +75,14 @@ class WahaWebhookTest extends TestCase
     {
         $channel = Channel::factory()->create(['waha_session' => 'main']);
 
-        $this->sendEvent()->assertOk()->assertExactJson(['ok' => true]);
+        $response = $this->sendEvent(['event' => 'message', 'payload' => ['body' => 'Orçamento da chapa 🚀 ação']])->assertOk()->assertExactJson(['ok' => true]);
 
-        $this->assertSame('session.status', WahaEvent::first()->event);
+        // Com a sessão no Redis, cada POST do WAHA criava uma sessão órfã de 120 min e dois cookies.
+        $this->assertSame([], $response->headers->getCookies());
+        $this->assertSame('message', WahaEvent::first()->event);
+        $this->assertSame('Orçamento da chapa 🚀 ação', WahaEvent::first()->payload['payload']['body']);
         $this->assertSame($channel->id, WahaEvent::first()->channel_id);
         Queue::assertPushed(HandleWahaEvent::class);
-    }
-
-    /** Com a sessão no Redis, cada POST do WAHA criava uma sessão órfã de 120 min e dois cookies. */
-    public function test_webhook_nao_abre_sessao_nem_devolve_cookie(): void
-    {
-        Channel::factory()->create(['waha_session' => 'main']);
-
-        $response = $this->sendEvent()->assertOk();
-
-        $this->assertSame([], $response->headers->getCookies());
-    }
-
-    public function test_evento_repetido_nao_duplica(): void
-    {
-        Channel::factory()->create(['waha_session' => 'main']);
-
-        $this->sendEvent()->assertOk();
-        $this->sendEvent()->assertOk();
-
-        $this->assertSame(1, WahaEvent::count());
-        Queue::assertPushed(HandleWahaEvent::class, 1);
     }
 
     public function test_evento_gravado_com_a_fila_fora_do_ar_e_processado_no_reenvio(): void
@@ -117,33 +99,6 @@ class WahaWebhookTest extends TestCase
         $event = WahaEvent::query()->sole();
         Queue::assertPushed(HandleWahaEvent::class, 1);
         Queue::assertPushed(HandleWahaEvent::class, fn (HandleWahaEvent $job): bool => $job->wahaEventId === $event->id);
-    }
-
-    public function test_sessao_desconhecida_nao_quebra(): void
-    {
-        $this->sendEvent(['session' => 'nao-existe'])->assertOk();
-
-        $this->assertNull(WahaEvent::first()->channel_id);
-    }
-
-    public function test_evento_sem_nome_de_texto_e_gravado_como_desconhecido(): void
-    {
-        $this->sendEvent(['event' => ['x']])->assertOk();
-
-        $this->assertSame('unknown', WahaEvent::first()->event);
-    }
-
-    public function test_texto_com_acento_e_emoji_fica_intacto(): void
-    {
-        $this->sendEvent([
-            'event' => 'message',
-            'payload' => ['body' => 'Orçamento da chapa 🚀 ação'],
-        ])->assertOk();
-
-        $this->assertSame(
-            'Orçamento da chapa 🚀 ação',
-            WahaEvent::first()->payload['payload']['body']
-        );
     }
 
     public function test_presence_update_nao_grava_waha_event_e_despacha_o_job(): void

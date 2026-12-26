@@ -35,9 +35,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 use function preg_match;
@@ -78,10 +78,7 @@ class ScreenPermissionTest extends TestCase
         Livewire::actingAs(User::factory()->supervisor()->create())->test(ChannelCard::class, ['channel' => Channel::factory()->create()])->assertForbidden();
     }
 
-    #[TestWith(['deleteChannel'])]
-    #[TestWith(['deactivate'])]
-    #[TestWith(['recover'])]
-    public function test_quem_deixou_de_ser_admin_nao_age_no_cartao_ja_aberto(string $action): void
+    public function test_quem_deixou_de_ser_admin_nao_age_no_cartao_ja_aberto(): void
     {
         $admin = User::factory()->admin()->create();
         $channel = Channel::factory()->connected()->create();
@@ -89,7 +86,7 @@ class ScreenPermissionTest extends TestCase
 
         $admin->update(['role' => UserRole::SUPERVISOR]);
 
-        $card->call($action)->assertForbidden();
+        $this->assertEveryActionIsForbidden($card, [['deleteChannel', []], ['deactivate', []], ['recover', []]]);
         $this->assertTrue($channel->fresh()?->active);
         Queue::assertNothingPushed();
     }
@@ -101,98 +98,61 @@ class ScreenPermissionTest extends TestCase
         Livewire::actingAs(User::factory()->create())->test($screen)->assertForbidden();
     }
 
-    /** @return array<string, array{class-string<Component>, string, list<mixed>}> */
+    /** @return array<string, array{class-string<Component>, list<array{string, list<mixed>}>}> */
     public static function acoes(): array
     {
         return [
-            'backup: rodar agora' => [Backups::class, 'runNow', []],
-            'backup: escolher' => [Backups::class, 'chooseBackup', ['x.dump']],
-            'backup: escolher enviado' => [Backups::class, 'chooseStored', ['x.dump']],
-            'backup: cancelar a restauração' => [Backups::class, 'cancelRestore', []],
-            'backup: restaurar' => [Backups::class, 'restore', []],
-            'backup: voltar ao banco anterior' => [Backups::class, 'switchBack', []],
-            'respostas rápidas: nova' => [QuickReplies::class, 'newReply', []],
-            'respostas rápidas: editar' => [QuickReplies::class, 'edit', [1]],
-            'respostas rápidas: salvar' => [QuickReplies::class, 'save', []],
-            'respostas rápidas: apagar' => [QuickReplies::class, 'delete', [1]],
-            'automação: criar' => [AutomationIndex::class, 'create', []],
-            'automação: duplicar' => [AutomationIndex::class, 'duplicate', [1]],
-            'automação: apagar' => [AutomationIndex::class, 'delete', [1]],
-            'automação: ligar' => [AutomationIndex::class, 'activate', [1, 1]],
-            'automação: desligar' => [AutomationIndex::class, 'deactivate', [1]],
-            'automação: restaurar versão' => [AutomationIndex::class, 'restore', [1, 1]],
-            'etiquetas: nova' => [Tags::class, 'newTag', []],
-            'etiquetas: editar' => [Tags::class, 'edit', [1]],
-            'etiquetas: salvar' => [Tags::class, 'save', []],
-            'etiquetas: apagar' => [Tags::class, 'delete', [1]],
-            'retenção: expurgar' => [Retention::class, 'purgeNow', []],
-            'usuários: novo' => [Users::class, 'newUser', []],
-            'usuários: tirar a foto' => [Users::class, 'removeAvatar', []],
-            'setores: criar' => [Sectors::class, 'create', ['Vendas']],
-            'setores: renomear' => [Sectors::class, 'rename', [1, 'Vendas']],
-            'setores: apagar' => [Sectors::class, 'remove', [1]],
-            'setores: mudar o estado' => [Sectors::class, 'setStatus', [1, 'inativo']],
-            'setores: mover' => [Sectors::class, 'move', [1, 'up']],
-            'Google: desconectar' => [GoogleContacts::class, 'disconnect', []],
-            'sistema: salvar a conexão' => [System::class, 'saveConnection', []],
-            'sistema: apagar o token' => [System::class, 'removeToken', []],
-            'sistema: ligar a checagem' => [System::class, 'toggleCheck', []],
-            'sistema: checar agora' => [System::class, 'checkNow', []],
-            'sistema: testar a conexão' => [System::class, 'testConnection', []],
-            'sistema: pedir a atualização' => [System::class, 'askUpdate', []],
-            'sistema: cancelar a atualização' => [System::class, 'cancelUpdate', []],
-            'sistema: atualizar' => [System::class, 'update', []],
-            'sistema: pedir para zerar' => [System::class, 'askReset', []],
-            'sistema: zerar' => [System::class, 'resetSystem', []],
-            'empresa: salvar a logo' => [Company::class, 'saveLogo', []],
-            'empresa: tirar a logo' => [Company::class, 'removeLogo', []],
-            'empresa: salvar' => [Company::class, 'save', []],
+            'backup' => [Backups::class, [['runNow', []], ['chooseBackup', ['x.dump']], ['chooseStored', ['x.dump']], ['cancelRestore', []], ['restore', []], ['switchBack', []]]],
+            'respostas rápidas' => [QuickReplies::class, [['newReply', []], ['edit', [1]], ['save', []], ['delete', [1]]]],
+            'automação' => [AutomationIndex::class, [['create', []], ['duplicate', [1]], ['delete', [1]], ['activate', [1, 1]], ['deactivate', [1]], ['restore', [1, 1]]]],
+            'etiquetas' => [Tags::class, [['newTag', []], ['edit', [1]], ['save', []], ['delete', [1]]]],
+            'retenção' => [Retention::class, [['purgeNow', []]]],
+            'usuários' => [Users::class, [['newUser', []], ['save', []], ['removeAvatar', []]]],
+            'setores' => [Sectors::class, [['create', ['Vendas']], ['rename', [1, 'Vendas']], ['remove', [1]], ['setStatus', [1, 'inativo']], ['move', [1, 'up']]]],
+            'Google' => [GoogleContacts::class, [['disconnect', []]]],
+            'sistema' => [System::class, [['saveConnection', []], ['removeToken', []], ['toggleCheck', []], ['checkNow', []], ['testConnection', []], ['askUpdate', []], ['cancelUpdate', []], ['update', []], ['askReset', []], ['resetSystem', []]]],
+            'empresa' => [Company::class, [['saveLogo', []], ['removeLogo', []], ['save', []]]],
         ];
     }
 
     /**
      * @param  class-string<Component>  $screen
-     * @param  list<mixed>  $arguments
+     * @param  list<array{string, list<mixed>}>  $actions
      */
     #[DataProvider('acoes')]
-    public function test_papel_retirado_com_a_tela_aberta_barra_a_acao(string $screen, string $action, array $arguments): void
+    public function test_papel_retirado_com_a_tela_aberta_barra_a_acao(string $screen, array $actions): void
     {
         $user = User::factory()->admin()->create();
         $page = Livewire::actingAs($user)->test($screen)->assertOk();
         $user->forceFill(['role' => UserRole::ATENDENTE])->save();
-        $writes = $this->recordWrites();
 
-        $page->call($action, ...$arguments)->assertForbidden();
-
-        $this->assertSame([], $writes->all());
+        $this->assertEveryActionIsForbidden($page, $actions);
         Queue::assertNothingPushed();
     }
 
-    /** @return array<string, array{string, list<mixed>}> */
-    public static function acoesDoEditor(): array
-    {
-        return [
-            'começar a simulação' => ['simStart', [[], '']],
-            'responder na simulação' => ['simReply', [[], 'oi']],
-            'silêncio na simulação' => ['simSilence', [[]]],
-            'salvar o rascunho' => ['saveDraft', [[]]],
-            'conferir o rascunho' => ['checkDraft', [[]]],
-            'publicar' => ['publish', [[]]],
-            'restaurar versão' => ['restore', [1]],
-        ];
-    }
-
-    /** @param  list<mixed>  $arguments */
-    #[DataProvider('acoesDoEditor')]
-    public function test_papel_retirado_com_o_editor_aberto_barra_a_acao(string $action, array $arguments): void
+    public function test_papel_retirado_com_o_editor_aberto_barra_a_acao(): void
     {
         $user = User::factory()->supervisor()->create();
         $workflow = app(WorkflowPublisher::class)->create('Fluxo A', $user, template: WorkflowTemplates::STANDARD);
         $page = Livewire::actingAs($user)->test(Editor::class, ['workflow' => $workflow])->assertOk();
         $user->forceFill(['role' => UserRole::ATENDENTE])->save();
+
+        $this->assertEveryActionIsForbidden($page, [
+            ['simStart', [[], '']], ['simReply', [[], 'oi']], ['simSilence', [[]]], ['saveDraft', [[]]], ['checkDraft', [[]]], ['publish', [[]]], ['restore', [1]],
+        ]);
+    }
+
+    /** @param  list<array{string, list<mixed>}>  $actions */
+    private function assertEveryActionIsForbidden(Testable $page, array $actions): void
+    {
         $writes = $this->recordWrites();
 
-        $page->call($action, ...$arguments)->assertForbidden();
+        foreach ($actions as [$action, $arguments]) {
+            // O 403 deixa o componente de teste sem estado: cada ação parte de uma cópia da tela aberta.
+            $copy = (clone $page)->call($action, ...$arguments);
+            $this->assertSame([], $copy->snapshot, $action.' não foi barrada');
+            $copy->assertForbidden();
+        }
 
         $this->assertSame([], $writes->all());
     }
@@ -204,15 +164,6 @@ class ScreenPermissionTest extends TestCase
         $user->forceFill(['role' => UserRole::ATENDENTE])->save();
 
         $page->set('upload', UploadedFile::fake()->create('x.txt', 1))->assertForbidden();
-    }
-
-    public function test_papel_retirado_barra_o_salvar_antes_de_conferir_os_campos(): void
-    {
-        $user = User::factory()->admin()->create();
-        $page = Livewire::actingAs($user)->test(Users::class)->call('newUser')->set('role', 'papel-que-nao-existe');
-        $user->forceFill(['role' => UserRole::ATENDENTE])->save();
-
-        $page->call('save')->assertForbidden()->assertHasNoErrors();
     }
 
     public function test_supervisor_nao_salva_quem_virou_admin_com_o_formulario_aberto(): void

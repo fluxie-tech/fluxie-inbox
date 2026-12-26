@@ -24,7 +24,6 @@ final class MessagesRecovered extends AlertNotification
     {
         return array_filter([
             'kind' => 'recovery',
-            'level' => 'info',
             'state' => $this->state,
             'channel_id' => $this->channel->id,
             'channel_name' => $this->channel->name,

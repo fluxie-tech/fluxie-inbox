@@ -21,7 +21,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -67,22 +66,15 @@ class AgentTypingTest extends TestCase
 
     public function test_digitar_avisa_os_colegas_da_conversa(): void
     {
-        $this->screen()->call('typing', true, $this->ticket->id);
+        $screen = $this->screen();
 
+        $screen->call('typing', true, $this->ticket->id);
         $this->assertAnnounced(true, false);
-    }
 
-    public function test_parar_tambem_avisa(): void
-    {
-        $this->screen()->call('typing', false, $this->ticket->id);
-
+        $screen->call('typing', false, $this->ticket->id);
         $this->assertAnnounced(false, false);
-    }
 
-    public function test_gravar_audio_avisa_como_gravando(): void
-    {
-        $this->screen()->call('recording', true, $this->ticket->id);
-
+        $screen->call('recording', true, $this->ticket->id);
         $this->assertAnnounced(true, true);
     }
 
@@ -91,17 +83,8 @@ class AgentTypingTest extends TestCase
         $screen = $this->screen();
         $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
 
-        $screen->call('typing', true, $this->ticket->id)->assertForbidden();
-
-        Event::assertNotDispatched(AgentTyping::class);
-    }
-
-    public function test_parar_sem_poder_responder_nao_gera_evento_nem_403(): void
-    {
-        $screen = $this->screen();
-        $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
-
         $screen->call('typing', false, $this->ticket->id)->assertOk();
+        $screen->call('typing', true, $this->ticket->id)->assertForbidden();
 
         Event::assertNotDispatched(AgentTyping::class);
     }
@@ -152,8 +135,7 @@ class AgentTypingTest extends TestCase
     }
 
     /** O aviso roda depois da resposta, mas ainda prende um worker do PHP-FPM: um WAHA lento não pode segurá-lo por 15 s. */
-    #[DataProvider('avisosAoCliente')]
-    public function test_aviso_ao_whatsapp_nao_espera_o_waha_mais_de_3_segundos(string $acao): void
+    public function test_aviso_ao_whatsapp_nao_espera_o_waha_mais_de_3_segundos(): void
     {
         $timeouts = [];
         Http::fake(function ($request, array $options) use (&$timeouts) {
@@ -162,45 +144,29 @@ class AgentTypingTest extends TestCase
             return null;
         });
 
-        $this->screen()->call($acao, true, $this->ticket->id);
+        $this->screen()->call('typing', true, $this->ticket->id);
 
         $this->assertNotEmpty($timeouts);
         $this->assertSame([3], array_values(array_unique($timeouts)));
     }
 
-    /** @return array<string, array{string}> */
-    public static function avisosAoCliente(): array
-    {
-        return ['digitando' => ['typing'], 'gravando' => ['recording']];
-    }
-
     public function test_acima_do_limite_nao_gera(): void
     {
-        while (app(AgentRateLimits::class)->allowPresence($this->agent)) {
+        $limits = app(AgentRateLimits::class);
+        $screen = $this->screen();
+
+        while ($limits->allowPresence($this->agent)) {
         }
-
-        $this->screen()->call('typing', true, $this->ticket->id);
-
+        $screen->call('typing', true, $this->ticket->id);
         Event::assertNotDispatched(AgentTyping::class);
-    }
 
-    public function test_parou_de_digitar_acima_do_limite_nao_gera(): void
-    {
-        while (app(AgentRateLimits::class)->allowPresenceOff($this->agent)) {
+        // O "parou" tem limite próprio: sai mesmo com o do "digitando" esgotado.
+        $screen->call('typing', false, $this->ticket->id);
+        $this->assertAnnounced(false, false);
+
+        while ($limits->allowPresenceOff($this->agent)) {
         }
-
-        $this->screen()->call('typing', false, $this->ticket->id);
-
-        Event::assertNotDispatched(AgentTyping::class);
-    }
-
-    public function test_limite_do_parou_nao_depende_do_digitando(): void
-    {
-        while (app(AgentRateLimits::class)->allowPresenceOff($this->agent)) {
-        }
-
-        $this->screen()->call('typing', true, $this->ticket->id);
-
-        $this->assertAnnounced(true, false);
+        $screen->call('typing', false, $this->ticket->id);
+        Event::assertDispatchedTimes(AgentTyping::class, 1);
     }
 }

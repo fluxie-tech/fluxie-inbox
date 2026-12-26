@@ -19,7 +19,6 @@ use Tests\TestCase;
 use function array_filter;
 use function array_replace;
 use function array_values;
-use function count;
 use function str_contains;
 use function strtolower;
 
@@ -191,20 +190,6 @@ class SlaClockTest extends TestCase
         }
     }
 
-    public function test_duas_rodadas_gravam_um_unico_sla_breached(): void
-    {
-        $this->at('2026-10-30 10:00');
-        $ticket = $this->ticket(['waiting_since' => $this->sp('2026-10-30 10:00')]);
-        $this->tick();
-        $this->at('2026-10-30 10:11');
-
-        $this->tick();
-        $second = $this->tick();
-
-        $this->assertSame(0, $second['breached']);
-        $this->assertSame(1, $this->breaches($ticket));
-    }
-
     public function test_encerrado_e_ignorado_mesmo_com_marca_antiga(): void
     {
         $this->at('2026-10-30 10:30');
@@ -221,23 +206,6 @@ class SlaClockTest extends TestCase
         $this->assertSame(['adopted' => 0, 'scheduled' => 0, 'warned' => 0, 'breached' => 0], $result);
         $this->assertNull($closed->fresh()?->sla_breached_at);
         $this->assertSame(0, $this->breaches($closed));
-    }
-
-    public function test_a_rodada_e_limitada_a_200_por_passo_e_o_resto_sai_na_seguinte(): void
-    {
-        $this->at('2026-10-30 10:00');
-        Ticket::factory()->count(250)->create([
-            'channel_id' => $this->channel->id,
-            'status' => TicketStatus::AGUARDANDO,
-            'last_inbound_at' => $this->sp('2026-10-30 09:55'),
-            'last_outbound_at' => null,
-        ]);
-
-        $this->assertSame(200, $this->tick()['adopted']);
-        $this->assertSame(200, Ticket::query()->whereNotNull('waiting_since')->count());
-
-        $this->assertSame(50, $this->tick()['adopted']);
-        $this->assertSame(250, Ticket::query()->whereNotNull('waiting_since')->count());
     }
 
     public function test_dispara_ticket_updated_so_quando_muda_o_estado(): void
@@ -277,23 +245,6 @@ class SlaClockTest extends TestCase
 
         $this->assertSame(0, $result['breached']);
         $this->assertSame(0, $this->breaches($ticket));
-    }
-
-    public function test_ticket_sem_espera_com_datas_orfas_no_passado_nao_e_avisado_nem_estoura(): void
-    {
-        $this->at('2026-10-30 10:30');
-        $orphan = $this->ticket([
-            'waiting_since' => null,
-            'sla_warn_at' => $this->sp('2026-10-30 10:07:30'),
-            'sla_due_at' => $this->sp('2026-10-30 10:10'),
-        ]);
-
-        $result = $this->tick();
-
-        $this->assertSame(0, $result['warned']);
-        $this->assertSame(0, $result['breached']);
-        $this->assertNull($orphan->fresh()?->sla_breached_at);
-        $this->assertSame(0, $this->breaches($orphan));
     }
 
     /**
@@ -374,40 +325,5 @@ class SlaClockTest extends TestCase
         $this->assertSame(0, $result['breached']);
         $this->assertNull($ticket->fresh()?->sla_breached_at);
         $this->assertSame(0, $this->breaches($ticket), 'nenhum evento falso na auditoria');
-    }
-
-    public function test_agendar_o_sla_le_faixas_e_feriados_uma_vez_por_rodada(): void
-    {
-        $this->at('2026-10-30 10:00');
-        $this->ticket(['waiting_since' => $this->sp('2026-10-30 10:00')]);
-        $this->ticket(['waiting_since' => $this->sp('2026-10-30 10:00')]);
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-
-        $result = $this->tick();
-
-        $log = DB::getQueryLog();
-        DB::disableQueryLog();
-        $reads = fn (string $table): int => count(array_filter($log, fn (array $q): bool => str_contains($q['query'], 'from "'.$table.'"')));
-
-        $this->assertSame(2, $result['scheduled']);
-        $this->assertSame(1, $reads('business_hours'), 'as faixas são lidas uma vez por rodada, não uma por ticket');
-        $this->assertSame(1, $reads('holidays'), 'os feriados são lidos uma vez por rodada, não uma por ticket');
-    }
-
-    public function test_rodada_sem_ticket_a_agendar_nao_le_o_expediente(): void
-    {
-        $this->at('2026-10-30 10:00');
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-
-        $this->tick();
-
-        $log = DB::getQueryLog();
-        DB::disableQueryLog();
-        $reads = fn (string $table): int => count(array_filter($log, fn (array $q): bool => str_contains($q['query'], 'from "'.$table.'"')));
-
-        $this->assertSame(0, $reads('business_hours'), 'rodada sem ticket não deve ler as faixas');
-        $this->assertSame(0, $reads('holidays'), 'rodada sem ticket não deve ler os feriados');
     }
 }

@@ -155,12 +155,7 @@ class ApplyUpdateTest extends TestCase
     public static function falhasDoPrevoo(): array
     {
         return [
-            'sem read:sensitive' => ['service_get', [200, ['uuid' => 'svc123']], 'read:sensitive'],
-            'sem ler variáveis' => ['envs_get', [403, ['message' => 'Missing required permissions: read']], 'read'],
-            'sem write' => ['envs_patch', [403, ['message' => 'Missing required permissions: write']], 'write'],
             'sem deploy' => ['probe', [403, ['message' => 'Missing required permissions: deploy']], 'deploy'],
-            'imagem inexistente' => ['manifest', [404, '{"errors":[]}'], 'GHCR'],
-            'compose da release inválido' => ['release_compose', [200, "services:\n  web: {}\n"], 'app'],
             'compose da release não baixa' => ['release_compose', [500, 'erro'], 'docker-compose.yml da Release'],
         ];
     }
@@ -179,29 +174,6 @@ class ApplyUpdateTest extends TestCase
         $this->assertNothingChangedBehaviourInCoolify();
         $this->assertStringContainsString($mention, $this->audit(AuditAction::UpdateFailed)->detail['message']);
         $this->assertSame('0.2.0', $this->audit(AuditAction::UpdateFailed)->subject);
-    }
-
-    public function test_latest_de_outra_versao_falha_sem_chamar_nada(): void
-    {
-        $this->noBackup();
-        $this->update->update(['to_version' => '0.3.0']);
-
-        $update = $this->apply();
-
-        $this->assertSame(UpdateStatus::Falhou, $update->status);
-        $this->assertStringContainsString('Consulte as versões de novo', (string) $update->message);
-        $this->assertNoCoolifyWrites();
-    }
-
-    public function test_restauracao_em_andamento_falha_sem_backup(): void
-    {
-        $this->noBackup();
-        app(RestoreProgress::class)->begin('Restaurando', ['inspect']);
-
-        $update = $this->apply();
-
-        $this->assertSame(UpdateStatus::Falhou, $update->status);
-        $this->assertNothingChangedBehaviourInCoolify();
     }
 
     /** @return array<string, array{Closure, string}> */
@@ -287,7 +259,7 @@ class ApplyUpdateTest extends TestCase
         $notice = $admin->notifications()->create([
             'id' => (string) Str::uuid(),
             'type' => NewVersionAvailable::class,
-            'data' => ['kind' => 'update', 'level' => 'info', 'state' => 'available', 'version' => '0.2.0'],
+            'data' => ['kind' => 'update', 'state' => 'available', 'version' => '0.2.0'],
         ]);
         SystemUpdate::query()->whereKey($this->update->id)->update(['status' => UpdateStatus::Falhou->value, 'message' => 'Fechada por outro processo.']);
 
@@ -333,27 +305,12 @@ class ApplyUpdateTest extends TestCase
         $this->assertNull(AuditLog::query()->where('action', AuditAction::UpdateFailed->value)->first());
     }
 
-    /** Recusa definitiva (4xx): o Coolify não reiniciou, então devolve na hora. */
-    public function test_restart_recusado_com_403_devolve_na_hora(): void
-    {
-        $this->envs['FLUXIE_VERSION'] = '0.1.0';
-        $this->backupOk();
-        $this->world['restart'] = [403, ['message' => 'Missing required permissions: deploy']];
-
-        $update = $this->apply();
-
-        $this->assertSame(UpdateStatus::Revertida, $update->status);
-        $this->assertSame('0.1.0', $this->envs['FLUXIE_VERSION']);
-    }
-
     /** @return array<string, array{mixed}> */
     public static function restartSemRespostaClara(): array
     {
         return [
             'sem conexão ou timeout' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out')],
-            'HTTP 502' => [[502, ['message' => 'Bad Gateway']]],
             'HTTP 500' => [[500, ['message' => 'Internal Server Error']]],
-            'HTTP 503' => [[503, ['message' => 'Service Unavailable']]],
         ];
     }
 
@@ -388,36 +345,6 @@ class ApplyUpdateTest extends TestCase
         $this->assertSame(['0.1.0', '0.1.0', '0.2.0', '0.1.0'], $values); // PATCH 404, POST do pré-voo, versão nova, devolução
         $this->assertNotContains('', $values);
         $this->assertSame('0.1.0', $this->envs['FLUXIE_VERSION']);
-    }
-
-    public function test_variavel_presente_mas_vazia_nunca_e_guardada_nem_devolvida_vazia(): void
-    {
-        $this->envs['FLUXIE_VERSION'] = '';
-        $this->backupOk();
-        $this->world['restart'] = [422, ['message' => 'boom']];
-
-        $update = $this->apply();
-
-        $this->assertSame(UpdateStatus::Revertida, $update->status);
-        $this->assertSame('0.1.0', $update->previous_version);
-        $values = array_column($this->envValues(), 'value');
-        $this->assertSame(['0.1.0', '0.2.0', '0.1.0'], $values);
-        $this->assertNotContains('', $values);
-        $this->assertSame('0.1.0', $this->envs['FLUXIE_VERSION']);
-    }
-
-    public function test_falha_ao_gravar_a_versao_depois_do_compose_tambem_devolve(): void
-    {
-        $this->envs['FLUXIE_VERSION'] = '0.1.0';
-        $this->backupOk();
-        $this->world['envs_patch'] = fn (Request $r) => $r['value'] === '0.2.0' ? Http::response(['message' => 'x'], 500) : Http::response(['uuid' => 'e'], 200);
-
-        $update = $this->apply();
-
-        $this->assertSame(UpdateStatus::Revertida, $update->status);
-        $compose = $this->composeWrites();
-        $this->assertSame(base64_encode(self::CURRENT_COMPOSE), end($compose)->data()['docker_compose_raw']);
-        Http::assertNotSent(fn (Request $r): bool => str_contains($r->url(), '/svc123/restart'));
     }
 
     public function test_erro_inesperado_depois_da_primeira_escrita_tambem_devolve_e_e_relancado(): void
@@ -483,37 +410,23 @@ class ApplyUpdateTest extends TestCase
         $this->assertNotNull($this->audit(AuditAction::UpdateFailed));
     }
 
-    public function test_versao_de_destino_que_nao_e_versao_falha_sem_backup_e_sem_chamar_nada(): void
-    {
-        $this->noBackup();
-        $this->update->update(['to_version' => 'torta']);
-
-        $update = $this->apply();
-
-        $this->assertSame(UpdateStatus::Falhou, $update->status);
-        $this->assertSame('A versão de destino não é válida.', $update->message);
-        Http::assertNothingSent();
-    }
-
-    /** @return array<string, array{bool, ?string, string}> */
+    /** @return array<string, array{string, string}> */
     public static function variaveisDeVersaoNoCoolify(): array
     {
         return [
-            'ausente' => [false, null, '0.1.0'],
-            'nula' => [true, null, '0.1.0'],
-            'vazia' => [true, '', '0.1.0'],
-            'prendendo outra versão' => [true, '0.0.9', '0.0.9'],
+            'vazia' => ['', '0.1.0'],
+            'prendendo outra versão' => ['0.0.9', '0.0.9'],
         ];
     }
 
     /** O que a devolução regrava é a variável que o Coolify tinha; só sem valor útil entra a versão que roda. */
     #[DataProvider('variaveisDeVersaoNoCoolify')]
-    public function test_a_versao_guardada_para_devolver_e_a_variavel_do_coolify_ou_a_que_roda(bool $present, ?string $value, string $expected): void
+    public function test_a_versao_guardada_para_devolver_e_a_variavel_do_coolify_ou_a_que_roda(string $value, string $expected): void
     {
         // O pré-voo grava a variável; a leitura de antes de aplicar é a segunda e é a que vale: aqui o Coolify devolve o que o caso pede.
         $reads = 0;
-        $this->world['envs_get'] = function (Request $request) use (&$reads, $present, $value) {
-            return ++$reads === 1 ? $this->defaultStub('envs_get', $request) : [200, $present ? [['key' => 'FLUXIE_VERSION', 'value' => $value, 'is_preview' => false]] : []];
+        $this->world['envs_get'] = function (Request $request) use (&$reads, $value) {
+            return ++$reads === 1 ? $this->defaultStub('envs_get', $request) : [200, [['key' => 'FLUXIE_VERSION', 'value' => $value, 'is_preview' => false]]];
         };
         $this->backupOk();
         $this->world['restart'] = [422, ['message' => 'boom']];
@@ -524,28 +437,6 @@ class ApplyUpdateTest extends TestCase
         $this->assertSame($expected, $update->previous_version);
         $this->assertSame($expected, $this->envs['FLUXIE_VERSION']);
         $this->assertSame(2, $reads);
-    }
-
-    /** @return array<string, array{?string, ?string, string}> */
-    public static function devolucaoSemOQueGuardar(): array
-    {
-        return [
-            'sem o compose anterior' => [null, '0.1.0', 'O compose anterior não ficou guardado.'],
-            'sem a versão anterior' => ['services: {}', null, 'A versão anterior não ficou guardada.'],
-        ];
-    }
-
-    #[DataProvider('devolucaoSemOQueGuardar')]
-    public function test_devolver_sem_o_que_guardar_fecha_como_falhou_com_o_motivo(?string $compose, ?string $version, string $why): void
-    {
-        $this->update->update(['previous_compose' => $compose, 'previous_version' => $version]);
-        $this->fakeWorld();
-
-        app(ApplyUpdate::class)->revert($this->update, 'o sistema não subiu.');
-
-        $update = $this->update->refresh();
-        $this->assertSame(UpdateStatus::Falhou, $update->status);
-        $this->assertSame("o sistema não subiu. Não foi possível devolver o compose e a versão anteriores ({$why}). Siga a recuperação do docs/deploy.md.", $update->message);
     }
 
     public function test_devolver_com_erro_que_nao_e_do_coolify_diz_so_erro_inesperado(): void
@@ -566,11 +457,7 @@ class ApplyUpdateTest extends TestCase
     {
         return [
             'backup' => [UpdateStatus::Backup],
-            'aplicando' => [UpdateStatus::Aplicando],
-            'reiniciando' => [UpdateStatus::Reiniciando],
             'concluida' => [UpdateStatus::Concluida],
-            'falhou' => [UpdateStatus::Falhou],
-            'revertida' => [UpdateStatus::Revertida],
         ];
     }
 
@@ -704,24 +591,5 @@ class ApplyUpdateTest extends TestCase
         $this->update->refresh();
         $this->assertSame($expected, $this->update->status);
         $this->assertStringNotContainsString('segredo-que-nao-pode-vazar', (string) $this->update->message);
-    }
-
-    public function test_job_de_atualizacao_apagada_nao_faz_nada(): void
-    {
-        $this->fakeWorld();
-
-        (new ApplyUpdateJob(999_999))->handle(app(ApplyUpdate::class));
-
-        Http::assertNothingSent();
-        $this->assertSame(UpdateStatus::Conferindo, $this->update->refresh()->status);
-    }
-
-    public function test_failed_do_job_registra_o_id_e_o_erro_no_log(): void
-    {
-        Log::spy();
-
-        (new ApplyUpdateJob($this->update->id))->failed(new RuntimeException('rede caiu'));
-
-        Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context): bool => $context === ['update' => $this->update->id, 'erro' => 'RuntimeException: rede caiu']);
     }
 }

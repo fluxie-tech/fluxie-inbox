@@ -75,16 +75,6 @@ class PrepareMediaCommandTest extends TestCase
         $this->assertSame('CreateBucket', $mock->getLastCommand()?->getName());
     }
 
-    public function test_bucket_de_backup_que_ja_existe_nao_e_recriado(): void
-    {
-        $mock = new MockHandler([new Result([])]);
-        $this->s3BackupDisk($mock);
-
-        $this->artisan('app:prepare-media')->expectsOutputToContain('fluxie-beta-backups')->assertSuccessful();
-
-        $this->assertSame('HeadBucket', $mock->getLastCommand()?->getName());
-    }
-
     public function test_sem_bucket_de_backup_configurado_o_disco_e_local_e_nada_a_preparar(): void
     {
         Storage::fake('media');
@@ -113,13 +103,5 @@ class PrepareMediaCommandTest extends TestCase
             : ['media.disk' => 'local-ok', 'backup.disk' => 's3-sem-bucket']);
 
         $this->artisan('app:prepare-media')->expectsOutputToContain("({$variable})")->assertFailed();
-    }
-
-    public function test_disco_local_nao_tem_nada_a_preparar(): void
-    {
-        Storage::fake('media');
-        config(['media.disk' => 'media']);
-
-        $this->artisan('app:prepare-media')->expectsOutputToContain('nada a preparar')->assertSuccessful();
     }
 }

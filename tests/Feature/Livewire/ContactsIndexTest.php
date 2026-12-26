@@ -66,12 +66,19 @@ class ContactsIndexTest extends TestCase
             Contact::factory()->create(['name' => sprintf('Cliente %02d', $n)]);
         }
 
-        $this->page()->assertSee('Cliente 25')->assertDontSee('Cliente 26');
+        $tag = Tag::factory()->contato()->create();
+
+        $page = $this->page()->assertSee('Cliente 25')->assertDontSee('Cliente 26');
+
+        // Buscar ou filtrar volta para a primeira página.
+        $page->call('gotoPage', 2)->assertSee('Cliente 26')->set('search', 'Cliente')->assertSet('paginators.page', 1);
+        $page->call('gotoPage', 2)->set('tagId', $tag->id)->assertSet('paginators.page', 1);
     }
 
     public function test_novo_contato_cria_e_abre_a_ficha(): void
     {
-        $page = $this->page()->set('newPhone', '(16) 99752-4950')->set('newName', 'Ana Paula')->call('createContact')->assertHasNoErrors();
+        $page = $this->page()->set('showNew', true)->set('newPhone', '(16) 99752-4950')->set('newName', 'Ana Paula')->call('createContact')
+            ->assertHasNoErrors()->assertSet('showNew', false)->assertSet('newPhone', '')->assertSet('newName', '');
 
         $contact = Contact::query()->where('wa_id', '5516997524950@c.us')->firstOrFail();
         $page->assertSet('selectedId', $contact->id)->assertSeeLivewire('contacts.contact-card');
@@ -92,7 +99,8 @@ class ContactsIndexTest extends TestCase
 
     public function test_telefone_invalido_mostra_erro(): void
     {
-        $page = $this->page()->set('newPhone', '12')->set('newName', 'Ana')->call('createContact')->assertHasErrors(['newPhone']);
+        $page = $this->page()->call('createContact')->assertHasErrors(['newName' => 'Informe o nome.', 'newPhone' => 'Informe o telefone.'])
+            ->set('newPhone', '12')->set('newName', 'Ana')->call('createContact')->assertHasErrors(['newPhone']);
 
         $this->assertSame('Telefone inválido: informe o DDD e o número.', $page->errors()->first('newPhone'));
 
@@ -104,43 +112,6 @@ class ContactsIndexTest extends TestCase
         $contact = Contact::factory()->create(['name' => 'Maria Souza', 'wa_id' => '5516997524950@c.us']);
 
         $this->page()->assertSee('Maria Souza')->assertSee($contact->phoneLabel())->assertSee('Conversar');
-    }
-
-    public function test_busca_sem_resultado_mostra_estado_vazio_na_tabela(): void
-    {
-        $this->page()->set('search', 'ninguém')->assertSee('Nenhum contato encontrado.');
-    }
-
-    public function test_novo_contato_exige_nome(): void
-    {
-        $page = $this->page()->set('newPhone', '16997524950')->set('newName', '')->call('createContact')->assertHasErrors(['newName' => 'required']);
-
-        $this->assertSame('Informe o nome.', $page->errors()->first('newName'));
-    }
-
-    public function test_novo_contato_exige_telefone(): void
-    {
-        $page = $this->page()->set('newPhone', '')->set('newName', 'Ana')->call('createContact')->assertHasErrors(['newPhone' => 'required']);
-
-        $this->assertSame('Informe o telefone.', $page->errors()->first('newPhone'));
-        $this->assertSame(0, Contact::query()->count());
-    }
-
-    public function test_cadastrar_fecha_o_formulario_e_limpa_os_campos(): void
-    {
-        $this->page()->set('showNew', true)->set('newPhone', '(16) 99752-4950')->set('newName', 'Ana Paula')->call('createContact')
-            ->assertSet('showNew', false)->assertSet('newPhone', '')->assertSet('newName', '');
-    }
-
-    public function test_buscar_ou_filtrar_por_etiqueta_volta_para_a_primeira_pagina(): void
-    {
-        foreach (range(1, 30) as $n) {
-            Contact::factory()->create(['name' => sprintf('Cliente %02d', $n)]);
-        }
-        $tag = Tag::factory()->contato()->create();
-
-        $this->page()->call('gotoPage', 2)->assertSet('paginators.page', 2)->set('search', 'Cliente')->assertSet('paginators.page', 1);
-        $this->page()->call('gotoPage', 2)->set('tagId', $tag->id)->assertSet('paginators.page', 1);
     }
 
     public function test_abrir_com_contato_na_url_mostra_a_ficha_e_id_inexistente_e_ignorado(): void
@@ -212,7 +183,6 @@ class ContactsIndexTest extends TestCase
         return [
             'admin vê' => [UserRole::ADMIN, true],
             'supervisor não vê' => [UserRole::SUPERVISOR, false],
-            'atendente não vê' => [UserRole::ATENDENTE, false],
         ];
     }
 

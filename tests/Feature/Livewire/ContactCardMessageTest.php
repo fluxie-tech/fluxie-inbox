@@ -45,14 +45,6 @@ class ContactCardMessageTest extends TestCase
         return $this->transcriptPage($this->me, $this->ticket);
     }
 
-    public function test_cartao_tem_adicionar_e_conversar_no_lugar_do_link_wa_me(): void
-    {
-        $this->screen()
-            ->assertSee('Adicionar aos contatos')
-            ->assertSee('Conversar')
-            ->assertDontSeeHtml('wa.me');
-    }
-
     public function test_cartao_sem_telefone_nao_tem_os_botoes(): void
     {
         Message::factory()->for($this->ticket)->create(['type' => 'contact', 'body' => 'Contato: Sem Fone', 'wa_message_id' => 'W2']);
@@ -63,7 +55,7 @@ class ContactCardMessageTest extends TestCase
 
     public function test_adicionar_cria_o_contato_sem_duplicar_e_o_cartao_passa_a_dizer_que_ja_esta(): void
     {
-        $screen = $this->screen()->call('addContact', $this->card->id, 0);
+        $screen = $this->screen()->assertSee('Adicionar aos contatos')->assertSee('Conversar')->call('addContact', $this->card->id, 0);
 
         $contact = Contact::query()->where('wa_id', '5516999990001@c.us')->firstOrFail();
         $this->assertSame('Maria Souza', $contact->name);

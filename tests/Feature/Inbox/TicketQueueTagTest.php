@@ -38,12 +38,6 @@ class TicketQueueTagTest extends TestCase
 
         $this->assertSame([$comTagDoContato->id], $this->idsComEtiqueta($doContato->id));
         $this->assertSame([$comTagDaConversa->id], $this->idsComEtiqueta($daConversa->id));
-    }
-
-    public function test_etiqueta_que_nao_existe_mais_nao_casa_com_nada(): void
-    {
-        Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id]);
-
-        $this->assertSame([], $this->idsComEtiqueta(999999));
+        $this->assertSame([], $this->idsComEtiqueta(999999), 'etiqueta que não existe mais não casa com nada');
     }
 }

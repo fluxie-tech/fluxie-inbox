@@ -7,6 +7,6 @@ final class BackupRestored extends AlertNotification
 {
     public function toArray(object $notifiable): array
     {
-        return ['kind' => 'backup', 'level' => 'info', 'state' => 'restored'];
+        return ['kind' => 'backup', 'state' => 'restored'];
     }
 }

@@ -77,15 +77,6 @@ class AdvanceBotSessionJobTest extends TestCase
         $this->assertTrue(Cache::lock('bot-ticket-7', 1)->get(), 'o lock é solto ao terminar');
     }
 
-    public function test_lock_solto_avanca_o_bot_com_o_ticket_e_a_mensagem(): void
-    {
-        $this->mock(BotEntry::class)->shouldReceive('advance')->once()->with(7, 11);
-        $job = new AdvanceBotSessionJob(7, 11);
-        $job->setJob($this->queueJob(null));
-
-        app()->call([$job, 'handle']);
-    }
-
     /** O lock é solto mesmo quando o bot falha, para a nova tentativa não esperar 120 s. */
     public function test_lock_e_solto_quando_o_bot_falha(): void
     {

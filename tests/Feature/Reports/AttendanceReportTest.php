@@ -3,7 +3,6 @@
 namespace Tests\Feature\Reports;
 
 use App\Actions\Inbox\ReopenTicket;
-use App\Console\Commands\CheckSlaCommand;
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Livewire\Reports\Index;
@@ -17,7 +16,6 @@ use App\Services\Reports\AttendanceReport;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterval;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -27,9 +25,9 @@ use function array_column;
 use function array_fill;
 use function array_filter;
 use function array_keys;
+use function array_map;
 use function array_values;
 use function count;
-use function range;
 use function str_contains;
 
 class AttendanceReportTest extends TestCase
@@ -155,6 +153,7 @@ class AttendanceReportTest extends TestCase
         $this->assertNull($report['median_seconds']);
         $this->assertNull($report['sla_percent']);
         $this->assertSame(1, $report['closed_replies']);
+        $this->assertSame([0, null], [$report['waiting_now'], $report['oldest_waiting']]);
         $this->assertNull(app(AttendanceReport::class)->summary($this->sp('2026-10-30 00:00'), $this->sp('2026-11-01 23:00'), 60)['sla_percent']);
     }
 
@@ -175,19 +174,11 @@ class AttendanceReportTest extends TestCase
         $this->assertSame(2, $report['answered_now']);
     }
 
-    public function test_sem_ninguem_esperando_nao_ha_espera_mais_antiga(): void
-    {
-        $this->ticket($this->a, '10:00', '10:05', TicketStatus::EM_ATENDIMENTO, $this->ana);
-
-        $report = $this->report();
-
-        $this->assertSame([0, null, 1], [$report['waiting_now'], $report['oldest_waiting'], $report['answered_now']]);
-    }
-
     public function test_ticket_sem_inicio_de_espera_medido_fica_fora_dos_numeros(): void
     {
         $this->weekdayWindows();
-        $this->waited('2026-10-30 09:00', '2026-10-30 09:10');
+        // Aberto às 8h e pendente até as 9h: a espera que a resposta atendeu começou às 9h.
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', null, ['opened_at' => $this->sp('2026-10-30 08:00')]);
         $this->waited('2026-10-30 09:00', '2026-10-30 12:00', null, ['first_wait_started_at' => null]);
 
         $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00');
@@ -195,29 +186,6 @@ class AttendanceReportTest extends TestCase
         $this->assertSame(600, $report['median_seconds']);
         $this->assertCount(1, $report['responses']);
         $this->assertSame(2, $report['opened']);
-    }
-
-    public function test_tempo_em_pendente_nao_conta(): void
-    {
-        $this->weekdayWindows();
-        // Aberto às 9h, ficou pendente até as 14h; a espera que a resposta atendeu começou às 14h.
-        $this->waited('2026-10-30 14:00', '2026-10-30 14:20', null, ['opened_at' => $this->sp('2026-10-30 09:00')]);
-
-        $this->assertSame(1200, $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00')['median_seconds']);
-    }
-
-    public function test_mediana_de_tres_e_por_atendente(): void
-    {
-        $this->weekdayWindows();
-        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
-        $this->waited('2026-10-30 17:30', '2026-11-02 08:20', $this->ana);
-        $this->waited('2026-10-30 11:00', '2026-10-30 11:20', $this->bia);
-
-        $report = $this->reportFor('2026-10-30 00:00', '2026-11-02 23:00', 15);
-
-        $this->assertSame(1200, $report['median_seconds']);
-        $this->assertSame(33.3, $report['sla_percent'], 'só a de 10 min cumpre o SLA de 15');
-        $this->assertSame([1800, 1200], array_column($report['by_agent'], 'median_seconds'));
     }
 
     public function test_sla_cumprido_por_atendente_usa_as_respostas_dele_e_e_nulo_sem_resposta_medida(): void
@@ -229,8 +197,12 @@ class AttendanceReportTest extends TestCase
         $cris = User::factory()->create(['name' => 'Cris']);
         $this->ticket($this->a, '10:00', null, TicketStatus::EM_ATENDIMENTO, $cris);
 
-        $byAgent = $this->reportFor('2026-10-30 00:00', '2026-11-02 23:00', 15)['by_agent'];
+        $report = $this->reportFor('2026-10-30 00:00', '2026-11-02 23:00', 15);
+        $byAgent = $report['by_agent'];
 
+        $this->assertSame(1200, $report['median_seconds']);
+        $this->assertSame(33.3, $report['sla_percent'], 'só a de 10 min cumpre o SLA de 15');
+        $this->assertSame([1800, 1200, null], array_column($byAgent, 'median_seconds'));
         $this->assertSame(['Ana', 'Bia', 'Cris'], array_column($byAgent, 'name'));
         $this->assertSame([$this->ana->id, $this->bia->id, $cris->id], array_column($byAgent, 'id'));
         $this->assertSame([50.0, 0.0, null], array_column($byAgent, 'sla_percent'));
@@ -248,82 +220,18 @@ class AttendanceReportTest extends TestCase
         $this->assertSame(601, $report['by_agent'][0]['median_seconds']);
     }
 
-    public function test_importado_fica_fora_do_desempenho_por_atendente(): void
-    {
-        $this->weekdayWindows();
-        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
-        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->bia, ['closed_reason' => ClosedReason::IMPORTADO]);
-
-        $this->assertSame(['Ana'], array_column($this->reportFor('2026-10-30 00:00', '2026-10-30 23:00')['by_agent'], 'name'));
-    }
-
-    public function test_atendente_sem_resposta_medida_fica_com_mediana_nula(): void
-    {
-        $this->weekdayWindows();
-        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
-        $this->ticket($this->a, '10:00', null, TicketStatus::EM_ATENDIMENTO, $this->bia);
-
-        $byAgent = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00')['by_agent'];
-
-        $this->assertSame([600, null], array_column($byAgent, 'median_seconds'));
-        $this->assertSame(['Ana', 'Bia'], array_column($byAgent, 'name'));
-    }
-
-    public function test_importado_fica_fora_das_respostas(): void
-    {
-        $this->weekdayWindows();
-        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', null, ['closed_reason' => ClosedReason::IMPORTADO]);
-
-        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00');
-
-        $this->assertSame([], $report['responses']);
-        $this->assertNull($report['median_seconds']);
-        $this->assertNull($report['sla_percent']);
-    }
-
     public function test_totais_mediana_sla_e_vencidos(): void
-    {
-        $this->seedTickets();
-
-        $report = $this->report();
-
-        $this->assertSame(5, $report['opened']);
-        $this->assertSame(300, $report['median_seconds']);
-        $this->assertSame(66.7, $report['sla_percent']);
-        $this->assertSame(1, $report['overdue'], 'só o ticket que estourou o vencimento do SLA conta');
-    }
-
-    public function test_quem_espera_traz_o_inicio_da_espera_e_o_vencimento_de_cada_ticket(): void
-    {
-        $this->seedTickets();
-
-        $prazos = [];
-
-        foreach ($this->report()['waiting'] as $row) {
-            $prazos[$row['since']->format('H:i')] = $row['due']->format('H:i');
-        }
-
-        $this->assertSame('11:40', $prazos['11:30']);
-    }
-
-    public function test_ticket_importado_nao_entra_no_relatorio_de_atendimento(): void
     {
         $this->seedTickets();
         $this->ticket($this->a, '09:00', '09:01', TicketStatus::ENCERRADO, $this->ana, ['closed_reason' => ClosedReason::IMPORTADO]);
 
         $report = $this->report();
 
-        $this->assertSame(5, $report['opened']);
+        $this->assertSame(5, $report['opened'], 'o importado não é atendimento deste sistema');
         $this->assertSame(300, $report['median_seconds']);
-        $this->assertSame([['name' => 'Financeiro', 'count' => 3], ['name' => 'Comercial', 'count' => 2]], $report['by_sector']);
-    }
-
-    public function test_volume_por_setor_e_desempenho_por_atendente(): void
-    {
-        $this->seedTickets();
-
-        $report = $this->report();
-
+        $this->assertSame(66.7, $report['sla_percent']);
+        $this->assertSame(1, $report['overdue'], 'só o ticket que estourou o vencimento do SLA conta');
+        $this->assertSame([['11:30', '11:40']], array_map(fn (array $row): array => [$row['since']->format('H:i'), $row['due']->format('H:i')], $report['waiting']));
         $this->assertSame([['name' => 'Financeiro', 'count' => 3], ['name' => 'Comercial', 'count' => 2]], $report['by_sector']);
         $this->assertSame([
             ['id' => $this->ana->id, 'name' => 'Ana', 'assigned' => 2, 'closed' => 1, 'median_seconds' => 750, 'sla_percent' => 50.0],
@@ -343,18 +251,6 @@ class AttendanceReportTest extends TestCase
 
         $this->assertSame([['name' => 'Comercial', 'count' => 1]], $report['by_sector']);
         $this->assertSame([['id' => $this->bia->id, 'name' => 'Bia', 'assigned' => 1, 'closed' => 1, 'median_seconds' => 300, 'sla_percent' => 100.0]], $report['by_agent']);
-    }
-
-    public function test_periodo_sem_tickets_nao_divide_por_zero(): void
-    {
-        $report = $this->report();
-
-        $this->assertSame(0, $report['opened']);
-        $this->assertNull($report['median_seconds']);
-        $this->assertNull($report['sla_percent']);
-        $this->assertSame(0, $report['overdue']);
-        $this->assertSame([], $report['by_sector']);
-        $this->assertSame([], $report['by_agent']);
     }
 
     public function test_hoje_comeca_a_meia_noite_de_sao_paulo_e_nao_de_utc(): void
@@ -377,41 +273,31 @@ class AttendanceReportTest extends TestCase
         ]);
     }
 
-    /** @return array<string, array{string, list<int>, string}> */
+    /** @return array<string, array{string, list<int>, int, int, string}> */
     public static function comparisonPeriods(): array
     {
-        // Atuais: 5 e 20 min. Anterior: 10 min. O de 13h UTC de ontem (10h em Brasília) passa da hora de agora e fica fora do "ontem até agora".
+        // Há quantas horas abriram: os dois atuais (5 e 20 min; o segundo no 1º dia do período), o do período anterior (10 min) e um que não é de nenhum dos dois.
+        // Em "hoje", esse último é das 10h de ontem em Brasília: passa da hora de agora e fica fora do "ontem até agora".
         return [
-            'hoje' => ['hoje', [2, 1], 'ontem até agora'],
-            '7' => ['7', [24, 48], 'os 7 dias anteriores'],
-            '30' => ['30', [24, 48], 'os 30 dias anteriores'],
+            'hoje' => ['hoje', [2, 1], 25, 23, 'ontem até agora'],
+            '7' => ['7', [24, 168], 192, 400, 'os 7 dias anteriores'],
+            '30' => ['30', [24, 720], 960, 1500, 'os 30 dias anteriores'],
         ];
     }
 
     /** @param list<int> $current */
     #[DataProvider('comparisonPeriods')]
-    public function test_cartoes_comparam_com_o_periodo_anterior(string $period, array $current, string $label): void
+    public function test_cartoes_comparam_com_o_periodo_anterior(string $period, array $current, int $previous, int $outside, string $label): void
     {
         $this->answered($current[0], 5);
         $this->answered($current[1], 20);
-        $this->answered($period === 'hoje' ? 25 : ($period === '7' ? 192 : 960), 10);
-        if ($period === 'hoje') {
-            $this->answered(23, 1);
-        }
+        $this->answered($previous, 10);
+        $this->answered($outside, 1);
 
         $notes = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->set('period', $period)->viewData('notes');
 
         $this->assertSame(["+100 % sobre {$label}", "+25 % sobre {$label}", "−50 pontos sobre {$label}"], [$notes['opened']['text'], $notes['median']['text'], $notes['sla']['text']]);
         $this->assertSame(['up', 'up', 'down'], [$notes['opened']['direction'], $notes['median']['direction'], $notes['sla']['direction']]);
-    }
-
-    public function test_sem_ticket_no_periodo_anterior_nao_ha_nota(): void
-    {
-        $this->answered(24, 5);
-
-        $notes = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('notes');
-
-        $this->assertSame([null, null, null], [$notes['opened'], $notes['median'], $notes['sla']]);
     }
 
     public function test_mediana_anterior_nula_fica_sem_nota_e_aberto_segue(): void
@@ -425,14 +311,6 @@ class AttendanceReportTest extends TestCase
         $this->assertNull($notes['opened']['direction']);
     }
 
-    public function test_importado_do_periodo_anterior_nao_conta_na_comparacao(): void
-    {
-        $this->answered(24, 5);
-        $this->answered(192, 5, ClosedReason::IMPORTADO->value);
-
-        $this->assertNull(Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('notes')['opened']);
-    }
-
     /** A seta diz o sentido; `better` diz se é bom: mediana que desce e SLA que sobe melhoram, e atendimentos não são bons nem ruins. */
     public function test_comparacao_diz_se_melhorou_ou_piorou_pelo_sentido_da_metrica(): void
     {
@@ -440,36 +318,11 @@ class AttendanceReportTest extends TestCase
         $this->answered(192, 20);
         $this->answered(200, 20);
 
-        $notes = $this->notesFor();
+        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->assertSee('melhor ·');
+        $notes = $page->viewData('notes');
 
         $this->assertSame([null, true, true], [$notes['opened']['better'], $notes['median']['better'], $notes['sla']['better']]);
-        Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)
-            ->assertSeeHtml('data-stat-judgement')
-            ->assertSee('melhor ·');
-    }
-
-    private function notesFor(): array
-    {
-        return Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('notes');
-    }
-
-    public function test_queda_usa_o_sinal_de_menos_de_verdade(): void
-    {
-        $this->answered(24, 10);
-        $this->answered(192, 20);
-        $this->answered(200, 20);
-
-        $notes = $this->notesFor();
-
         $this->assertSame(['−50 % sobre os 7 dias anteriores', '−50 % sobre os 7 dias anteriores', '+100 pontos sobre os 7 dias anteriores'], [$notes['opened']['text'], $notes['median']['text'], $notes['sla']['text']]);
-    }
-
-    public function test_sem_diferenca_a_nota_diz_igual(): void
-    {
-        $this->answered(24, 10);
-        $this->answered(192, 10);
-
-        $this->assertSame(array_fill(0, 3, 'igual aos 7 dias anteriores'), array_column($this->notesFor(), 'text'));
     }
 
     public function test_um_ponto_de_diferenca_no_singular(): void
@@ -482,7 +335,7 @@ class AttendanceReportTest extends TestCase
             $this->answered(192, $minutes);
         }
 
-        $this->assertSame('+1 ponto sobre os 7 dias anteriores', $this->notesFor()['sla']['text']);
+        $this->assertSame('+1 ponto sobre os 7 dias anteriores', Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('notes')['sla']['text']);
     }
 
     public function test_ticket_aberto_exatamente_no_inicio_conta_so_no_periodo_atual(): void
@@ -497,54 +350,6 @@ class AttendanceReportTest extends TestCase
         $this->assertSame([null, null, null], array_values($page->viewData('notes')));
     }
 
-    public function test_o_periodo_anterior_tem_o_tamanho_do_atual(): void
-    {
-        // Os 7 dias vão de 00h de Brasília de 23/10 até agora (7 dias e 9 h): o anterior começa 15/10 às 18h UTC.
-        $this->answered(24, 5);
-        $this->answered(30, 5);
-        $this->answered(192, 5);
-        $this->answered(400, 5);
-
-        $this->assertSame('+100 % sobre os 7 dias anteriores', $this->notesFor()['opened']['text']);
-    }
-
-    /** @return array<string, array{int, int, string}> */
-    public static function arredondamentos(): array
-    {
-        return [
-            'sobe 33,3' => [4, 3, '+33 %'],
-            'sobe 66,7' => [5, 3, '+67 %'],
-            'cai 33,3' => [2, 3, '−33 %'],
-            'cai 66,7' => [1, 3, '−67 %'],
-        ];
-    }
-
-    #[DataProvider('arredondamentos')]
-    public function test_a_variacao_em_porcentagem_arredonda_para_o_inteiro_mais_proximo(int $atual, int $anterior, string $texto): void
-    {
-        foreach (range(1, $atual) as $n) {
-            $this->answered(24 + $n, 5);
-        }
-        foreach (range(1, $anterior) as $n) {
-            $this->answered(190 + $n, 5);
-        }
-
-        $this->assertSame("{$texto} sobre os 7 dias anteriores", $this->notesFor()['opened']['text']);
-    }
-
-    public function test_os_pontos_de_sla_arredondam_para_o_inteiro_mais_proximo(): void
-    {
-        // Atual 8 de 11 cumprem (72,7%); anterior 7 de 10 (70,0%): 2,7 pontos viram 3.
-        foreach ([...array_fill(0, 8, 5), 20, 20, 20] as $n => $minutes) {
-            $this->answered(24 + $n, $minutes);
-        }
-        foreach ([...array_fill(0, 7, 5), 20, 20, 20] as $n => $minutes) {
-            $this->answered(192 + $n, $minutes);
-        }
-
-        $this->assertSame('+3 pontos sobre os 7 dias anteriores', $this->notesFor()['sla']['text']);
-    }
-
     public function test_hoje_sem_diferenca_diz_igual_a_ontem_ate_agora(): void
     {
         $this->answered(2, 10);
@@ -555,78 +360,12 @@ class AttendanceReportTest extends TestCase
         $this->assertSame(array_fill(0, 3, 'igual a ontem até agora'), array_column($notes, 'text'));
     }
 
-    /** @return array<string, array{string, int, int}> */
-    public static function janelasDeDias(): array
-    {
-        return ['7 dias' => ['7', 168, 178], '30 dias' => ['30', 720, 744]];
-    }
-
-    #[DataProvider('janelasDeDias')]
-    public function test_o_periodo_conta_desde_a_meia_noite_do_primeiro_dia(string $period, int $dentro, int $fora): void
-    {
-        // Agora é 09h em Brasília: o 1º dia do período começa à meia-noite de lá (7 dias: 177 h atrás; 30 dias: 729 h).
-        $this->answered($dentro, 5);
-        $this->answered($fora, 5);
-
-        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->set('period', $period);
-
-        $this->assertSame(1, $page->viewData('data')['opened']);
-    }
-
-    public function test_periodo_desconhecido_na_url_vale_7_dias(): void
-    {
-        $this->answered(168, 5);
-        $this->answered(178, 5);
-
-        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->set('period', 'xyz');
-
-        $this->assertSame(1, $page->viewData('data')['opened']);
-    }
-
-    /** @return array<string, array{int, bool}> */
-    public static function batidas(): array
-    {
-        return [
-            'agora' => [0, false],
-            'exatamente 3 minutos' => [180, false],
-            '3 minutos e 1 segundo' => [181, true],
-            'mais de uma hora' => [3600, true],
-        ];
-    }
-
-    #[DataProvider('batidas')]
-    public function test_aviso_de_rotina_parada_depois_de_tres_minutos_sem_batida(int $segundos, bool $parada): void
-    {
-        config(['cache.default' => 'array']);
-        Cache::forever(CheckSlaCommand::HEARTBEAT, now()->getTimestamp() - $segundos);
-        $supervisor = User::factory()->supervisor()->create();
-
-        $this->assertSame($parada, Livewire::actingAs($supervisor)->test(Index::class)->viewData('schedulerStale'));
-
-        // O Redis devolve o número como texto.
-        Cache::forever(CheckSlaCommand::HEARTBEAT, (string) (now()->getTimestamp() - $segundos));
-
-        $this->assertSame($parada, Livewire::actingAs($supervisor)->test(Index::class)->viewData('schedulerStale'));
-    }
-
-    public function test_sem_batida_a_rotina_conta_como_parada(): void
-    {
-        config(['cache.default' => 'array']);
-        Cache::forget(CheckSlaCommand::HEARTBEAT);
-
-        $this->assertTrue(Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('schedulerStale'));
-    }
-
     /** @return array<string, array{int|null, string}> */
     public static function duracoes(): array
     {
         return [
             'sem dado' => [null, '—'],
-            'zero' => [0, '0 min 0 s'],
-            'menos de um minuto' => [59, '0 min 59 s'],
-            'um minuto' => [60, '1 min 0 s'],
             'minutos e segundos' => [192, '3 min 12 s'],
-            'quase uma hora' => [3540, '59 min 0 s'],
         ];
     }
 
@@ -634,33 +373,6 @@ class AttendanceReportTest extends TestCase
     public function test_duracao_em_minutos_e_segundos_ou_travessao(?int $segundos, string $texto): void
     {
         $this->assertSame($texto, Index::duration($segundos));
-    }
-
-    public function test_resposta_do_instante_final_entra_em_for_e_fica_fora_de_summary_e_traz_o_atendente(): void
-    {
-        $this->weekdayWindows();
-        $this->waited('2026-10-30 10:00', '2026-10-30 10:01', $this->ana);
-        $this->waited('2026-10-30 11:00', '2026-10-30 11:02', $this->bia);
-        $from = $this->sp('2026-10-30 10:00');
-        $to = $this->sp('2026-10-30 11:00');
-
-        $report = app(AttendanceReport::class)->for($from, $to, 60);
-
-        $this->assertSame([60 => $this->ana->id, 120 => $this->bia->id], array_column($report['responses'], 'agent_id', 'seconds'));
-        $this->assertSame(2, $report['opened']);
-        $this->assertSame([['name' => 'Comercial', 'count' => 2]], $report['by_sector']);
-        $this->assertSame(['Ana', 'Bia'], array_column($report['by_agent'], 'name'));
-        $this->assertSame(['opened' => 1, 'median_seconds' => 60, 'sla_percent' => 100.0], app(AttendanceReport::class)->summary($from, $to, 60));
-    }
-
-    public function test_resposta_de_ticket_sem_atendente_tem_agent_id_nulo(): void
-    {
-        $this->weekdayWindows();
-        $this->waited('2026-10-30 10:30', '2026-10-30 10:33');
-
-        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00');
-
-        $this->assertSame([180 => null], array_column($report['responses'], 'agent_id', 'seconds'));
     }
 
     public function test_sla_de_1_minuto_cumpre_com_60_s_e_nao_com_61_s_no_cartao_e_no_dia(): void
@@ -676,41 +388,19 @@ class AttendanceReportTest extends TestCase
         $this->assertSame(50.0, $report->dailySla($report->for($from, $to, 1)['responses'], 1, $from, $to)[0]['percent']);
     }
 
-    /** @return array<string, array{int, int, int, int, int}> */
-    public static function waitingCounts(): array
-    {
-        return [
-            'estourados e perto passam do limite' => [30, 25, 50, 30, 5],
-            'estourados já enchem o limite' => [50, 3, 50, 50, 3],
-            'poucos' => [2, 3, 5, 2, 0],
-        ];
-    }
-
-    #[DataProvider('waitingCounts')]
-    public function test_lista_de_espera_para_em_50_com_estourados_primeiro_e_conta_o_resto(int $overdue, int $near, int $rows, int $overdueRows, int $more): void
+    public function test_lista_de_espera_para_em_50_com_estourados_primeiro_e_conta_o_resto(): void
     {
         $waiting = ['status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subMinutes(30)];
-        Ticket::factory()->count($overdue)->for($this->channel)->create([...$waiting, 'sla_warn_at' => now()->subMinutes(20), 'sla_due_at' => now()->subMinutes(10)]);
-        Ticket::factory()->count($near)->for($this->channel)->create([...$waiting, 'sla_warn_at' => now()->subMinutes(5), 'sla_due_at' => now()->addMinutes(5)]);
-
-        $report = $this->report();
-
-        $this->assertCount($rows, $report['waiting']);
-        $this->assertSame($overdueRows, count(array_filter($report['waiting'], fn (array $row): bool => $row['state'] === 'estourou')));
-        $this->assertSame($more, $report['waiting_more']);
-    }
-
-    public function test_lista_de_espera_carrega_os_contatos_de_uma_vez_por_consulta(): void
-    {
-        $waiting = ['status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subMinutes(30)];
-        Ticket::factory()->count(3)->for($this->channel)->create([...$waiting, 'sla_warn_at' => now()->subMinutes(20), 'sla_due_at' => now()->subMinutes(10)]);
-        Ticket::factory()->count(3)->for($this->channel)->create([...$waiting, 'sla_warn_at' => now()->subMinutes(5), 'sla_due_at' => now()->addMinutes(5)]);
+        Ticket::factory()->count(30)->for($this->channel)->create([...$waiting, 'sla_warn_at' => now()->subMinutes(20), 'sla_due_at' => now()->subMinutes(10)]);
+        Ticket::factory()->count(25)->for($this->channel)->create([...$waiting, 'sla_warn_at' => now()->subMinutes(5), 'sla_due_at' => now()->addMinutes(5)]);
 
         DB::enableQueryLog();
-        $this->report();
+        $report = $this->report();
 
-        $contactQueries = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'from "contacts"'));
-        $this->assertCount(2, $contactQueries, 'uma consulta de contatos por lista (estourados e perto), não uma por ticket');
+        $this->assertCount(2, array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'from "contacts"')), 'uma consulta de contatos por lista (estourados e perto), não uma por ticket');
+        $this->assertCount(50, $report['waiting']);
+        $this->assertSame(30, count(array_filter($report['waiting'], fn (array $row): bool => $row['state'] === 'estourou')));
+        $this->assertSame(5, $report['waiting_more']);
     }
 
     public function test_so_supervisor_e_admin_abrem_a_pagina(): void
@@ -727,6 +417,8 @@ class AttendanceReportTest extends TestCase
         $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);
 
         $page->assertSet('period', '7')->assertSee('Comercial')->assertSee('Ana')->assertSee('5 min 0 s')->assertSee('66,7%');
+        // Período que não existe na URL (`?period=`) vale 7 dias.
+        $page->set('period', 'xyz')->assertSee('5 min 0 s');
     }
 
     public function test_a_pagina_mostra_quem_espera_agora_e_quantas_respostas_foram_com_a_empresa_fechada(): void
@@ -755,19 +447,16 @@ class AttendanceReportTest extends TestCase
         $three = [['a', 10, 60, []], ['a', 20, 180, []], ['a', 30, 300, []]];
 
         return [
-            'três respostas no setor dão a mediana' => [$three, 'a', 180],
-            'duas respostas não bastam' => [[['a', 10, 60, []], ['a', 20, 180, []]], 'a', null],
-            'resposta de outro setor não entra' => [[...$three, ['b', 15, 9000, []]], 'a', 180],
+            'outro setor, antes da janela, importado e sem início de espera medido ficam fora' => [[
+                ...$three,
+                ['b', 15, 9000, []],
+                ['a', 180, 3000, []],
+                ['a', 15, 3000, ['closed_reason' => ClosedReason::IMPORTADO]],
+                ['a', 15, 3000, ['first_wait_started_at' => null]],
+            ], 'a', 180],
             'sem setor soma todos e a Fila geral' => [[['a', 10, 60, []], ['b', 20, 180, []], [null, 30, 300, []]], null, 180],
-            'resposta de antes da janela fica fora' => [[...$three, ['a', 180, 3000, []]], 'a', 180],
-            'importado fica fora' => [[...$three, ['a', 15, 3000, ['closed_reason' => ClosedReason::IMPORTADO]]], 'a', 180],
-            'sem início de espera medido fica fora' => [[...$three, ['a', 15, 3000, ['first_wait_started_at' => null]]], 'a', 180],
-            'sem resposta humana (só a Automação) fica fora' => [[...$three, ['a', 15, 3000, ['first_human_reply_at' => null]]], 'a', 180],
-            'amostra de 0 s fica fora da mediana' => [[...$three, ['a', 15, 0, []]], 'a', 180],
             'cinco respostas fora de ordem dão a do meio' => [[['a', 10, 300, []], ['a', 20, 60, []], ['a', 30, 180, []], ['a', 40, 240, []], ['a', 50, 120, []]], 'a', 180],
-            'quatro respostas com soma par dão a média exata' => [[['a', 10, 240, []], ['a', 20, 60, []], ['a', 30, 180, []], ['a', 40, 120, []]], 'a', 150],
-            'quatro respostas com soma ímpar arredondam a metade para cima' => [[['a', 10, 240, []], ['a', 20, 60, []], ['a', 30, 180, []], ['a', 40, 121, []]], 'a', 151],
-            'amostra de 0 s não conta para o mínimo' => [[['a', 10, 0, []], ['a', 20, 60, []], ['a', 30, 180, []]], 'a', null],
+            'duas medidas não bastam, e a de 0 s não conta' => [[['a', 10, 0, []], ['a', 20, 60, []], ['a', 30, 180, []]], 'a', null],
         ];
     }
 

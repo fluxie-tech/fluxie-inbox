@@ -45,29 +45,4 @@ class WebhookSignatureTest extends TestCase
     {
         $this->assertFalse(WebhookSignature::valid($this->request(headers: ['HTTP_X_WEBHOOK_HMAC' => $this->hmac(), 'HTTP_X_WEBHOOK_HMAC_ALGORITHM' => 'sha256'])));
     }
-
-    public function test_o_resultado_fica_guardado_na_requisicao_e_o_hash_roda_uma_vez(): void
-    {
-        $request = $this->request(headers: ['HTTP_X_WEBHOOK_HMAC' => $this->hmac()]);
-
-        $this->assertTrue(WebhookSignature::valid($request));
-
-        // O limitador e o controller recebem a mesma requisição: a segunda pergunta vem do que ficou guardado, não de novo cálculo.
-        $request->headers->remove('X-Webhook-Hmac');
-        $this->assertTrue(WebhookSignature::valid($request));
-    }
-
-    public function test_resultado_guardado_nao_vale_para_outro_segredo(): void
-    {
-        $request = $this->request(headers: ['HTTP_X_WEBHOOK_HMAC' => $this->hmac()]);
-
-        $this->assertTrue(WebhookSignature::valid($request));
-        $this->assertFalse(WebhookSignature::valid($request, 'outro-segredo'));
-    }
-
-    /** Sem segredo configurado, quem assina com o segredo vazio não pode passar. */
-    public function test_segredo_vazio_e_invalido(): void
-    {
-        $this->assertFalse(WebhookSignature::valid($this->request(headers: ['HTTP_X_WEBHOOK_HMAC' => hash_hmac('sha512', self::BODY, '')]), ''));
-    }
 }

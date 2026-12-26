@@ -77,6 +77,8 @@ class AutomationEditorSaveTest extends TestCase
             ->assertHasNoErrors()
             ->assertReturned(fn (mixed $r): bool => is_array($r) && $r['ok'] === true && is_array($r['errors']));
 
+        $editor->call('checkDraft', DefaultWorkflow::blank())->assertReturned(fn (mixed $r): bool => is_array($r) && $r['errors'] !== []);
+
         $this->assertEquals($draft, $workflow->refresh()->draft, 'checar não grava');
     }
 }

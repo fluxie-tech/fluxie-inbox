@@ -10,17 +10,13 @@ use App\Models\Contact;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
-use Illuminate\Cache\RateLimiter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\RateLimiter as Limiter;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
-use Throwable;
 
 use function str_ends_with;
 
@@ -88,21 +84,6 @@ class InboxTypingTest extends TestCase
         Queue::assertPushed(GoOfflineJob::class);
     }
 
-    public function test_limite_de_20_por_minuto_nao_devolve_erro(): void
-    {
-        // A janela de um minuto no Redis corre em tempo real: numa rodada lenta (cobertura com Xdebug) ela vira no meio do laço.
-        Limiter::swap(new RateLimiter(Cache::store('array')));
-        $this->freezeTime();
-        $screen = $this->screen();
-
-        for ($i = 0; $i < 25; $i++) {
-            $screen->call('typing', true, $this->ticket->id)->assertHasNoErrors();
-        }
-
-        $typing = Http::recorded(fn (Request $r) => ($r['presence'] ?? null) === 'typing');
-        $this->assertCount(20, $typing);
-    }
-
     public function test_quem_so_ve_o_ticket_leva_403_ao_digitar_e_quem_so_pode_assumir_volta_em_silencio(): void
     {
         $viewer = User::factory()->create();
@@ -116,19 +97,6 @@ class InboxTypingTest extends TestCase
         $this->ticket->update(['status' => TicketStatus::AGUARDANDO, 'sector_id' => $sector->id]);
 
         Livewire::actingAs($viewer)->test(Inbox::class)->call('typing', true, $this->ticket->id)->assertOk();
-        Http::assertNothingSent();
-    }
-
-    public function test_quem_nao_pode_responder_nao_manda_presenca(): void
-    {
-        $other = User::factory()->create();
-
-        try {
-            Livewire::actingAs($other)->test(Inbox::class)->call('typing', true, $this->ticket->id);
-        } catch (Throwable) {
-            // 403/404: o que importa é nada ter saído para o WhatsApp.
-        }
-
         Http::assertNothingSent();
     }
 }

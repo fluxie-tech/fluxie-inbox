@@ -4,8 +4,6 @@ namespace Tests\Feature\Components;
 
 use App\Enums\TicketStatus;
 use App\Livewire\Contacts\ContactCard;
-use App\Livewire\History\Index as History;
-use App\Livewire\Reports\Index as Reports;
 use App\Models\Channel;
 use App\Models\CloseReason;
 use App\Models\Contact;
@@ -16,10 +14,8 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 use function array_replace;
-use function strip_tags;
-use function substr_count;
 
-/** O selo único `x-status-badge` nos pontos onde o estado aparece (Inbox, Histórico, cartão do contato, Relatórios). */
+/** O selo de estado e o de motivo no cartão compacto do contato. */
 class StatusBadgeScreensTest extends TestCase
 {
     use RefreshDatabase;
@@ -34,15 +30,6 @@ class StatusBadgeScreensTest extends TestCase
         ], $override));
     }
 
-    public function test_historico_mostra_o_desfecho_na_lista_e_no_cabecalho(): void
-    {
-        $ticket = $this->ticket(TicketStatus::ENCERRADO, ['close_reason_id' => CloseReason::query()->where('name', 'Resolvido')->value('id')]);
-
-        $html = Livewire::actingAs(User::factory()->admin()->create())->test(History::class)->call('select', $ticket->id)->html();
-
-        $this->assertGreaterThanOrEqual(2, substr_count(strip_tags($html), 'Resolvido'), 'lista e barra de encerramento');
-    }
-
     public function test_cartao_do_contato_mostra_o_status_dos_anteriores(): void
     {
         $current = $this->ticket(TicketStatus::EM_ATENDIMENTO);
@@ -52,15 +39,5 @@ class StatusBadgeScreensTest extends TestCase
         Livewire::actingAs(User::factory()->admin()->create())->test(ContactCard::class, ['contactId' => $current->contact_id, 'compact' => true, 'currentTicketId' => $current->id])
             ->assertSeeText('Encerrado')
             ->assertSeeText('Resolvido');
-    }
-
-    public function test_relatorio_mostra_a_situacao_do_sla_de_cada_ticket(): void
-    {
-        $this->ticket(TicketStatus::EM_ATENDIMENTO, ['waiting_since' => now()->subHours(2), 'sla_warn_at' => now()->subMinutes(90), 'sla_due_at' => now()->subMinute()]);
-        $this->ticket(TicketStatus::EM_ATENDIMENTO, ['waiting_since' => now()->subHours(2), 'sla_warn_at' => now()->subMinutes(5), 'sla_due_at' => now()->addMinutes(20)]);
-
-        Livewire::actingAs(User::factory()->supervisor()->create())->test(Reports::class)
-            ->assertSeeText('SLA estourado')
-            ->assertSeeText('Perto de estourar');
     }
 }

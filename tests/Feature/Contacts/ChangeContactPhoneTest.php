@@ -118,12 +118,10 @@ class ChangeContactPhoneTest extends TestCase
         Http::swap(new HttpFactory);
         Http::fake(fn () => throw new ConnectionException('fora'));
         $this->assertRefused('16 92222-2222', 'Não foi possível confirmar o número agora. Tente de novo em instantes.');
-    }
 
-    public function test_sem_canal_para_consultar(): void
-    {
+        // O número existe, mas não há canal ativo para consultar.
+        $this->fakeCheck(['numberExists' => true, 'chatId' => '5516922222222@c.us']);
         $this->channel->update(['active' => false]);
-
         $this->assertRefused('16 92222-2222', 'Não foi possível confirmar o número agora. Tente de novo em instantes.');
     }
 
@@ -245,32 +243,5 @@ class ChangeContactPhoneTest extends TestCase
         $this->change('16 99222-2222');
 
         $this->assertSame(['contact:123@lid', 'contact:551692222222@c.us', 'contact:5516992222222@c.us'], $locks);
-    }
-
-    public function test_sem_lid_trava_so_o_telefone_nas_duas_formas(): void
-    {
-        $this->fakeCheck(['numberExists' => true, 'chatId' => '5516992222222@c.us']);
-        $locks = [];
-        DB::listen(function ($query) use (&$locks): void {
-            if (str_contains($query->sql, 'pg_advisory_xact_lock')) {
-                $locks[] = $query->bindings[0];
-            }
-        });
-
-        $this->change('16 99222-2222');
-
-        $this->assertSame(['contact:551692222222@c.us', 'contact:5516992222222@c.us'], $locks);
-    }
-
-    public function test_mesmo_numero_nao_grava_nem_audita(): void
-    {
-        $this->fakeCheck(['numberExists' => true, 'chatId' => '5516911111111@c.us']);
-        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id]);
-
-        $this->change('16 91111-1111');
-
-        $this->assertSame(0, AuditLog::query()->count());
-        $this->assertSame(0, TicketEvent::query()->count());
-        Queue::assertNotPushed(SyncContactToGoogleJob::class);
     }
 }

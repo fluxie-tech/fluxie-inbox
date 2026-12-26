@@ -3,11 +3,9 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Jobs\SendTicketMessageJob;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
-use App\Models\Message;
 use App\Models\QuickReply;
 use App\Models\Ticket;
 use App\Models\User;
@@ -57,32 +55,12 @@ class InboxQuickRepliesButtonTest extends TestCase
         }
 
         $this->inbox()->call('quickReplyList')->assertReturned(fn (array $list): bool => count($list) === 60
-            && $list[0]['shortcut'] === 'r01' && $list[59]['shortcut'] === 'r60');
-    }
-
-    public function test_cada_resposta_chega_com_id_atalho_e_corpo(): void
-    {
-        $ola = QuickReply::query()->create(['shortcut' => 'ola', 'body' => 'Olá']);
-        $bye = QuickReply::query()->create(['shortcut' => 'bye', 'body' => 'Tchau']);
-
-        $this->inbox()->call('quickReplyList')->assertReturned([
-            ['id' => $bye->id, 'shortcut' => 'bye', 'body' => 'Tchau'],
-            ['id' => $ola->id, 'shortcut' => 'ola', 'body' => 'Olá'],
-        ]);
+            && $list[0] === ['id' => QuickReply::query()->where('shortcut', 'r01')->value('id'), 'shortcut' => 'r01', 'body' => 'Corpo 1']
+            && $list[59]['shortcut'] === 'r60');
     }
 
     public function test_lista_vazia_orienta_a_cadastrar(): void
     {
         $this->inbox()->assertSee('Nenhuma resposta rápida. Cadastre em Configuração.');
-    }
-
-    public function test_abrir_e_escolher_nao_envia_mensagem(): void
-    {
-        QuickReply::query()->create(['shortcut' => 'ola', 'body' => 'Olá']);
-
-        $this->inbox()->call('quickReplyList');
-
-        $this->assertSame(0, Message::query()->where('direction', 'out')->count());
-        Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 }

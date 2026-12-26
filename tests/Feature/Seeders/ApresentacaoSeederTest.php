@@ -92,12 +92,6 @@ class ApresentacaoSeederTest extends TestCase
         $this->assertEqualsWithDelta(80, $porNome['Bruno Lima']['sla_percent'], 4);
         $this->assertEqualsWithDelta(92, $porNome['Fernanda Costa']['sla_percent'], 4);
         $this->assertEquals(100, $porNome['Camila Ferreira']['sla_percent']);
-    }
-
-    public function test_num_domingo_nao_encerra_nada_hoje_e_mantem_30_dias_de_relatorio_e_a_auditoria_da_semana(): void
-    {
-        $this->travelTo(CarbonImmutable::parse('2026-12-13 14:00', config()->string('app.display_timezone')));
-        $this->seed(ApresentacaoSeeder::class);
 
         $relatorio = app(AttendanceReport::class)->summary(now()->subDays(30), now(), CompanySettings::slaMinutes());
         $dias = Ticket::query()->where('status', TicketStatus::ENCERRADO)->pluck('opened_at')

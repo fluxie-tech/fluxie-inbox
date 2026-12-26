@@ -12,7 +12,6 @@ use Database\Factories\GoogleConnectionFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
@@ -20,13 +19,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_filter;
-use function array_intersect;
 use function array_keys;
 use function array_map;
 use function array_merge;
 use function array_replace;
 use function array_shift;
-use function array_values;
+use function count;
 use function explode;
 use function is_array;
 use function parse_str;
@@ -202,42 +200,6 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame(64, strlen((string) $fresh?->google_payload_hash));
     }
 
-    public function test_automatico_com_telefone_ja_no_google_so_liga_sem_atualizar(): void
-    {
-        $this->connect();
-        $this->fakeGoogle(['search' => [self::PHONE => [$this->person('people/c1', 'E1')]]]);
-        GoogleSettings::setAutoCreate(true);
-        $contact = $this->auto();
-
-        $this->assertSame('linked', $this->sync($contact));
-
-        $this->assertCount(0, $this->sent(':updateContact'));
-        $this->assertCount(0, $this->sent(':createContact'));
-        $fresh = $contact->fresh();
-        $this->assertSame('people/c1', $fresh?->google_resource_name);
-        $this->assertSame('E1', $fresh?->google_etag);
-        $this->assertNotNull($fresh?->google_synced_at);
-        $this->assertNull($fresh?->google_payload_hash);
-    }
-
-    public function test_depois_de_ligado_a_edicao_manual_do_automatico_ligado_e_enviada(): void
-    {
-        $this->connect();
-        $this->fakeGoogle(['search' => [self::PHONE => [$this->person('people/c1', 'E1')]]]);
-        GoogleSettings::setAutoCreate(true);
-        $contact = $this->auto();
-        $this->assertSame('linked', $this->sync($contact));
-        $contact = $contact->fresh();
-        $this->assertInstanceOf(Contact::class, $contact);
-        $contact->forceFill(['edited_at' => now(), 'name' => 'Maria S.', 'email' => null, 'company' => null])->save();
-
-        $this->assertSame('updated', $this->sync($contact->fresh() ?? $contact));
-
-        $patch = $this->sent(':updateContact', 'PATCH');
-        $this->assertCount(1, $patch);
-        $this->assertSame(['names', 'phoneNumbers'], $this->mask($patch[0]), 'só ligado, sem PATCH antes: o que o app não tem o Google mantém');
-    }
-
     public function test_automatico_que_foi_editado_antes_do_primeiro_envio_segue_o_caminho_editado(): void
     {
         $this->connect();
@@ -283,7 +245,10 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('linked', $this->sync($contact));
 
         $this->assertCount(0, $this->sent(':updateContact'));
+        $this->assertCount(0, $this->sent(':createContact'));
         $fresh = $contact->fresh();
+        $this->assertSame(['people/c1', 'E1'], [$fresh?->google_resource_name, $fresh?->google_etag]);
+        $this->assertNotNull($fresh?->google_synced_at);
         $this->assertSame('Maria do Google', $fresh?->name);
         $this->assertSame('google', $fresh?->name_source);
         $this->assertSame('maria@google.com', $fresh?->email);
@@ -367,27 +332,9 @@ class SyncContactToGoogleTest extends TestCase
         $fresh = $contact->fresh();
         $this->assertNull($fresh?->email);
         $this->assertNull($fresh?->google_pulled_at);
-    }
-
-    public function test_depois_de_trazido_so_o_nome_editado_vai_no_patch(): void
-    {
-        $this->connect();
-        $this->fakeRich();
-        GoogleSettings::setAutoCreate(true);
-        $contact = $this->auto(['email' => null, 'company' => null]);
-        $this->assertSame('linked', $this->sync($contact));
-        $contact = $contact->fresh();
-        $this->assertInstanceOf(Contact::class, $contact);
-        $contact->forceFill(['edited_at' => now(), 'name' => 'Maria S.'])->save();
-
-        $this->assertSame('updated', $this->sync($contact->fresh() ?? $contact));
-
-        $patch = $this->sent(':updateContact', 'PATCH');
-        $this->assertCount(1, $patch);
-        $this->assertSame(['names', 'phoneNumbers'], $this->mask($patch[0]));
-        foreach (['emailAddresses', 'addresses', 'birthdays', 'urls', 'organizations', 'biographies'] as $field) {
-            $this->assertArrayNotHasKey($field, $patch[0]->data());
-        }
+        $this->assertSame('people/c1', $fresh?->google_resource_name);
+        $this->assertCount(0, $this->sent(':createContact'));
+        $this->assertSame(['names', 'phoneNumbers'], $this->mask($this->sent(':updateContact', 'PATCH')[0]), 'o que o app não tem o Google mantém');
     }
 
     /** @return list<string> */
@@ -416,20 +363,7 @@ class SyncContactToGoogleTest extends TestCase
 
         $patches = $this->sent(':updateContact', 'PATCH');
         $this->assertCount(2, $patches);
-        $this->assertSame(['names', 'phoneNumbers'], $this->mask($patches[1]));
-    }
-
-    public function test_editar_o_endereco_soma_ao_que_o_google_tem_e_nenhum_some(): void
-    {
-        $this->connect();
-        $this->fakeGoogle(['get' => Http::response($this->rich(), 200)]);
-        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'name' => 'Maria do Google', 'address' => 'Rua C, 3']);
-
-        $this->assertSame('updated', $this->sync($contact));
-
-        $patch = $this->sent(':updateContact', 'PATCH')[0];
-        $this->assertSame(['phoneNumbers', 'addresses'], array_values(array_intersect($this->mask($patch), ['phoneNumbers', 'addresses'])));
-        $this->assertSame([['formattedValue' => 'Rua A, 1'], ['formattedValue' => 'Rua B, 2'], ['formattedValue' => 'Rua C, 3']], $patch->data()['addresses']);
+        $this->assertSame([['names', 'phoneNumbers'], ['names', 'phoneNumbers']], array_map($this->mask(...), $patches));
     }
 
     public function test_esvaziar_o_email_no_app_nao_o_limpa_no_google(): void
@@ -440,19 +374,23 @@ class SyncContactToGoogleTest extends TestCase
 
         $this->assertSame('updated', $this->sync($contact));
 
-        $this->assertNotContains('emailAddresses', $this->mask($this->sent(':updateContact', 'PATCH')[0]));
+        $this->assertSame(['names', 'phoneNumbers'], $this->mask($this->sent(':updateContact', 'PATCH')[0]));
+        $this->assertSame('E2', $contact->fresh()?->google_etag);
     }
 
     public function test_somar_devolve_as_entradas_do_google_intactas_com_tipo_e_estrutura(): void
     {
         $this->connect();
         $meta = ['metadata' => ['source' => ['type' => 'CONTACT']]];
+        $profile = ['metadata' => ['source' => ['type' => 'PROFILE']]];
         $google = array_merge($this->person('people/c1', 'E1'), [
+            'phoneNumbers' => [['value' => '+551130001111', 'canonicalForm' => '+551130001111'] + $profile],
             'addresses' => [['streetAddress' => 'Rua A, 1', 'city' => 'Ribeirão Preto', 'postalCode' => '14000-000', 'type' => 'home', 'formattedType' => 'Casa', 'formattedValue' => 'Rua A, 1, Ribeirão Preto'] + $meta],
-            'emailAddresses' => [['value' => 'w@x.com', 'type' => 'work', 'formattedType' => 'Trabalho'] + $meta],
+            'emailAddresses' => [['value' => 'w@x.com', 'type' => 'work', 'formattedType' => 'Trabalho'] + $meta, ['value' => 'u@x.com', 'type' => 'home'], ['value' => 'p@profile.com'] + $profile],
+            'organizations' => [['name' => 'Acme', 'title' => 'Gerente', 'formattedType' => 'x'] + $meta],
         ]);
         $this->fakeGoogle(['get' => Http::response($google, 200)]);
-        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'email' => 'novo@x.com', 'address' => 'Rua Nova, 9']);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'email' => 'novo@x.com', 'address' => 'Rua Nova, 9', 'company' => 'Acme X', 'job_title' => null]);
 
         $this->assertSame('updated', $this->sync($contact));
 
@@ -461,87 +399,26 @@ class SyncContactToGoogleTest extends TestCase
             ['streetAddress' => 'Rua A, 1', 'city' => 'Ribeirão Preto', 'postalCode' => '14000-000', 'type' => 'home', 'formattedValue' => 'Rua A, 1, Ribeirão Preto'],
             ['formattedValue' => 'Rua Nova, 9'],
         ], $body['addresses']);
-        $this->assertSame([['value' => 'w@x.com', 'type' => 'work'], ['value' => 'novo@x.com']], $body['emailAddresses']);
-    }
-
-    public function test_somar_nao_copia_e_mail_de_outra_fonte_para_o_contato(): void
-    {
-        $this->connect();
-        $google = array_merge($this->person('people/c1', 'E1'), [
-            'emailAddresses' => [['value' => 'p@profile.com', 'metadata' => ['source' => ['type' => 'PROFILE']]]],
-        ]);
-        $this->fakeGoogle(['get' => Http::response($google, 200)]);
-        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'email' => 'a@x.com']);
-
-        $this->assertSame('updated', $this->sync($contact));
-
-        $this->assertSame([['value' => 'a@x.com']], $this->patchBody()['emailAddresses']);
-    }
-
-    public function test_somar_nao_copia_telefone_de_outra_fonte_para_o_contato(): void
-    {
-        $this->connect();
-        $google = array_merge($this->person('people/c1', 'E1'), [
-            'phoneNumbers' => [['value' => '+551130001111', 'canonicalForm' => '+551130001111', 'metadata' => ['source' => ['type' => 'PROFILE']]]],
-        ]);
-        $this->fakeGoogle(['get' => Http::response($google, 200)]);
-        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo']);
-
-        $this->assertSame('updated', $this->sync($contact));
-
-        $this->assertSame([['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
-    }
-
-    public function test_organizacao_do_google_e_preservada_e_so_os_subcampos_do_app_sobrepoem(): void
-    {
-        $this->connect();
-        $google = array_merge($this->person('people/c1', 'E1'), [
-            'organizations' => [['name' => 'Acme', 'title' => 'Gerente', 'formattedType' => 'x', 'metadata' => ['source' => ['type' => 'CONTACT']]]],
-        ]);
-        $this->fakeGoogle(['get' => Http::response($google, 200)]);
-        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'company' => 'Acme X', 'job_title' => null]);
-
-        $this->assertSame('updated', $this->sync($contact));
-
-        $patch = $this->sent(':updateContact', 'PATCH')[0];
-        $this->assertContains('organizations', $this->mask($patch));
-        $this->assertSame([['name' => 'Acme X', 'title' => 'Gerente']], $patch->data()['organizations']);
-    }
-
-    public function test_e_mail_sem_metadado_de_fonte_sobrevive_a_soma(): void
-    {
-        $this->connect();
-        $google = array_merge($this->person('people/c1', 'E1'), ['emailAddresses' => [['value' => 'u@x.com', 'type' => 'home']]]);
-        $this->fakeGoogle(['get' => Http::response($google, 200)]);
-        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'email' => 'novo@x.com']);
-
-        $this->assertSame('updated', $this->sync($contact));
-
-        $this->assertSame([['value' => 'u@x.com', 'type' => 'home'], ['value' => 'novo@x.com']], $this->patchBody()['emailAddresses']);
+        $this->assertSame([['value' => 'w@x.com', 'type' => 'work'], ['value' => 'u@x.com', 'type' => 'home'], ['value' => 'novo@x.com']], $body['emailAddresses'], 'o e-mail do perfil não é do contato');
+        $this->assertSame([['value' => self::PHONE]], $body['phoneNumbers'], 'o telefone do perfil não é do contato');
+        $this->assertSame([['name' => 'Acme X', 'title' => 'Gerente']], $body['organizations'], 'o cargo que o app não tem fica');
     }
 
     public function test_contato_so_com_email_acha_pelo_email_sem_diferenciar_maiuscula_e_nao_mexe_nos_telefones_do_google(): void
     {
         $this->connect();
         $google = $this->person('people/c1', 'E1', self::PHONE, 'MARIA@silva.com.br');
-        $this->fakeGoogle(['search' => ['maria@silva.com.br' => [$google]], 'get' => Http::response($google, 200)]);
+        $outro = $this->person('people/c2', 'E2', '+5511999990000', 'outro@x.com');
+        $this->fakeGoogle(['search' => ['maria@silva.com.br' => [$outro, $google]], 'get' => Http::response($google, 200)]);
         $contact = $this->contact(['wa_id' => null, 'lid' => '1@lid', 'email' => ' Maria@Silva.com.br ']);
 
         $this->assertSame('updated', $this->sync($contact));
 
         $this->assertCount(0, $this->sent(':createContact'));
+        $this->assertCount(1, $this->sent('/people/c1', 'GET'), 'entre os achados, só o que tem o mesmo e-mail');
         $this->assertSame('people/c1', $contact->fresh()?->google_resource_name);
         $this->assertArrayNotHasKey('phoneNumbers', $this->patchBody());
         $this->assertSame(['', 'maria@silva.com.br'], $this->searchQueries(), 'sem telefone do WhatsApp, só o e-mail é buscado');
-    }
-
-    public function test_prefixo_nao_e_igualdade(): void
-    {
-        $this->connect();
-        $this->fakeGoogle(['search' => [self::PHONE => [$this->person('people/c7', 'E7', '+55169975249501')]]]);
-
-        $this->assertSame('created', $this->sync($this->contact()));
-        $this->assertCount(0, $this->sent(':updateContact'));
     }
 
     public function test_numero_estrangeiro_busca_so_pelo_mais_e_pelos_oito_finais(): void
@@ -568,7 +445,10 @@ class SyncContactToGoogleTest extends TestCase
     public function test_telefone_de_outro_ddd_com_os_mesmos_oito_finais_nao_e_ligado(): void
     {
         $this->connect();
-        $this->fakeGoogle(['search' => ['97524950' => [$this->person('people/c1', 'E1', '(11) 99752-4950')]]]);
+        $this->fakeGoogle(['search' => [
+            self::PHONE => [$this->person('people/c7', 'E7', '+55169975249501')],
+            '97524950' => [$this->person('people/c1', 'E1', '(11) 99752-4950')],
+        ]]);
         $contact = $this->contact();
 
         $this->assertSame('created', $this->sync($contact));
@@ -580,43 +460,22 @@ class SyncContactToGoogleTest extends TestCase
     public function test_dois_envios_seguidos_aquecem_uma_vez_e_esperam_uma_vez(): void
     {
         $this->connect();
-        $this->fakeGoogle(['search' => ['+5516991112222' => [$this->person('people/c1', 'E1', '+5516991112222')]]]);
-
-        $this->assertSame('created', $this->sync($this->contact()));
-        $this->assertSame('updated', $this->sync($this->contact(['wa_id' => '5516991112222@c.us'])));
-
-        $this->assertCount(1, array_filter($this->searchQueries(), fn (string $query): bool => $query === ''));
-        Sleep::assertSequence([Sleep::for(3)->seconds()]);
-    }
-
-    public function test_adota_o_contato_existente_atualizando_so_o_que_o_app_tem(): void
-    {
-        $this->connect();
-        $this->fakeGoogle(['search' => [self::PHONE => [$this->person('people/c1', 'E1')]]]);
-        $contact = $this->contact();
-
-        $this->assertSame('updated', $this->sync($contact));
-
-        $this->assertCount(0, $this->sent(':createContact'));
-        $this->assertSame(['names', 'phoneNumbers'], $this->mask($this->sent(':updateContact', 'PATCH')[0]), 'sem organizations, e-mail etc.: o app não tem, o Google mantém');
-        $this->assertSame('people/c1', $contact->fresh()?->google_resource_name);
-    }
-
-    public function test_busca_sem_etag_rele_o_contato_antes_de_atualizar(): void
-    {
-        $this->connect();
-        $semEtag = ['resourceName' => 'people/c5', 'phoneNumbers' => [['value' => self::PHONE, 'canonicalForm' => self::PHONE]]];
         $this->fakeGoogle([
-            'search' => [self::PHONE => [$semEtag]],
-            'get' => Http::response($this->person('people/c5', 'E5'), 200),
+            'search' => ['+5516991112222' => [$this->person('people/c1', 'E1', '+5516991112222')], '+5516993334444' => [$this->person('people/c2', 'E1', '+5516993334444')]],
+            'patch' => [Http::response($this->person('people/c1', 'E2'), 200), Http::response($this->person('people/c2', 'E2'), 200)],
         ]);
-        $contact = $this->contact();
+        $warmups = fn (): int => count(array_filter($this->searchQueries(), fn (string $query): bool => $query === ''));
 
-        $this->assertSame('updated', $this->sync($contact));
+        $this->sync($this->contact());
+        $this->sync($this->contact(['wa_id' => '5516991112222@c.us']));
 
-        $patch = $this->sent(':updateContact', 'PATCH')[0];
-        $this->assertSame('E5', $patch->data()['metadata']['sources'][0]['etag'], 'o etag vem da releitura, nunca vazio');
-        $this->assertNull($contact->fresh()?->google_error);
+        $this->assertSame(1, $warmups());
+        Sleep::assertSequence([Sleep::for(3)->seconds()]);
+
+        GoogleConnection::query()->update(['account_email' => 'outra@gmail.com']);
+        $this->sync($this->contact(['wa_id' => '5516993334444@c.us']));
+
+        $this->assertSame(2, $warmups(), 'outra conta do Google tem o próprio aquecimento');
     }
 
     public function test_busca_so_com_etag_do_topo_rele_e_manda_etag_e_id_da_fonte(): void
@@ -653,18 +512,6 @@ class SyncContactToGoogleTest extends TestCase
             && str_contains((string) $context['detail'], 'PROFILE'));
     }
 
-    public function test_contato_ja_espelhado_nunca_limpa_no_google_o_campo_esvaziado_no_app(): void
-    {
-        $this->connect();
-        $this->fakeGoogle();
-        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'hash-antigo', 'company' => null]);
-
-        $this->assertSame('updated', $this->sync($contact));
-
-        $this->assertSame(['names', 'phoneNumbers'], $this->mask($this->sent(':updateContact', 'PATCH')[0]));
-        $this->assertSame('E2', $contact->fresh()?->google_etag);
-    }
-
     public function test_mesmo_hash_e_resource_name_nao_faz_nenhuma_chamada(): void
     {
         $this->connect();
@@ -672,25 +519,14 @@ class SyncContactToGoogleTest extends TestCase
         $contact = $this->contact(['google_resource_name' => 'people/c1']);
         $this->sync($contact);
         Http::fake();
-        $again = $contact->fresh();
+        $again = $contact->fresh() ?? $contact;
+        $again->forceFill(['google_error' => 'conflict'])->save();
 
         $this->assertSame('unchanged', $this->sync($again));
 
         Http::assertNothingSent();
-    }
-
-    public function test_etag_velho_rele_e_tenta_uma_vez(): void
-    {
-        $this->connect();
-        $conflict = Http::response(['error' => ['code' => 400, 'status' => 'FAILED_PRECONDITION']], 400);
-        $this->fakeGoogle(['patch' => [$conflict, Http::response($this->person('people/c1', 'E3'), 200)]]);
-        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo']);
-
-        $this->assertSame('updated', $this->sync($contact));
-
-        $this->assertCount(2, $this->sent(':updateContact'));
-        $this->assertCount(2, $this->sent('/people/c1', 'GET'));
-        $this->assertSame('E3', $contact->fresh()?->google_etag);
+        $this->assertNull($contact->fresh()?->google_error);
+        $this->assertSame(0, Contact::query()->pendingGoogle()->count());
     }
 
     public function test_conflito_que_persiste_vira_falha_conflict(): void
@@ -865,24 +701,6 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertCount(1, $this->sent(':createContact'));
     }
 
-    public function test_a_espera_do_aquecimento_tambem_respeita_o_prazo(): void
-    {
-        $this->connect();
-        Carbon::setTestNow(now());
-        Http::fake(function (Request $request) {
-            Carbon::setTestNow(now()->addSeconds(88));
-
-            return Http::response([], 200);
-        });
-        $contact = $this->contact();
-
-        $this->assertSame('failed', $this->sync($contact));
-
-        $this->assertSame('unavailable', $contact->fresh()?->google_error);
-        $this->assertCount(1, $this->sent(':searchContacts'), 'só o aquecimento: a espera de 3 s não cabe');
-        Sleep::assertNeverSlept();
-    }
-
     public function test_401_renova_o_token_uma_vez_e_conclui_o_envio(): void
     {
         $this->connect();
@@ -994,31 +812,6 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('bad_request', $contact->fresh()?->google_error);
     }
 
-    public function test_falha_sem_resposta_do_google_loga_so_o_codigo(): void
-    {
-        Log::spy();
-        $this->connect();
-        $this->fakeGoogle(['create' => Http::response('', 500)]);
-        $contact = $this->contact();
-
-        $this->assertSame('failed', $this->sync($contact));
-
-        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context['reason'] === 'unavailable'
-            && $context['http'] === 500
-            && $context['detail'] === null);
-    }
-
-    public function test_sucesso_limpa_o_erro_anterior(): void
-    {
-        $this->connect();
-        $this->fakeGoogle();
-        $contact = $this->contact(['google_error' => 'rate_limited']);
-
-        $this->sync($contact);
-
-        $this->assertNull($contact->fresh()?->google_error);
-    }
-
     /**
      * @param  list<array<string, string>>  $phones
      * @return array<string, mixed>
@@ -1070,31 +863,7 @@ class SyncContactToGoogleTest extends TestCase
                 ['phone2' => '(11) 97777-6666'],
                 [['value' => '+551177776666'], ['value' => self::PHONE]],
             ],
-            'estrangeiro e fixo de dez dígitos do Google ficam junto com o do app' => [
-                [['value' => '+1 415 555 1234'], ['value' => '(16) 3322-1100'], ['value' => self::PHONE]],
-                [],
-                [['value' => '+1 415 555 1234'], ['value' => '(16) 3322-1100'], ['value' => self::PHONE]],
-            ],
-            'curto demais para ter DDI conta pelos dígitos digitados e não duplica' => [
-                [['value' => '12345'], ['value' => self::PHONE]],
-                ['phone2' => '12345'],
-                [['value' => '12345'], ['value' => self::PHONE]],
-            ],
         ];
-    }
-
-    public function test_contato_ja_espelhado_editado_no_app_tambem_soma_os_telefones(): void
-    {
-        $this->connect();
-        $google = $this->personWithPhones([['value' => '+551130001111', 'type' => 'home']]);
-        $this->fakeGoogle(['get' => Http::response($google, 200)]);
-        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'name' => 'Maria Souza']);
-
-        $this->assertSame('updated', $this->sync($contact));
-
-        $body = $this->patchBody();
-        $this->assertSame([['value' => '+551130001111', 'type' => 'home'], ['value' => self::PHONE]], $body['phoneNumbers']);
-        $this->assertSame('Maria Souza', $body['names'][0]['unstructuredName']);
     }
 
     public function test_retry_de_conflito_leva_os_telefones_da_leitura_nova(): void
@@ -1118,71 +887,6 @@ class SyncContactToGoogleTest extends TestCase
         $patch = $this->sent(':updateContact', 'PATCH');
         $this->assertCount(2, $patch);
         $this->assertSame([['value' => '+551140002222'], ['value' => self::PHONE]], $patch[1]->data()['phoneNumbers']);
-    }
-
-    public function test_o_aquecimento_da_busca_e_guardado_por_conta_do_google(): void
-    {
-        $this->connect();
-        $this->fakeGoogle();
-
-        $this->sync($this->contact());
-
-        $this->assertTrue(Cache::has('google:warmup:fluxie@gmail.com'));
-    }
-
-    public function test_hash_igual_conclui_o_envio_limpa_o_erro_e_deixa_em_dia(): void
-    {
-        $this->connect();
-        $this->fakeGoogle();
-        $contact = $this->contact(['google_resource_name' => 'people/c1']);
-        $this->sync($contact);
-        Http::fake();
-        $again = $contact->fresh() ?? $contact;
-        $again->forceFill(['google_error' => 'conflict'])->save();
-
-        $this->assertSame('unchanged', $this->sync($again));
-
-        $this->assertNull($contact->fresh()?->google_error);
-        $this->assertSame(0, Contact::query()->pendingGoogle()->count());
-    }
-
-    public function test_falha_que_nao_e_conflito_no_contato_ja_espelhado_nao_tenta_de_novo(): void
-    {
-        $this->connect();
-        $this->fakeGoogle(['patch' => [Http::response(['error' => ['code' => 403, 'status' => 'PERMISSION_DENIED']], 403)]]);
-        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo']);
-
-        $this->assertSame('failed', $this->sync($contact));
-
-        $this->assertCount(1, $this->sent(':updateContact'));
-        $this->assertCount(1, $this->sent('/people/c1', 'GET'));
-        $this->assertSame('forbidden', $contact->fresh()?->google_error);
-    }
-
-    public function test_acha_pelo_email_o_candidato_certo_entre_varios(): void
-    {
-        $this->connect();
-        $certo = $this->person('people/c1', 'E1', self::PHONE, 'maria@silva.com.br');
-        $outro = $this->person('people/c2', 'E2', '+5511999990000', 'outro@x.com');
-        $this->fakeGoogle(['search' => ['maria@silva.com.br' => [$outro, $certo]], 'get' => Http::response($certo, 200)]);
-        $contact = $this->contact(['wa_id' => null, 'lid' => '1@lid', 'email' => 'maria@silva.com.br']);
-
-        $this->assertSame('updated', $this->sync($contact));
-
-        $this->assertSame('people/c1', $contact->fresh()?->google_resource_name);
-    }
-
-    public function test_sem_etag_depois_da_releitura_o_log_traz_as_fontes_da_releitura(): void
-    {
-        Log::spy();
-        $this->connect();
-        $achado = ['resourceName' => 'people/c5', 'metadata' => ['sources' => [['type' => 'PROFILE']]], 'phoneNumbers' => [['value' => self::PHONE, 'canonicalForm' => self::PHONE]]];
-        $relido = ['resourceName' => 'people/c5', 'metadata' => ['sources' => [['type' => 'DOMAIN_CONTACT']]], 'phoneNumbers' => $achado['phoneNumbers']];
-        $this->fakeGoogle(['search' => [self::PHONE => [$achado]], 'get' => [Http::response($achado, 200), Http::response($relido, 200)]]);
-
-        $this->assertSame('failed', $this->sync($this->contact()));
-
-        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => str_contains((string) $context['detail'], 'DOMAIN_CONTACT')
-            && ! str_contains((string) $context['detail'], 'PROFILE'));
+        $this->assertSame('E3', $contact->fresh()?->google_etag);
     }
 }

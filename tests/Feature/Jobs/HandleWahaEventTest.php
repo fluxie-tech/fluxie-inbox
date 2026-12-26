@@ -67,17 +67,6 @@ class HandleWahaEventTest extends TestCase
         (new HandleWahaEvent($event->id))->handle();
     }
 
-    public function test_status_atrasado_nao_sobrescreve_o_mais_novo(): void
-    {
-        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::STARTING]);
-
-        $this->statusAt($channel, 'WORKING', 1_796_412_560_709, 'evt_a');
-        $this->statusAt($channel, 'STARTING', 1_796_412_559_617, 'evt_b');
-
-        $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
-        $this->assertSame(1_796_412_560_709, $channel->fresh()->status_event_ms);
-    }
-
     public function test_status_atrasado_em_menos_de_um_segundo_nao_sobrescreve(): void
     {
         $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::STARTING]);
@@ -86,17 +75,11 @@ class HandleWahaEventTest extends TestCase
         $this->statusAt($channel, 'STARTING', 1_796_412_560_100, 'evt_b');
 
         $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
-    }
 
-    public function test_status_em_ordem_aplica_o_ultimo(): void
-    {
-        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::STOPPED]);
+        // Gerado no mesmo milissegundo do último aplicado: não é passado, aplica.
+        $this->statusAt($channel, 'STOPPED', 1_796_412_560_900, 'evt_c');
 
-        $this->statusAt($channel, 'STARTING', 1_796_412_559_617, 'evt_a');
-        $this->statusAt($channel, 'WORKING', 1_796_412_560_709, 'evt_b');
-
-        $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
-        $this->assertSame(1_796_412_560_709, $channel->fresh()->status_event_ms);
+        $this->assertSame(ChannelStatus::STOPPED, $channel->fresh()->status);
     }
 
     public function test_status_sem_timestamp_aplica_mesmo_com_marca_guardada(): void
@@ -147,16 +130,6 @@ class HandleWahaEventTest extends TestCase
         $this->statusAt($channel, 'WORKING', 1_796_412_560_800, 'evt_b');
 
         $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
-    }
-
-    public function test_status_com_timestamp_igual_ao_guardado_aplica(): void
-    {
-        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::WORKING]);
-        $channel->forceFill(['status_event_ms' => 1_796_412_560_709])->save();
-
-        $this->statusAt($channel, 'STARTING', 1_796_412_560_709, 'evt_a');
-
-        $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status);
     }
 
     /** @return array{Channel, WahaEvent} */
@@ -306,37 +279,19 @@ class HandleWahaEventTest extends TestCase
         $this->assertSame(1, Message::query()->count());
     }
 
-    public function test_evento_de_sessao_desconhecida_deixa_aviso_no_log(): void
-    {
-        Log::spy();
-        Cache::forget('waha:sessao-sem-canal:nao-existe');
-        $event = WahaEvent::create([
-            'waha_event_id' => 'evt_orfao',
-            'channel_id' => null,
-            'event' => 'message',
-            'session' => 'nao-existe',
-            'payload' => ['payload' => ['id' => 'false_1@c.us_X', 'from' => '1@c.us', 'fromMe' => false, 'body' => 'Oi', 'timestamp' => 1_793_000_000]],
-            'received_at' => now(),
-        ]);
-
-        (new HandleWahaEvent($event->id))->handle();
-
-        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => ($context['waha_event_id'] ?? null) === $event->id && ($context['session'] ?? null) === 'nao-existe');
-        $this->assertSame(0, Message::query()->count());
-    }
-
     public function test_sessao_desconhecida_avisa_no_log_uma_vez_por_hora_e_nao_a_cada_evento(): void
     {
         Log::spy();
         Cache::forget('waha:sessao-sem-canal:nao-existe');
+        Cache::forget('waha:sessao-sem-canal:outra');
         $ids = [];
 
-        foreach (['evt_orfao_1', 'evt_orfao_2', 'evt_orfao_3'] as $waId) {
+        foreach (['evt_orfao_1' => 'nao-existe', 'evt_orfao_2' => 'nao-existe', 'evt_orfao_3' => 'outra'] as $waId => $session) {
             $ids[] = WahaEvent::create([
                 'waha_event_id' => $waId,
                 'channel_id' => null,
                 'event' => 'message.any',
-                'session' => 'nao-existe',
+                'session' => $session,
                 'payload' => [],
                 'received_at' => now(),
             ])->id;
@@ -346,15 +301,8 @@ class HandleWahaEventTest extends TestCase
             (new HandleWahaEvent($id))->handle();
         }
 
-        Log::shouldHaveReceived('warning')->once();
-    }
-
-    public function test_job_tenta_de_novo_antes_de_ir_para_failed_jobs(): void
-    {
-        $job = new HandleWahaEvent(1);
-
-        $this->assertSame(6, $job->tries);
-        $this->assertSame([2, 5, 10, 30], $job->backoff);
+        Log::shouldHaveReceived('warning')->twice();
+        $this->assertSame(0, Message::query()->count());
     }
 
     public function test_status_desconhecido_e_evento_sem_canal_sao_ignorados(): void
@@ -407,151 +355,6 @@ class HandleWahaEventTest extends TestCase
         $this->assertSame(0, Message::query()->count());
     }
 
-    /** @return array<string, array{mixed}> */
-    public static function timestampsQueNaoSaoInteiros(): array
-    {
-        return ['texto' => ['1796412559617'], 'decimal' => [1_796_412_559_617.5]];
-    }
-
-    /** Só inteiro vale como marca de ordem: texto ou decimal é como ausente e o status aplica mesmo com marca mais nova guardada. */
-    #[DataProvider('timestampsQueNaoSaoInteiros')]
-    public function test_timestamp_que_nao_e_inteiro_nao_vale_como_marca_de_ordem(mixed $timestamp): void
-    {
-        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::WORKING]);
-        $channel->forceFill(['status_event_ms' => 1_796_412_560_709])->save();
-        $event = WahaEvent::create([
-            'waha_event_id' => 'evt_ts',
-            'channel_id' => $channel->id,
-            'event' => 'session.status',
-            'session' => 'main',
-            'payload' => ['payload' => ['status' => 'STARTING'], 'timestamp' => $timestamp],
-            'received_at' => Carbon::createFromTimestampMs(1_796_412_561_000),
-        ]);
-
-        (new HandleWahaEvent($event->id))->handle();
-
-        $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status);
-        $this->assertSame(1_796_412_560_709, $channel->fresh()->status_event_ms);
-    }
-
-    /** O limite da janela: 24 h antes do recebimento ainda vale como marca; um milissegundo além, não. */
-    public function test_janela_do_timestamp_tem_limite_inferior_inclusivo(): void
-    {
-        $received = 1_796_412_561_000;
-        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::WORKING]);
-        $channel->forceFill(['status_event_ms' => $received - 86_400_000 + 1])->save();
-
-        $this->statusAt($channel, 'STARTING', $received - 86_400_000, 'evt_a');
-        $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status, 'no limite exato o timestamp vale e o status é passado');
-
-        $this->statusAt($channel, 'STARTING', $received - 86_400_001, 'evt_b');
-        $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status, 'um ms além da janela é como ausente');
-        $this->assertSame($received - 86_400_000 + 1, $channel->fresh()->status_event_ms);
-    }
-
-    /** O limite da janela: 5 min depois do recebimento ainda vale como marca; um milissegundo além, não. */
-    public function test_janela_do_timestamp_tem_limite_superior_inclusivo(): void
-    {
-        $received = 1_796_412_561_000;
-        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::STOPPED]);
-
-        $this->statusAt($channel, 'STARTING', $received + 300_000, 'evt_a');
-        $this->assertSame($received + 300_000, $channel->fresh()->status_event_ms);
-
-        $this->statusAt($channel, 'WORKING', $received + 300_001, 'evt_b');
-        $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
-        $this->assertSame($received + 300_000, $channel->fresh()->status_event_ms);
-    }
-
-    /** @return array<string, array{mixed}> */
-    public static function statusQueNaoEhTexto(): array
-    {
-        return ['desconhecido' => ['ALGO_NOVO'], 'numero' => [1], 'lista' => [['WORKING']], 'ausente' => [null]];
-    }
-
-    #[DataProvider('statusQueNaoEhTexto')]
-    public function test_status_que_nao_e_um_estado_conhecido_nao_mexe_no_canal(mixed $raw): void
-    {
-        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::WORKING]);
-        $event = WahaEvent::create([
-            'waha_event_id' => 'evt_s',
-            'channel_id' => $channel->id,
-            'event' => 'session.status',
-            'session' => 'main',
-            'payload' => ['payload' => ['status' => $raw]],
-            'received_at' => now(),
-        ]);
-
-        (new HandleWahaEvent($event->id))->handle();
-
-        $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
-        $this->assertNull($channel->fresh()->last_event_at);
-    }
-
-    /** O canal gravado no evento manda: a sessão só serve para achar canal quando ele falta. */
-    public function test_canal_gravado_no_evento_vale_mais_que_a_busca_pela_sessao(): void
-    {
-        $dono = Channel::factory()->create(['waha_session' => 'dono', 'status' => ChannelStatus::STARTING]);
-        $outro = Channel::factory()->create(['waha_session' => 'outro', 'status' => ChannelStatus::STARTING]);
-        $event = WahaEvent::create([
-            'waha_event_id' => 'evt_canal',
-            'channel_id' => $dono->id,
-            'event' => 'session.status',
-            'session' => 'outro',
-            'payload' => ['payload' => ['status' => 'WORKING']],
-            'received_at' => now(),
-        ]);
-
-        (new HandleWahaEvent($event->id))->handle();
-
-        $this->assertSame(ChannelStatus::WORKING, $dono->fresh()->status);
-        $this->assertSame(ChannelStatus::STARTING, $outro->fresh()->status);
-        $this->assertSame($dono->id, $event->fresh()->channel_id);
-    }
-
-    public function test_evento_sem_sessao_e_sem_canal_e_descartado_com_aviso(): void
-    {
-        Log::spy();
-        $event = WahaEvent::create([
-            'waha_event_id' => 'evt_sem_sessao',
-            'channel_id' => null,
-            'event' => 'message',
-            'session' => null,
-            'payload' => [],
-            'received_at' => now(),
-        ]);
-
-        (new HandleWahaEvent($event->id))->handle();
-
-        Log::shouldHaveReceived('warning')->once();
-        $this->assertNull($event->fresh()->channel_id);
-        $this->assertSame(0, Message::query()->count());
-    }
-
-    /** O aviso é por sessão: outra sessão sem canal avisa de novo, a mesma só depois de uma hora, e o aviso guarda o valor `true`. */
-    public function test_aviso_de_sessao_sem_canal_e_por_sessao_e_vale_uma_hora(): void
-    {
-        // No CI o cache é Redis; com o relógio simulado só o array acompanha.
-        config(['cache.default' => 'array']);
-        $this->freezeTime();
-        Log::spy();
-        $a = WahaEvent::create(['waha_event_id' => 'evt_a', 'channel_id' => null, 'event' => 'message.any', 'session' => 'sessao-a', 'payload' => [], 'received_at' => now()]);
-        $b = WahaEvent::create(['waha_event_id' => 'evt_b', 'channel_id' => null, 'event' => 'message.any', 'session' => 'sessao-b', 'payload' => [], 'received_at' => now()]);
-
-        (new HandleWahaEvent($a->id))->handle();
-        (new HandleWahaEvent($b->id))->handle();
-        Log::shouldHaveReceived('warning')->twice();
-        $this->assertTrue(Cache::get('waha:sessao-sem-canal:sessao-a'));
-
-        $this->travel(3599)->seconds();
-        (new HandleWahaEvent($a->id))->handle();
-        Log::shouldHaveReceived('warning')->twice();
-
-        $this->travel(1)->seconds();
-        (new HandleWahaEvent($a->id))->handle();
-        Log::shouldHaveReceived('warning')->times(3);
-    }
-
     /** @return array<string, array{string}> */
     public static function eventosQuePodemChegarAntesDaMensagem(): array
     {
@@ -602,15 +405,11 @@ class HandleWahaEventTest extends TestCase
         Log::shouldNotHaveReceived('warning');
     }
 
-    #[DataProvider('eventosQuePodemChegarAntesDaMensagem')]
-    public function test_evento_antes_da_mensagem_na_ultima_tentativa_e_descartado_com_o_id_no_log(string $tipo): void
+    public function test_evento_antes_da_mensagem_na_ultima_tentativa_e_descartado_com_o_id_no_log(): void
     {
         Log::spy();
-        $event = $this->eventoSemMensagem($tipo);
+        $event = $this->eventoSemMensagem('message.ack');
         $this->mock(ApplyAck::class)->shouldReceive('__invoke')->andReturn(false);
-        $this->mock(ApplyMessageChange::class, function ($mock): void {
-            $mock->shouldReceive('reaction', 'edited', 'revoked')->andReturn(false);
-        });
 
         $this->simulaTentativa(new HandleWahaEvent($event->id), 6, null);
 

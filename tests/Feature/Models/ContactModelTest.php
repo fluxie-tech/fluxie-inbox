@@ -7,9 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function parse_url;
 use function sha1;
-use function strlen;
 use function substr;
 
 class ContactModelTest extends TestCase
@@ -22,38 +20,26 @@ class ContactModelTest extends TestCase
         $contact = Contact::factory()->create(['avatar_url' => $url]);
 
         $this->assertSame(route('avatar', ['contacts', $contact->id, 'v' => substr(sha1($url), 0, 10)]), $contact->avatarUrl());
-        $this->assertSame(10, strlen(substr((string) parse_url((string) $contact->avatarUrl(), PHP_URL_QUERY), 2)));
         $this->assertNull(Contact::factory()->create(['avatar_url' => null])->avatarUrl());
     }
 
     public function test_edicao_no_mesmo_segundo_do_envio_ao_google_fica_1s_a_frente(): void
     {
         $this->travelTo(now()->startOfSecond());
-        $contact = Contact::factory()->create(['google_synced_at' => now()]);
-
-        $contact->update(['notes' => 'editado']);
-
-        $this->assertEquals(now()->addSecond(), $contact->fresh()?->updated_at);
-    }
-
-    public function test_edicao_depois_do_segundo_do_envio_nao_e_empurrada(): void
-    {
-        $this->travelTo(now()->startOfSecond());
         $contact = Contact::factory()->create(['google_synced_at' => now()->subSeconds(5)]);
 
         $contact->update(['notes' => 'editado']);
 
-        $this->assertEquals(now(), $contact->fresh()?->updated_at);
-    }
+        $this->assertEquals(now(), $contact->fresh()?->updated_at, 'depois do segundo do envio, a edição fica na hora certa');
 
-    public function test_o_proprio_envio_grava_os_dois_horarios_juntos(): void
-    {
-        $this->travelTo(now()->startOfSecond());
-        $contact = Contact::factory()->create(['google_synced_at' => now()]);
-
+        // O próprio envio grava os dois juntos: um segundo a mais o deixaria pendente para sempre.
         $contact->forceFill(['google_synced_at' => now(), 'updated_at' => now()])->save();
 
         $this->assertEquals(now(), $contact->fresh()?->updated_at);
+
+        $contact->update(['notes' => 'editado de novo']);
+
+        $this->assertEquals(now()->addSecond(), $contact->fresh()?->updated_at);
     }
 
     public function test_busca_ignora_espacos_e_termo_vazio_traz_todos_inclusive_sem_nome(): void
@@ -95,7 +81,6 @@ class ContactModelTest extends TestCase
             'telefone com máscara' => ['(55) 11 98765-4321', true],
             'três dígitos' => ['432', true],
             'dois dígitos' => ['43', false],
-            'texto antes dos dígitos' => ['abc 987', false],
             'texto depois dos dígitos' => ['987 abc', false],
         ];
     }

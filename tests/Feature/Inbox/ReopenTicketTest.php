@@ -17,9 +17,6 @@ use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Inbox\InboundTicket;
-use App\Services\Inbox\IncomingMessage;
-use App\Services\Inbox\IngestMode;
 use App\Services\Inbox\SlaClock;
 use App\Settings\AutoCloseSettings;
 use Carbon\CarbonImmutable;
@@ -166,15 +163,6 @@ class ReopenTicketTest extends TestCase
         $this->assertSame(['ticket:'.$this->contact->id.':'.$this->channel->id, 'setor'], array_slice($locks, 0, 2));
     }
 
-    public function test_ticket_encerrado_sem_motivo_registrado_reabre_com_motivo_nulo_no_evento(): void
-    {
-        $ticket = $this->closed(['closed_reason' => null]);
-
-        $this->assertTrue((new ReopenTicket)($ticket, $this->owner));
-
-        $this->assertNull($ticket->events()->where('type', 'reopened')->sole()->payload['previous']['closed_reason']);
-    }
-
     /** @return array<string, array{string}> */
     public static function recusas(): array
     {
@@ -233,11 +221,12 @@ class ReopenTicketTest extends TestCase
 
     public function test_ticket_sem_setor_reabre_por_atendente_ativo(): void
     {
-        $ticket = $this->closed(['sector_id' => null]);
+        $ticket = $this->closed(['sector_id' => null, 'closed_reason' => null]);
         $any = $this->agent(UserRole::ATENDENTE, false);
 
         $this->assertTrue((new ReopenTicket)($ticket, $any));
         $this->assertSame($any->id, $ticket->fresh()?->assigned_user_id);
+        $this->assertNull($ticket->events()->where('type', 'reopened')->sole()->payload['previous']['closed_reason']);
     }
 
     public function test_cliente_sem_resposta_recomeca_a_espera_do_sla_na_reabertura(): void
@@ -275,18 +264,6 @@ class ReopenTicketTest extends TestCase
         $ticket->refresh();
         $this->assertNull($ticket->waiting_since);
         $this->assertNull($ticket->sla_due_at);
-    }
-
-    public function test_mensagem_depois_da_reabertura_cai_no_ticket_reaberto_e_nao_abre_outro(): void
-    {
-        $ticket = $this->closed();
-        $this->assertTrue((new ReopenTicket)($ticket, $this->owner));
-
-        $incoming = new IncomingMessage('wamid-1', false, '5511999990000@c.us', 'chat', 'oi', CarbonImmutable::now(), null, null);
-        $received = app(InboundTicket::class)->for($this->channel, $this->contact, $incoming, IngestMode::LIVE, now(), now());
-
-        $this->assertSame($ticket->id, $received->id);
-        $this->assertSame(1, Ticket::query()->where('contact_id', $this->contact->id)->count());
     }
 
     public function test_ticket_fechado_por_inatividade_e_reaberto_nao_fecha_de_novo_na_rodada(): void

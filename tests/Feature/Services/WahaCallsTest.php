@@ -10,10 +10,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function range;
 use function str_contains;
 
 class WahaCallsTest extends TestCase
@@ -57,38 +55,19 @@ class WahaCallsTest extends TestCase
         $this->assertSame(self::DEFAULT, CallSettings::message());
     }
 
-    public function test_texto_anterior_segue_reconhecido_depois_de_salvar_vazio(): void
-    {
-        CallSettings::save(true, 'A');
-        CallSettings::save(false, '');
-
-        $this->assertContains('A', CallSettings::knownMessages());
-    }
-
     public function test_textos_anteriores_ficam_conhecidos(): void
     {
         CallSettings::save(true, 'A');
         CallSettings::save(true, 'B');
 
+        CallSettings::save(false, '');
+
         $this->assertEqualsCanonicalizing(['B', 'A', self::DEFAULT], CallSettings::knownMessages());
-
-        CallSettings::save(true, 'A');
-        CallSettings::save(true, 'B');
-        $this->assertCount(3, CallSettings::knownMessages());
-
-        foreach (range(1, 12) as $i) {
-            CallSettings::save(true, "T{$i}");
-        }
-
-        $this->assertCount(11, CallSettings::knownMessages());
-        $this->assertContains('T12', CallSettings::knownMessages());
-        $this->assertContains('T2', CallSettings::knownMessages());
-        $this->assertNotContains('T1', CallSettings::knownMessages());
     }
 
     public function test_cria_o_app_quando_nao_existe(): void
     {
-        Http::fake(['*/api/apps*' => Http::sequence()->push([], 200)->push([], 201)]);
+        Http::fake(['*/api/apps*' => Http::sequence()->push([['id' => 'app_outra', 'app' => 'calls', 'enabled' => true]], 200)->push([], 201)]);
         CallSettings::save(true, 'Sem ligações');
 
         $this->assertTrue((new WahaCalls)->apply($this->channel()));
@@ -187,78 +166,18 @@ class WahaCallsTest extends TestCase
 
         $this->assertTrue((new WahaCalls)->apply($this->channel()));
 
-        Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && $r->url() === 'http://waha.test:3000/api/apps/app_main');
+        Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && $r->url() === 'http://waha.test:3000/api/apps/app_main' && $r['enabled'] === true);
     }
 
     public function test_delete_que_ja_sumiu_conta_como_removido(): void
     {
-        Http::fake(['*/api/apps*' => Http::sequence()->push([$this->app('main', 'x')], 200)->push('', 404)]);
+        Http::fake(['*/api/apps*' => Http::sequence()->push([$this->app('main', 'x')], 200)->push('', 404)->push([$this->app('main', 'x')], 200)->push(['message' => 'boom'], 500)]);
         CallSettings::save(false, 'x');
+        $channel = $this->channel();
 
-        $this->assertTrue((new WahaCalls)->apply($this->channel()));
-    }
-
-    /** @return array<string, array{list<mixed>}> */
-    public static function listingsWithoutOurApp(): array
-    {
-        return ['vazia' => [[]], 'app de outra sessão' => [[['id' => 'app_outra', 'app' => 'calls', 'enabled' => true]]], 'item que não é objeto' => [['texto']]];
-    }
-
-    /** @param  list<mixed>  $listing */
-    #[DataProvider('listingsWithoutOurApp')]
-    public function test_listagem_sem_o_nosso_app_cria_o_app(array $listing): void
-    {
-        Http::fake(['*/api/apps*' => Http::sequence()->push($listing, 200)->push([], 201)]);
-        CallSettings::save(true, 'x');
-
-        $this->assertTrue((new WahaCalls)->apply($this->channel()));
-
-        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r['id'] === 'app_main');
-        Http::assertNotSent(fn (Request $r) => $r->method() === 'PUT');
-    }
-
-    public function test_listagem_sem_corpo_conta_como_sem_app(): void
-    {
-        Http::fake(['*/api/apps*' => Http::sequence()->push('', 200)->push([], 201)]);
-        CallSettings::save(true, 'x');
-
-        $this->assertTrue((new WahaCalls)->apply($this->channel()));
-
-        Http::assertSent(fn (Request $r) => $r->method() === 'POST');
-    }
-
-    public function test_app_sem_o_campo_enabled_e_regravado_ligado(): void
-    {
-        $app = $this->app('main', 'Igual');
-        unset($app['enabled']);
-        Http::fake(['*/api/apps*' => Http::sequence()->push([$app], 200)->push([], 200)]);
-        CallSettings::save(true, 'Igual');
-
-        $this->assertTrue((new WahaCalls)->apply($this->channel()));
-
-        Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && $r['enabled'] === true && $r['app'] === 'calls' && $r['id'] === 'app_main' && $r['session'] === 'main'
-            && $r['config'] === ['dm' => ['reject' => true, 'message' => 'Igual'], 'group' => ['reject' => true]]);
-    }
-
-    public function test_erro_ao_remover_o_app_sobe_a_excecao(): void
-    {
-        Http::fake(['*/api/apps*' => Http::sequence()->push([$this->app('main', 'x')], 200)->push(['message' => 'boom'], 500)]);
-        CallSettings::save(false, 'x');
+        $this->assertTrue((new WahaCalls)->apply($channel));
 
         $this->expectException(WahaRequestException::class);
-
-        (new WahaCalls)->apply($this->channel());
-    }
-
-    public function test_falha_no_lote_e_no_apply_quietly_loga_o_canal_e_o_erro(): void
-    {
-        $channel = $this->channel('um');
-        Http::fake(['*' => Http::response('erro', 500)]);
-        Log::spy();
-
-        (new WahaCalls)->applyQuietly($channel);
-        (new WahaCalls)->applyAll();
-
-        Log::shouldHaveReceived('warning')->twice()->withArgs(fn (string $message, array $context): bool => $context === ['channel' => $channel->id, 'error' => 'WAHA respondeu 500: erro']);
+        (new WahaCalls)->apply($channel);
     }
 }

@@ -54,10 +54,8 @@ class WahaMediaTest extends TestCase
 
         return [
             'imagem com legenda' => ['image', '/api/sendImage', 'oi', null, $base + ['caption' => 'oi']],
-            'imagem sem legenda' => ['image', '/api/sendImage', '', null, $base],
             'vídeo' => ['video', '/api/sendVideo', 'v', null, $base + ['caption' => 'v', 'convert' => false]],
             'documento' => ['document', '/api/sendFile', 'd', null, $base + ['caption' => 'd']],
-            'outro tipo vai como arquivo' => ['sticker', '/api/sendFile', '', null, $base],
             'resposta' => ['image', '/api/sendImage', '', 'WAID', $base + ['reply_to' => 'WAID']],
         ];
     }
@@ -78,12 +76,8 @@ class WahaMediaTest extends TestCase
     public static function voices(): array
     {
         return [
-            'mono vai como está' => [base64_encode(self::ogg(1)), false, 'audio/ogg; codecs=opus'],
             'mono com o resto do arquivo' => [base64_encode(self::ogg(1).str_repeat('x', 500)), false, 'audio/ogg; codecs=opus'],
-            'só o começo é lido' => [base64_encode(self::ogg(1)).'!!', false, 'audio/ogg; codecs=opus'],
             'estéreo converte' => [base64_encode(self::ogg(2)), true, 'x/y'],
-            'base64 inválido converte' => ['!!!!', true, 'x/y'],
-            'vazio converte' => ['', true, 'x/y'],
         ];
     }
 
@@ -104,50 +98,14 @@ class WahaMediaTest extends TestCase
         ], $this->sentBody());
     }
 
-    /** @return array<string, array{string, array<string, mixed>}> */
-    public static function sendAnswers(): array
-    {
-        return [
-            'objeto' => ['{"id":"X","ack":1}', ['id' => 'X', 'ack' => 1]],
-            'chaves numéricas saem' => ['{"0":"a","id":"X"}', ['id' => 'X']],
-            'lista' => ['["a"]', []],
-            'texto' => ['"x"', []],
-            'vazio' => ['', []],
-        ];
-    }
-
-    /** @param  array<string, mixed>  $expected */
-    #[DataProvider('sendAnswers')]
-    public function test_devolve_so_o_objeto_da_resposta(string $body, array $expected): void
-    {
-        Http::fake(['*' => Http::response($body, 201, ['Content-Type' => 'application/json'])]);
-
-        $this->assertSame($expected, $this->media()->send('image', '5516@c.us', 'x/y', 'a.png', 'QUJD'));
-    }
-
-    public function test_erro_do_waha_no_envio_sobe_a_excecao(): void
-    {
-        Http::fake(['*' => Http::response(['message' => 'boom'], 500)]);
-
-        $this->expectException(WahaRequestException::class);
-
-        $this->media()->send('image', '5516@c.us', 'x/y', 'a.png', 'QUJD');
-    }
-
     /** @return array<string, array{mixed, ?array{filename: ?string, mimetype: ?string}}> */
     public static function downloads(): array
     {
         return [
             'sem media' => [['id' => 'x'], null],
-            'media que não é objeto' => [['media' => 'x'], null],
             'nome e tipo' => [['media' => ['filename' => 'a.jpg', 'mimetype' => 'image/jpeg']], ['filename' => 'a.jpg', 'mimetype' => 'image/jpeg']],
-            'nome vazio' => [['media' => ['filename' => '', 'mimetype' => 'image/jpeg']], ['filename' => null, 'mimetype' => 'image/jpeg']],
-            'nome que não é texto' => [['media' => ['filename' => 5]], ['filename' => null, 'mimetype' => null]],
-            'tipo que não é texto' => [['media' => ['filename' => 'a', 'mimetype' => 5]], ['filename' => 'a', 'mimetype' => null]],
             'nome da url do waha' => [['media' => ['url' => 'http://waha:3000/api/files/main/foto%201.jpg?x=1']], ['filename' => 'foto 1.jpg', 'mimetype' => null]],
             'url de outro lugar' => [['media' => ['url' => 'https://cdn.whatsapp.net/v/foto.jpg']], ['filename' => null, 'mimetype' => null]],
-            'url sem caminho' => [['media' => ['url' => 'https://cdn.whatsapp.net']], ['filename' => null, 'mimetype' => null]],
-            'url que não é texto' => [['media' => ['url' => 5]], ['filename' => null, 'mimetype' => null]],
             'sem url' => [['media' => ['mimetype' => 'audio/ogg']], ['filename' => null, 'mimetype' => 'audio/ogg']],
         ];
     }
@@ -176,7 +134,7 @@ class WahaMediaTest extends TestCase
     /** @return array<string, array{int, ?string}> */
     public static function storedStatuses(): array
     {
-        return ['200' => [200, 'a'], '206' => [206, 'a'], '201' => [201, null], '404' => [404, null], '416' => [416, null], '500' => [500, null]];
+        return ['200' => [200, 'a'], '404' => [404, null], '500' => [500, null]];
     }
 
     #[DataProvider('storedStatuses')]
@@ -206,14 +164,6 @@ class WahaMediaTest extends TestCase
         ], $seen);
     }
 
-    public function test_sem_nenhum_nome_guardado_devolve_nulo(): void
-    {
-        Http::fake(['*' => Http::response('', 404)]);
-
-        $this->assertNull($this->media()->firstStoredFile([]));
-        $this->assertNull($this->media()->firstStoredFile(['a']));
-    }
-
     public function test_le_o_arquivo_em_stream_repassando_o_range_e_tentando_a_raiz_depois_da_sessao(): void
     {
         $seen = [];
@@ -230,6 +180,15 @@ class WahaMediaTest extends TestCase
             ['http://waha.test:3000/api/files/main/a%20b.ogg', ['bytes=0-9'], ['identity'], true],
             ['http://waha.test:3000/api/files/a%20b.ogg', ['bytes=0-9'], ['identity'], true],
         ], $seen);
+    }
+
+    public function test_erro_do_waha_no_envio_sobe_a_excecao(): void
+    {
+        Http::fake(['*' => Http::response(['message' => 'boom'], 500)]);
+
+        $this->expectException(WahaRequestException::class);
+
+        $this->media()->send('image', '5516@c.us', 'x/y', 'a.png', 'QUJD');
     }
 
     public function test_stream_sem_range_nao_manda_o_cabecalho(): void

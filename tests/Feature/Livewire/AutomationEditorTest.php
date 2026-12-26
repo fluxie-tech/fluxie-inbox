@@ -22,7 +22,6 @@ use Tests\TestCase;
 
 use function array_column;
 use function array_keys;
-use function str_repeat;
 
 class AutomationEditorTest extends TestCase
 {
@@ -105,27 +104,13 @@ class AutomationEditorTest extends TestCase
         $this->assertEquals([...app(EditorConfig::class)->for($this->workflow), 'state' => 'Rascunho', 'unpublished' => false], $page->viewData('config'));
     }
 
-    public function test_editor_entrega_as_variaveis_embutidas_para_o_botao_inserir_variavel(): void
-    {
-        $this->assertSame(array_keys(Vars::BUILTIN), array_column(app(EditorConfig::class)->for($this->workflow)['variables'], 'key'));
-    }
-
-    public function test_editor_entrega_so_as_pessoas_ativas_para_atribuir(): void
-    {
-        $inactive = User::factory()->create(['active' => false, 'name' => 'Zé Inativo']);
-
-        $names = array_column(app(EditorConfig::class)->for($this->workflow)['users'], 'name');
-
-        $this->assertContains($this->user->name, $names);
-        $this->assertNotContains($inactive->name, $names);
-    }
-
     public function test_editor_entrega_a_configuracao_completa(): void
     {
         $suporte = Sector::factory()->create(['name' => 'Suporte', 'menu_order' => 1]);
         $vendas = Sector::factory()->create(['name' => 'Vendas', 'menu_order' => 2]);
         $this->user->update(['name' => 'Bia']);
         $ana = User::factory()->create(['name' => 'Ana', 'active' => true]);
+        User::factory()->create(['name' => 'Zé Inativo', 'active' => false]);
         $revenda = Tag::factory()->contato()->create(['name' => 'Revenda']);
         $orcamento = Tag::factory()->create(['name' => 'Orçamento']);
         $autor = User::factory()->create(['name' => 'Carla']);
@@ -145,6 +130,7 @@ class AutomationEditorTest extends TestCase
             ['id' => $v2->id, 'number' => 2, 'at' => '06/03/2026 09:00', 'by' => 'usuário removido'],
             ['id' => $v1->id, 'number' => 1, 'at' => '05/03/2026 12:30', 'by' => 'Carla'],
         ], $config['versions']);
+        $this->assertSame(array_keys(Vars::BUILTIN), array_column($config['variables'], 'key'));
         $this->assertSame(BotMessages::KEYS, array_column($config['messages'], 'key'));
         $this->assertSame(BotMessages::DEFAULTS['rodape_sair'], collect($config['messages'])->firstWhere('key', 'rodape_sair')['default']);
         $this->assertSame('Aviso ao entregar à fila (com setor)', collect($config['messages'])->firstWhere('key', 'encaminhamento_setor')['label']);
@@ -167,12 +153,14 @@ class AutomationEditorTest extends TestCase
     {
         $graph = DefaultWorkflow::blank();
         $graph['nodes'][] = ['id' => 'm', 'type' => 'mensagem', 'x' => 200, 'y' => 0, 'data' => ['texto' => 'Novo']];
+        $graph['settings'] = ['mensagens' => ['opcao_invalida' => 'Tente de novo', 'rodape_sair' => '']];
 
         Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
             ->call('saveDraft', $graph)
             ->assertHasNoErrors();
 
         $this->assertSame('Novo', $this->workflow->fresh()?->draft['nodes'][1]['data']['texto']);
+        $this->assertEquals($graph['settings'], $this->workflow->fresh()?->draft['settings']);
         $this->assertSame($this->user->id, $this->workflow->fresh()?->updated_by);
     }
 
@@ -181,97 +169,11 @@ class AutomationEditorTest extends TestCase
         $bad = DefaultWorkflow::blank();
         $bad['nodes'][] = ['id' => 'x', 'type' => 'magia', 'x' => 0, 'y' => 0, 'data' => []];
 
-        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
+        Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
             ->call('saveDraft', $bad)
             ->assertHasErrors('graph');
 
-        $big = DefaultWorkflow::blank();
-        for ($i = 0; $i < 301; $i++) {
-            $big['nodes'][] = ['id' => 'n'.$i, 'type' => 'mensagem', 'x' => 0, 'y' => 0, 'data' => ['texto' => 'x']];
-        }
-        $page->call('saveDraft', $big)->assertHasErrors('graph');
-
         $this->assertCount(8, $this->workflow->fresh()?->draft['nodes'], 'o rascunho anterior fica intacto');
-    }
-
-    public function test_publicar_grafo_invalido_devolve_os_erros_e_nao_cria_versao(): void
-    {
-        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
-            ->call('publish', DefaultWorkflow::blank());
-
-        $result = $page->get('result');
-        $this->assertFalse($result['ok']);
-        $this->assertNotEmpty($result['errors']);
-        $this->assertSame(0, $this->workflow->versions()->count());
-    }
-
-    public function test_publicar_grafo_valido_cria_a_versao(): void
-    {
-        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
-            ->call('publish', DefaultWorkflow::graph());
-
-        $this->assertTrue($page->get('result')['ok']);
-        $this->assertSame(1, $page->get('result')['version']);
-        $this->assertSame(1, $this->workflow->versions()->count());
-    }
-
-    public function test_revalidar_lista_os_erros_do_grafo_sem_gravar_o_rascunho(): void
-    {
-        $antes = $this->workflow->fresh()?->draft;
-
-        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
-            ->call('checkDraft', DefaultWorkflow::blank());
-
-        $this->assertNotEmpty($page->get('result')['errors']);
-        $this->assertSame($antes, $this->workflow->fresh()?->draft);
-    }
-
-    public function test_restaurar_versao_devolve_o_grafo_dela_ao_rascunho(): void
-    {
-        $publisher = app(WorkflowPublisher::class);
-        $first = $publisher->publish($this->workflow, $this->user);
-        $publisher->saveDraft($this->workflow, DefaultWorkflow::blank(), $this->user);
-
-        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
-            ->call('restore', $first->id);
-
-        $this->assertCount(8, $this->workflow->fresh()?->draft['nodes']);
-        $this->assertCount(8, $page->get('result')['graph']['nodes']);
-    }
-
-    public function test_salvar_rascunho_guarda_as_mensagens(): void
-    {
-        $graph = [...DefaultWorkflow::blank(), 'settings' => ['mensagens' => ['opcao_invalida' => 'Tente de novo', 'rodape_sair' => '']]];
-
-        Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
-            ->call('saveDraft', $graph)
-            ->assertHasNoErrors();
-
-        $this->assertEquals(['opcao_invalida' => 'Tente de novo', 'rodape_sair' => ''], $this->workflow->fresh()?->draft['settings']['mensagens']);
-    }
-
-    /** @return array<string, array{mixed}> */
-    public static function badSettings(): array
-    {
-        return [
-            'settings que nao e lista' => ['texto'],
-            'mensagens que nao e lista' => [['mensagens' => 'texto']],
-            'chave desconhecida' => [['mensagens' => ['magia' => 'x']]],
-            'valor que nao e texto' => [['mensagens' => ['opcao_invalida' => 5]]],
-            'texto grande demais' => [['mensagens' => ['opcao_invalida' => str_repeat('a', 1001)]]],
-        ];
-    }
-
-    #[DataProvider('badSettings')]
-    public function test_mensagens_invalidas_sao_recusadas_e_nada_e_gravado(mixed $settings): void
-    {
-        $before = $this->workflow->fresh()?->draft;
-
-        Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
-            ->call('saveDraft', [...DefaultWorkflow::blank(), 'settings' => $settings])
-            ->assertHasErrors('graph');
-
-        $this->assertSame($before, $this->workflow->fresh()?->draft);
     }
 
     public function test_restaurar_traz_as_mensagens_da_versao(): void

@@ -17,31 +17,24 @@ final class WebhookSignature
 
     /**
      * O limitador e o controller recebem a mesma requisição: o resultado fica guardado nela e o HMAC (proporcional ao corpo) roda
-     * uma vez só. Com `$secret` explícito (teste) nada é guardado.
+     * uma vez só.
      */
-    public static function valid(Request $request, ?string $secret = null): bool
+    public static function valid(Request $request): bool
     {
         $cached = $request->attributes->get(self::CACHED);
 
-        if ($secret === null && is_bool($cached)) {
+        if (is_bool($cached)) {
             return $cached;
         }
 
-        $valid = self::check($request, $secret ?? WahaSettings::webhookSecret());
-
-        if ($secret === null) {
-            $request->attributes->set(self::CACHED, $valid);
-        }
+        $valid = self::check($request);
+        $request->attributes->set(self::CACHED, $valid);
 
         return $valid;
     }
 
-    private static function check(Request $request, string $secret): bool
+    private static function check(Request $request): bool
     {
-        if ($secret === '') {
-            return false;
-        }
-
         $signature = $request->headers->get('X-Webhook-Hmac') ?? '';
         $algorithm = strtolower($request->headers->get('X-Webhook-Hmac-Algorithm') ?? 'sha512');
 
@@ -49,6 +42,6 @@ final class WebhookSignature
             return false;
         }
 
-        return hash_equals(hash_hmac('sha512', $request->getContent(), $secret), strtolower($signature));
+        return hash_equals(hash_hmac('sha512', $request->getContent(), WahaSettings::webhookSecret()), strtolower($signature));
     }
 }

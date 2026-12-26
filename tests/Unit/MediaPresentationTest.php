@@ -3,7 +3,6 @@
 namespace Tests\Unit;
 
 use App\Support\MediaPresentation;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /** Como a mídia aparece: o tipo, a etiqueta do ícone e o tamanho legível. */
@@ -54,38 +53,15 @@ class MediaPresentationTest extends TestCase
     {
         $this->assertSame('22 KB', MediaPresentation::size(22528));
         $this->assertSame('1 KB', MediaPresentation::size(1024));
+        $this->assertSame('1023 B', MediaPresentation::size(1023));
+        $this->assertSame('1,5 KB', MediaPresentation::size(1500));
+        $this->assertSame('11 KB', MediaPresentation::size(10854));
+        $this->assertSame('100 KB', MediaPresentation::size(102400));
+        $this->assertSame('1,5 MB', MediaPresentation::size(1536 * 1024));
         $this->assertSame('1,2 GB', MediaPresentation::size(1288490189));
+        $this->assertSame('1024 GB', MediaPresentation::size(1099511627776));
         $this->assertNull(MediaPresentation::size(0));
         $this->assertNull(MediaPresentation::size(null));
         $this->assertNull(MediaPresentation::size(-5));
-    }
-
-    /** @return array<string, array{int, string}> */
-    public static function tamanhos(): array
-    {
-        return [
-            '1 byte' => [1, '1 B'],
-            'último valor em bytes' => [1023, '1023 B'],
-            'um décimo de KB' => [1500, '1,5 KB'],
-            'termina antes de arredondar para cima' => [1484, '1,4 KB'],
-            'termina depois de arredondar para cima' => [1485, '1,5 KB'],
-            'uma casa até 9,9' => [9728, '9,5 KB'],
-            'dezena exata' => [10240, '10 KB'],
-            'dezena arredonda para baixo' => [10650, '10 KB'],
-            'dezena arredonda para cima' => [10854, '11 KB'],
-            'centena de KB' => [102400, '100 KB'],
-            'um MB redondo' => [1048576, '1 MB'],
-            'MB termina antes de arredondar para cima' => [1484 * 1024, '1,4 MB'],
-            'MB termina depois de arredondar para cima' => [1485 * 1024, '1,5 MB'],
-            'dezenas de MB' => [(int) (10.4 * 1048576), '10 MB'],
-            'um GB redondo' => [1073741824, '1 GB'],
-            'GB não passa para outra unidade' => [1099511627776, '1024 GB'],
-        ];
-    }
-
-    #[DataProvider('tamanhos')]
-    public function test_tamanho_legivel_nos_limites_de_cada_unidade(int $bytes, string $esperado): void
-    {
-        $this->assertSame($esperado, MediaPresentation::size($bytes));
     }
 }

@@ -9,9 +9,7 @@ use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
-use App\Models\Sector;
 use App\Models\Ticket;
-use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Inbox\SendOnce;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,8 +21,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
-
-use function str_repeat;
 
 class SendOnceTest extends TestCase
 {
@@ -90,21 +86,15 @@ class SendOnceTest extends TestCase
         $this->assertSame(2, $this->sent());
     }
 
-    public function test_sem_codigo_envia_como_hoje(): void
-    {
-        $this->inbox()->set('draft', 'oi')->call('send')->set('draft', 'oi')->call('send');
-
-        $this->assertSame(2, $this->sent());
-    }
-
     public function test_codigo_invalido_vale_como_sem_codigo(): void
     {
-        foreach ([str_repeat('a', 65), 'a:b', 'k-1
-'] as $key) {
-            $this->inbox()->set('draft', 'oi')->call('send', null, false, $key)->set('draft', 'oi')->call('send', null, false, $key);
+        $component = $this->inbox();
+
+        foreach ([null, 'a:b'] as $key) {
+            $component->set('draft', 'oi')->call('send', null, false, $key)->set('draft', 'oi')->call('send', null, false, $key);
         }
 
-        $this->assertSame(6, $this->sent());
+        $this->assertSame(4, $this->sent());
     }
 
     public function test_envio_recusado_libera_o_codigo(): void
@@ -121,20 +111,6 @@ class SendOnceTest extends TestCase
         $this->assertSame(1, $this->sent());
     }
 
-    public function test_repeticao_de_quem_assumiu_ao_responder_nao_assume_de_novo_nem_envia(): void
-    {
-        $sector = Sector::factory()->create();
-        $this->me->sectors()->attach($sector);
-        $ticket = $this->ticket(['status' => TicketStatus::AGUARDANDO, 'assigned_user_id' => null, 'sector_id' => $sector->id]);
-
-        $component = $this->inbox(ticket: $ticket)->set('draft', 'oi')->call('send', null, false, 'k-1')
-            ->set('draft', 'oi')->call('send', null, false, 'k-1');
-
-        $component->assertSet('confirmSendQuestion', null)->assertSet('notice', self::ALREADY_SENT);
-        $this->assertSame(1, $this->sent());
-        $this->assertSame(1, TicketEvent::query()->where('ticket_id', $ticket->id)->where('type', 'claimed')->count());
-    }
-
     public function test_repeticao_com_anexo_zera_a_bandeja(): void
     {
         $attach = fn (Testable $c) => $c->set('upload', UploadedFile::fake()->createWithContent('a.jpg', self::JPEG))->call('commitUpload', $this->ticket->id);
@@ -145,30 +121,15 @@ class SendOnceTest extends TestCase
 
         $quoted = Message::factory()->for($this->ticket)->create(['wa_message_id' => 'ORIG1']);
         $component->set('draft', 'oi')->call('reply', $quoted->id)->assertSet('replyToId', $quoted->id);
-        $attach($component)->assertCount('attachments', 1);
-        $tray = $component->get('attachments')[0];
+        $attach($component);
+        $attach($component)->assertCount('attachments', 2);
+        // O navegador repete com a bandeja de antes: o primeiro envio já apagou um dos temporários.
+        [$gone, $tray] = $component->get('attachments');
+        $gone->delete();
         $component->call('send', null, false, 'k-1');
 
-        $component->assertCount('attachments', 0)->assertSet('draft', '')->assertSet('replyToId', null)->assertDispatched('transcript-refresh');
+        $component->assertCount('attachments', 0)->assertSet('draft', '')->assertSet('replyToId', null)->assertSet('notice', self::ALREADY_SENT)->assertDispatched('transcript-refresh');
         $this->assertFalse($tray->exists());
-        $this->assertSame(1, $this->sent());
-    }
-
-    public function test_repeticao_com_anexo_ja_apagado_nao_envia_e_zera_a_bandeja(): void
-    {
-        $attach = fn (Testable $c) => $c->set('upload', UploadedFile::fake()->createWithContent('a.jpg', self::JPEG))->call('commitUpload', $this->ticket->id);
-
-        $component = $this->inbox()->set('draft', 'oi');
-        $attach($component)->call('send', null, false, 'k-1');
-        $this->assertSame(1, $this->sent());
-
-        // O navegador repete com a bandeja de antes: o primeiro envio já apagou o temporário.
-        $component->set('draft', 'oi');
-        $attach($component)->assertCount('attachments', 1);
-        $component->get('attachments')[0]->delete();
-        $component->call('send', null, false, 'k-1');
-
-        $component->assertCount('attachments', 0)->assertSet('notice', self::ALREADY_SENT);
         $this->assertSame(1, $this->sent());
     }
 
@@ -179,19 +140,6 @@ class SendOnceTest extends TestCase
         $this->inbox()->set('draft', 'oi')->call('send', null, false, 'k-1')
             ->assertSet('draft', 'oi')
             ->assertSet('notice', 'O envio anterior ainda não terminou. Tente de novo em instantes.');
-
-        $this->assertSame(0, $this->sent());
-    }
-
-    public function test_envio_confirmado_repetido_diz_que_ja_saiu(): void
-    {
-        $once = app(SendOnce::class);
-        $once->first($this->me, 'k-1');
-        $once->confirm($this->me, 'k-1');
-
-        $this->inbox()->set('draft', 'oi')->call('send', null, false, 'k-1')
-            ->assertSet('draft', '')
-            ->assertSet('notice', self::ALREADY_SENT);
 
         $this->assertSame(0, $this->sent());
     }

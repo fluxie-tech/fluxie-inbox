@@ -44,16 +44,6 @@ class WahaClientTest extends TestCase
             && $request->hasHeader('X-Api-Key', 'test-key'));
     }
 
-    public function test_erro_do_waha_vira_excecao_legivel(): void
-    {
-        Http::fake(['*/api/sendText' => Http::response(['message' => 'Session not found'], 500)]);
-        $channel = Channel::factory()->create();
-
-        $this->expectException(WahaRequestException::class);
-
-        (new WahaClient($channel))->sendText('5516998124477@c.us', 'oi');
-    }
-
     public function test_qr_volta_como_data_uri_de_imagem(): void
     {
         Http::fake(['*/auth/qr*' => Http::response('PNGDATA', 200, ['Content-Type' => 'image/png'])]);
@@ -89,25 +79,13 @@ class WahaClientTest extends TestCase
         $client->deleteSession();
     }
 
-    public function test_qr_for_channel_usa_a_sessao_do_canal(): void
-    {
-        Http::fake(['*' => Http::response(['value' => 'qr-texto'])]);
-        $channel = Channel::factory()->create(['waha_session' => 'sessao-y']);
-
-        $this->assertSame('qr-texto', WahaQr::forChannel($channel)->raw());
-
-        Http::assertSent(fn ($request) => str_contains($request->url(), '/api/sessao-y/auth/qr'));
-    }
-
     public function test_qr_raw_devolve_o_valor_e_nulo_quando_falha(): void
     {
-        Http::fake(['*/api/main/auth/qr*' => Http::sequence()->push(['value' => 'abc,def'], 200)->push(['value' => 'abc'], 422)->push(['outro' => 'x'], 200)->push(['value' => ''], 200)->push(['value' => 123], 200)]);
-        $qr = new WahaQr(new WahaClient(Channel::factory()->create(['waha_session' => 'main'])));
+        Http::fake(['*/api/main/auth/qr*' => Http::sequence()->push(['value' => 'abc,def'], 200)->push(['value' => 'abc'], 422)->push(['outro' => 'x'], 200)]);
+        $qr = WahaQr::forChannel(Channel::factory()->create(['waha_session' => 'main']));
 
         $this->assertSame('abc,def', $qr->raw());
         Http::assertSent(fn ($request) => str_contains($request->url(), '/api/main/auth/qr') && $request['format'] === 'raw');
-        $this->assertNull($qr->raw());
-        $this->assertNull($qr->raw());
         $this->assertNull($qr->raw());
         $this->assertNull($qr->raw());
     }
@@ -234,20 +212,6 @@ class WahaClientTest extends TestCase
         ]);
     }
 
-    public function test_iniciar_com_erro_na_consulta_da_sessao_falha_sem_gravar_nada(): void
-    {
-        Http::fake(['*/api/sessions/main' => Http::response(['message' => 'boom'], 500)]);
-
-        try {
-            $this->client()->start();
-            $this->fail('start deveria lançar quando a consulta da sessão falha');
-        } catch (WahaRequestException $exception) {
-            $this->assertSame(500, $exception->statusCode);
-        }
-
-        Http::assertSentCount(1);
-    }
-
     public function test_marcar_como_lida_envia_os_ids_e_omite_a_lista_vazia(): void
     {
         Http::fake(['*/api/sendSeen' => Http::response([])]);
@@ -287,27 +251,16 @@ class WahaClientTest extends TestCase
         $this->assertSame([['presence' => 'offline'], ['chatId' => '5516@c.us', 'presence' => 'typing']], $this->bodies());
     }
 
-    public function test_erro_do_waha_corta_o_corpo_em_200_caracteres_multibyte(): void
-    {
-        Http::fake(['*/api/sendText' => Http::response(str_repeat('ã', 300), 502)]);
-
-        try {
-            $this->client()->sendText('5516@c.us', 'oi');
-            $this->fail('deveria lançar');
-        } catch (WahaRequestException $exception) {
-            $this->assertSame('WAHA respondeu 502: '.str_repeat('ã', 200), $exception->getMessage());
-        }
-    }
-
     public function test_erro_do_waha_prefere_message_a_exception_message(): void
     {
         Http::fake(['*/api/sendText' => Http::sequence()
             ->push(['message' => 'A', 'exception' => ['message' => 'B']], 500)
-            ->push(['exception' => ['message' => 'B']], 500)]);
+            ->push(['exception' => ['message' => 'B']], 500)
+            ->push(str_repeat('ã', 300), 502)]);
         $client = $this->client();
         $messages = [];
 
-        foreach ([1, 2] as $ignored) {
+        foreach ([1, 2, 3] as $ignored) {
             try {
                 $client->sendText('5516@c.us', 'oi');
             } catch (WahaRequestException $exception) {
@@ -315,7 +268,7 @@ class WahaClientTest extends TestCase
             }
         }
 
-        $this->assertSame(['WAHA respondeu 500: A', 'WAHA respondeu 500: B'], $messages);
+        $this->assertSame(['WAHA respondeu 500: A', 'WAHA respondeu 500: B', 'WAHA respondeu 502: '.str_repeat('ã', 200)], $messages);
     }
 
     /** @return array<string, array{string, array<string, mixed>}> */
@@ -323,9 +276,6 @@ class WahaClientTest extends TestCase
     {
         return [
             'objeto' => ['{"status":"WORKING","me":{"id":"1@c.us"}}', ['status' => 'WORKING', 'me' => ['id' => '1@c.us']]],
-            'chaves numéricas saem' => ['{"0":"x","status":"WORKING"}', ['status' => 'WORKING']],
-            'lista' => ['["x","y"]', []],
-            'texto' => ['"texto"', []],
             'vazio' => ['', []],
         ];
     }

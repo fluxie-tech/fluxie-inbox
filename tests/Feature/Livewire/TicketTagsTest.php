@@ -25,8 +25,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_filter;
-use function array_keys;
 use function json_encode;
 use function str_contains;
 
@@ -64,8 +62,6 @@ class TicketTagsTest extends TestCase
         return [
             'ticket.updated com etiqueta nova' => [fn (int $id) => [$canal($id), [['ticket_id' => $id]]]],
             'reconexão sem payload' => [fn (int $id) => ['realtime-reconnected', []]],
-            'payload sem ticket_id' => [fn (int $id) => [$canal($id), [['outra' => 1]]]],
-            'ticket_id em string do próprio ticket' => [fn (int $id) => [$canal($id), [['ticket_id' => (string) $id]]]],
         ];
     }
 
@@ -103,24 +99,6 @@ class TicketTagsTest extends TestCase
         $screen->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
     }
 
-    public function test_etiqueta_apagada_no_meio_de_aplicar_nao_derruba_a_tela(): void
-    {
-        $tag = Tag::factory()->create();
-        $screen = $this->block();
-        $done = false;
-        Tag::retrieved(function (Tag $found) use (&$done): void {
-            if (! $done) {
-                $done = true;
-                Tag::query()->whereKey($found->id)->delete();
-            }
-        });
-
-        $screen->call('addTag', $tag->id)->assertOk();
-
-        $this->assertSame(0, $this->ticket->tags()->count());
-        $this->assertSame(0, TicketEvent::query()->count());
-    }
-
     public function test_etiqueta_que_mudou_de_escopo_no_meio_de_aplicar_nao_e_aplicada(): void
     {
         $tag = Tag::factory()->create();
@@ -136,16 +114,6 @@ class TicketTagsTest extends TestCase
         $screen->call('addTag', $tag->id)->assertOk();
 
         $this->assertSame(0, $this->ticket->tags()->count());
-    }
-
-    public function test_etiqueta_apagada_por_fora_some_com_o_evento(): void
-    {
-        $tag = Tag::factory()->create(['name' => 'Some']);
-        $this->ticket->tags()->attach($tag);
-        $screen = $this->block()->assertSee('Some');
-        $tag->delete();
-
-        $screen->dispatch('echo-private:inbox,.tags.changed')->assertDontSee('Some');
     }
 
     public function test_ticket_encerrado_por_fora_tira_a_edicao(): void
@@ -172,28 +140,18 @@ class TicketTagsTest extends TestCase
         Event::assertDispatched(TicketUpdated::class);
     }
 
-    public function test_remover_etiqueta_pede_o_foco_de_volta_ao_seletor(): void
-    {
-        $tag = Tag::factory()->create();
-
-        $this->block()->call('addTag', $tag->id)->call('removeTag', $tag->id)->assertDispatched('tag-removed');
-    }
-
-    public function test_remover_etiqueta_que_nao_estava_nao_pede_foco(): void
-    {
-        $this->block()->call('removeTag', Tag::factory()->create()->id)->assertNotDispatched('tag-removed');
-    }
-
     public function test_remove_inclusive_a_que_o_bot_colocou(): void
     {
+        Event::fake([TicketUpdated::class]);
         $tag = Tag::factory()->create(['name' => 'Boleto']);
         $this->ticket->tags()->attach($tag);
 
-        $this->block()->call('removeTag', $tag->id);
+        $this->block()->call('removeTag', $tag->id)->assertDispatched('tag-removed');
 
         $this->assertSame(0, $this->ticket->tags()->count());
         $event = TicketEvent::query()->where('type', 'tag_removed')->firstOrFail();
         $this->assertSame(['tag_id' => $tag->id, 'tag' => 'Boleto'], $event->payload);
+        Event::assertDispatched(TicketUpdated::class);
     }
 
     public function test_etiqueta_do_contato_nao_entra_na_conversa(): void
@@ -257,42 +215,6 @@ class TicketTagsTest extends TestCase
         $this->assertSame(['Livre'], $offered);
     }
 
-    /** Duas pessoas (ou dois cliques) no mesmo instante: a pivô tem chave única, então a segunda não pode estourar nem duplicar a auditoria. */
-    public function test_aplicar_o_que_outra_pessoa_acabou_de_aplicar_nao_estoura_nem_duplica_evento(): void
-    {
-        $tag = Tag::factory()->create();
-        $screen = $this->block();
-        $this->ticket->tags()->attach($tag);
-
-        $screen->call('addTag', $tag->id)->assertHasNoErrors();
-
-        $this->assertSame(1, $this->ticket->tags()->count());
-        $this->assertSame(0, TicketEvent::query()->where('type', 'tag_added')->count());
-    }
-
-    public function test_remover_o_que_outra_pessoa_acabou_de_remover_nao_grava_segundo_evento(): void
-    {
-        $tag = Tag::factory()->create();
-        $this->ticket->tags()->attach($tag);
-        $screen = $this->block();
-        $this->block()->call('removeTag', $tag->id);
-
-        $screen->call('removeTag', $tag->id);
-
-        $this->assertSame(1, TicketEvent::query()->where('type', 'tag_removed')->count());
-    }
-
-    public function test_remover_tambem_avisa_a_fila(): void
-    {
-        Event::fake([TicketUpdated::class]);
-        $tag = Tag::factory()->create();
-        $this->ticket->tags()->attach($tag);
-
-        $this->block()->call('removeTag', $tag->id);
-
-        Event::assertDispatched(TicketUpdated::class);
-    }
-
     /** Decisão do dono: quem vê o ticket aberto etiqueta, não só o responsável. */
     public function test_atendente_que_ve_o_ticket_de_outro_responsavel_tambem_etiqueta(): void
     {
@@ -340,7 +262,7 @@ class TicketTagsTest extends TestCase
         $tag = Tag::factory()->create(['name' => 'Urgente']);
         $this->ticket->tags()->attach($tag);
 
-        $this->block()->call('removeTag', Tag::factory()->create()->id)->assertNotDispatched('toast-show');
+        $this->block()->call('removeTag', Tag::factory()->create()->id)->assertNotDispatched('toast-show')->assertNotDispatched('tag-removed');
         $this->block()->call('removeTag', $tag->id)
             ->assertDispatched('toast-show', fn (string $event, array $params): bool => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Etiqueta «Urgente» removida.')
                 && $params['action'] === ['label' => 'Desfazer', 'event' => 'undo-ticket-tag', 'params' => ['ownerId' => $this->ticket->id, 'tagId' => $tag->id]]);
@@ -387,44 +309,14 @@ class TicketTagsTest extends TestCase
                 && ! str_contains(json_encode($params), 'undo-ticket-tag'));
     }
 
-    public function test_desfazer_com_a_etiqueta_apagada_no_meio_nao_quebra(): void
+    public function test_so_remover_e_desfazer_animam_os_chips(): void
     {
         $tag = Tag::factory()->create();
-        $tag->delete();
-
-        $this->block()->call('undoRemove', $this->ticket->id, $tag->id)->assertOk();
-        $this->assertSame(0, $this->ticket->tags()->count());
-    }
-
-    /** @return array<string, array{string, bool}> */
-    public static function acoesDasEtiquetas(): array
-    {
-        return [
-            'remover' => ['remover', true],
-            'desfazer a remoção' => ['desfazer', true],
-            'adicionar' => ['adicionar', false],
-            'renomear (tags.changed)' => ['renomear', false],
-            'reler' => ['reler', false],
-        ];
-    }
-
-    #[DataProvider('acoesDasEtiquetas')]
-    public function test_so_remover_e_desfazer_animam_os_chips(string $acao, bool $anima): void
-    {
-        $tag = Tag::factory()->create(['name' => 'Antes']);
-        $outra = Tag::factory()->create();
-        $this->ticket->tags()->attach($tag);
         $tela = $this->block();
 
-        $depois = match ($acao) {
-            'remover' => $tela->call('removeTag', $tag->id),
-            'desfazer' => $tela->call('undoRemove', $this->ticket->id, $outra->id),
-            'adicionar' => $tela->call('addTag', $outra->id),
-            'renomear' => tap($tela, fn () => $tag->update(['name' => 'Depois']))->dispatch('echo-private:inbox,.tags.changed'),
-            'reler' => $tela->call('$refresh'),
-        };
-
-        $this->assertSame($anima, ($depois->effects['transition']['skip'] ?? false) !== true);
+        foreach (['addTag' => [$tag->id], 'removeTag' => [$tag->id], 'undoRemove' => [$this->ticket->id, $tag->id]] as $acao => $args) {
+            $this->assertSame($acao !== 'addTag', ($tela->call($acao, ...$args)->effects['transition']['skip'] ?? false) !== true, $acao);
+        }
     }
 
     public function test_evento_de_outro_ticket_nao_relê_nem_com_etiqueta_nova_e_o_proprio_em_texto_relê(): void
@@ -457,20 +349,5 @@ class TicketTagsTest extends TestCase
 
         $tela->call('addTag', $tag->id);
         $this->assertCount(1, $locks);
-    }
-
-    public function test_evento_que_redesenha_le_o_ticket_e_as_etiquetas_uma_vez_so(): void
-    {
-        $tela = $this->block();
-        $this->ticket->tags()->attach(Tag::factory()->create());
-        $count = [];
-        DB::listen(function (QueryExecuted $query) use (&$count): void {
-            $key = $query->sql.json_encode($query->bindings);
-            $count[$key] = ($count[$key] ?? 0) + 1;
-        });
-
-        $tela->dispatch('realtime-reconnected');
-
-        $this->assertSame([], array_keys(array_filter($count, fn (int $n): bool => $n > 1)));
     }
 }

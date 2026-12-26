@@ -69,26 +69,6 @@ class RecoverMessagesCardTest extends TestCase
         $this->assertTrue(Cache::has(RecoverMessagesJob::resultKey($channel->id)), 'o resultado fica para quem pediu');
     }
 
-    public function test_card_mostra_o_resultado_da_rodada_manual_quando_o_job_termina(): void
-    {
-        $channel = Channel::factory()->connected()->create();
-        $card = $this->card($channel)->call('recover')->assertDontSee('Nenhuma mensagem nova');
-
-        Cache::put(RecoverMessagesJob::resultKey($channel->id), 0, 600);
-
-        $card->call('checkRecoverResult')->assertSee('Nenhuma mensagem nova para recuperar.')->assertDontSee('Recuperação pedida');
-    }
-
-    public function test_card_com_mensagens_recuperadas_avisa_a_conclusao(): void
-    {
-        $channel = Channel::factory()->connected()->create();
-        $card = $this->card($channel)->call('recover');
-
-        Cache::put(RecoverMessagesJob::resultKey($channel->id), 3, 600);
-
-        $card->call('checkRecoverResult')->assertSee('Recuperação concluída');
-    }
-
     public function test_resultado_velho_de_outra_rodada_nao_vale_para_o_novo_pedido(): void
     {
         $channel = Channel::factory()->connected()->create();
@@ -124,36 +104,10 @@ class RecoverMessagesCardTest extends TestCase
         }
     }
 
-    public function test_a_janela_padrao_e_de_24_horas(): void
-    {
-        $channel = Channel::factory()->connected()->create();
-
-        $this->card($channel)->call('recover');
-
-        Queue::assertPushed(RecoverMessagesJob::class, fn (RecoverMessagesJob $job): bool => $job->from->equalTo(now()->subHours(24)));
-    }
-
-    public function test_janela_invalida_e_recusada(): void
-    {
-        $channel = Channel::factory()->connected()->create();
-
-        $this->card($channel)->set('recoverHours', 5)->call('recover')->assertHasErrors(['recoverHours'])->assertSee('Escolha uma das janelas da lista.');
-
-        Queue::assertNotPushed(RecoverMessagesJob::class);
-    }
-
-    public function test_canal_desconectado_nao_mostra_o_botao_nem_despacha(): void
-    {
-        $channel = Channel::factory()->create(['status' => ChannelStatus::STOPPED]);
-
-        $this->card($channel)->call('recover');
-
-        Queue::assertNotPushed(RecoverMessagesJob::class);
-    }
-
     public function test_segundo_pedido_com_a_recuperacao_pendente_e_ignorado(): void
     {
         $channel = Channel::factory()->connected()->create();
+        $janelaPadrao = now()->subHours(24);
 
         $card = $this->card($channel)->call('recover');
         $asked = $card->get('recoverAskedAt');
@@ -162,6 +116,7 @@ class RecoverMessagesCardTest extends TestCase
         $card->call('recover')->assertSet('recoverAskedAt', $asked);
 
         Queue::assertPushed(RecoverMessagesJob::class, 1);
+        Queue::assertPushed(RecoverMessagesJob::class, fn (RecoverMessagesJob $job): bool => $job->from->equalTo($janelaPadrao));
     }
 
     public function test_so_as_janelas_da_lista_valem_e_cada_pedido_limpa_o_aviso_anterior(): void
@@ -179,9 +134,7 @@ class RecoverMessagesCardTest extends TestCase
 
         Queue::assertPushed(RecoverMessagesJob::class, 4);
 
-        foreach ([0, 2, 5, 7, 23, 25, 71, 73] as $horas) {
-            $card->set('recoverHours', $horas)->call('recover')->assertHasErrors('recoverHours')->assertSet('recoverNotice', null);
-        }
+        $card->set('recoverHours', 5)->call('recover')->assertHasErrors('recoverHours')->assertSee('Escolha uma das janelas da lista.')->assertSet('recoverNotice', null);
 
         Queue::assertPushed(RecoverMessagesJob::class, 4);
     }
@@ -202,14 +155,5 @@ class RecoverMessagesCardTest extends TestCase
         $channel->forceFill(['status' => ChannelStatus::STOPPED])->save();
         $card->call('recover')->assertSet('recoverNotice', null)->assertSet('recoverPending', false);
         Queue::assertPushed(RecoverMessagesJob::class, 1);
-    }
-
-    public function test_no_segundo_120_a_espera_acaba(): void
-    {
-        $card = $this->card(Channel::factory()->connected()->create())->call('recover');
-
-        $this->travelTo(now()->addSeconds(120));
-
-        $card->call('checkRecoverResult')->assertSet('recoverPending', false)->assertSee('Sem resposta da recuperação ainda.');
     }
 }

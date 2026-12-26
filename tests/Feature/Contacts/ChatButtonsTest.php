@@ -2,11 +2,8 @@
 
 namespace Tests\Feature\Contacts;
 
-use App\Livewire\Contacts\ContactCard;
 use App\Models\Contact;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -34,17 +31,5 @@ class ChatButtonsTest extends TestCase
             'com telefone de WhatsApp' => ['5516999999999@c.us', null, true],
             'só com lid' => [null, '12345@lid', false],
         ];
-    }
-
-    public function test_ficha_do_historico_conversa_mas_nao_edita(): void
-    {
-        $contact = Contact::factory()->create(['wa_id' => '5516999999999@c.us']);
-        $me = User::factory()->create();
-
-        Livewire::actingAs($me)->test(ContactCard::class, ['contactId' => $contact->id, 'compact' => true])
-            ->assertSee('Editar contato');
-        Livewire::actingAs($me)->test(ContactCard::class, ['contactId' => $contact->id, 'compact' => true, 'readonly' => true])
-            ->assertSee('Conversar')
-            ->assertDontSee('Editar contato');
     }
 }

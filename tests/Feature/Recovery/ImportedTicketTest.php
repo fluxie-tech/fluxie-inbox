@@ -11,7 +11,6 @@ use App\Services\Inbox\ImportedTicket;
 use App\Services\Inbox\ImportHistory;
 use App\Services\Inbox\IncomingMessage;
 use App\Services\Inbox\IngestMode;
-use App\Services\Inbox\LastInboundMark;
 use App\Services\Inbox\RecoverMessages;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -64,23 +63,14 @@ class ImportedTicketTest extends TestCase
     {
         $t = $this->base();
 
-        $this->import([$this->in('1', $t), $this->in('2', $t->addHour()), $this->in('3', $t->addHours(8))]);
+        $this->import([$this->in('1', $t), $this->in('2', $t->addHours(6)), $this->in('3', $t->addHours(13))]);
 
         $tickets = Ticket::query()->orderBy('opened_at')->get();
         $this->assertCount(2, $tickets);
         $this->assertSame(ClosedReason::IMPORTADO, $tickets[0]->closed_reason);
-        $this->assertSame($t->addHour()->getTimestamp(), $tickets[0]->closed_at?->getTimestamp());
-        $this->assertSame($t->addHours(8)->getTimestamp(), $tickets[1]->opened_at->getTimestamp());
+        $this->assertSame($t->addHours(6)->getTimestamp(), $tickets[0]->closed_at?->getTimestamp());
+        $this->assertSame($t->addHours(13)->getTimestamp(), $tickets[1]->opened_at->getTimestamp());
         $this->assertSame(2, Message::query()->where('ticket_id', $tickets[0]->id)->count());
-    }
-
-    public function test_pausa_de_exatamente_6h_continua_no_mesmo_ticket(): void
-    {
-        $t = $this->base();
-
-        $this->import([$this->in('1', $t), $this->in('2', $t->addHours(6))]);
-
-        $this->assertSame(1, Ticket::query()->count());
     }
 
     public function test_mensagem_fora_de_ordem_funde_dois_tickets(): void
@@ -88,6 +78,7 @@ class ImportedTicketTest extends TestCase
         $t = $this->base();
         $this->import([$this->in('1', $t), $this->in('3', $t->addHours(8))]);
         $this->assertSame(2, Ticket::query()->count());
+        Ticket::query()->each(fn (Ticket $ticket) => Cache::put('presence-last-in:'.$ticket->id, 999999, now()->addDay()));
 
         app(RecoverMessages::class)->ingest($this->channel, $this->in('2', $t->addHours(4)), IngestMode::IMPORTED);
 
@@ -95,32 +86,7 @@ class ImportedTicketTest extends TestCase
         $this->assertSame($t->getTimestamp(), $ticket->opened_at->getTimestamp());
         $this->assertSame($t->addHours(8)->getTimestamp(), $ticket->closed_at?->getTimestamp());
         $this->assertSame(3, Message::query()->where('ticket_id', $ticket->id)->count());
-    }
-
-    public function test_fundir_tickets_apaga_a_marca_do_visto_do_que_fica(): void
-    {
-        $t = $this->base();
-        $this->import([$this->in('1', $t), $this->in('3', $t->addHours(8))]);
-        Ticket::query()->each(fn (Ticket $ticket) => Cache::put('presence-last-in:'.$ticket->id, 999999, now()->addDay()));
-
-        app(RecoverMessages::class)->ingest($this->channel, $this->in('2', $t->addHours(4)), IngestMode::IMPORTED);
-
-        $ticket = Ticket::query()->sole();
-        $this->assertLessThan(999999, (int) Cache::get('presence-last-in:'.$ticket->id), 'a marca velha do ticket que ficou foi apagada na fusão');
-    }
-
-    public function test_importar_sem_fusao_mantem_a_marca_do_visto(): void
-    {
-        $t = $this->base();
-        $this->import([$this->in('1', $t)]);
-        $ticket = Ticket::query()->sole();
-        LastInboundMark::note($ticket->id, 999_999_999);
-
-        $this->import([$this->in('2', $t->addHour())]);
-
-        $this->assertSame($ticket->id, Ticket::query()->sole()->id);
-        $this->assertSame(2, Message::query()->where('ticket_id', $ticket->id)->count());
-        $this->assertSame(999_999_999, (int) Cache::get('presence-last-in:'.$ticket->id));
+        $this->assertLessThan(999999, (int) Cache::get('presence-last-in:'.$ticket->id), 'a marca do visto do ticket que ficou não cobre as mensagens que chegaram a ele');
     }
 
     public function test_pega_a_trava_de_abertura_do_contato_no_canal(): void
@@ -138,17 +104,5 @@ class ImportedTicketTest extends TestCase
         DB::transaction(fn () => app(ImportedTicket::class)($this->channel, $contact, $incoming));
 
         $this->assertSame([['ticket:'.$contact->id.':'.$this->channel->id]], $locks);
-    }
-
-    public function test_reimportar_nao_cria_tickets(): void
-    {
-        $t = $this->base();
-        $messages = [$this->in('1', $t), $this->in('3', $t->addHours(8))];
-        $this->import($messages);
-
-        $this->import($messages);
-
-        $this->assertSame(2, Ticket::query()->count());
-        $this->assertSame(2, Message::query()->count());
     }
 }

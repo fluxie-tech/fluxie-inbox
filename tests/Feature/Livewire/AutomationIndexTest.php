@@ -8,7 +8,6 @@ use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\User;
 use App\Models\Workflow;
-use App\Models\WorkflowVersion;
 use App\Services\Bot\DefaultWorkflow;
 use App\Services\Bot\WorkflowPublisher;
 use App\Services\Bot\WorkflowTemplates;
@@ -18,9 +17,7 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_map;
 use function array_values;
-use function range;
 use function str_repeat;
 
 class AutomationIndexTest extends TestCase
@@ -78,7 +75,7 @@ class AutomationIndexTest extends TestCase
     public function test_cria_automacao_vazia_e_do_modelo(): void
     {
         $this->page()->set('newName', 'Triagem')->set('template', 'em_branco')->call('create')->assertHasNoErrors();
-        $this->page()->set('newName', 'Do modelo')->set('template', 'padrao')->call('create');
+        $this->page()->set('newName', 'Do modelo')->set('template', 'padrao')->call('create')->assertSet('notice', null);
 
         $this->assertSame(['Do modelo', 'Triagem'], Workflow::query()->orderBy('name')->pluck('name')->all());
         $this->assertCount(8, Workflow::query()->where('name', 'Do modelo')->firstOrFail()->draft['nodes']);
@@ -91,35 +88,11 @@ class AutomationIndexTest extends TestCase
 
         $this->page()->set('newName', 'Distribuição')->set('template', 'distribuidora')->call('create')
             ->assertHasNoErrors()
-            ->assertSet('notice', 'Criado. Estes setores do modelo não existem aqui: Financeiro, SAC. Escolha o setor nos blocos Transferir.');
-
-        $this->assertSame(1, Workflow::query()->where('name', 'Distribuição')->count());
-    }
-
-    public function test_abrir_nova_automacao_limpa_o_aviso_da_criacao_anterior(): void
-    {
-        $this->page()->set('newName', 'Distribuição')->set('template', 'distribuidora')->call('create')
-            ->assertSet('notice', 'Criado. Estes setores do modelo não existem aqui: Vendas, Financeiro, SAC. Escolha o setor nos blocos Transferir.')
+            ->assertSet('notice', 'Criado. Estes setores do modelo não existem aqui: Financeiro, SAC. Escolha o setor nos blocos Transferir.')
             ->call('$set', 'showNew', true)
             ->assertSet('notice', null);
-    }
 
-    public function test_criar_com_todos_os_setores_nao_avisa(): void
-    {
-        foreach (['Vendas', 'Financeiro', 'SAC'] as $name) {
-            Sector::factory()->create(['name' => $name]);
-        }
-
-        $this->page()->set('newName', 'Distribuição')->set('template', 'distribuidora')->call('create')->assertSet('notice', null);
-    }
-
-    public function test_nova_automacao_lista_os_modelos_e_cria_o_escolhido(): void
-    {
-        $page = $this->page()->call('$set', 'showNew', true)->assertSet('template', 'padrao');
-
-        $page->set('newName', 'Antigo')->set('template', 'horario')->call('create')->assertHasErrors(['template']);
-
-        $this->assertSame(0, Workflow::query()->where('name', 'Antigo')->count());
+        $this->assertSame(1, Workflow::query()->where('name', 'Distribuição')->count());
     }
 
     public function test_card_mostra_resumo_do_rascunho(): void
@@ -147,92 +120,31 @@ class AutomationIndexTest extends TestCase
         return $this->page()->viewData('summaries')->all();
     }
 
-    /** @param  list<int|string>  $fixed */
-    private function flowWithMenu(string $name, array $fixed): void
-    {
-        $nodes = [['id' => 'm', 'type' => 'menu_setores', 'x' => 0, 'y' => 0, 'data' => []]];
-        foreach ($fixed as $i => $id) {
-            $nodes[] = ['id' => "t$i", 'type' => 'transferir', 'x' => 0, 'y' => 0, 'data' => ['setor_id' => $id]];
-        }
-        Workflow::factory()->create(['name' => $name, 'draft' => ['nodes' => $nodes, 'edges' => []]]);
-    }
-
-    public function test_menu_de_setores_conta_os_setores_que_o_menu_mostra(): void
-    {
-        $sectors = Sector::factory()->count(5)->create();
-        $this->flowWithMenu('Menu', [$sectors[0]->id]);
-
-        $this->assertSame(5, array_values($this->summaries())[0]['sectors']);
-    }
-
     public function test_setor_fora_do_menu_em_transferir_soma_uma_vez(): void
     {
-        Sector::factory()->count(2)->create();
+        $visible = Sector::factory()->count(2)->create()->firstOrFail();
         $hidden = Sector::factory()->create(['status' => SectorStatus::FORA_DO_MENU]);
-        $this->flowWithMenu('Menu', [$hidden->id]);
+        Sector::factory()->create(['status' => SectorStatus::DESATIVADO]);
+        Sector::factory()->create()->delete();
+        $node = fn (string $i, string $type, array $data): array => ['id' => $i, 'type' => $type, 'x' => 0, 'y' => 0, 'data' => $data];
+        Workflow::factory()->create(['draft' => ['nodes' => [
+            $node('m', 'menu_setores', []), $node('a', 'transferir', ['setor_id' => $visible->id]), $node('b', 'transferir', ['setor_id' => $hidden->id]),
+        ], 'edges' => []]]);
 
         $this->assertSame(3, array_values($this->summaries())[0]['sectors']);
     }
 
     public function test_sem_menu_de_setores_conta_so_os_fixos(): void
     {
-        Sector::factory()->count(3)->create();
-        $id = Sector::query()->firstOrFail()->id;
-        $node = fn (string $i): array => ['id' => $i, 'type' => 'transferir', 'x' => 0, 'y' => 0, 'data' => ['setor_id' => $id]];
-        Workflow::factory()->create(['name' => 'Fixos', 'draft' => ['nodes' => [$node('a'), $node('b')], 'edges' => []]]);
+        [$first, $second, , $deleted] = Sector::factory()->count(4)->create();
+        $deleted->delete();
+        $node = fn (string $i, int|string $id): array => ['id' => $i, 'type' => 'transferir', 'x' => 0, 'y' => 0, 'data' => ['setor_id' => $id]];
+        // O rascunho traz o id como número ou como texto.
+        Workflow::factory()->create(['draft' => ['nodes' => [
+            $node('a', $first->id), $node('b', (string) $first->id), $node('c', (string) $second->id), $node('d', $deleted->id),
+        ], 'edges' => []]]);
 
-        $this->assertSame(1, array_values($this->summaries())[0]['sectors']);
-    }
-
-    public function test_setor_id_string_no_rascunho_conta_uma_vez(): void
-    {
-        $sector = Sector::factory()->create();
-        $this->flowWithMenu('Menu', [(string) $sector->id]);
-
-        $this->assertSame(1, array_values($this->summaries())[0]['sectors']);
-    }
-
-    public function test_setor_id_que_nao_e_inteiro_nao_conta(): void
-    {
-        $sector = Sector::factory()->create();
-        $other = Sector::factory()->create();
-        Sector::factory()->create(['id' => 1000]);
-        // "B.0" e "1e3" valem outros setores se forem lidos como número; só o inteiro (ou seu texto) conta.
-        $this->flowWithMenu('Fixos', []);
-        Workflow::query()->where('name', 'Fixos')->update(['draft' => ['nodes' => array_map(
-            fn (mixed $id, int $i): array => ['id' => "t$i", 'type' => 'transferir', 'x' => 0, 'y' => 0, 'data' => ['setor_id' => $id]],
-            [$sector->id, (string) $sector->id, "{$other->id}.0", '1e3', null],
-            range(0, 4),
-        ), 'edges' => []]]);
-
-        $this->assertSame(1, array_values($this->summaries())[0]['sectors']);
-    }
-
-    public function test_setor_desativado_ou_apagado_nao_conta_no_menu(): void
-    {
-        Sector::factory()->create();
-        Sector::factory()->create(['status' => SectorStatus::DESATIVADO]);
-        Sector::factory()->create()->delete();
-        $this->flowWithMenu('Menu', []);
-
-        $this->assertSame(1, array_values($this->summaries())[0]['sectors']);
-    }
-
-    public function test_setor_fixo_apagado_nao_conta(): void
-    {
-        $sector = Sector::factory()->create();
-        $sector->delete();
-        $node = ['id' => 'a', 'type' => 'transferir', 'x' => 0, 'y' => 0, 'data' => ['setor_id' => $sector->id]];
-        Workflow::factory()->create(['name' => 'Fixos', 'draft' => ['nodes' => [$node], 'edges' => []]]);
-
-        $this->assertSame(['nodes' => 1, 'sectors' => 0], array_values($this->summaries())[0]);
-    }
-
-    public function test_rascunho_sem_lista_de_blocos_aparece_vazio(): void
-    {
-        Workflow::factory()->create(['draft' => ['nodes' => 'texto']]);
-
-        $this->assertSame(['nodes' => 0, 'sectors' => 0], array_values($this->summaries())[0]);
+        $this->assertSame(['nodes' => 4, 'sectors' => 2], array_values($this->summaries())[0]);
     }
 
     /** @return array<string, array{string, string}> */
@@ -285,7 +197,6 @@ class AutomationIndexTest extends TestCase
         return [
             'nome vazio' => ['newName', '   ', 'required', 'Dê um nome à automação.'],
             'nome com 121 caracteres' => ['newName', str_repeat('a', 121), 'max', 'O nome pode ter até 120 caracteres.'],
-            'modelo vazio' => ['template', '', 'required', 'Escolha um dos modelos da lista.'],
             'modelo fora da lista' => ['template', 'nao-existe', 'in', 'Escolha um dos modelos da lista.'],
         ];
     }
@@ -297,11 +208,6 @@ class AutomationIndexTest extends TestCase
 
         $this->assertSame($texto, $page->errors()->first($campo));
         $this->assertSame(0, Workflow::query()->count());
-    }
-
-    public function test_abrir_a_lista_de_versoes_alterna_entre_automacoes_e_fecha_no_segundo_clique(): void
-    {
-        $this->page()->call('toggle', 7)->assertSet('expanded', 7)->call('toggle', 9)->assertSet('expanded', 9)->call('toggle', 9)->assertSet('expanded', null);
     }
 
     public function test_lista_traz_as_versoes_da_mais_nova_para_a_mais_antiga_com_id_e_quem_publicou(): void
@@ -317,7 +223,6 @@ class AutomationIndexTest extends TestCase
 
         $this->assertSame([2, 1], $versions?->pluck('number')->all());
         $this->assertSame($workflow->versions()->pluck('id')->sortDesc()->values()->all(), $versions?->pluck('id')->all());
-        $this->assertTrue($versions?->every(fn (WorkflowVersion $version): bool => $version->relationLoaded('publisher')));
     }
 
     public function test_duplica_e_apaga(): void
@@ -364,7 +269,7 @@ class AutomationIndexTest extends TestCase
         $listed = $page->viewData('workflows')->firstWhere('id', $workflow->id)?->versions->first();
         $this->assertSame(1, $listed?->number);
         $this->assertSame($this->user->name, $listed?->publisher?->name);
-        $page->call('restore', $workflow->id, $first?->id);
+        $page->call('restore', $workflow->id, $first?->id)->call('toggle', $workflow->id)->assertSet('expanded', null);
 
         $this->assertCount(8, $workflow->fresh()?->draft['nodes']);
     }

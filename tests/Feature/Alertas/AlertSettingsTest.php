@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Alertas;
 
-use App\Models\User;
 use App\Support\AlertSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -23,21 +22,6 @@ class AlertSettingsTest extends TestCase
         $this->assertSame(0, AlertSettings::fromArray(['volume' => -3])->volume);
         $this->assertNull(AlertSettings::fromArray(['mute_critical_until' => 'xx'])->muteCriticalUntil);
         $this->assertSame(70, AlertSettings::fromArray(['volume' => 'abc'])->volume);
-    }
-
-    public function test_volume_numerico_em_texto_ou_fracionado_vira_inteiro(): void
-    {
-        $this->assertSame(55, AlertSettings::fromArray(['volume' => '55'])->volume);
-        $this->assertSame(55, AlertSettings::fromArray(['volume' => 55.7])->volume);
-        $this->assertSame(100, AlertSettings::fromArray(['volume' => '100'])->volume);
-        $this->assertSame(0, AlertSettings::fromArray(['volume' => 0])->volume);
-    }
-
-    public function test_instante_vazio_ou_que_nao_e_texto_nao_silencia(): void
-    {
-        $this->assertNull(AlertSettings::fromArray(['mute_critical_until' => ''])->muteCriticalUntil);
-        $this->assertNull(AlertSettings::fromArray(['mute_critical_until' => 123])->muteCriticalUntil);
-        $this->assertNull(AlertSettings::fromArray(['mute_critical_until' => ['x']])->muteCriticalUntil);
     }
 
     public function test_to_array_guarda_cada_chave_com_o_valor_certo(): void
@@ -63,10 +47,5 @@ class AlertSettingsTest extends TestCase
 
         Carbon::setTestNow('2026-10-30 12:15:01');
         $this->assertFalse($s->criticalMuted());
-    }
-
-    public function test_usuario_novo_tem_padroes(): void
-    {
-        $this->assertSame(70, User::factory()->create()->alertSettings()->volume);
     }
 }

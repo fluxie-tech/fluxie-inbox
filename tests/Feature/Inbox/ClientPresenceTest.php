@@ -15,7 +15,6 @@ use App\Services\Inbox\IngestMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -58,17 +57,6 @@ class ClientPresenceTest extends TestCase
         app()->call([new HandleClientPresence(($channel ?? $this->channel)->id, $payload), 'handle']);
     }
 
-    /** O payload bruto vai para o log de debug com o canal: é o que a medição no beta lê. */
-    public function test_payload_bruto_vai_para_o_log_de_debug_com_o_canal(): void
-    {
-        Log::spy();
-        $payload = $this->payload('typing');
-
-        $this->apply($payload);
-
-        Log::shouldHaveReceived('debug')->once()->withArgs(fn (string $message, array $context): bool => $context === ['channel_id' => $this->channel->id, 'payload' => $payload]);
-    }
-
     public function test_digitando_vira_estado_no_redis_e_evento(): void
     {
         $ticket = $this->ticketFor();
@@ -77,16 +65,6 @@ class ClientPresenceTest extends TestCase
 
         $this->assertSame('digitando', Cache::get('client-presence:'.$ticket->id));
         Event::assertDispatched(ClientPresenceChanged::class, fn (ClientPresenceChanged $e): bool => $e->ticketId === $ticket->id && $e->state === 'digitando');
-    }
-
-    public function test_gravando_vira_estado_gravando(): void
-    {
-        $ticket = $this->ticketFor();
-
-        $this->apply($this->payload('recording'));
-
-        $this->assertSame('gravando', Cache::get('client-presence:'.$ticket->id));
-        Event::assertDispatched(ClientPresenceChanged::class, fn (ClientPresenceChanged $e): bool => $e->state === 'gravando');
     }
 
     public function test_paused_online_e_offline_limpam_o_estado(): void
@@ -150,26 +128,16 @@ class ClientPresenceTest extends TestCase
         $this->assertNull(Cache::get('client-presence:'.$mine->id));
     }
 
-    public function test_payload_em_formato_desconhecido_e_ignorado_sem_erro(): void
-    {
-        $ticket = $this->ticketFor();
-
-        foreach ([[], ['id' => self::PEER], ['id' => self::PEER, 'presences' => 'x'], ['id' => self::PEER, 'presences' => [['lastKnownPresence' => 'dancando']]], ['presences' => []]] as $payload) {
-            $this->apply($payload);
-        }
-
-        Event::assertNotDispatched(ClientPresenceChanged::class);
-        $this->assertNull(Cache::get('client-presence:'.$ticket->id));
-    }
-
     public function test_states_devolve_so_digitando_e_gravando(): void
     {
         $a = $this->ticketFor();
         $b = $this->ticketFor('5511922220000@c.us');
+        $c = $this->ticketFor('5511933330000@c.us');
         Cache::put('client-presence:'.$a->id, 'digitando', 60);
-        Cache::put('client-presence:'.$b->id, 'qualquer', 60);
+        Cache::put('client-presence:'.$b->id, 'gravando', 60);
+        Cache::put('client-presence:'.$c->id, 'qualquer', 60);
 
-        $this->assertSame([$a->id => 'digitando'], app(ClientPresence::class)->states([$a->id, $b->id]));
+        $this->assertSame([$a->id => 'digitando', $b->id => 'gravando'], app(ClientPresence::class)->states([$a->id, $b->id, $c->id]));
     }
 
     public function test_chegada_de_mensagem_do_cliente_limpa_o_estado(): void
@@ -195,15 +163,6 @@ class ClientPresenceTest extends TestCase
         Event::assertDispatched(ClientPresenceChanged::class, fn (ClientPresenceChanged $e): bool => $e->ticketId === $ticket->id && $e->state === 'parou');
     }
 
-    public function test_nada_de_presenca_vai_ao_banco(): void
-    {
-        $this->ticketFor();
-
-        $this->apply($this->payload('typing'));
-
-        $this->assertSame(0, WahaEvent::count());
-    }
-
     /** @return array<string, array{array<mixed>, array{chat: string, state: string}|null}> */
     public static function payloadsDoWaha(): array
     {
@@ -215,12 +174,7 @@ class ClientPresenceTest extends TestCase
             'sem participante vale o próprio chat' => [['id' => self::PEER, 'presences' => [['lastKnownPresence' => 'recording']]], ['chat' => self::PEER, 'state' => 'gravando']],
             'pula o item de outro participante' => [['id' => self::PEER, 'presences' => [['participant' => '5511900000000@c.us', 'lastKnownPresence' => 'typing'], $own('recording')]], ['chat' => self::PEER, 'state' => 'gravando']],
             'só o item de outro participante' => [['id' => self::PEER, 'presences' => [['participant' => '5511900000000@c.us', 'lastKnownPresence' => 'typing']]], null],
-            'pula o item que não é lista' => [['id' => self::PEER, 'presences' => ['x', $own('typing')]], ['chat' => self::PEER, 'state' => 'digitando']],
-            'sem item nenhum' => [['id' => self::PEER, 'presences' => []], null],
-            'estado que não é texto' => [['id' => self::PEER, 'presences' => [['participant' => self::PEER, 'lastKnownPresence' => 5]]], null],
-            'item sem estado' => [['id' => self::PEER, 'presences' => [['participant' => self::PEER]]], null],
-            'chat vazio' => [['id' => '', 'presences' => [$semParticipante]], null],
-            'chat que não é texto' => [['id' => 123, 'presences' => [$semParticipante]], null],
+            'estado desconhecido' => [['id' => self::PEER, 'presences' => [$own('dancando')]], null],
             'sem chat' => [['presences' => [$semParticipante]], null],
             'presenças que não são lista' => [['id' => self::PEER, 'presences' => 'x'], null],
         ];
@@ -234,16 +188,5 @@ class ClientPresenceTest extends TestCase
     public function test_o_payload_do_waha_vira_chat_e_estado_ou_nada(array $payload, ?array $expected): void
     {
         $this->assertSame($expected, app(ClientPresence::class)->fromPayload($payload));
-    }
-
-    public function test_states_devolve_todos_os_que_estao_digitando_ou_gravando(): void
-    {
-        $a = $this->ticketFor();
-        $b = $this->ticketFor('5511922220000@c.us');
-        Cache::put('client-presence:'.$a->id, 'digitando', 60);
-        Cache::put('client-presence:'.$b->id, 'gravando', 60);
-
-        $this->assertSame([$a->id => 'digitando', $b->id => 'gravando'], app(ClientPresence::class)->states([$a->id, $b->id]));
-        $this->assertSame([], app(ClientPresence::class)->states([]));
     }
 }

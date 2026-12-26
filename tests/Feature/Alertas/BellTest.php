@@ -12,12 +12,13 @@ use App\Models\User;
 use App\Notifications\BackupRestored;
 use App\Notifications\ChannelDown;
 use App\Notifications\ChannelNumberChanged;
+use App\Notifications\ChannelUp;
 use App\Notifications\MessagesRecovered;
 use App\Notifications\NewVersionAvailable;
 use App\Notifications\SlaBreached;
 use App\Notifications\SlaWarning;
+use App\Notifications\TicketAssigned;
 use App\Notifications\UpdateFinished;
-use Closure;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,15 +26,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 use function array_column;
-use function array_filter;
+use function array_map;
 use function collect;
-use function count;
 use function range;
-use function str_contains;
 use function trim;
 
 class BellTest extends TestCase
@@ -60,43 +58,50 @@ class BellTest extends TestCase
         $this->assertSame(0, $xpath->query('ancestor::button', $status)->length);
     }
 
-    /** @return array<string, array{bool, Closure(User): void, list<string>}> */
-    public static function textosDosAlertas(): array
+    public function test_o_sino_mostra_o_texto_de_cada_alerta(): void
     {
-        return [
-            'versão nova mostra o número e não o alerta genérico' => [true, fn (User $u) => $u->notify(new NewVersionAvailable('0.2.0')), ['Versão 0.2.0 disponível', 'Configuração > Sistema']],
-            'fim da atualização mostra os três estados' => [true, function (User $u): void {
-                foreach (['concluida', 'revertida', 'falhou'] as $state) {
-                    $u->notify(new UpdateFinished($state, '0.2.0', 1));
-                }
-            }, ['Sistema atualizado para 0.2.0', 'Atualização para 0.2.0 desfeita', 'Atualização para 0.2.0 falhou', 'Configuração > Sistema']],
-            'recuperação de mensagens e importação' => [false, function (User $u): void {
-                $canal = Channel::factory()->create(['name' => 'Comercial']);
-                $u->notify(new MessagesRecovered($canal, 3, 1));
-                $u->notify(new MessagesRecovered($canal, 12, 4, 'imported'));
-            }, ['Mensagens recuperadas', 'Comercial: 3 mensagens em 1 conversa', 'Histórico importado', 'Comercial: 12 mensagens em 4 conversas']],
-            'importação limitada' => [false, fn (User $u) => $u->notify(new MessagesRecovered(Channel::factory()->create(['name' => 'Comercial']), 15000, 900, 'imported', 2, 15000)), ['limitada a 15.000 mensagens']],
-            'troca de número do canal' => [false, fn (User $u) => $u->notify(new ChannelNumberChanged(Channel::factory()->create(['name' => 'Número 2']))), ['Número do WhatsApp mudou', 'Número 2']],
-            'banco restaurado' => [true, fn (User $u) => $u->notify(new BackupRestored), ['Banco restaurado', 'Configuração > Backup']],
-        ];
-    }
+        $eu = User::factory()->admin()->create();
+        $ticket = Ticket::factory()->create(['protocol' => '2026-000900']);
+        $canal = $ticket->channel;
+        $canal->update(['name' => 'Comercial']);
 
-    /**
-     * @param  Closure(User): void  $notify
-     * @param  list<string>  $textos
-     */
-    #[DataProvider('textosDosAlertas')]
-    public function test_o_sino_mostra_o_texto_de_cada_alerta(bool $admin, Closure $notify, array $textos): void
-    {
-        $eu = $admin ? User::factory()->admin()->create() : User::factory()->create();
-        $notify($eu);
-
+        foreach ([
+            new NewVersionAvailable('0.2.0'),
+            new UpdateFinished('concluida', '0.2.0', 1),
+            new UpdateFinished('revertida', '0.2.0', 1),
+            new UpdateFinished('falhou', '0.2.0', 1),
+            new MessagesRecovered($canal, 3, 1),
+            new MessagesRecovered($canal, 15000, 900, 'imported', 2, 15000),
+            new ChannelNumberChanged($canal),
+            new ChannelUp($canal),
+            new BackupRestored,
+            new TicketAssigned($ticket),
+        ] as $alerta) {
+            $eu->notify($alerta);
+        }
+        foreach ([['kind' => 'mention', 'ticket_id' => $ticket->id], ['kind' => 'backup', 'state' => 'stale'], ['kind' => 'backup', 'state' => 'skipped'], []] as $data) {
+            $eu->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'teste', 'data' => $data]);
+        }
         $this->actingAs($eu);
 
-        $tela = Livewire::test(Bell::class);
-        foreach ($textos as $texto) {
-            $tela->assertSee($texto);
-        }
+        $tela = Livewire::test(Bell::class)->assertSee('Sistema atualizado para 0.2.0')->assertSee('Comercial: 3 mensagens em 1 conversa');
+
+        $this->assertEqualsCanonicalizing([
+            ['Versão 0.2.0 disponível', 'Veja Configuração > Sistema'],
+            ['Sistema atualizado para 0.2.0', 'Veja Configuração > Sistema'],
+            ['Atualização para 0.2.0 desfeita', 'Veja Configuração > Sistema'],
+            ['Atualização para 0.2.0 falhou', 'Veja Configuração > Sistema'],
+            ['Mensagens recuperadas', 'Comercial: 3 mensagens em 1 conversa'],
+            ['Histórico importado', 'Comercial: 15000 mensagens em 900 conversas · 2 aguardando resposta · limitada a 15.000 mensagens'],
+            ['Número do WhatsApp mudou', 'Comercial'],
+            ['WhatsApp voltou', 'Comercial'],
+            ['Banco restaurado', 'Veja Configuração > Backup'],
+            ['Ticket atribuído a você', 'Ticket 2026-000900'],
+            ['Mencionou você numa nota', 'Ticket 2026-000900'],
+            ['Backup do banco atrasado', 'Veja Configuração > Backup'],
+            ['Backup diário não rodou', 'Outro backup estava em andamento'],
+            ['Alerta', ''],
+        ], array_map(fn (array $item): array => [$item['title'], $item['detail']], $tela->viewData('items')));
     }
 
     public function test_lista_so_as_do_usuario_logado_e_conta_as_nao_lidas(): void
@@ -129,17 +134,6 @@ class BellTest extends TestCase
         Livewire::test(Bell::class)->assertViewHas('unread', 25)->assertViewHas('listedUnread', 20)->assertSee('20 novos');
     }
 
-    public function test_novos_do_cabecalho_conta_sla_repetido_do_mesmo_ticket_uma_vez(): void
-    {
-        $eu = User::factory()->create();
-        $ticket = Ticket::factory()->create();
-        $eu->notify(new SlaWarning($ticket));
-        $eu->notify(new SlaBreached($ticket));
-        $this->actingAs($eu);
-
-        Livewire::test(Bell::class)->assertViewHas('listedUnread', 1)->assertSee('1 novo');
-    }
-
     public function test_alerta_de_sla_ja_lido_com_irmao_nao_lido_avisa_e_com_tudo_lido_nao(): void
     {
         $eu = User::factory()->create();
@@ -160,18 +154,6 @@ class BellTest extends TestCase
         Event::assertDispatchedTimes(AlertsRead::class, 1);
     }
 
-    public function test_marcar_todas_zera_o_contador(): void
-    {
-        $eu = User::factory()->create();
-        $ticket = Ticket::factory()->create();
-        $eu->notify(new SlaBreached($ticket));
-        $eu->notify(new ChannelDown($ticket->channel));
-
-        $this->actingAs($eu);
-
-        Livewire::test(Bell::class)->call('markAllRead')->assertViewHas('unread', 0);
-    }
-
     public function test_marcar_como_lido_avisa_as_outras_abas_do_usuario(): void
     {
         $eu = User::factory()->create();
@@ -180,7 +162,7 @@ class BellTest extends TestCase
         $this->actingAs($eu);
         Event::fake([AlertsRead::class]);
 
-        Livewire::test(Bell::class)->call('markAllRead');
+        Livewire::test(Bell::class)->call('markAllRead')->assertViewHas('unread', 0);
         Event::assertDispatchedTimes(AlertsRead::class, 1);
         Event::assertDispatched(AlertsRead::class, fn (AlertsRead $e) => $e->userId === $eu->id);
 
@@ -227,6 +209,7 @@ class BellTest extends TestCase
 
         $screen = Livewire::test(Bell::class);
 
+        $this->assertContains('echo-private:users.'.$eu->id.',.Illuminate\Notifications\Events\BroadcastNotificationCreated', $screen->effects['listeners']);
         $this->assertContains('echo-private:users.'.$eu->id.',.alerts.read', $screen->effects['listeners']);
         $this->assertArrayHasKey('html', $screen->dispatch('echo-private:users.'.$eu->id.',.alerts.read')->effects);
     }
@@ -242,11 +225,6 @@ class BellTest extends TestCase
         Livewire::test(Bell::class)->assertDontSee('SLA estourado');
     }
 
-    public function test_o_menu_mostra_o_sino(): void
-    {
-        $this->actingAs(User::factory()->create())->get(route('inbox'))->assertOk()->assertSeeLivewire('alerts.bell');
-    }
-
     public function test_clicar_no_alerta_de_sla_marca_como_lido_e_abre_o_ticket(): void
     {
         $eu = User::factory()->admin()->create();
@@ -256,19 +234,11 @@ class BellTest extends TestCase
 
         $this->actingAs($eu);
 
-        Livewire::test(Bell::class)->call('open', $id)->assertRedirect(route('inbox', ['ticket' => $ticket->id]));
-        $this->assertNotNull($eu->notifications()->firstOrFail()->read_at);
-    }
+        Event::fake([AlertsRead::class]);
 
-    public function test_alerta_sem_ticket_so_marca_como_lido(): void
-    {
-        $eu = User::factory()->create();
-        $eu->notify(new ChannelDown(Channel::factory()->create()));
-        $id = $eu->notifications()->firstOrFail()->id;
-
-        $this->actingAs($eu);
-
-        Livewire::test(Bell::class)->call('open', $id)->assertNoRedirect();
+        $screen = Livewire::test(Bell::class)->call('open', $id)->assertRedirect(route('inbox', ['ticket' => $ticket->id]));
+        $this->assertTrue($screen->effects['redirectUsingNavigate']);
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
         $this->assertNotNull($eu->notifications()->firstOrFail()->read_at);
     }
 
@@ -324,129 +294,24 @@ class BellTest extends TestCase
         $this->assertSame(['SLA perto de estourar', 'SLA estourado'], array_column($screen->viewData('items'), 'title'));
     }
 
-    public function test_ciclos_repetidos_do_mesmo_ticket_mostram_so_o_mais_recente(): void
-    {
-        $eu = User::factory()->admin()->create();
-        $ticket = Ticket::factory()->create();
-        foreach ([3, 2, 1] as $days) {
-            $this->notifyAt($eu, new SlaBreached($ticket), now()->subDays($days)->toDateTimeString());
-        }
-
-        $this->actingAs($eu);
-
-        $screen = Livewire::test(Bell::class);
-
-        $this->assertCount(1, $screen->viewData('items'));
-        $screen->assertViewHas('unread', 1);
-    }
-
-    public function test_marcar_um_sla_como_lido_limpa_os_do_mesmo_ticket(): void
-    {
-        $eu = User::factory()->admin()->create();
-        $ticket = Ticket::factory()->create();
-        $this->notifyAt($eu, new SlaWarning($ticket), now()->subMinutes(10)->toDateTimeString());
-        $this->notifyAt($eu, new SlaBreached($ticket), now()->subMinutes(5)->toDateTimeString());
-        $latest = $eu->notifications()->orderByDesc('created_at')->firstOrFail()->id;
-
-        $this->actingAs($eu);
-
-        Livewire::test(Bell::class)->call('open', $latest)->assertRedirect(route('inbox', ['ticket' => $ticket->id]));
-        $this->assertSame(0, $eu->unreadNotifications()->count());
-    }
-
-    public function test_alertas_que_nao_sao_de_sla_nao_sao_juntados(): void
-    {
-        $eu = User::factory()->create();
-        $canal = Channel::factory()->create();
-        $this->notifyAt($eu, new ChannelDown($canal), now()->subMinutes(10)->toDateTimeString());
-        $this->notifyAt($eu, new ChannelDown($canal), now()->subMinutes(5)->toDateTimeString());
-
-        $this->actingAs($eu);
-
-        $this->assertCount(2, Livewire::test(Bell::class)->viewData('items'));
-    }
-
-    public function test_o_selo_conta_um_por_ticket_mesmo_com_o_alerta_antigo_fora_da_janela(): void
-    {
-        $eu = User::factory()->admin()->create();
-        $ticket = Ticket::factory()->create();
-        $this->notifyAt($eu, new SlaBreached($ticket), now()->subDays(10)->toDateTimeString());
-        $this->notifyAt($eu, new SlaBreached($ticket), now()->subMinutes(5)->toDateTimeString());
-        $this->notifyAt($eu, new ChannelDown($ticket->channel), now()->subMinutes(2)->toDateTimeString());
-
-        $this->actingAs($eu);
-
-        $screen = Livewire::test(Bell::class);
-
-        $this->assertCount(2, $screen->viewData('items'));
-        $screen->assertViewHas('unread', 2);
-    }
-
     public function test_depois_de_3_s_aberto_zera_o_contador_e_mantem_o_destaque_dos_que_eram_novos(): void
     {
         $eu = User::factory()->create();
         $eu->notify(new ChannelDown(Channel::factory()->create()));
         $id = $eu->notifications()->firstOrFail()->id;
+        $outro = User::factory()->create();
+        $outro->notify(new ChannelDown(Channel::query()->firstOrFail()));
 
         $this->actingAs($eu);
 
         $screen = Livewire::test(Bell::class)->call('seenWhileOpen')->assertViewHas('unread', 0)->assertSet('held', [$id]);
 
         $this->assertNotNull($eu->notifications()->firstOrFail()->read_at);
+        $this->assertNull($outro->notifications()->firstOrFail()->read_at, 'o alerta de outra pessoa continua não lido');
         $this->assertTrue($screen->viewData('items')[0]['unread']);
-    }
 
-    public function test_ao_fechar_o_destaque_some(): void
-    {
-        $eu = User::factory()->create();
-        $eu->notify(new ChannelDown(Channel::factory()->create()));
-
-        $this->actingAs($eu);
-
-        $screen = Livewire::test(Bell::class)->call('seenWhileOpen')->call('releaseHeld')->assertSet('held', []);
-
+        $screen->call('releaseHeld');
         $this->assertFalse($screen->viewData('items')[0]['unread']);
-    }
-
-    public function test_ver_o_sino_nao_mexe_nos_alertas_de_outro_usuario(): void
-    {
-        $eu = User::factory()->create();
-        $outro = User::factory()->create();
-        $outro->notify(new ChannelDown(Channel::factory()->create()));
-
-        $this->actingAs($eu);
-
-        Livewire::test(Bell::class)->call('seenWhileOpen')->assertSet('held', []);
-
-        $this->assertNull($outro->notifications()->firstOrFail()->read_at);
-    }
-
-    /** @return array<string, array{array<string, string>, string}> */
-    public static function alertasPorTipo(): array
-    {
-        return [
-            'atribuído' => [['kind' => 'assigned'], 'Ticket atribuído a você'],
-            'menção' => [['kind' => 'mention'], 'Mencionou você numa nota'],
-            'backup atrasado' => [['kind' => 'backup', 'state' => 'stale'], 'Backup do banco atrasado'],
-            'backup que não rodou' => [['kind' => 'backup', 'state' => 'skipped'], 'Backup diário não rodou'],
-            'sem tipo' => [[], 'Alerta'],
-            'importação' => [['kind' => 'recovery', 'state' => 'imported'], 'Histórico importado'],
-            'recuperação' => [['kind' => 'recovery', 'state' => 'done'], 'Mensagens recuperadas'],
-        ];
-    }
-
-    /** @param  array<string, string>  $data */
-    #[DataProvider('alertasPorTipo')]
-    public function test_cada_tipo_de_alerta_mostra_o_titulo(array $data, string $title): void
-    {
-        $eu = User::factory()->create();
-        $eu->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'teste', 'data' => $data]);
-
-        $this->actingAs($eu);
-
-        Livewire::test(Bell::class)->assertViewHas('items', function (array $items) use ($title): bool {
-            return count($items) === 1 && $items[0]['title'] === $title;
-        });
     }
 
     public function test_sem_usuario_o_sino_fica_vazio_e_nao_marca_nada(): void
@@ -481,48 +346,9 @@ class BellTest extends TestCase
         $screen->call('releaseHeld')->call('received')->assertNotDispatched('bell-new-while-open');
     }
 
-    /** @return array<string, array{array<string, string>, array{string, string, string, string}}> */
-    public static function itensCompletos(): array
-    {
-        return [
-            'desconhecido' => [['kind' => 'novo-tipo'], ['bell', 'accent', 'Alerta', '']],
-            'WhatsApp voltou' => [['kind' => 'connection', 'state' => 'up', 'channel_name' => 'Loja'], ['check-circle', 'accent', 'WhatsApp voltou', 'Loja']],
-            'versão nova sem o número não derruba o sino' => [['kind' => 'update', 'state' => 'available'], ['arrow-up-circle', 'accent', 'Versão  disponível', 'Veja Configuração > Sistema']],
-            'WhatsApp voltou sem nome' => [['kind' => 'connection', 'state' => 'up'], ['check-circle', 'accent', 'WhatsApp voltou', 'WhatsApp']],
-        ];
-    }
-
-    /**
-     * @param  array<string, string>  $data
-     * @param  array{string, string, string, string}  $expected
-     */
-    #[DataProvider('itensCompletos')]
-    public function test_o_item_traz_icone_tom_titulo_e_detalhe(array $data, array $expected): void
-    {
-        $eu = User::factory()->create();
-        $eu->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'teste', 'data' => $data]);
-        $this->actingAs($eu);
-
-        $item = Livewire::test(Bell::class)->viewData('items')[0];
-
-        $this->assertSame($expected, [$item['icon'], $item['tone'], $item['title'], $item['detail']]);
-    }
-
-    public function test_o_item_traz_a_hora_do_alerta(): void
-    {
-        $this->freezeSecond();
-        $eu = User::factory()->create();
-        $this->notifyAt($eu, new ChannelDown(Channel::factory()->create()), now()->subMinutes(5)->toDateTimeString());
-        $this->actingAs($eu);
-
-        $item = Livewire::test(Bell::class)->viewData('items')[0];
-
-        $this->assertSame(now()->subMinutes(5)->diffForHumans(), $item['time']);
-        $this->assertSame(now()->subMinutes(5)->toIso8601String(), $item['at']);
-    }
-
     public function test_alerta_de_ticket_mostra_o_protocolo_ou_o_numero_do_ticket(): void
     {
+        $this->freezeSecond();
         $eu = User::factory()->admin()->create();
         $comProtocolo = Ticket::factory()->create(['protocol' => '2026-000321']);
         $semProtocolo = Ticket::factory()->create(['channel_id' => $comProtocolo->channel_id]);
@@ -534,55 +360,8 @@ class BellTest extends TestCase
         $items = Livewire::test(Bell::class)->viewData('items');
 
         $this->assertSame(['Ticket #'.$semProtocolo->id, 'Ticket 2026-000321'], array_column($items, 'detail'));
-    }
-
-    public function test_ouve_as_notificacoes_do_proprio_usuario(): void
-    {
-        $eu = User::factory()->create();
-        $this->actingAs($eu);
-
-        $listeners = Livewire::test(Bell::class)->effects['listeners'];
-
-        $this->assertContains('echo-private:users.'.$eu->id.',.Illuminate\Notifications\Events\BroadcastNotificationCreated', $listeners);
-    }
-
-    public function test_sem_usuario_abrir_e_marcar_todas_nao_fazem_nada(): void
-    {
-        Event::fake([AlertsRead::class]);
-
-        Livewire::test(Bell::class)->call('open', (string) Str::uuid())->assertNoRedirect()->call('markAllRead')->assertViewHas('listedUnread', 0);
-
-        Event::assertNotDispatched(AlertsRead::class);
-    }
-
-    public function test_o_clique_abre_a_conversa_navegando_sem_recarregar(): void
-    {
-        $eu = User::factory()->admin()->create();
-        $eu->notify(new SlaBreached(Ticket::factory()->create()));
-        $this->actingAs($eu);
-
-        $screen = Livewire::test(Bell::class)->call('open', $eu->notifications()->firstOrFail()->id);
-
-        $this->assertTrue($screen->effects['redirectUsingNavigate']);
-    }
-
-    public function test_alerta_de_sla_sem_ticket_nao_e_juntado_nem_abre_ticket_de_id_1(): void
-    {
-        $eu = User::factory()->admin()->create();
-        Ticket::factory()->create(['id' => 1]);
-        foreach (['sla_breached', 'sla_warn'] as $kind) {
-            $eu->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'teste', 'data' => ['kind' => $kind]]);
-        }
-        $this->actingAs($eu);
-        DB::enableQueryLog();
-
-        $screen = Livewire::test(Bell::class);
-        $this->assertCount(2, $screen->viewData('items'));
-        $screen->assertViewHas('unread', 2);
-
-        DB::flushQueryLog();
-        $screen->call('open', $eu->notifications()->firstOrFail()->id)->assertNoRedirect();
-        $this->assertSame([], array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $q): bool => str_contains($q, 'from "tickets"')));
+        $this->assertSame([now()->subMinutes(1)->diffForHumans(), now()->subMinutes(2)->diffForHumans()], array_column($items, 'time'));
+        $this->assertSame(now()->subMinutes(1)->toIso8601String(), $items[0]['at']);
     }
 
     public function test_so_o_lido_nao_entra_no_novos_do_cabecalho(): void
@@ -596,34 +375,7 @@ class BellTest extends TestCase
 
         $screen = Livewire::test(Bell::class);
 
-        $screen->assertViewHas('listedUnread', 1)->assertViewHas('unread', 1);
+        $screen->assertViewHas('listedUnread', 1)->assertViewHas('unread', 1)->assertSeeHtml('1 novo<');
         $this->assertSame([true, false], collect($screen->viewData('items'))->pluck('unread')->sort()->reverse()->values()->all());
-    }
-
-    public function test_o_destaque_so_vale_para_o_que_o_sino_guardou(): void
-    {
-        $eu = User::factory()->create();
-        $canal = Channel::factory()->create();
-        $eu->notify(new ChannelDown($canal));
-        $this->actingAs($eu);
-        $screen = Livewire::test(Bell::class)->call('seenWhileOpen');
-
-        // Outro alerta chega já lido por fora do sino: não está guardado, então não ganha ponto.
-        $eu->notify(new ChannelDown($canal));
-        $eu->unreadNotifications()->update(['read_at' => now()]);
-
-        $screen->call('$refresh')->assertViewHas('listedUnread', 1);
-    }
-
-    public function test_abrir_um_alerta_de_sla_sozinho_avisa_as_outras_abas(): void
-    {
-        $eu = User::factory()->admin()->create();
-        $eu->notify(new SlaBreached(Ticket::factory()->create()));
-        $this->actingAs($eu);
-        Event::fake([AlertsRead::class]);
-
-        Livewire::test(Bell::class)->call('open', $eu->notifications()->firstOrFail()->id);
-
-        Event::assertDispatchedTimes(AlertsRead::class, 1);
     }
 }

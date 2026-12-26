@@ -21,6 +21,7 @@ use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -107,24 +108,14 @@ class GoogleSyncTriggersTest extends TestCase
 
         $contact = Contact::query()->where('wa_id', '5516997524950@c.us')->firstOrFail();
         $this->assertNotNull($contact->google_auto_at);
+        $this->assertFalse($contact->google_link_only);
         $this->assertQueuedFor($contact);
-    }
-
-    public function test_cliente_novo_com_nome_nao_fica_so_para_procurar(): void
-    {
-        Queue::fake();
-        $this->connect();
-        GoogleSettings::setAutoCreate(true);
-
-        $this->ingest('5516997524950@c.us');
-
-        $this->assertFalse(Contact::query()->firstOrFail()->google_link_only);
     }
 
     /** @return array<string, array{string|null}> */
     public static function semNome(): array
     {
-        return ['sem nome' => [null], 'nome em branco' => ['   '], 'nome só de marcas bidi' => ["\u{200E}\u{200F}"]];
+        return ['sem nome' => [null], 'nome só de marcas bidi' => ["\u{200E}\u{200F}"]];
     }
 
     #[DataProvider('semNome')]
@@ -214,21 +205,6 @@ class GoogleSyncTriggersTest extends TestCase
         $this->assertSame(1, $job->tries);
     }
 
-    public function test_job_executa_a_sincronizacao_e_ignora_contato_apagado(): void
-    {
-        $this->connect();
-        Http::fake([
-            '*:searchContacts*' => Http::response([], 200),
-            '*:createContact*' => Http::response(['resourceName' => 'people/c9', 'metadata' => ['sources' => [['type' => 'CONTACT', 'etag' => 'E9']]]], 200),
-        ]);
-        $contact = $this->pending(['wa_id' => '5516997524950@c.us']);
-
-        SyncContactToGoogleJob::dispatchSync($contact->id);
-        SyncContactToGoogleJob::dispatchSync(999999);
-
-        $this->assertSame('people/c9', $contact->fresh()?->google_resource_name);
-    }
-
     public function test_o_callback_do_oauth_enfileira_os_contatos_ja_editados(): void
     {
         Queue::fake();
@@ -285,19 +261,6 @@ class GoogleSyncTriggersTest extends TestCase
         $this->assertQueuedFor($new);
     }
 
-    public function test_varredura_enfileira_no_maximo_100_por_rodada_na_ordem_do_id(): void
-    {
-        Queue::fake();
-        $this->connect();
-        Contact::factory()->edited()->count(150)->create();
-
-        $this->assertSame(100, app(SyncPendingContacts::class)());
-
-        $first = Contact::query()->orderBy('id')->limit(100)->pluck('id')->all();
-        $pushed = Queue::pushed(SyncContactToGoogleJob::class)->map(fn (SyncContactToGoogleJob $job): int => $job->contactId)->all();
-        $this->assertSame($first, $pushed);
-    }
-
     public function test_varredura_nao_deixa_os_ja_tentados_travarem_os_novos(): void
     {
         Queue::fake();
@@ -349,22 +312,11 @@ class GoogleSyncTriggersTest extends TestCase
     {
         Queue::fake();
         $this->connect();
-        $this->pending();
-
-        $this->artisan('app:sync-google-contacts')->expectsOutput('1 contato enfileirado para o Google.')->assertSuccessful();
-    }
-
-    public function test_comando_usa_o_plural_para_zero_e_para_varios(): void
-    {
-        Queue::fake();
-        $this->connect();
 
         $this->artisan('app:sync-google-contacts')->expectsOutput('0 contatos enfileirados para o Google.')->assertSuccessful();
 
         $this->pending();
-        $this->pending();
-
-        $this->artisan('app:sync-google-contacts')->expectsOutput('2 contatos enfileirados para o Google.')->assertSuccessful();
+        $this->artisan('app:sync-google-contacts')->expectsOutput('1 contato enfileirado para o Google.')->assertSuccessful();
     }
 
     public function test_edicao_no_mesmo_segundo_do_envio_continua_pendente(): void
@@ -391,6 +343,7 @@ class GoogleSyncTriggersTest extends TestCase
 
     public function test_sucesso_deixa_o_contato_fora_da_varredura_seguinte(): void
     {
+        Sleep::fake();
         $this->connect();
         Http::fake([
             '*:searchContacts*' => Http::response([], 200),
@@ -400,7 +353,9 @@ class GoogleSyncTriggersTest extends TestCase
         $this->assertSame(1, Contact::query()->pendingGoogle()->count());
 
         SyncContactToGoogleJob::dispatchSync($contact->id);
+        SyncContactToGoogleJob::dispatchSync(999999); // apagado antes de o job rodar
 
+        $this->assertSame('people/c9', $contact->fresh()?->google_resource_name);
         $this->assertSame(0, Contact::query()->pendingGoogle()->count());
 
         $this->travel(2)->seconds();

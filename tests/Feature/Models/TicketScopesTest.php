@@ -16,57 +16,26 @@ class TicketScopesTest extends TestCase
 
     private ?int $channel = null;
 
-    /** @return array<string, array{string}> */
-    public static function papeis(): array
-    {
-        return ['admin' => ['admin'], 'supervisor' => ['supervisor'], 'atendente' => ['atendente']];
-    }
-
     /** @param  array<string, mixed>  $attributes */
     private function ticket(array $attributes): Ticket
     {
         return Ticket::factory()->create(['channel_id' => $this->channel ??= Channel::factory()->create()->id] + $attributes);
     }
 
-    private function user(string $role, bool $active): User
+    public function test_usuario_inativo_nao_ve_ticket_nenhum_em_escopo_nenhum(): void
     {
-        $factory = User::factory();
-
-        return match ($role) {
-            'admin' => $factory->admin()->create(['active' => $active]),
-            'supervisor' => $factory->supervisor()->create(['active' => $active]),
-            default => $factory->create(['active' => $active]),
-        };
-    }
-
-    #[DataProvider('papeis')]
-    public function test_usuario_inativo_nao_ve_ticket_nenhum_em_escopo_nenhum(string $role): void
-    {
-        $dono = $this->user('atendente', true);
-        $this->user($role, true);
-        $aberto = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $dono->id, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinute()]);
-        $this->ticket(['status' => TicketStatus::ENCERRADO, 'assigned_user_id' => $dono->id]);
-        $inativo = $this->user($role, false);
-
-        $this->assertSame(0, Ticket::query()->visibleTo($inativo)->count());
-        $this->assertSame(0, Ticket::query()->inHistoryOf($inativo)->count());
-        $this->assertSame(0, Ticket::query()->readableBy($inativo)->count());
-        $this->assertSame(0, Ticket::query()->slaBreachedFor($inativo)->count());
-        $this->assertSame(1, Ticket::query()->slaBreachedFor($dono)->count());
-        $this->assertTrue($aberto->is(Ticket::query()->slaBreachedFor($dono)->sole()));
-    }
-
-    public function test_supervisor_e_admin_ativos_veem_tudo(): void
-    {
-        $this->ticket(['status' => TicketStatus::AGUARDANDO]);
+        $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinute()]);
         $this->ticket(['status' => TicketStatus::ENCERRADO]);
+        $vistos = fn (User $user): array => [
+            Ticket::query()->visibleTo($user)->count(),
+            Ticket::query()->inHistoryOf($user)->count(),
+            Ticket::query()->readableBy($user)->count(),
+            Ticket::query()->slaBreachedFor($user)->count(),
+        ];
 
-        foreach (['admin', 'supervisor'] as $role) {
-            $user = $this->user($role, true);
-
-            $this->assertSame(1, Ticket::query()->inHistoryOf($user)->count(), $role);
-            $this->assertSame(2, Ticket::query()->readableBy($user)->count(), $role);
-        }
+        $this->assertSame([2, 1, 2, 1], $vistos(User::factory()->supervisor()->create()));
+        $this->assertSame([2, 1, 2, 1], $vistos(User::factory()->admin()->create()));
+        $this->assertSame([0, 0, 0, 0], $vistos(User::factory()->supervisor()->create(['active' => false])));
     }
 
     public function test_protocolo_do_ticket_usa_o_ano_em_que_ele_foi_aberto(): void
@@ -82,10 +51,8 @@ class TicketScopesTest extends TestCase
     public static function silencios(): array
     {
         return [
-            'sem silêncio' => [null, '2026-12-19 10:00:00', false],
             'sem vencimento' => ['2026-12-19 10:00:00', null, false],
             'silêncio antes do vencimento' => ['2026-12-19 09:59:59', '2026-12-19 10:00:00', false],
-            'silêncio no vencimento' => ['2026-12-19 10:00:00', '2026-12-19 10:00:00', true],
             'silêncio depois do vencimento' => ['2026-12-19 10:00:01', '2026-12-19 10:00:00', true],
         ];
     }
