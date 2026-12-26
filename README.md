@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="https://github.com/fluxie-tech/fluxie-inbox/releases"><img src="https://img.shields.io/github/v/release/fluxie-tech/fluxie-inbox?style=flat" alt="Última versão"></a>
-  <a href="https://github.com/fluxie-tech/fluxie-inbox/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/fluxie-tech/fluxie-inbox/tests.yml?branch=main&amp;style=flat&amp;label=testes" alt="Testes"></a>
+  <a href="https://github.com/fluxie-tech/fluxie-inbox/actions/workflows/release-image.yml"><img src="https://img.shields.io/github/actions/workflow/status/fluxie-tech/fluxie-inbox/release-image.yml?branch=main&amp;style=flat&amp;label=build" alt="Build"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/fluxie-tech/fluxie-inbox?style=flat&amp;label=licen%C3%A7a" alt="Licença"></a>
   <a href="docker/base/Dockerfile"><img src="https://img.shields.io/badge/php-8.5-777BB4?style=flat" alt="PHP 8.5"></a>
   <a href="composer.json"><img src="https://img.shields.io/badge/dynamic/json?url=https://raw.githubusercontent.com/fluxie-tech/fluxie-inbox/main/composer.json&amp;query=$.require%5B%22laravel/framework%22%5D&amp;label=laravel&amp;style=flat" alt="Versão do Laravel"></a>

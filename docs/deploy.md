@@ -203,8 +203,7 @@ versão mais velha é recusado ("Atualize o sistema para essa versão antes de r
 
 ### Soltar uma versão
 
-1. Confira que o commit a lançar passou pelo `tests` na `main` (a imagem `sha-<sha>` dele precisa existir; sem ela o workflow
-   falha).
+1. Confira que o `release-image` publicou a imagem `sha-<sha>` do commit a lançar (sem ela a Release falha).
 2. Primeiro no staging: crie uma pré-release no commit e espere o `release-image` promover a imagem e anexar o compose:
 
    ```

@@ -1,13 +1,11 @@
 name: release-image
 
 # Imagem versionada ghcr.io/fluxie-tech/fluxie-inbox.
-#  - push verde na main (workflow_run do `tests`): publica `edge` e `sha-<sha>`; nenhum ambiente é atualizado.
+#  - push na main (a árvore que o PR já testou): publica `edge` e `sha-<sha>`; nenhum ambiente é atualizado.
 #  - Release ou pré-release `vX.Y.Z[-pre]`: promove `sha-<sha do commit da tag>` para `X.Y.Z[-pre]` (e `X.Y` só na estável) e
 #    anexa o compose da versão. O staging pega a pré-release pelo botão Atualizar do app.
 on:
-  workflow_run:
-    workflows: [tests]
-    types: [completed]
+  push:
     branches: [main]
   release:
     types: [published]
@@ -24,18 +22,17 @@ env:
 
 jobs:
   edge:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: github.event_name == 'push'
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     permissions:
       contents: read
       packages: write
     env:
-      SHA: ${{ github.event.workflow_run.head_sha }}
+      SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
 
       - name: Build the runtime image

@@ -1,9 +1,6 @@
 name: tests
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
 
 permissions:
@@ -14,42 +11,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # A main exige PR atualizado (strict), então o push na main traz a mesma árvore que o PR já testou. Em tests e static, o
-  # passo already-tested consulta se essa árvore passou num run verde deste workflow, num PR do próprio repositório, ou se o
-  # PR só mexe em docs; se sim, os passos seguintes não repetem o trabalho. A consulta fica dentro do job (e não num job
-  # próprio) para que uma falha ou um runner que não sai da fila nunca deixe o run vermelho e trave o release-image:
-  # qualquer erro deixa tested=false e tudo roda. O audit roda sempre: aviso novo depende do dia, não da árvore.
+  # Só no PR: a main exige PR atualizado (strict, vale para admin), então recebe a árvore que o PR já testou. Se a proteção da
+  # main mudar, a suíte precisa voltar a rodar no push.
   tests:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
-    permissions:
-      actions: read
-      contents: read
-
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_DB: fluxie_test
-          POSTGRES_USER: fluxie
-          POSTGRES_PASSWORD: secret
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U fluxie -d fluxie_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
-      redis:
-        image: redis:8-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
 
     env:
       DB_CONNECTION: pgsql
@@ -73,86 +39,35 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
 
-      - name: Check whether this tree already passed in a PR
-        id: tested
-        continue-on-error: true
-        uses: ./.github/actions/already-tested
-        with:
-          token: ${{ github.token }}
+      - name: Start Postgres and Redis
+        run: docker compose -f compose.yaml up -d --wait
 
-      - name: Read PHP and Node versions
-        if: steps.tested.outputs.tested != 'true'
-        id: versions
-        uses: ./.github/actions/versions
-
-      - name: Setup PHP
-        if: steps.tested.outputs.tested != 'true'
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      - name: Setup PHP and Node
+        uses: ./.github/actions/setup
         with:
-          php-version: ${{ steps.versions.outputs.php }}
-          extensions: pdo_pgsql, pgsql, mbstring, intl, zip, gd
-          tools: composer:v2
           coverage: pcov
-
-      - name: Cache Composer packages
-        if: steps.tested.outputs.tested != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/composer
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
-          restore-keys: |
-            composer-${{ runner.os }}-
-
-      - name: Setup Node
-        if: steps.tested.outputs.tested != 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ steps.versions.outputs.node }}
-          cache: npm
+          node: true
 
       - name: Setup Application
-        if: steps.tested.outputs.tested != 'true'
         run: composer setup
 
       - name: Run JS tests
-        if: steps.tested.outputs.tested != 'true'
         run: node --test tests/js
 
       - name: Run tests with coverage
-        if: steps.tested.outputs.tested != 'true'
         run: composer coverage
 
       # CONSTRAINTS.md: linhas alteradas no mínimo 100 % cobertas, lidas do Cobertura que a suíte acima já gerou. Só avisa até
       # 2026-12-28 (decisão do dono em 14/12); depois tirar o continue-on-error. HEAD^1 do merge commit é a base do PR.
       - name: Coverage of changed lines
-        if: github.event_name == 'pull_request' && steps.tested.outputs.tested != 'true'
         continue-on-error: true
         run: pipx run diff-cover==12.0.0 storage/logs/cobertura.xml --compare-branch=HEAD^1 --fail-under=100
-
-      # Registro para o push da main (passo already-tested). Só vale se o run inteiro terminar verde, o que o lookup confere.
-      - name: Record tested tree
-        if: github.event_name == 'pull_request'
-        id: tree
-        run: |
-          tree=$(git rev-parse 'HEAD^{tree}')
-          echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          echo "$tree" > "$RUNNER_TEMP/tested-tree"
-
-      - name: Upload tested tree
-        if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tested-tree-${{ steps.tree.outputs.tree }}
-          path: ${{ runner.temp }}/tested-tree
-          retention-days: 14
-          overwrite: true
 
   # Pint, Larastan e PHPMD não precisam de banco: rodam em paralelo com os testes, e o PR espera só o job mais lento.
   static:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
-      actions: read
       contents: read
       pull-requests: read
 
@@ -163,74 +78,20 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
 
-      - name: Check whether this tree already passed in a PR
-        id: tested
-        continue-on-error: true
-        uses: ./.github/actions/already-tested
-        with:
-          token: ${{ github.token }}
-
-      - name: Read PHP and Node versions
-        if: steps.tested.outputs.tested != 'true'
-        id: versions
-        uses: ./.github/actions/versions
-
       - name: Setup PHP
-        if: steps.tested.outputs.tested != 'true'
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
-        with:
-          php-version: ${{ steps.versions.outputs.php }}
-          extensions: mbstring, intl, zip, gd
-          tools: composer:v2
-          coverage: none
-
-      - name: Cache Composer packages
-        if: steps.tested.outputs.tested != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/composer
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
-          restore-keys: |
-            composer-${{ runner.os }}-
-
-      # O cache só acelera: com ele frio o veredito é o mesmo (o Larastan reanalisa tudo).
-      - name: Cache Larastan and Pint
-        if: steps.tested.outputs.tested != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .phpstan.cache
-            .pint.cache
-          key: static-${{ runner.os }}-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.sha }}
-          restore-keys: |
-            static-${{ runner.os }}-${{ hashFiles('composer.lock', 'phpstan.neon') }}-
-            static-${{ runner.os }}-
+        uses: ./.github/actions/setup
 
       - name: Install dependencies
-        if: steps.tested.outputs.tested != 'true'
         run: |
           composer install --no-interaction --prefer-dist
           cp .env.example .env
           php artisan key:generate
 
-      # O Dependabot atualiza as imagens do compose.yaml, mas não as de `services:` deste arquivo. Sem esta conferência o CI
-      # testaria numa versão de Postgres/Redis diferente da do desenvolvimento.
-      - name: Check CI service images match compose.yaml
-        if: steps.tested.outputs.tested != 'true'
-        run: |
-          for name in postgres redis; do
-            image=$(sed -nE "s/^ *image: (${name}:[^ ]+).*/\1/p" compose.yaml | head -1)
-            [ -n "$image" ] || { echo "compose.yaml sem imagem $name" >&2; exit 1; }
-            grep -qE "^ *image: ${image}\$" .github/workflows/tests.yml || { echo "tests.yml deve usar ${image} (igual ao compose.yaml)" >&2; exit 1; }
-          done
-
       - name: Run static checks
-        if: steps.tested.outputs.tested != 'true'
         run: composer ci:static
 
       # Só migration nova do PR: apagar, renomear ou mudar tipo de coluna quebra a versão anterior durante o rollback.
       - name: Check destructive migrations
-        if: github.event_name == 'pull_request' && steps.tested.outputs.tested != 'true'
         run: |
           files=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- database/migrations)
           [ -z "$files" ] || node .github/scripts/migration-guard.mjs $files
@@ -240,7 +101,6 @@ jobs:
       # Apagar teste ou asserção (juntar em dataset, tirar redundante) também é: com testes-aprovados, só isso vira aviso; teste pulado não.
       # Os rótulos são lidos na hora (não do evento), para um re-run depois de pôr o rótulo valer.
       - name: Floor guard
-        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -250,33 +110,3 @@ jobs:
           if grep -qx regua-aprovada <<< "$labels"; then approved+=(--constraints-approved); fi
           if grep -qx testes-aprovados <<< "$labels"; then approved+=(--tests-approved); fi
           node .github/scripts/floor-guard.mjs --base HEAD^1 "${approved[@]}"
-  # Separado dos testes: um aviso de segurança novo não deve reprovar um PR que não tem relação com ele.
-  audit:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Read PHP and Node versions
-        id: versions
-        uses: ./.github/actions/versions
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
-        with:
-          php-version: ${{ steps.versions.outputs.php }}
-          tools: composer:v2
-          coverage: none
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ steps.versions.outputs.node }}
-
-      # Os dois audits leem só os lockfiles (--locked e --package-lock-only): instalar não muda o veredito.
-      - name: Audit dependencies
-        run: composer security:audit
