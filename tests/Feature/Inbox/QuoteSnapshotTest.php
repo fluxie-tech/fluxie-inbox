@@ -13,9 +13,6 @@ use App\Services\Inbox\Quote;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-use function mb_strlen;
-use function str_repeat;
-
 /** O trecho que a citação guarda: quem escreveu, o tipo e até 200 caracteres. */
 class QuoteSnapshotTest extends TestCase
 {

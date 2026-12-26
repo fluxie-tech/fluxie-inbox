@@ -10,9 +10,6 @@ use App\Models\WorkflowVersion;
 use App\Support\TagList;
 use Illuminate\Support\Str;
 
-use function array_keys;
-use function array_map;
-
 /** O que o editor visual recebe do servidor além do grafo: setores, etiquetas, usuários, versões, mensagens e variáveis. */
 final class EditorConfig
 {

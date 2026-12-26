@@ -9,11 +9,6 @@ use Symfony\Component\Process\Process;
 use Tests\Concerns\WaitsOnPostgresLocks;
 use Tests\TestCase;
 
-use function microtime;
-use function range;
-use function sprintf;
-use function trim;
-
 /**
  * Corrida real: dois processos PHP abrindo tickets ao mesmo tempo contra o mesmo contador de protocolo.
  * Não usa RefreshDatabase porque a transação do teste esconderia os dados dos outros processos.

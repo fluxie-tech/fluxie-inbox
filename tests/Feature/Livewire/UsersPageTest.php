@@ -18,8 +18,6 @@ use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function time;
-
 class UsersPageTest extends TestCase
 {
     use RefreshDatabase;

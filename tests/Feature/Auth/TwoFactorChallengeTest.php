@@ -8,8 +8,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
-use function range;
-
 class TwoFactorChallengeTest extends TestCase
 {
     use RefreshDatabase;

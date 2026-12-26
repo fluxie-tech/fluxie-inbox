@@ -10,9 +10,6 @@ use Livewire\Component;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function getimagesizefromstring;
-use function str_repeat;
-
 /** Componente só de teste: expõe o que a trait entrega. */
 class AvatarReceiver extends Component
 {

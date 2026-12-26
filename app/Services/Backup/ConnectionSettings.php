@@ -6,8 +6,6 @@ namespace App\Services\Backup;
 
 use Illuminate\Database\Connection;
 
-use function is_scalar;
-
 /** As credenciais de uma conexão para os processos `pg_*`, já com `DB_URL` resolvido (ler `config()` direto perderia o host de quem usa URL). */
 final class ConnectionSettings
 {

@@ -20,9 +20,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function str_contains;
-use function str_repeat;
-
 class CloseWithSummaryTest extends TestCase
 {
     use RefreshDatabase;

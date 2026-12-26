@@ -20,9 +20,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
-use function array_replace;
-use function uniqid;
-
 class FirstWaitTest extends TestCase
 {
     use RefreshDatabase;

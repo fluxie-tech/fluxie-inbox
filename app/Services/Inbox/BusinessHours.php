@@ -8,15 +8,6 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
 
-use function abs;
-use function array_fill_keys;
-use function array_map;
-use function count;
-use function explode;
-use function implode;
-use function max;
-use function sprintf;
-
 /**
  * Horário de funcionamento: "está aberto agora?", "quando abre de novo?" e o texto do horário para mensagens.
  *

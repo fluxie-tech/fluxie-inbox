@@ -12,12 +12,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-use function array_column;
-use function array_unique;
-use function array_values;
-use function mb_strlen;
-use function str_contains;
-
 class DefaultTagsTest extends TestCase
 {
     use RefreshDatabase;

@@ -10,8 +10,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
-use function str_contains;
-
 class SaveContactTest extends TestCase
 {
     use RefreshDatabase;

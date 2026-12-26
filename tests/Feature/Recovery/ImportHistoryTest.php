@@ -29,10 +29,6 @@ use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ArrangesImportChannel;
 use Tests\TestCase;
 
-use function array_filter;
-use function array_merge;
-use function array_values;
-
 class ImportHistoryTest extends TestCase
 {
     use ArrangesImportChannel;

@@ -21,15 +21,6 @@ use Tests\Concerns\UsesOwnActiveDatabase;
 use Tests\TestCase;
 use Throwable;
 
-use function array_filter;
-use function array_map;
-use function array_unique;
-use function end;
-use function fwrite;
-use function sprintf;
-use function str_contains;
-use function str_repeat;
-
 /** Postgres de verdade: os bancos criados aqui são descartáveis e têm sufixo aleatório (a suíte roda em paralelo). */
 class AdminDatabaseTest extends TestCase
 {

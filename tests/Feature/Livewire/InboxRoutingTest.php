@@ -17,9 +17,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function strpos;
-use function substr_count;
-
 class InboxRoutingTest extends TestCase
 {
     use RefreshDatabase;

@@ -9,20 +9,6 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Tests\TestCase;
 
-use function array_diff;
-use function array_filter;
-use function array_unique;
-use function array_values;
-use function bin2hex;
-use function file_get_contents;
-use function in_array;
-use function is_array;
-use function json_decode;
-use function preg_match;
-use function preg_match_all;
-use function random_bytes;
-use function str_ends_with;
-
 class TranslationTest extends TestCase
 {
     use RefreshDatabase;

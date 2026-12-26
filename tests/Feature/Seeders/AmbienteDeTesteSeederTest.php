@@ -20,10 +20,6 @@ use ReflectionClass;
 use RuntimeException;
 use Tests\TestCase;
 
-use function basename;
-use function glob;
-use function str_replace;
-
 class AmbienteDeTesteSeederTest extends TestCase
 {
     use RefreshDatabase;

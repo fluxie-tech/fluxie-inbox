@@ -12,8 +12,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Throwable;
 
-use function count;
-
 /**
  * Zera a instalação (banco, bancos guardados, mídias, backups, arquivos locais, filas, cache, sessões de login e sessões do WAHA) em manutenção e a devolve ao
  * /instalar. Cada passo é idempotente: o `--continue` do comando repete os passos depois de uma falha.

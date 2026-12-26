@@ -28,17 +28,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
-use function count;
-use function fseek;
-use function in_array;
-use function mb_strlen;
-use function parse_url;
-use function rawurldecode;
-use function rawurlencode;
-use function str_contains;
-use function str_repeat;
-use function stream_get_contents;
-
 class ResolveMessageMediaJobTest extends TestCase
 {
     use RefreshDatabase;

@@ -11,9 +11,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
-use function str_contains;
-use function str_ends_with;
-
 class WahaPhoneNumbersTest extends TestCase
 {
     use RefreshDatabase;

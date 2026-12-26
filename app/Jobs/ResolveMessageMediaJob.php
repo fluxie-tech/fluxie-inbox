@@ -19,17 +19,6 @@ use Illuminate\Support\Str;
 use League\Flysystem\FilesystemException;
 use RuntimeException;
 
-use function array_filter;
-use function array_map;
-use function array_unique;
-use function array_values;
-use function explode;
-use function fclose;
-use function pathinfo;
-use function str_contains;
-use function stream_copy_to_stream;
-use function trim;
-
 /**
  * Descobre qual arquivo do WAHA é o desta mídia e grava o nome que existe de fato. O WAHA guarda o arquivo como
  * `{id serializado}.{extensão}` e o `media.filename` do evento nem sempre coincide, então os nomes candidatos são

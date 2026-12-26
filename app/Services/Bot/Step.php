@@ -4,8 +4,6 @@ namespace App\Services\Bot;
 
 use Carbon\CarbonImmutable;
 
-use function max;
-
 /** O que um bloco decidiu: seguir por uma porta, esperar o cliente, sair para a fila ou parar (o próprio bloco já encerrou a sessão). */
 final class Step
 {

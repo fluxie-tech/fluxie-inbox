@@ -11,8 +11,6 @@ use App\Settings\SettingStore;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-use function in_array;
-
 /** Aplica o segmento escolhido no assistente, tudo ou nada: Distribuidora instala os padrões; Em branco só grava as marcas. */
 final class ApplySegment
 {

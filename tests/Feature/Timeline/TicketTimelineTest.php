@@ -16,9 +16,6 @@ use Illuminate\Support\Collection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_map;
-use function range;
-
 class TicketTimelineTest extends TestCase
 {
     use RefreshDatabase;

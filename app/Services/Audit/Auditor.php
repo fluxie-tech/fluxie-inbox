@@ -8,8 +8,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-use function mb_substr;
-
 /**
  * Grava uma linha da auditoria do sistema. Nunca lança: um problema de auditoria não pode trancar o login nem a restauração do banco
  * (custo: o evento some e só o log avisa). O `$detail` nunca leva senha nem token.

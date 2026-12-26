@@ -15,11 +15,6 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-use function assert;
-use function in_array;
-use function is_int;
-use function is_string;
-
 /** O sino do menu: os alertas guardados dos últimos 7 dias, com contador de não lidos. */
 class Bell extends Component
 {

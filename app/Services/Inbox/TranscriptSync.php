@@ -8,16 +8,6 @@ use App\Models\TicketNote;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
-use function array_column;
-use function array_diff;
-use function array_filter;
-use function array_key_last;
-use function array_map;
-use function array_unique;
-use function array_values;
-use function filter_var;
-use function max;
-
 /**
  * A decisão do casco da conversa a cada evento: quais páginas avisar, se as páginas foram reconstruídas ou seladas e o estado novo.
  * Não conhece Livewire: recebe o estado `#[Locked]` do casco e devolve o novo.

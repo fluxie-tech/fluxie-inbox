@@ -12,8 +12,6 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use stdClass;
 
-use function assert;
-
 #[Title('Anexos e retenção')]
 class Retention extends Component
 {

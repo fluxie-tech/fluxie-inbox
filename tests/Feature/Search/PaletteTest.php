@@ -16,12 +16,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_column;
-use function array_keys;
-use function mb_strlen;
-use function preg_replace;
-use function str_repeat;
-
 /** A busca Ctrl+K: telas, contatos e protocolos, sempre pelo que o usuário já pode ver. */
 class PaletteTest extends TestCase
 {

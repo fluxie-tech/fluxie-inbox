@@ -14,11 +14,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-use function basename;
-use function is_string;
-use function pathinfo;
-use function trim;
-
 /** As mensagens de texto e de mídia que o bot grava e despacha no ticket. */
 final class LiveMessages
 {

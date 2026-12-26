@@ -4,15 +4,6 @@ namespace App\Services\Backup\Restore;
 
 use Illuminate\Support\Facades\Cache;
 
-use function array_filter;
-use function array_find_key;
-use function array_map;
-use function count;
-use function in_array;
-use function is_array;
-use function is_string;
-use function min;
-
 /**
  * O andamento da restauração, no Redis (cache) e não no banco, porque o banco troca no meio. Não guarda usuário, arquivo nem
  * segredo: a página de andamento é pública de propósito (ela precisa abrir durante a manutenção).

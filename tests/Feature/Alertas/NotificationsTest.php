@@ -16,11 +16,6 @@ use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
-use function array_diff;
-use function array_keys;
-use function get_class;
-use function str_contains;
-
 class NotificationsTest extends TestCase
 {
     use RefreshDatabase;

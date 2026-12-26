@@ -19,9 +19,6 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-use function filter_var;
-use function in_array;
-
 #[Title('Contatos')]
 class Index extends Component
 {

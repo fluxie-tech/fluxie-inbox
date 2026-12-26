@@ -2,9 +2,6 @@
 
 namespace App\Services\Google;
 
-use function array_flip;
-use function array_intersect_key;
-
 /** O corpo do PATCH: só os campos da máscara, com o que o Google já tem somado ou preservado (nunca apagado). */
 final class GooglePatchBody
 {

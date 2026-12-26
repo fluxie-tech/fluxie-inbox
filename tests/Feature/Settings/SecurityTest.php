@@ -13,10 +13,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_column;
-use function json_encode;
-use function time;
-
 class SecurityTest extends TestCase
 {
     use RefreshDatabase;

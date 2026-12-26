@@ -17,9 +17,6 @@ use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function str_contains;
-use function urldecode;
-
 class FillContactNameTest extends TestCase
 {
     use RefreshDatabase;

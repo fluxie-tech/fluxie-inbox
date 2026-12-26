@@ -21,9 +21,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_key_exists;
-use function array_map;
-
 /** A regra global: a requisição redesenha se qualquer chamada não pediu `skipRender()` (a mesma do `#[Renderless]`). */
 class RenderIfAnyCallRendersTest extends TestCase
 {

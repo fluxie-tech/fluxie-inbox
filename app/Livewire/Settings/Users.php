@@ -19,10 +19,6 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-use function array_filter;
-use function array_values;
-use function filter_var;
-
 #[Title('Usuários')]
 class Users extends Component
 {

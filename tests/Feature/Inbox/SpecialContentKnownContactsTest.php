@@ -7,8 +7,6 @@ use App\Services\Inbox\SpecialContent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-use function ksort;
-
 /** Quais dos cartões de contato de uma página já são contato cadastrado (uma consulta só). */
 class SpecialContentKnownContactsTest extends TestCase
 {

@@ -9,8 +9,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-use function is_numeric;
-
 /**
  * O id da última mensagem do cliente (com id do WhatsApp) de cada ticket: a marca que o `Presence::markSeen` compara com o último
  * visto enviado para nem consultar o banco. Marca ausente (cache limpo, expirada ou apagada) faz o visto consultar como sempre.

@@ -9,8 +9,6 @@ use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaContacts;
 use Illuminate\Support\Facades\Cache;
 
-use function str_starts_with;
-
 /**
  * Guarda a URL da foto de perfil do contato (a do CDN do WhatsApp). A foto em si nunca é baixada nem gravada: a tela a recebe pela
  * rota que a repassa em memória (ver `ContactPhotoProxy`). O WAHA guarda a URL por 24 h, então o ritmo é de uma checagem por dia.

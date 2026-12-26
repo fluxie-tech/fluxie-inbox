@@ -11,12 +11,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
-use function array_map;
-use function file_get_contents;
-use function iterator_to_array;
-use function json_decode;
-use function range;
-
 class WahaMessagesTest extends TestCase
 {
     use RefreshDatabase;

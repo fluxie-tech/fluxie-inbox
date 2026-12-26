@@ -15,10 +15,6 @@ use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_column;
-use function range;
-use function substr;
-
 /** A decisão do casco da conversa, direto na classe: quem avisar, o que reconstruir e o que selar. */
 class TranscriptSyncTest extends TestCase
 {

@@ -13,11 +13,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_keys;
-use function range;
-use function str_repeat;
-use function substr;
-
 class BusinessHoursPageTest extends TestCase
 {
     use RefreshDatabase;

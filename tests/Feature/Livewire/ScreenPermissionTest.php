@@ -40,8 +40,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function preg_match;
-
 /**
  * Cada tela confere a permissão em cada ação, além do `can:` da rota: quem perdeu o papel com a tela aberta, ou forja a chamada, leva
  * 403 e nada é gravado.

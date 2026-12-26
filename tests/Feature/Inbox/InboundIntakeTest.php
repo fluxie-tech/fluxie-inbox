@@ -18,9 +18,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
-use function array_merge;
-use function uniqid;
-
 /** O caminho de entrada da mensagem do cliente: o que o evento, o ticket, a linha e o anúncio deixam para trás. */
 class InboundIntakeTest extends TestCase
 {

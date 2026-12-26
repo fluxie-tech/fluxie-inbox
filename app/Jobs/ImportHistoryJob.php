@@ -16,10 +16,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
 
-use function array_map;
-use function assert;
-use function is_int;
-
 /** A importação inicial do histórico de um canal: roda uma vez, na primeira conexão, na fila `history`. */
 class ImportHistoryJob implements ShouldBeUnique, ShouldQueue
 {

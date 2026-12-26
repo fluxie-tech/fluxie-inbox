@@ -11,8 +11,6 @@ use App\Policies\TicketPolicy;
 use App\Services\Inbox\RoutingLocks;
 use Illuminate\Support\Facades\DB;
 
-use function assert;
-
 class ReopenTicket
 {
     /**

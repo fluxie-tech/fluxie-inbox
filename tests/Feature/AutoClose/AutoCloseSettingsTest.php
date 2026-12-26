@@ -10,8 +10,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function str_repeat;
-
 class AutoCloseSettingsTest extends TestCase
 {
     use RefreshDatabase;

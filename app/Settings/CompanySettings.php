@@ -5,12 +5,6 @@ namespace App\Settings;
 use App\Enums\AccentPalette;
 use App\Services\Media\AvatarStorage;
 
-use function array_column;
-use function array_key_exists;
-use function in_array;
-use function is_int;
-use function is_string;
-
 /** Dados da empresa em `settings`: nome (usado na assinatura), modelo da assinatura e o SLA de primeira resposta. */
 final class CompanySettings
 {

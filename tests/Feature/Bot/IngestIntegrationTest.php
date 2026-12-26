@@ -31,10 +31,6 @@ use Illuminate\Support\Facades\Queue;
 use RuntimeException;
 use Tests\TestCase;
 
-use function array_merge;
-use function range;
-use function uniqid;
-
 class IngestIntegrationTest extends TestCase
 {
     use RefreshDatabase;

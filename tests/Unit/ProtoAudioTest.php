@@ -6,13 +6,6 @@ use App\Services\Inbox\ProtoAudio;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-use function array_fill;
-use function array_map;
-use function base64_encode;
-use function chr;
-use function implode;
-use function range;
-
 class ProtoAudioTest extends TestCase
 {
     /** 64 valores crescentes de 0 a 63: onda válida e sem repetição. */

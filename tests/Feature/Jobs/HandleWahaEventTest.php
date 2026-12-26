@@ -20,8 +20,6 @@ use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function str_ends_with;
-
 class HandleWahaEventTest extends TestCase
 {
     use RefreshDatabase;

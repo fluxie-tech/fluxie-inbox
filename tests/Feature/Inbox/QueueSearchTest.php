@@ -15,9 +15,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function mb_strlen;
-use function str_repeat;
-
 /** A busca da Fila: nome, telefone e protocolo, sobre o que o usuário já vê (mesma regra do Histórico). */
 class QueueSearchTest extends TestCase
 {

@@ -14,8 +14,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function str_contains;
-
 class InboxGoBackTest extends TestCase
 {
     use RefreshDatabase;

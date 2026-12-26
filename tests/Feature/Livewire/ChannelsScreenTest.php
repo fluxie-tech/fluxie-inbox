@@ -20,14 +20,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_unique;
-use function array_values;
-use function range;
-use function str_contains;
-use function str_ends_with;
-use function str_repeat;
-use function str_starts_with;
-
 class ChannelsScreenTest extends TestCase
 {
     use RefreshDatabase;

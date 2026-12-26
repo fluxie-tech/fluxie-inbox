@@ -5,12 +5,6 @@ namespace Tests\Unit;
 use App\Services\Inbox\OggOpus;
 use PHPUnit\Framework\TestCase;
 
-use function chr;
-use function pack;
-use function str_repeat;
-use function strpos;
-use function substr;
-
 class OggOpusTest extends TestCase
 {
     /** O começo de um OGG/Opus: página `OggS` de 27 bytes + 1 segmento, e o `OpusHead` no byte 28. */

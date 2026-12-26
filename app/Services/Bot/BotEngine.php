@@ -10,8 +10,6 @@ use App\Models\User;
 use App\Models\WorkflowVersion;
 use App\Services\Bot\Nodes\NodeFactory;
 
-use function trim;
-
 /**
  * Conduz a conversa do cliente pelo grafo publicado. Uma sessão por ticket; o ticket fica `pendente` até o bot
  * entregá-lo à fila de um setor (`aguardando`) ou encerrá-lo. Quem chama garante que só uma execução por ticket roda

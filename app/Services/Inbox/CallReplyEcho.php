@@ -5,9 +5,6 @@ namespace App\Services\Inbox;
 use App\Models\WahaEvent;
 use App\Settings\CallSettings;
 
-use function is_array;
-use function is_string;
-
 /**
  * O eco da resposta automática de ligação recusada (app `calls` do WAHA): não é conversa nem trabalho humano.
  */

@@ -6,9 +6,6 @@ use App\Services\Bot\BotRun;
 use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Step;
 
-use function max;
-use function min;
-
 /** Pausa de 1 a 30 s mostrando "digitando…" ao cliente. */
 final class EsperarNode extends Node
 {

@@ -23,11 +23,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_merge;
-use function str_starts_with;
-use function strip_tags;
-use function substr_count;
-
 class OutboxResendTest extends TestCase
 {
     use RefreshDatabase;

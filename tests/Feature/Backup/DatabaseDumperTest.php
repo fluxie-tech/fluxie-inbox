@@ -14,20 +14,6 @@ use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyTimeo
 use Symfony\Component\Process\Process as SymfonyProcess;
 use Tests\TestCase;
 
-use function array_search;
-use function array_slice;
-use function file_get_contents;
-use function file_put_contents;
-use function implode;
-use function in_array;
-use function is_dir;
-use function mkdir;
-use function preg_quote;
-use function str_contains;
-use function time;
-use function touch;
-use function unlink;
-
 class DatabaseDumperTest extends TestCase
 {
     use FakesPgDump;

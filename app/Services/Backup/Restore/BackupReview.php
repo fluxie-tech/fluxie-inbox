@@ -5,8 +5,6 @@ namespace App\Services\Backup\Restore;
 use Illuminate\Http\UploadedFile;
 use Throwable;
 
-use function number_format;
-
 /** A leitura de um backup (ou de um banco guardado) para a conferência que o admin faz antes de restaurar. */
 class BackupReview
 {

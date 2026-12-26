@@ -22,9 +22,6 @@ use PDOException;
 use Tests\Concerns\WaitsOnPostgresLocks;
 use Tests\TestCase;
 
-use function str_contains;
-use function str_starts_with;
-
 /**
  * O Postgres pode abortar a transação por deadlock com o bot; a ação repete. O Laravel só repete na transação mais externa,
  * por isso sem RefreshDatabase (a transação do teste viraria a externa e a repetição não agiria).

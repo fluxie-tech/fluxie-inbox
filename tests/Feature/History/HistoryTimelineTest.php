@@ -20,12 +20,6 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_filter;
-use function array_map;
-use function array_values;
-use function range;
-use function str_contains;
-
 class HistoryTimelineTest extends TestCase
 {
     use RefreshDatabase;

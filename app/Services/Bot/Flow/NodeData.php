@@ -4,17 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Bot\Flow;
 
-use function abs;
-use function array_map;
-use function array_values;
-use function in_array;
-use function is_array;
-use function is_float;
-use function is_int;
-use function is_numeric;
-use function is_string;
-use function trim;
-
 /** Os dados de um bloco como vêm do grafo (não confiáveis): cada leitura devolve o tipo pedido ou o padrão, nunca quebra. */
 final class NodeData
 {

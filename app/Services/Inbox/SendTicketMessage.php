@@ -12,8 +12,6 @@ use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaMedia;
 use Throwable;
 
-use function base64_encode;
-
 /**
  * Envia um texto do painel para o cliente do ticket, em dois passos.
  *

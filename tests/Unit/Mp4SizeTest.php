@@ -5,17 +5,6 @@ namespace Tests\Unit;
 use App\Services\Inbox\Mp4Size;
 use Tests\TestCase;
 
-use function chr;
-use function file_put_contents;
-use function implode;
-use function pack;
-use function str_repeat;
-use function strlen;
-use function substr;
-use function sys_get_temp_dir;
-use function tempnam;
-use function unlink;
-
 /**
  * Os arquivos são montados byte a byte aqui. O enchimento é sempre diferente de zero (0xAB) para que uma leitura deslocada veja outro
  * valor. Com o Laravel no ar, o aviso do unpack() vira ErrorException: é assim que a produção o vê.

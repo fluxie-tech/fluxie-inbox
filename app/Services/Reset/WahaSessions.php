@@ -9,10 +9,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 
-use function array_unique;
-use function is_array;
-use function is_string;
-
 /** As sessões do WAHA no zerar: quais são, se o WAHA responde e a desconexão delas. */
 class WahaSessions
 {

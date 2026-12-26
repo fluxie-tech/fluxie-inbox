@@ -17,8 +17,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function json_encode;
-
 class InboxQueueComponentTest extends TestCase
 {
     use RefreshDatabase;

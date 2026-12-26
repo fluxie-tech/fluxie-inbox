@@ -2,17 +2,6 @@
 
 namespace App\Services\Google;
 
-use function array_combine;
-use function array_filter;
-use function array_flip;
-use function array_intersect_key;
-use function array_keys;
-use function array_map;
-use function is_array;
-use function is_int;
-use function is_string;
-use function usort;
-
 /** Os valores que o dono guardou na agenda do Google (só itens da fonte CONTACT; o perfil público da pessoa não conta). */
 final readonly class GoogleAgenda
 {

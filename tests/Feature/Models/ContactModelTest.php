@@ -7,9 +7,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function sha1;
-use function substr;
-
 class ContactModelTest extends TestCase
 {
     use RefreshDatabase;

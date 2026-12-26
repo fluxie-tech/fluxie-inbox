@@ -15,8 +15,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-use function trim;
-
 #[Title('Canais')]
 class Channels extends Component
 {

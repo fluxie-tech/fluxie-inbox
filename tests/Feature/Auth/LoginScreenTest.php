@@ -9,8 +9,6 @@ use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-use function substr_count;
-
 class LoginScreenTest extends TestCase
 {
     use RefreshDatabase;

@@ -6,9 +6,6 @@ namespace App\Services\Backup;
 
 use Carbon\CarbonImmutable;
 
-use function array_map;
-use function str_split;
-
 /** A data no nome dos arquivos de backup e dos bancos guardados: `AAAAMMDDHHMM`, no fuso de exibição. */
 final class BackupStamp
 {

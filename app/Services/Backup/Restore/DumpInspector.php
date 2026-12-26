@@ -8,11 +8,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Throwable;
 
-use function preg_match;
-use function preg_split;
-use function rtrim;
-use function str_starts_with;
-
 /**
  * Lê o cabeçalho de um dump e confere que ele só tem o que este sistema gera. O `pg_restore` executa o SQL do arquivo como
  * superusuário, então um dump com função, gatilho ou outra extensão rodaria código no servidor de banco: a lista de permissão

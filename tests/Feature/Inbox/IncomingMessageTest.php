@@ -9,10 +9,6 @@ use Carbon\CarbonImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_key_first;
-use function array_merge;
-use function str_repeat;
-
 /** Como o evento do WAHA vira a mensagem que se grava: o que é lido, o que é ignorado e os limites do que vem de fora. */
 class IncomingMessageTest extends TestCase
 {

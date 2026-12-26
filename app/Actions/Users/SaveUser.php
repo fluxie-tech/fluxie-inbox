@@ -11,12 +11,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
-use function array_intersect;
-use function array_key_exists;
-use function array_keys;
-use function in_array;
-use function trim;
-
 /** Grava o usuário do formulário de Configurações e audita o que mudou (nunca a senha). A tela autoriza e valida antes. */
 class SaveUser
 {

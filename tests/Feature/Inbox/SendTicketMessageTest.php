@@ -26,9 +26,6 @@ use Illuminate\Support\Sleep;
 use RuntimeException;
 use Tests\TestCase;
 
-use function str_ends_with;
-use function strtotime;
-
 class SendTicketMessageTest extends TestCase
 {
     use RefreshDatabase;

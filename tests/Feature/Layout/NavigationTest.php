@@ -12,12 +12,6 @@ use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_filter;
-use function array_map;
-use function array_values;
-use function is_string;
-use function str_starts_with;
-
 class NavigationTest extends TestCase
 {
     use RefreshDatabase;

@@ -2,10 +2,6 @@
 
 namespace App\Services\Inbox;
 
-use function preg_match;
-use function str_contains;
-use function trim;
-
 /**
  * O que o evento do WAHA diz sobre o anexo. `ref` é o nome do arquivo no WAHA e é nulo quando o evento não o traz;
  * `name` é o nome para mostrar ao atendente (o nome original do documento, ou o do local numa localização).

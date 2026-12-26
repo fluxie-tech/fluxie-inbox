@@ -8,9 +8,6 @@ use Livewire\ComponentHook;
 use Livewire\Features\SupportEvents\SupportEvents;
 use Livewire\Mechanisms\DataStore;
 
-use function is_int;
-use function is_string;
-
 /**
  * O `skipRender()` de uma chamada vale para a requisição inteira no Livewire, e com vários eventos agrupados o que o componente
  * ignora apagaria o redesenho do que ele trata. Aqui a requisição só pula o render se todas as chamadas pediram (a regra do `#[Renderless]`).

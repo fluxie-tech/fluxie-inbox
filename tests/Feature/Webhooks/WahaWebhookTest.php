@@ -13,10 +13,6 @@ use Illuminate\Testing\TestResponse;
 use RuntimeException;
 use Tests\TestCase;
 
-use function array_merge;
-use function hash_hmac;
-use function json_encode;
-
 class WahaWebhookTest extends TestCase
 {
     use RefreshDatabase;

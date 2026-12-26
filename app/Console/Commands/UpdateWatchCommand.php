@@ -19,9 +19,6 @@ use Illuminate\Support\Facades\Notification;
 use LogicException;
 use Throwable;
 
-use function array_diff;
-use function array_keys;
-
 /**
  * Vigia da atualização (a cada minuto, no scheduler que sobe junto com a versão nova): fecha, devolve ou dá por falha a que
  * ficou aberta, e avisa os admins uma vez de todo estado final. Nunca reinicia nem apaga nada no Coolify.

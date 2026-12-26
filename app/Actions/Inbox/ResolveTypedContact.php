@@ -11,9 +11,6 @@ use App\Services\Inbox\WhatsAppNumber;
 use App\Support\PhoneFormat;
 use Illuminate\Support\Facades\DB;
 
-use function explode;
-use function str_ends_with;
-
 /** Telefone digitado na "Nova conversa": confere no WhatsApp antes de cadastrar, para um número sem conta não virar contato. */
 final class ResolveTypedContact
 {

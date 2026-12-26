@@ -18,9 +18,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function preg_replace;
-use function trim;
-
 /** A linha de baixo do cabeçalho da conversa: protocolo, telefone, canal, setor e responsável. */
 class InboxHeaderLineTest extends TestCase
 {

@@ -4,9 +4,6 @@ namespace App\Services\Update;
 
 use RuntimeException;
 
-use function is_string;
-use function preg_match;
-
 /** Falha ao falar com o Coolify, com mensagem em português para mostrar ao admin. Nunca carrega o token. */
 final class CoolifyException extends RuntimeException
 {

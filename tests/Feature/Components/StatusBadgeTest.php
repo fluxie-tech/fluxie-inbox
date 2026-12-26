@@ -10,8 +10,6 @@ use InvalidArgumentException;
 use Tests\TestCase;
 use Throwable;
 
-use function trim;
-
 class StatusBadgeTest extends TestCase
 {
     /** O Blade embrulha a exceção do componente em `ViewException`: a original está no fim da cadeia de `getPrevious()`. */

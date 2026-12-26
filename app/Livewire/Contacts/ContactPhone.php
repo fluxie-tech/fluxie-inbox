@@ -12,8 +12,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-use function assert;
-
 /** Número de WhatsApp da ficha com a correção (só administrador e supervisor; a ficha de histórico não corrige). */
 class ContactPhone extends Component
 {

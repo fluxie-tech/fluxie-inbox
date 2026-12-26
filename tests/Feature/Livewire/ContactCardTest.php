@@ -25,13 +25,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_fill;
-use function json_encode;
-use function range;
-use function sprintf;
-use function str_contains;
-use function str_repeat;
-
 class ContactCardTest extends TestCase
 {
     use RefreshDatabase;

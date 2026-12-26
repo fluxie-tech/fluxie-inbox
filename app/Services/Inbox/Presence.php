@@ -13,8 +13,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Throwable;
 
-use function max;
-
 /**
  * Presença humana ao responder: visto, digitando e, depois de um tempo sem envios, offline.
  * Tudo é melhor esforço: uma falha aqui vai para o log e nunca derruba o envio.

@@ -11,15 +11,6 @@ use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
-use function explode;
-use function in_array;
-use function is_int;
-use function parse_url;
-use function str_ends_with;
-use function strlen;
-use function strtolower;
-use function trim;
-
 /**
  * Mostra a foto do contato sem guardá-la: busca a URL do CDN do WhatsApp (guardada em `contacts.avatar_url`) e repassa os bytes
  * da memória ao navegador. O navegador nunca fala com o CDN e nada vai para disco. URL vencida some da tela (monograma) e pede

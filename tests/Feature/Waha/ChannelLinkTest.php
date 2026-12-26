@@ -10,8 +10,6 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-use function str_ends_with;
-
 class ChannelLinkTest extends TestCase
 {
     use RefreshDatabase;

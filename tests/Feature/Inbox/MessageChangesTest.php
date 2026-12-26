@@ -21,8 +21,6 @@ use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function uniqid;
-
 /** Reação, edição e apagamento de uma mensagem que já existe: formatos conferidos nos DTOs do WAHA. */
 class MessageChangesTest extends TestCase
 {

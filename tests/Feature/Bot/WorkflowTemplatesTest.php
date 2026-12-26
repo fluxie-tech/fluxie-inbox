@@ -21,12 +21,6 @@ use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
-use function array_column;
-use function array_filter;
-use function array_map;
-use function array_values;
-use function md5;
-
 class WorkflowTemplatesTest extends TestCase
 {
     use BuildsBotFlows;

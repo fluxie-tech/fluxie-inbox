@@ -14,8 +14,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
-use function str_contains;
-
 class PullContactFromGoogleTest extends TestCase
 {
     use RefreshDatabase;

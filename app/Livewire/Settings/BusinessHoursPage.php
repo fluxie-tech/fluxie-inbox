@@ -16,20 +16,6 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-use function array_filter;
-use function array_key_exists;
-use function array_map;
-use function array_values;
-use function count;
-use function filter_var;
-use function intdiv;
-use function is_string;
-use function sort;
-use function strcmp;
-use function substr;
-use function trim;
-use function usort;
-
 #[Title('Horário e SLA')]
 class BusinessHoursPage extends Component
 {

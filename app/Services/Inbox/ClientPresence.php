@@ -8,10 +8,6 @@ use App\Models\Ticket;
 use App\Services\Waha\WahaChat;
 use Illuminate\Support\Facades\Cache;
 
-use function array_map;
-use function is_array;
-use function is_string;
-
 /**
  * Presença do cliente (`presence.update` do WAHA): o estado atual vive no cache com TTL, o aviso vai pelo Reverb e nada
  * é gravado no banco. Quem não compartilha presença simplesmente não aparece.

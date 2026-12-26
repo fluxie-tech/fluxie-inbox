@@ -10,9 +10,6 @@ use App\Models\WahaEvent;
 use App\Support\WaMessageId;
 use Illuminate\Support\Facades\DB;
 
-use function is_array;
-use function is_string;
-
 /**
  * Aplica um `message.ack` do WAHA na mensagem correspondente.
  *

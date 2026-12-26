@@ -7,20 +7,6 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
-use function basename;
-use function dirname;
-use function file_get_contents;
-use function glob;
-use function preg_match;
-use function preg_match_all;
-use function preg_quote;
-use function preg_replace;
-use function str_ends_with;
-use function str_replace;
-use function strlen;
-use function substr;
-use function substr_count;
-
 /** Convenções de view que evitam defeito: CSP do Alpine, leitura, alvo de toque, layout e o diálogo de confirmação. */
 class ViewConventionsTest extends TestCase
 {

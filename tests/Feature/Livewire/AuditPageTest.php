@@ -17,11 +17,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function preg_quote;
-use function range;
-use function str_repeat;
-use function trim;
-
 class AuditPageTest extends TestCase
 {
     use RefreshDatabase;

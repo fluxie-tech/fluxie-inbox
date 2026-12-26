@@ -11,8 +11,6 @@ use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function str_replace;
-
 class ContactSyncStatusTest extends TestCase
 {
     use RefreshDatabase;

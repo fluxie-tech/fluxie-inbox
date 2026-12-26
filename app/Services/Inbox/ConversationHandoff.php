@@ -9,8 +9,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
-use function trim;
-
 /**
  * Recado da janela "Nova conversa" para o Inbox quando o contato já tinha conversa aberta: o aviso de quem é o ticket e, se o
  * usuário pode responder, o texto que ele digitou (que vai ao campo de resposta, sem ser enviado). Viaja no cache e não na sessão:

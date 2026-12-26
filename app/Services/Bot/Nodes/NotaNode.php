@@ -8,8 +8,6 @@ use App\Services\Bot\Step;
 use App\Services\Bot\Vars;
 use Illuminate\Support\Str;
 
-use function trim;
-
 /** Registra uma nota interna (só a equipe vê) com o que o bot coletou; variável que não existe vira vazio. */
 final class NotaNode extends Node
 {

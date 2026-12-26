@@ -15,13 +15,6 @@ use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyTimed
 use Symfony\Component\Process\Process as SymfonyProcess;
 use Tests\TestCase;
 
-use function file_get_contents;
-use function file_put_contents;
-use function preg_replace;
-use function strlen;
-use function sys_get_temp_dir;
-use function unlink;
-
 class DumpInspectorTest extends TestCase
 {
     private string $path;

@@ -19,8 +19,6 @@ use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_replace;
-
 class MuteSlaAlarmTest extends TestCase
 {
     use RefreshDatabase;

@@ -13,8 +13,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_replace;
-
 /** Quando a conversa (`Inbox`) se redesenha: só com evento dela; o resto é da Fila. */
 class InboxRenderRulesTest extends TestCase
 {

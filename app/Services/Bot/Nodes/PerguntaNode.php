@@ -8,8 +8,6 @@ use App\Services\Bot\BotRun;
 use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Step;
 
-use function in_array;
-
 /** Pergunta e guarda a resposta numa variável. Resposta fora da validação repete a pergunta até duas vezes. */
 final class PerguntaNode extends Node
 {

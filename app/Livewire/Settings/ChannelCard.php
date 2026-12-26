@@ -18,11 +18,6 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 use Throwable;
 
-use function in_array;
-use function preg_match;
-use function preg_replace;
-use function trim;
-
 /**
  * Um número de WhatsApp na tela de Canais: conexão, QR, pareamento e texto de teste.
  * `alerts-refresh` (o tempo real reconectou): redesenha e relê o canal, e o poll volta se ele não estiver WORKING (o `channel.status`

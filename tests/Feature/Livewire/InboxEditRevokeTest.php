@@ -20,9 +20,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function intdiv;
-use function preg_match;
-
 /** O menu da bolha: Editar e Apagar só aparecem na própria mensagem do painel e agem pelo WhatsApp. */
 class InboxEditRevokeTest extends TestCase
 {

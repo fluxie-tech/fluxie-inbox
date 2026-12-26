@@ -10,10 +10,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Vite;
 use Tests\TestCase;
 
-use function json_encode;
-use function sys_get_temp_dir;
-use function uniqid;
-
 class AssetVersionTest extends TestCase
 {
     use RefreshDatabase;

@@ -11,17 +11,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
-use function array_filter;
-use function array_flip;
-use function array_intersect_key;
-use function array_keys;
-use function explode;
-use function in_array;
-use function is_array;
-use function is_int;
-use function is_string;
-use function trim;
-
 /**
  * Uma mensagem do WAHA já lida e validada: só existe quando há o que gravar.
  */

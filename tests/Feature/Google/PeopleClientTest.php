@@ -14,16 +14,6 @@ use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_keys;
-use function array_map;
-use function count;
-use function parse_str;
-use function parse_url;
-use function range;
-use function str_contains;
-use function str_starts_with;
-use function urldecode;
-
 class PeopleClientTest extends TestCase
 {
     private const BASE = 'https://people.googleapis.com/v1';

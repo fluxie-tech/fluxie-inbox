@@ -14,10 +14,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function bin2hex;
-use function random_bytes;
-use function strtoupper;
-
 /** Quem pode responder, reagir, editar e apagar cada mensagem. Tudo exige poder responder ao ticket. */
 class MessagePolicyTest extends TestCase
 {

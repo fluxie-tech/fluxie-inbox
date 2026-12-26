@@ -2,14 +2,6 @@
 
 namespace App\Services\Bot\Flow;
 
-use function array_map;
-use function count;
-use function in_array;
-use function max;
-use function range;
-use function str_contains;
-use function str_starts_with;
-
 /** Os blocos do workflow. O valor é o `type` gravado no grafo. */
 enum NodeType: string
 {

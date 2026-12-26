@@ -4,11 +4,6 @@ namespace App\Support;
 
 use App\Models\User;
 
-use function array_filter;
-use function array_values;
-use function explode;
-use function in_array;
-
 /**
  * A lista única do que o menu mostra. A sidebar e a navegação das páginas de configuração leem daqui; o portão
  * de cada rota (`can:*` em `routes/web.php`) continua sendo a barreira real, e esta lista só decide o que aparece.

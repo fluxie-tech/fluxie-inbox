@@ -16,11 +16,6 @@ use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function range;
-use function str_contains;
-use function uniqid;
-use function urldecode;
-
 class SyncContactPhotoTest extends TestCase
 {
     use RefreshDatabase;

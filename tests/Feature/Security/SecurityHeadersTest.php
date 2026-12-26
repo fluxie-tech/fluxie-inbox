@@ -6,11 +6,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function base64_encode;
-use function hash;
-use function preg_match;
-use function preg_match_all;
-
 class SecurityHeadersTest extends TestCase
 {
     use RefreshDatabase;

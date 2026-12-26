@@ -20,13 +20,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function getimagesizefromstring;
-use function imagecreatetruecolor;
-use function imagepng;
-use function ob_get_clean;
-use function ob_start;
-use function str_contains;
-
 class CompanyLogoTest extends TestCase
 {
     use RefreshDatabase;

@@ -7,15 +7,6 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
-use function array_diff_key;
-use function array_keys;
-use function dirname;
-use function file_get_contents;
-use function json_decode;
-use function preg_match_all;
-use function rtrim;
-use function str_starts_with;
-
 /** A imagem roda `composer install --no-dev`: classe importada em `app/` não pode vir só de pacote de desenvolvimento. */
 class ProductionDependenciesTest extends TestCase
 {

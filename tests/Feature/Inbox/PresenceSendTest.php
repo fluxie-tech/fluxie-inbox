@@ -31,14 +31,6 @@ use Illuminate\Support\Sleep;
 use RuntimeException;
 use Tests\TestCase;
 
-use function count;
-use function is_string;
-use function preg_match;
-use function preg_quote;
-use function str_contains;
-use function str_ends_with;
-use function str_repeat;
-
 class PresenceSendTest extends TestCase
 {
     use RefreshDatabase;

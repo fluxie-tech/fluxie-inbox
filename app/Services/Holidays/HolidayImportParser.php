@@ -7,17 +7,6 @@ use App\Rules\NoControlChars;
 use Carbon\CarbonImmutable;
 use JsonException;
 
-use function array_is_list;
-use function count;
-use function in_array;
-use function is_array;
-use function is_string;
-use function json_decode;
-use function mb_strlen;
-use function preg_match;
-use function strtolower;
-use function trim;
-
 /** Lê o JSON de feriados (puro ou cercado por bloco Markdown) e devolve uma linha por item, com o erro dela quando houver. */
 class HolidayImportParser
 {

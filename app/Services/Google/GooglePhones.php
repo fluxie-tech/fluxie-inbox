@@ -4,14 +4,6 @@ namespace App\Services\Google;
 
 use App\Support\PhoneFormat;
 
-use function array_diff_key;
-use function array_intersect;
-use function array_map;
-use function array_merge;
-use function is_array;
-use function is_string;
-use function preg_replace;
-
 /** Telefones de uma atualização: os do app somados aos que o contato já tem no Google. */
 final class GooglePhones
 {

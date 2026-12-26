@@ -20,8 +20,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function substr_count;
-
 class ContactCardTagsTest extends TestCase
 {
     use RefreshDatabase;

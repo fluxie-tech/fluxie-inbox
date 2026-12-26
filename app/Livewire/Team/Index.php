@@ -17,11 +17,6 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use stdClass;
 
-use function assert;
-use function is_int;
-use function is_string;
-use function trim;
-
 /** Quem da equipe está online e em qual conversa (presença pelo navegador); carga, primeira resposta e SLA de hoje vêm do banco. */
 #[Title('Equipe')]
 class Index extends Component

@@ -7,14 +7,6 @@ use App\Services\Bot\Templates\Segments\Distribuidora;
 use App\Services\Bot\Templates\Template;
 use Illuminate\Support\Arr;
 
-use function array_find;
-use function array_map;
-use function array_merge;
-use function in_array;
-use function is_string;
-use function mb_strtolower;
-use function trim;
-
 /** Os modelos que "Novo workflow" oferece, na ordem em que aparecem. Cada um é só um grafo inicial: o resto é do editor. */
 final class WorkflowTemplates
 {

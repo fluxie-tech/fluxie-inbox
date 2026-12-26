@@ -8,13 +8,6 @@ use App\Enums\AuditAction;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
 
-use function array_filter;
-use function implode;
-use function is_array;
-use function is_int;
-use function is_string;
-use function trim;
-
 /** Uma linha da auditoria do sistema em frase. Só usa campos conhecidos do `detail`: o resto nunca vira texto. */
 final class AuditLogText
 {

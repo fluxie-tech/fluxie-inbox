@@ -24,10 +24,6 @@ use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
 
-use function array_unique;
-use function array_values;
-use function str_ends_with;
-
 class AgentTypingTest extends TestCase
 {
     use RefreshDatabase;

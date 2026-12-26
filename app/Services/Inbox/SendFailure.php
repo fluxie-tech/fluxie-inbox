@@ -7,10 +7,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Str;
 use Throwable;
 
-use function in_array;
-use function preg_match;
-use function str_starts_with;
-
 /**
  * Por que um envio ao WAHA não deu certo, e o que isso permite fazer: esperar, reenviar ou deixar quieto.
  *

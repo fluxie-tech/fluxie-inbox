@@ -2,9 +2,6 @@
 
 namespace App\Services\Bot\Answers;
 
-use function preg_match;
-use function sprintf;
-
 /**
  * Telefone brasileiro com DDD (10 ou 11 dígitos); aceita `+55` na frente. O celular de 11 dígitos começa com 9 depois do DDD.
  * Os pedaços do número podem vir separados por espaços e um ponto, hífen, barra ou sublinhado, mas não se juntam a outro número da frase.

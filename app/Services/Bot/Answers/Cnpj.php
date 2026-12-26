@@ -4,14 +4,6 @@ namespace App\Services\Bot\Answers;
 
 use Illuminate\Support\Str;
 
-use function array_reverse;
-use function array_unique;
-use function count;
-use function ord;
-use function sprintf;
-use function str_split;
-use function substr;
-
 /** CNPJ numérico ou alfanumérico (12 posições de 0-9 e A-Z, mais 2 dígitos): módulo 11 com valor do caractere igual ao ASCII menos 48. */
 final class Cnpj implements Answer
 {

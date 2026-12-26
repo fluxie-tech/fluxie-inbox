@@ -12,8 +12,6 @@ use Illuminate\Support\Facades\DB;
 use Tests\Concerns\WaitsOnPostgresLocks;
 use Tests\TestCase;
 
-use function str_contains;
-
 /** Duas conexões ao Postgres: a trava de quem etiqueta (dentro da transação do bot) não pode segurar mensagem nem ticket do contato. */
 class ContactTagsLockTest extends TestCase
 {

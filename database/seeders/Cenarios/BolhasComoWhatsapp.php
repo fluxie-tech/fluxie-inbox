@@ -16,13 +16,6 @@ use Database\Seeders\MensagensDeOntemEHoje;
 use Database\Seeders\SoRodaEmAmbienteDeTeste;
 use Illuminate\Database\Seeder;
 
-use function array_map;
-use function cos;
-use function range;
-use function round;
-use function sin;
-use function strlen;
-
 /**
  * Conversa em dois dias para conferir as bolhas como no WhatsApp: hora que cai para a linha de baixo, nome só na primeira
  * do grupo da equipe, bolha tracejada (enviada do celular), apagada, áudio com onda, figurinha solta com reação,

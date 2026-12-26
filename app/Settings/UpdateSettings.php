@@ -5,9 +5,6 @@ namespace App\Settings;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 
-use function is_array;
-use function is_string;
-
 /** O que a atualização pelo app guarda em `settings`: consulta às Releases, última versão vista, URL do painel e o token do Coolify (cifrado). */
 final class UpdateSettings
 {

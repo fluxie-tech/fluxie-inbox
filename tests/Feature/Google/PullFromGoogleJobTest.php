@@ -18,10 +18,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
-use function parse_url;
-use function str_contains;
-use function substr_count;
-
 class PullFromGoogleJobTest extends TestCase
 {
     use RefreshDatabase;

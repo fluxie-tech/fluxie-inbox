@@ -18,12 +18,6 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-use function assert;
-use function in_array;
-use function is_int;
-use function is_string;
-use function trim;
-
 /**
  * Tudo o que a Fila lê do banco para se desenhar: a lista aberta, as abas, os encerrados recentes, a presença do cliente e as etiquetas.
  */

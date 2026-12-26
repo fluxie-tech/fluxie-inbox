@@ -12,8 +12,6 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-use function uniqid;
-
 /** Número fora de faixa vindo do WAHA (1e30) não pode virar `(int)` com aviso: o PHP 8.5 o transforma em exceção e a mensagem se perde. */
 class NumerosAbsurdosDoWahaTest extends TestCase
 {

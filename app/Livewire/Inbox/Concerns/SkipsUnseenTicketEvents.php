@@ -5,10 +5,6 @@ namespace App\Livewire\Inbox\Concerns;
 use App\Models\Ticket;
 use Livewire\Attributes\On;
 
-use function filter_var;
-use function in_array;
-use function trim;
-
 /**
  * Os ouvintes da Fila que pulam o redesenho quando o evento não muda nada do que ela mostra (`ticket.updated`, `ticket.seen`,
  * `message.created`). O componente precisa de `user()`, `unchanged()` e das propriedades `tab`, `tagId`, `search`, `drawnIds`,

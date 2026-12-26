@@ -18,11 +18,6 @@ use Illuminate\Support\Facades\Notification;
 use RuntimeException;
 use Tests\TestCase;
 
-use function array_merge;
-use function file_get_contents;
-use function json_decode;
-use function str_contains;
-
 class ReleaseFeedTest extends TestCase
 {
     use RefreshDatabase;

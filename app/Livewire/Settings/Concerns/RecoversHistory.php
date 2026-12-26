@@ -8,8 +8,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 
-use function is_numeric;
-
 /**
  * As duas ações do cartão do canal que puxam mensagens do WhatsApp para dentro do sistema: recuperar uma janela de horas e
  * importar os últimos dias. Usa `channel` do componente. A recuperação manual deixa o resultado na chave de cache

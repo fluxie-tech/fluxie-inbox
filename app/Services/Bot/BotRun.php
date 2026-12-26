@@ -11,10 +11,6 @@ use App\Services\Inbox\BusinessHours;
 use App\Settings\CompanySettings;
 use Closure;
 
-use function is_int;
-use function is_scalar;
-use function str_starts_with;
-
 /** O contexto de uma execução: sessão, grafo e efeitos, mais o que os blocos precisam (falar, ler e gravar variáveis). */
 final class BotRun
 {

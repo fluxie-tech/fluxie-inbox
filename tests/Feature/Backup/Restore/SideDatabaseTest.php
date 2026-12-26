@@ -21,15 +21,6 @@ use Symfony\Component\Process\Process as SymfonyProcess;
 use Tests\Concerns\UsesOwnActiveDatabase;
 use Tests\TestCase;
 
-use function basename;
-use function end;
-use function glob;
-use function implode;
-use function in_array;
-use function microtime;
-use function str_contains;
-use function usleep;
-
 class SideDatabaseTest extends TestCase
 {
     use UsesOwnActiveDatabase;

@@ -18,8 +18,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_replace;
-
 class InboxSlaTest extends TestCase
 {
     use RefreshDatabase;

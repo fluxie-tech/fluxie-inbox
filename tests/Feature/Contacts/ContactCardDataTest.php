@@ -15,8 +15,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function range;
-
 class ContactCardDataTest extends TestCase
 {
     use RefreshDatabase;

@@ -11,7 +11,6 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 use function Illuminate\Support\defer;
-use function is_numeric;
 
 /**
  * "Digitando…" e "gravando áudio…" do atendente no painel. Roda na ação do Livewire, que enfileira as ações do componente: o aviso

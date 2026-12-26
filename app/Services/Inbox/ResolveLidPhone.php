@@ -9,9 +9,6 @@ use App\Services\Waha\WahaContacts;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-use function explode;
-use function preg_replace;
-
 /**
  * Descobre no WAHA o telefone de um contato que só tem o `@lid` e o grava pelo caminho normal (`ResolveContact`), que funde
  * o registro com o do telefone se já existir. Nunca lança: sem resposta, o contato segue como "Número oculto".

@@ -2,8 +2,6 @@
 
 namespace App\Services\Bot\Answers;
 
-use function preg_match;
-
 /** CEP de 8 dígitos (01310100, 01310-100, 01.310.100): só espaço e pontuação entre os pedaços, sem pular para outro número da frase. */
 final class Cep implements Answer
 {

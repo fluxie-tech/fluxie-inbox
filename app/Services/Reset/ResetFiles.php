@@ -7,9 +7,6 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
-use function count;
-use function is_dir;
-
 /** Os arquivos que o zerar apaga: locais (no request), mídias e backups (no job). */
 class ResetFiles
 {

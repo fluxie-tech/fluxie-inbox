@@ -9,11 +9,6 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_column;
-use function array_keys;
-use function array_values;
-use function implode;
-
 /**
  * Sem RefreshDatabase: `create index concurrently` não roda dentro da transação que ele abre.
  * Na suíte paralela, roda no banco base (sem trait de banco, não troca para `fluxie_test_test_N`).

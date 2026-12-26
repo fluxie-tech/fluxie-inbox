@@ -16,8 +16,6 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-use function hash_equals;
-
 /** Primeiro acesso: quem tem o código da instalação (`SETUP_CODE`) cria o administrador. */
 #[Title('Instalação')]
 #[Layout('layouts::auth')]

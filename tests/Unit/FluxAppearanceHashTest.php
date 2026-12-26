@@ -7,9 +7,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-use function base64_encode;
-use function hash;
-
 class FluxAppearanceHashTest extends TestCase
 {
     public function test_hash_e_o_sha256_do_conteudo_do_script(): void

@@ -2,15 +2,6 @@
 
 namespace App\Settings;
 
-use function array_filter;
-use function array_map;
-use function array_slice;
-use function array_unique;
-use function array_values;
-use function in_array;
-use function is_array;
-use function trim;
-
 /** Recusa de ligações em `settings`: a chave, o texto enviado ao cliente e os textos que já foram usados. */
 final class CallSettings
 {
@@ -29,7 +20,7 @@ final class CallSettings
     {
         $message = SettingStore::get('calls.message');
 
-        return \is_string($message) && $message !== '' ? $message : self::DEFAULT_MESSAGE;
+        return is_string($message) && $message !== '' ? $message : self::DEFAULT_MESSAGE;
     }
 
     /** Guarda o texto que sai quando ele muda; a recuperação reconhece com isso as respostas antigas que relê do WAHA. */

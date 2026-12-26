@@ -21,10 +21,6 @@ use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
-use function array_slice;
-use function str_contains;
-use function strtolower;
-
 class RoutingActionsTest extends TestCase
 {
     use RefreshDatabase;

@@ -22,8 +22,6 @@ use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
-use function preg_match;
-
 class BotSimulatorReadOnlyTest extends TestCase
 {
     use BuildsBotFlows;

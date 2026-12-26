@@ -4,14 +4,6 @@ namespace App\Settings;
 
 use App\Models\Ticket;
 
-use function array_key_exists;
-use function is_bool;
-use function is_int;
-use function is_string;
-use function mb_strlen;
-use function strtr;
-use function trim;
-
 /** Encerramento automático em `settings` (`auto_close.*`): quando avisar e encerrar chamado parado, e os textos enviados. */
 final class AutoCloseSettings
 {

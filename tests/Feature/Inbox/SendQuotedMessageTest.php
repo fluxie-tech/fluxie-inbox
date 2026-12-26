@@ -22,8 +22,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
-use function str_ends_with;
-
 /** Responder: o `reply_to` vai com o id completo da citada e o trecho fica guardado na mensagem enviada. */
 class SendQuotedMessageTest extends TestCase
 {

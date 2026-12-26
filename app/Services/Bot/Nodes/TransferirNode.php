@@ -8,8 +8,6 @@ use App\Services\Bot\BotRun;
 use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Step;
 
-use function is_numeric;
-
 /**
  * Entrega o ticket à fila: o setor do bloco ou, sem ele, o escolhido no menu. Setor que não recebe mais tickets cai na fila
  * padrão. Com "Fila geral", ignora o setor e deixa o ticket sem setor (fora do horário, por exemplo: o SLA só conta no

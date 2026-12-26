@@ -8,8 +8,6 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
-use function assert;
-
 /**
  * Recebe o recorte enviado por `<x-avatar-uploader>` (o navegador já reduz e enquadra) e o entrega como WebP quadrado.
  * O componente que usa a trait decide o que fazer com o resultado (foto do usuário, logo...).

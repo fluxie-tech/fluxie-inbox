@@ -13,12 +13,6 @@ use App\Services\Inbox\RoutingLocks;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
-use function array_key_exists;
-use function in_array;
-use function is_array;
-use function is_int;
-use function is_string;
-
 class UndoTicketChange
 {
     /** O aviso some em 6 s, mas pausa com mouse ou foco sobre ele: o prazo cobre essa pausa. Quem protege de verdade é a recusa por evento, mensagem ou nota posterior. */

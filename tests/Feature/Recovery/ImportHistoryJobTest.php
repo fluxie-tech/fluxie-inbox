@@ -21,8 +21,6 @@ use Mockery;
 use RuntimeException;
 use Tests\TestCase;
 
-use function serialize;
-
 class ImportHistoryJobTest extends TestCase
 {
     use RefreshDatabase;

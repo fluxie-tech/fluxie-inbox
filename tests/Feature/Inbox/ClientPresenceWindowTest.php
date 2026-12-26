@@ -20,10 +20,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
-use function array_merge;
-use function str_contains;
-use function str_ends_with;
-
 /** A mensagem de entrada ao vivo abre a janela `online` (a mesma do bot) e assina a presença do chat. */
 class ClientPresenceWindowTest extends TestCase
 {

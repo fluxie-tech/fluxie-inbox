@@ -18,10 +18,6 @@ use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Tests\TestCase;
 
-use function array_filter;
-use function array_key_first;
-use function str_repeat;
-
 /** O envio composto direto na ação: limites de texto e de legenda, freio de envios e arquivos recusados. */
 class SendComposedMessageTest extends TestCase
 {

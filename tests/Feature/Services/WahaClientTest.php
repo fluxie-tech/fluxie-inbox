@@ -12,11 +12,6 @@ use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_slice;
-use function base64_encode;
-use function str_contains;
-use function str_repeat;
-
 class WahaClientTest extends TestCase
 {
     use RefreshDatabase;

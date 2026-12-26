@@ -24,8 +24,6 @@ use Livewire\Livewire;
 use Mockery;
 use Tests\TestCase;
 
-use function json_encode;
-
 class SettingsAuditTest extends TestCase
 {
     use RefreshDatabase;

@@ -5,8 +5,6 @@ namespace App\Services\Waha;
 use App\Enums\ChannelStatus;
 use App\Models\Channel;
 
-use function is_string;
-
 /**
  * As operações da sessão do canal no WAHA que mudam o estado dele: iniciar, parar, desativar, apagar a sessão, consultá-la e
  * pedir o QR ou o código de pareamento. Cada uma age na mesma instância de `Channel` que recebe. As exceções do WAHA sobem;

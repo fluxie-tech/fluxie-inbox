@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
-use function array_keys;
-use function is_string;
-
 class RefreshChannelStatusCommandTest extends TestCase
 {
     use RefreshDatabase;

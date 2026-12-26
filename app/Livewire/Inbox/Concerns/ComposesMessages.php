@@ -21,10 +21,6 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 use Throwable;
 
-use function array_values;
-use function count;
-use function trim;
-
 /**
  * A barra de envio do inbox: texto, bandeja de arquivos e gravador de voz. O componente que usa precisa oferecer
  * `selected()` (o ticket na tela, já filtrado pela visibilidade), `user()` e `lookup()`.

@@ -6,8 +6,6 @@ use App\Support\TicketEventText;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_keys;
-
 class TicketEventVerbTest extends TestCase
 {
     /** @return array<string, array{string, string}> */

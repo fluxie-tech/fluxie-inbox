@@ -7,9 +7,6 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-use function is_string;
-use function trim;
-
 /**
  * As consultas de rede do pré-voo fora do Coolify: o GHCR (a imagem existe?) e o GitHub (o asset da Release). Nunca lança por
  * falha de rede: devolve texto em português ou `null`.

@@ -12,8 +12,6 @@ use App\Services\Bot\Vars;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-use function array_keys;
-
 class BuiltinVarsTest extends TestCase
 {
     use RefreshDatabase;

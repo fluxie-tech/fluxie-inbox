@@ -9,9 +9,6 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 
-use function mb_strlen;
-use function trim;
-
 /** O que a janela "Nova conversa" oferece: contatos da busca, canais ativos, setores do usuário e as escolhas já preenchidas. */
 final class NewConversationChoices
 {

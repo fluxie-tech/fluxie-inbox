@@ -20,9 +20,6 @@ use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function str_contains;
-use function str_ends_with;
-
 /** Incidente 16/12 (ticket 226): o WhatsApp registra o número sem o 9 e o entrega como LID; a nova conversa grava as duas identidades. */
 class NewConversationLidTest extends TestCase
 {

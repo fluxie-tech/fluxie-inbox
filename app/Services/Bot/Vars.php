@@ -4,10 +4,6 @@ namespace App\Services\Bot;
 
 use Closure;
 
-use function preg_match_all;
-use function strtolower;
-use function strtr;
-
 /** Troca `{{chave}}` pelo valor conhecido; chave desconhecida fica como está. Uma passada só: o valor inserido não é reinterpretado. */
 final class Vars
 {

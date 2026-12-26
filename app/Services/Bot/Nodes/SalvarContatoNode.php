@@ -6,9 +6,6 @@ use App\Services\Bot\BotRun;
 use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Step;
 
-use function in_array;
-use function trim;
-
 /** Grava uma variável num campo do contato (só nome, e-mail e empresa) e deixa o contato elegível ao envio ao Google. */
 final class SalvarContatoNode extends Node
 {

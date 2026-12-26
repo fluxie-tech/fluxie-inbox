@@ -12,8 +12,6 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-use function trim;
-
 #[Title('Etiquetas')]
 class Tags extends Component
 {

@@ -26,9 +26,6 @@ use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_slice;
-use function str_contains;
-
 class ReopenTicketTest extends TestCase
 {
     use RefreshDatabase;

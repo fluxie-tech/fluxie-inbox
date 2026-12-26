@@ -11,8 +11,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
 
-use function max;
-
 class CheckBackupHealthCommand extends Command
 {
     /** Um aviso de atraso por dia, no máximo: repetir de hora em hora viraria ruído. */
