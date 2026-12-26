@@ -25,10 +25,6 @@ document.addEventListener('alpine:init', () => {
         online(userId) {
             return this.list.some((m) => m.id === Number(userId));
         },
-
-        members() {
-            return this.list;
-        },
     });
 
     // Página de convidado não tem o meta (nem canal autorizado).

@@ -54,8 +54,7 @@ export function createActivity({ now, visible, signedIn, storage, send }) {
 
 // Sem `document` (teste no node) só as funções puras existem.
 if (typeof document !== 'undefined') {
-    const csrf = () => document.querySelector('[data-csrf]')?.getAttribute('data-csrf')
-        ?? document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+    const csrf = () => document.querySelector('[data-csrf]')?.getAttribute('data-csrf') ?? '';
 
     const onUse = createActivity({
         now: () => Date.now(),

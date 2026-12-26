@@ -6,6 +6,7 @@
 // webm-to-ogg.js); o que não puder virar é descartado e o atendente vê "Não foi possível preparar a gravação. Grave de novo."
 // (o WebM não vai ao servidor).
 
+import { formatTime } from './audio-memory.js';
 import { askConfirm } from './confirm-dialog.js';
 import { anchorFor, newSendKey, visibleMax } from './draft-store.js';
 import { VOICE_BITS_PER_SECOND, VOICE_CONSTRAINTS, recordableMime, voiceFile } from './voice-config.js';
@@ -39,9 +40,7 @@ document.addEventListener('alpine:init', () => {
         voiceKey: null,
 
         get clock() {
-            const minutes = Math.floor(this.seconds / 60);
-
-            return `${minutes}:${String(this.seconds % 60).padStart(2, '0')}`;
+            return formatTime(this.seconds);
         },
 
         setPhase(phase) {

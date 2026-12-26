@@ -50,6 +50,7 @@ export function categoryOf(type) {
 
 const MAX_LINE = 60;
 const OPS = { igual: 'é igual a', diferente: 'é diferente de', contem: 'contém', preenchida: 'está preenchida' };
+const nameOf = (list, id) => (list ?? []).find((item) => String(item.id) === String(id))?.name;
 
 function clip(value) {
     const text = String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -61,17 +62,15 @@ function clip(value) {
 
 /** "Setor" ou "Setor → Pessoa" do bloco Transferir; setor ou pessoa que sumiu aparece como removido. */
 function transferTarget(d, lookups) {
-    const find = (list, id) => (list ?? []).find((item) => String(item.id) === String(id))?.name;
     const empty = (value) => value == null || value === '';
-    const sector = d.fila_geral === true ? 'Fila geral (sem setor)' : empty(d.setor_id) ? 'Setor do menu' : (find(lookups.sectors, d.setor_id) ?? 'Setor removido');
+    const sector = d.fila_geral === true ? 'Fila geral (sem setor)' : empty(d.setor_id) ? 'Setor do menu' : (nameOf(lookups.sectors, d.setor_id) ?? 'Setor removido');
 
-    return empty(d.atribuir_a) ? sector : `${sector} → ${find(lookups.users, d.atribuir_a) ?? 'pessoa removida'}`;
+    return empty(d.atribuir_a) ? sector : `${sector} → ${nameOf(lookups.users, d.atribuir_a) ?? 'pessoa removida'}`;
 }
 
 /** Até 3 linhas curtas com o conteúdo do bloco, para mostrar dentro dele no canvas. */
 export function previewOf(type, data, lookups = {}) {
     const d = data ?? {};
-    const nameOf = (list, id) => (list ?? []).find((item) => String(item.id) === String(id))?.name;
 
     switch (type) {
         case 'inicio':

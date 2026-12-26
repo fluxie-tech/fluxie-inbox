@@ -196,6 +196,5 @@ document.addEventListener('alpine:init', () => {
         get denied() { return this.state === 'denied'; },
         get notAsked() { return this.state === 'default'; },
         get unsupported() { return this.state === 'unsupported'; },
-        get blocked() { return this.state === 'denied' || this.state === 'unsupported'; },
     }));
 });
