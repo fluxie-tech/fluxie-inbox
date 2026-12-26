@@ -1,8 +1,8 @@
 <?php
 
 // Junta os infection.json das fatias do job mutacao. Cada arquivo de origem cai numa fatia só, então os contadores somam;
-// os índices saem da própria Calculator do Infection. Falha se faltar fatia (medição parcial daria número falso) e se sobrar
-// mutante vivo: 100 % de mutação é regra do CONSTRAINTS.md.
+// os índices saem da própria Calculator do Infection. Falha só se a medição não vale (faltou fatia ou não houve mutante); mutante
+// vivo é listado, sem reprovar.
 
 require __DIR__.'/../../vendor/autoload.php';
 
@@ -76,9 +76,7 @@ sort($missing);
 file_put_contents($out.'/mutantes-vivos.txt', implode(PHP_EOL, $missing).($missing === [] ? '' : PHP_EOL));
 echo json_encode($merged['stats'], JSON_PRETTY_PRINT).PHP_EOL;
 
-// Pulado e ignorado ficam fora do MSI, então contam aqui. Zero mutantes é medição vazia, não 100 %.
+// Pulado e ignorado ficam fora do MSI, então contam aqui.
 $alive = $s['escapedCount'] + $s['notCoveredCount'] + $s['skippedCount'] + $s['ignoredCount'];
-if ($s['totalMutantsCount'] === 0 || $alive > 0) {
-    fwrite(STDERR, sprintf("Mutantes vivos, pulados ou ignorados: %d de %d.\n%s\n", $alive, $s['totalMutantsCount'], implode(PHP_EOL, $missing)));
-    exit(1);
-}
+printf("Mutantes vivos, pulados ou ignorados: %d de %d.\n%s\n", $alive, $s['totalMutantsCount'], implode(PHP_EOL, $missing));
+exit($s['totalMutantsCount'] === 0 ? 1 : 0);

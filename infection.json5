@@ -1,5 +1,5 @@
 {
-    // Mutação semanal dos módulos protegidos do REVIEW.md (qualidade-semanal.yml). Sem minMsi: cada fatia só mede; o gate é o merge-infection.php.
+    // Mutação semanal do app/ (qualidade-semanal.yml). Só mede, sem meta: o merge-infection.php soma as fatias e lista os mutantes vivos.
     // Dependências de ambiente (Infection não tem campo para isto): LARAVEL_PARALLEL_TESTING=1 no ambiente. O Infection já
     // põe TEST_TOKEN por thread; com os dois, o Laravel usa um banco por thread (<DB_DATABASE>_test_<token>) em vez de todas
     // as threads dividirem o mesmo (ParallelTesting::inParallel).

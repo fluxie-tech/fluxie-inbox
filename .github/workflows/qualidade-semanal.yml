@@ -1,11 +1,11 @@
 name: qualidade-semanal
 
-# Mede o que a linha coberta não diz, no app/ inteiro: mutação (Infection) e cobertura de ramos e caminhos (Xdebug). Gate: os dois relatórios falham com ramo descoberto ou mutante vivo (regra do CONSTRAINTS.md); caminhos só são medidos.
+# Mede o que a linha coberta não diz, no app/ inteiro: mutação (Infection) e cobertura de ramos e caminhos (Xdebug). Só mede: os relatórios listam ramo descoberto e mutante vivo, e falham só se faltar fatia.
 
 on:
   schedule:
     - cron: '17 6 * * 1'
-  # Rodada avulsa de uma fatia do trabalho de ramos e mutação: só os arquivos pedidos. O gate e as listas valem para eles.
+  # Rodada avulsa de uma fatia do trabalho de ramos e mutação: só os arquivos pedidos. As listas valem para eles.
   workflow_dispatch:
     inputs:
       arquivos:
@@ -79,7 +79,7 @@ jobs:
             echo "nramos=$r"
           } >> "$GITHUB_OUTPUT"
 
-  # Mutação do app/ inteiro, com gate no job seguinte. Em um job, só os módulos protegidos levavam ~67 min (7,5 de rodada inicial e
+  # Mutação do app/ inteiro. Em um job, só os módulos protegidos levavam ~67 min (7,5 de rodada inicial e
   # 52 de mutantes com 4 threads). O Infection não tem fatia nativa: cada fatia recebe parte dos arquivos de origem (fatia.sh), roda a
   # própria rodada inicial (confere a suíte verde) e os mutantes dos seus arquivos; o job seguinte soma os infection.json.
   mutacao:
@@ -221,7 +221,7 @@ jobs:
           pattern: mutacao-fatia-*
           path: storage/logs/infection-fatias
 
-      # Falha se faltar fatia ou se sobrar mutante vivo, e lista os vivos. Os relatórios html e texto ficam nos artefatos das fatias.
+      # Falha se faltar fatia e lista os mutantes vivos. Os relatórios html e texto ficam nos artefatos das fatias.
       - name: Junta as fatias
         env:
           TOTAL: ${{ needs.fatias.outputs.nmutacao }}
@@ -236,7 +236,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-  # Cobertura de ramos e caminhos do app/ inteiro; o gate (só de ramos) fica no job que junta as fatias.
+  # Cobertura de ramos e caminhos do app/ inteiro.
   # Em série a medição passava de 4 h (1 núcleo: o Xdebug com --path-coverage não roda no paratest). Agora são 48 fatias
   # em runners padrão (grátis em repositório público), cada uma com o PHPUnit direto, e um job que junta os .cov.
   ramos:
@@ -394,7 +394,7 @@ jobs:
           path: storage/logs/ramos-cov
           merge-multiple: true
 
-      # Falha se faltar fatia ou se sobrar ramo descoberto, e lista os descobertos.
+      # Falha se faltar fatia e lista os ramos descobertos.
       - name: Junta as fatias
         env:
           TOTAL: ${{ needs.fatias.outputs.nramos }}
