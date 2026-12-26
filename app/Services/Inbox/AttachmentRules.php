@@ -138,12 +138,7 @@ final class AttachmentRules
     /** `image`, `video`, `audio` ou `document`, pelo endpoint que o WAHA exige para cada um. */
     private static function kind(string $mime, string $ext): string
     {
-        return match (true) {
-            str_starts_with($mime, 'image/') => 'image',
-            str_starts_with($mime, 'audio/'), $ext === 'm4a' => 'audio',
-            $mime === 'video/mp4' => 'video',
-            default => 'document',
-        };
+        return $ext === 'm4a' ? 'audio' : self::kindOfStored($mime);
     }
 
     /** O mesmo critério de `kind`, a partir do tipo já gravado na mensagem. */
