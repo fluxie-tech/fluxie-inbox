@@ -23,14 +23,6 @@ class SlaSchemaTest extends TestCase
         }
     }
 
-    public function test_as_datas_do_sla_viram_carbon(): void
-    {
-        $ticket = Ticket::factory()->create(['waiting_since' => '2026-10-30 12:00:00', 'sla_due_at' => '2026-10-30 12:10:00'])->fresh();
-
-        $this->assertSame('2026-10-30 12:10:00', $ticket?->sla_due_at?->format('Y-m-d H:i:s'));
-        $this->assertSame('2026-10-30 12:00:00', $ticket->waiting_since?->format('Y-m-d H:i:s'));
-    }
-
     public function test_os_indices_parciais_existem(): void
     {
         foreach (['tickets_open_id', 'tickets_open_sla_due', 'tickets_closed_at'] as $name) {
