@@ -76,6 +76,15 @@ class HistoryPaginationTest extends TestCase
         $component->call('nextPage')->assertSee('Cliente 26')->assertDontSee('Cliente 01')->assertDontSee('Cliente 25');
     }
 
+    public function test_trocar_o_periodo_volta_a_pagina_1(): void
+    {
+        foreach (range(1, 26) as $i) {
+            $this->closed(sprintf('Cliente %02d', $i), $i);
+        }
+
+        $this->page()->call('nextPage')->set('period', '7')->assertSee('Cliente 01');
+    }
+
     public function test_o_paginador_esta_em_portugues_e_so_oferece_o_que_existe(): void
     {
         foreach (range(1, 26) as $i) {
