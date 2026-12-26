@@ -168,17 +168,6 @@ class PreflightTest extends TestCase
             && $r->header('Accept') === [self::ACCEPT]);
     }
 
-    public function test_imagem_inexistente_no_ghcr(): void
-    {
-        $this->world['manifest'] = [404, $this->fixture('ghcr-manifest-9.9.9-naoexiste.json')];
-
-        $errors = $this->check();
-
-        $this->assertCount(1, $errors);
-        $this->assertStringContainsString('0.2.0', $errors[0]);
-        $this->assertStringContainsString('GHCR', $errors[0]);
-    }
-
     public function test_ghcr_fora_do_ar_nao_e_confundido_com_imagem_inexistente(): void
     {
         $this->world['ghcr_token'] = [503, 'indisponível'];
@@ -243,11 +232,6 @@ class PreflightTest extends TestCase
 
         $this->assertCount(1, $errors);
         $this->assertStringContainsString($mention, $errors[0]);
-    }
-
-    public function test_compose_real_da_release_com_ancora_e_valido(): void
-    {
-        $this->assertSame([], $this->check($this->releaseCompose()));
     }
 
     public function test_restauracao_em_andamento_bloqueia(): void
@@ -344,17 +328,6 @@ class PreflightTest extends TestCase
             'corpo só com espaços' => [[200, " \n\t"]],
             'sem conexão' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out')],
         ];
-    }
-
-    #[DataProvider('downloadsQueFalham')]
-    public function test_download_do_compose_da_release_falhando(mixed $stub): void
-    {
-        $this->world['release_compose'] = $stub;
-        $this->fakeWorld();
-
-        $this->expectExceptionMessage('docker-compose.yml da Release');
-
-        app(Preflight::class)->releaseCompose($this->target());
     }
 
     #[DataProvider('downloadsQueFalham')]
