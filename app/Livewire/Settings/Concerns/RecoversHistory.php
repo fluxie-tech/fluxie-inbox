@@ -73,7 +73,7 @@ trait RecoversHistory
         Cache::forget(RecoverMessagesJob::resultKey($this->channel->id));
         RecoverMessagesJob::dispatch($this->channel->id, now()->subHours($this->recoverHours)->toImmutable(), now()->toImmutable(), manual: true);
 
-        $this->recoverNotice = 'Recuperação pedida. Se já houver uma em andamento neste canal, ela é reaproveitada. O resultado aparece aqui, ou no sino se houver mensagens.';
+        $this->recoverNotice = 'Recuperação pedida. Se a mesma janela já estiver na fila neste canal, ela é reaproveitada; outra em andamento termina antes. O resultado aparece aqui, ou no sino se houver mensagens.';
         $this->recoverPending = true;
         $this->recoverAskedAt = now()->getTimestamp();
     }

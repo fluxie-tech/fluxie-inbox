@@ -185,6 +185,14 @@ class RecoverMessagesJobTest extends TestCase
         $this->assertSame('history', $job->queue);
     }
 
+    /** O pedido lê o relógio duas vezes: os microssegundos a mais não fazem outra janela. */
+    public function test_a_rodada_manual_e_unica_por_canal_e_tamanho_da_janela(): void
+    {
+        $to = CarbonImmutable::now();
+
+        $this->assertSame('7:manual:24', (new RecoverMessagesJob(7, $to->subHours(24), $to->addMicroseconds(5), true))->uniqueId());
+    }
+
     public function test_nao_roda_junto_de_outro_trabalho_de_historico_do_mesmo_canal(): void
     {
         $middleware = (new RecoverMessagesJob(7, CarbonImmutable::now(), CarbonImmutable::now()))->middleware();
