@@ -8,14 +8,11 @@ enum TagScope: string
     case CONTATO = 'contato';
     case CONVERSA = 'conversa';
 
-    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
-    private const LABELS = [
-        'contato' => 'Do contato',
-        'conversa' => 'Da conversa',
-    ];
-
     public function label(): string
     {
-        return self::LABELS[$this->value];
+        return match ($this) {
+            self::CONTATO => 'Do contato',
+            self::CONVERSA => 'Da conversa',
+        };
     }
 }

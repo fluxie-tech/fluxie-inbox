@@ -11,28 +11,23 @@ enum SectorStatus: string
     case FORA_DO_MENU = 'fora_do_menu';
     case DESATIVADO = 'desativado';
 
-    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
-    private const LABELS = [
-        'ativo' => 'Ativo',
-        'fora_do_menu' => 'Fora do menu',
-        'desativado' => 'Desativado',
-    ];
-
-    private const TONES = [
-        'ativo' => 'ok',
-        'fora_do_menu' => 'bot',
-        'desativado' => 'neutral',
-    ];
-
     public function label(): string
     {
-        return self::LABELS[$this->value];
+        return match ($this) {
+            self::ATIVO => 'Ativo',
+            self::FORA_DO_MENU => 'Fora do menu',
+            self::DESATIVADO => 'Desativado',
+        };
     }
 
     /** Tom do selo (`x-status-badge`): neutral, bot, ok, warn, danger ou accent. Sem `default`: caso novo precisa de tom. */
     public function tone(): string
     {
-        return self::TONES[$this->value];
+        return match ($this) {
+            self::ATIVO => 'ok',
+            self::FORA_DO_MENU => 'bot',
+            self::DESATIVADO => 'neutral',
+        };
     }
 
     public function receivesTickets(): bool

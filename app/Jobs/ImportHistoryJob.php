@@ -51,7 +51,7 @@ class ImportHistoryJob implements ShouldBeUnique, ShouldQueue
 
     public function uniqueId(): string
     {
-        return "{$this->channelId}";
+        return (string) $this->channelId;
     }
 
     /** @return array<int, object> */

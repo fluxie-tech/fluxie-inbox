@@ -21,7 +21,7 @@ final class SettingStore
 
         if ($type === 'secret') {
             $plain = is_scalar($value) ? $value : $stored;
-            $stored = Crypt::encryptString("{$plain}");
+            $stored = Crypt::encryptString((string) $plain);
         }
 
         Setting::updateOrCreate(['key' => $key], ['value' => $stored, 'type' => $type]);

@@ -101,7 +101,7 @@ final class TicketQueueQuery
             ->open()
             ->visibleTo($user)
             ->with(['contact.tags', 'channel', 'tags', 'assignee', 'sector'])
-            ->tap(fn (Builder $q) => TicketQueue::withUnread($q))
+            ->tap(TicketQueue::withUnread(...))
             ->addSelect(['preview' => Message::query()
                 ->selectRaw(self::PREVIEW_SQL)->whereColumn('ticket_id', 'tickets.id')->orderByDesc('sent_at')->orderByDesc('id')->limit(1)])
             ->when($pending,
@@ -109,11 +109,7 @@ final class TicketQueueQuery
                 fn (Builder $q) => $q->when(! $searching, fn (Builder $q) => $q->where('status', '<>', TicketStatus::PENDENTE->value))
                     ->when($tab === 'aguardando', fn (Builder $q) => $q->whereIn('status', $searching ? [TicketStatus::AGUARDANDO->value, TicketStatus::PENDENTE->value] : [TicketStatus::AGUARDANDO->value]))
                     ->when($tab === 'meus', fn (Builder $q) => $q->where('assigned_user_id', $user->id)))
-            ->tap(function (Builder $q) use ($tagId): void {
-                if ($tagId !== null) {
-                    TicketQueue::withTag($q, $tagId);
-                }
-            })
+            ->when($tagId !== null, fn (Builder $q) => TicketQueue::withTag($q, (int) $tagId))
             ->tap(fn (Builder $q) => TicketTextSearch::apply($q, $search))
             // Mais urgente: quem espera resposta vem antes (o mais antigo primeiro); quem já foi respondido segue pela última mensagem do cliente.
             // Mais recente: só a última mensagem do cliente.

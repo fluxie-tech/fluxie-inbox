@@ -92,7 +92,7 @@ class GoogleToContact
      */
     private function namePlan(Contact $contact, GooglePerson $person, bool $overwrite): array
     {
-        $name = mb_substr(trim("{$person->name}"), 0, self::NAME_LIMIT);
+        $name = mb_substr(trim((string) $person->name), 0, self::NAME_LIMIT);
 
         if ($name === '' || ! $this->valid('name', $name) || (! $overwrite && $contact->edited_at !== null)) {
             return [[], []];
@@ -134,7 +134,7 @@ class GoogleToContact
 
     private function secondPhone(Contact $contact, GooglePerson $person): ?string
     {
-        $variants = PhoneFormat::variants("{$contact->wa_id}");
+        $variants = PhoneFormat::variants((string) $contact->wa_id);
 
         foreach ($person->phoneEntries as $entry) {
             $waId = PhoneFormat::toWaId($entry['value']);

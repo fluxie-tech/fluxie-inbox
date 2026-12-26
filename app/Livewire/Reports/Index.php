@@ -109,14 +109,14 @@ class Index extends Component
      */
     private static function change(int $delta, string $unit, string $label): array
     {
-        $direction = [1 => 'up', -1 => 'down', 0 => null][$delta <=> 0];
-
-        if ($direction === null) {
+        if ($delta === 0) {
             // $label vem com o artigo ("os 7 dias anteriores", "ontem até agora"): "sobre os ..." com diferença, "aos ..." / "a ..." sem ela.
             return ['text' => 'igual '.(str_starts_with($label, 'os ') ? 'aos '.substr($label, 3) : 'a '.$label), 'direction' => null];
         }
 
-        return ['text' => ($direction === 'up' ? "+{$delta}" : '−'.abs($delta)).$unit.' sobre '.$label, 'direction' => $direction];
+        return $delta > 0
+            ? ['text' => "+{$delta}{$unit} sobre {$label}", 'direction' => 'up']
+            : ['text' => '−'.abs($delta)."{$unit} sobre {$label}", 'direction' => 'down'];
     }
 
     /** A rotina de SLA grava a batida a cada minuto; sem batida nos últimos 3 minutos (ou nunca), os alertas podem estar parados. */

@@ -9,7 +9,6 @@
   "detector": {
     "ignoreRules": [],
     "ignoreFiles": [
-      "resources/views/welcome.blade.php",
       ".superpowers/brainstorm/**"
     ],
     "ignoreValues": []

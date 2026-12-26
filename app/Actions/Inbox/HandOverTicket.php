@@ -29,7 +29,7 @@ class HandOverTicket
         $newSectorId = $to !== null && $to->id !== $ticket->sector_id ? $to->id : null;
 
         // Normalizada uma vez: só espaços vira nulo; `"0"` segue gravada (por isso não é `?:`).
-        $text = trim("{$note}");
+        $text = trim((string) $note);
         $text = $text === '' ? null : $text;
 
         if (! $this->canTake($person, $newSectorId)) {

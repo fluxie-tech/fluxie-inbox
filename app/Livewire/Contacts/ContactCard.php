@@ -37,7 +37,7 @@ class ContactCard extends Component
         'address' => 'Endereço', 'notes' => 'Observações', 'birthday' => 'Aniversário', 'urls' => 'Sites',
     ];
 
-    /** Quanto os avisos da ficha ficam na tela (ms): ajuste fino de leitura. */
+    /** Quanto os avisos da ficha ficam na tela (ms). */
     private const TOAST_MS = 6000;
 
     /** @var list<array{label: string, before: string, after: string}> o que o Google mudaria, para o modal de confirmação */

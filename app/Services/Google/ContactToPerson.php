@@ -67,9 +67,7 @@ class ContactToPerson
      */
     public function hash(array $person): string
     {
-        $json = json_encode($this->sorted($person), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-        return hash('sha256', "{$json}");
+        return hash('sha256', (string) json_encode($this->sorted($person), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     /** Com como ser achado no Google (telefone do WhatsApp `@c.us` ou e-mail) e editado, ou automático com a chave ligada. */
@@ -108,8 +106,7 @@ class ContactToPerson
     /** O texto limpo, ou `null` se estiver vazio ou tiver caractere de controle. */
     private function text(?string $value, bool $multiline = false): ?string
     {
-        $clean = preg_replace('/[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', "{$value}");
-        $value = trim("{$clean}");
+        $value = trim((string) preg_replace('/[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', (string) $value));
 
         return $value !== '' && NoControlChars::isClean($value, $multiline) ? $value : null;
     }
@@ -124,7 +121,7 @@ class ContactToPerson
 
     private function whatsappDigits(Contact $contact): ?string
     {
-        $waId = "{$contact->wa_id}";
+        $waId = (string) $contact->wa_id;
 
         return str_ends_with($waId, '@c.us') ? preg_replace('/\D/', '', $waId) : null;
     }
@@ -149,8 +146,7 @@ class ContactToPerson
     private function samePhone(string $second, ?string $digits): bool
     {
         $typed = preg_replace('/\D/', '', $second);
-        $waId = PhoneFormat::toWaId($second);
-        $normalized = preg_replace('/\D/', '', "{$waId}");
+        $normalized = preg_replace('/\D/', '', (string) PhoneFormat::toWaId($second));
 
         return $typed === $digits || $normalized === $digits;
     }

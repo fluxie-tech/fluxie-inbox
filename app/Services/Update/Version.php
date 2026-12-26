@@ -16,14 +16,11 @@ final readonly class Version
 {
     private const PATTERN = '/^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z.-]+)?$/';
 
-    /** @var list<int> */
-    private array $core;
-
-    /** @param  list<string>  $pre */
-    private function __construct(int $major, int $minor, int $patch, private array $pre)
-    {
-        $this->core = [$major, $minor, $patch];
-    }
+    /**
+     * @param  list<int>  $core
+     * @param  list<string>  $pre
+     */
+    private function __construct(private array $core, private array $pre) {}
 
     public static function parse(string $text): ?self
     {
@@ -31,14 +28,13 @@ final readonly class Version
             return null;
         }
 
-        return new self((int) $m[1], (int) $m[2], (int) $m[3], isset($m[4]) ? explode('.', $m[4]) : []);
+        return new self([(int) $m[1], (int) $m[2], (int) $m[3]], isset($m[4]) ? explode('.', $m[4]) : []);
     }
 
     public function greaterThan(self $other): bool
     {
-        $byCore = $this->core <=> $other->core;
-        if ($byCore !== 0) {
-            return $byCore === 1;
+        if ($this->core !== $other->core) {
+            return $this->core > $other->core;
         }
         if (! $this->pre || ! $other->pre) {
             return ! $this->pre && $other->pre; // sem pré-release é maior

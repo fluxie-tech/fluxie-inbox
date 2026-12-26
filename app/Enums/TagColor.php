@@ -21,25 +21,22 @@ enum TagColor: string
     case ARDOSIA = 'ardosia';
     case PEDRA = 'pedra';
 
-    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
-    private const LABELS = [
-        'azul' => 'Azul',
-        'ceu' => 'Céu',
-        'anil' => 'Anil',
-        'violeta' => 'Violeta',
-        'lilas' => 'Lilás',
-        'fucsia' => 'Fúcsia',
-        'rosa' => 'Rosa',
-        'turquesa' => 'Turquesa',
-        'ciano' => 'Ciano',
-        'oliva' => 'Oliva',
-        'ardosia' => 'Ardósia',
-        'pedra' => 'Pedra',
-    ];
-
     public function label(): string
     {
-        return self::LABELS[$this->value];
+        return match ($this) {
+            self::AZUL => 'Azul',
+            self::CEU => 'Céu',
+            self::ANIL => 'Anil',
+            self::VIOLETA => 'Violeta',
+            self::LILAS => 'Lilás',
+            self::FUCSIA => 'Fúcsia',
+            self::ROSA => 'Rosa',
+            self::TURQUESA => 'Turquesa',
+            self::CIANO => 'Ciano',
+            self::OLIVA => 'Oliva',
+            self::ARDOSIA => 'Ardósia',
+            self::PEDRA => 'Pedra',
+        };
     }
 
     public static function default(): self

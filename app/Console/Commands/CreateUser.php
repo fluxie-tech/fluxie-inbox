@@ -18,7 +18,7 @@ class CreateUser extends Command
 
     public function handle(): int
     {
-        $role = UserRole::tryFrom("{$this->option('role')}");
+        $role = UserRole::tryFrom((string) $this->option('role'));
 
         if ($role === null) {
             $this->error('Papel inválido. Use admin, supervisor ou atendente.');
@@ -26,7 +26,7 @@ class CreateUser extends Command
             return self::FAILURE;
         }
 
-        $email = "{$this->argument('email')}";
+        $email = (string) $this->argument('email');
 
         $validator = Validator::make(['email' => $email], ['email' => ['required', 'email']]);
 
@@ -47,7 +47,7 @@ class CreateUser extends Command
 
         // forceFill: `email_verified_at` não é preenchível em massa, e o updateOrCreate o descartava em silêncio.
         User::firstOrNew(['email' => $email])->forceFill([
-            'name' => "{$this->argument('name')}",
+            'name' => (string) $this->argument('name'),
             'password' => $password,
             'role' => $role,
             'active' => true,

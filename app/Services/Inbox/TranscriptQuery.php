@@ -44,9 +44,6 @@ final class TranscriptQuery
     /** Os eventos que viram linha central na conversa; o resto (SLA, etiqueta, nota apagada…) fica só na auditoria e no Histórico. */
     public const EVENTS = ['claimed', 'transferred', 'reassigned', 'taken_over', 'closed', 'transfer_undone', 'close_undone', 'reopened'];
 
-    /** Uma mensagem a mais que a página: basta para saber se há anteriores. */
-    private const PEEK = self::PAGE + 1;
-
     private const WITH = ['reactions', 'edits', 'author'];
 
     private const AT_OR_AFTER = '(messages.sent_at, messages.id) >= (?::timestamp, ?)';
@@ -76,7 +73,7 @@ final class TranscriptQuery
      */
     public function opening(Ticket $ticket): array
     {
-        $latest = $ticket->messages()->select(['id', 'sent_at'])->orderByDesc('sent_at')->orderByDesc('id')->limit(self::PEEK)->get();
+        $latest = $ticket->messages()->select(['id', 'sent_at'])->orderByDesc('sent_at')->orderByDesc('id')->limit(self::PAGE + 1)->get();
 
         $at = fn (int $n): ?array => ($message = $latest->count() > $n ? $latest->get($n - 1) : null) === null ? null : self::cursor($message);
 
@@ -124,7 +121,7 @@ final class TranscriptQuery
         $quoted = [];
 
         foreach ($refs === [] ? [] : $ticket->messages()->whereIn('wa_message_id', $refs)->get(['id', 'wa_message_id']) as $original) {
-            $quoted["{$original->wa_message_id}"] = $original->id;
+            $quoted[(string) $original->wa_message_id] = $original->id;
         }
 
         return ['messages' => $messages, 'notes' => $notes, 'events' => $events, 'lead' => $from === null || ! $withLead ? null : $this->lead($ticket, $from), 'quoted' => $quoted, 'ticket' => $ticket];

@@ -2,7 +2,6 @@
 
 namespace App\Services\Backup\Restore;
 
-use App\Services\Backup\ConnectionSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Arr;
@@ -55,16 +54,6 @@ class AdminDatabase
     {
         DB::purge($alias);
         unset($this->connections[$alias]);
-    }
-
-    /**
-     * As credenciais da conexão ativa para os processos `pg_*` (a senha vai só no ambiente do processo).
-     *
-     * @return array{host: string, port: string, database: string, username: string, password: string, sslmode: string}
-     */
-    public function settings(): array
-    {
-        return ConnectionSettings::of(DB::connection());
     }
 
     /** O nome do banco que o app está usando agora. */

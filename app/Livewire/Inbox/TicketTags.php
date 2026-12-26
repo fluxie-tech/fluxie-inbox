@@ -29,7 +29,7 @@ use function sha1;
  */
 class TicketTags extends Component
 {
-    /** Quanto o aviso de remoção fica na tela (ajuste fino). */
+    /** Quanto o aviso de remoção fica na tela (ms). */
     private const TOAST_MS = 6000;
 
     #[Locked]

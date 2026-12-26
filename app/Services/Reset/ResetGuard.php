@@ -26,9 +26,6 @@ class ResetGuard
     /** Acima do `timeout` do job (840 s): o lock não pode soltar antes de o job acabar. */
     private const LOCK_SECONDS = 900;
 
-    /** Quanto o lock de teste do backup dura: o tempo de olhar e soltar. */
-    private const PROBE_SECONDS = 5;
-
     private const BACKUP_BUSY = 'Há um backup em andamento; espere ele terminar.';
 
     public function __construct(
@@ -97,7 +94,7 @@ class ResetGuard
     /** O backup diário em andamento: o lock é tomado e solto na hora, só para ver se está ocupado. */
     private function backupRunning(): bool
     {
-        $lock = Cache::lock(self::BACKUP_LOCK, self::PROBE_SECONDS);
+        $lock = Cache::lock(self::BACKUP_LOCK, 5);
 
         if (! $lock->get()) {
             return true;

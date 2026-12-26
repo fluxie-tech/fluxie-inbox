@@ -2,8 +2,10 @@
 
 namespace App\Services\Backup\Restore;
 
+use App\Services\Backup\ConnectionSettings;
 use Illuminate\Database\Connection;
 use Illuminate\Process\Exceptions\ProcessTimedOutException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
@@ -34,7 +36,7 @@ class SideDatabase
     public function restore(string $database, string $dumpPath): void
     {
         AdminDatabase::assertName($database);
-        $settings = $this->admin->settings();
+        $settings = ConnectionSettings::of(DB::connection());
         $timeout = config()->integer('backup.restore.staging_timeout');
 
         try {

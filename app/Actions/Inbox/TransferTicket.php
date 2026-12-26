@@ -28,7 +28,7 @@ class TransferTicket
     public function __invoke(Ticket $ticket, ?User $actor, Sector $to, ?string $note = null, bool $announce = true, bool $endBot = true): bool
     {
         // Normalizada uma vez: só espaços vira nulo; `"0"` segue gravada (por isso não é `?:`).
-        $text = trim("{$note}");
+        $text = trim((string) $note);
         $text = $text === '' ? null : $text;
 
         // Lido antes da transação: na repetição após deadlock o refresh() já mexeu no modelo, e a trava da sessão não pode sumir.

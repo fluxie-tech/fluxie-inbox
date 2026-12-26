@@ -25,12 +25,6 @@ use function version_compare;
  */
 class SessionPurger
 {
-    /** O SCAN varre tudo em páginas de cerca de mil chaves. */
-    private const SCAN = ['match' => '*', 'count' => 1000];
-
-    /** A resposta do SCAN quando não há primeira página (`false`): cursor de fim e nenhuma chave. */
-    private const NO_PAGE = ['0', []];
-
     /** @return int quantas sessões foram apagadas */
     public function purge(): int
     {
@@ -64,8 +58,8 @@ class SessionPurger
 
         do {
             // `false` é a primeira página vazia: nada a varrer.
-            $page = $redis->scan($cursor, self::SCAN);
-            [$cursor, $keys] = is_array($page) ? $page : self::NO_PAGE;
+            $page = $redis->scan($cursor, ['match' => '*', 'count' => 1000]);
+            [$cursor, $keys] = is_array($page) ? $page : ['0', []];
 
             foreach (is_array($keys) ? $keys : [] as $key) {
                 $session = $this->sessionKey($key, $clientPrefix, $pattern);

@@ -32,9 +32,6 @@ class Transcript extends Component
 {
     use CurrentUser;
 
-    /** Quanto o aviso de que a nota não voltou fica na tela (ajuste fino). */
-    private const TOAST_MS = 8000;
-
     #[Locked]
     public int $ticketId;
 
@@ -230,7 +227,7 @@ class Transcript extends Component
         $user = auth()->user();
 
         if ($user instanceof User && ! $trash->restore($user, $this->ticketId, $token) && $trash->saved($user, $this->ticketId, $token) !== null) {
-            Flux::toast(variant: 'warning', text: 'A nota não voltou: a conversa foi encerrada ou você não tem mais acesso a ela.', duration: self::TOAST_MS);
+            Flux::toast(variant: 'warning', text: 'A nota não voltou: a conversa foi encerrada ou você não tem mais acesso a ela.', duration: 8000);
         }
 
         $this->sync([], animate: true);

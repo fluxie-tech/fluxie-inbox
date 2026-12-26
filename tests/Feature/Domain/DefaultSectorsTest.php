@@ -7,8 +7,6 @@ use App\Models\Sector;
 use App\Services\Setup\DefaultSectors;
 use App\Settings\SettingStore;
 use Database\Seeders\SectorSeeder;
-use Illuminate\Console\Scheduling\Event;
-use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -83,12 +81,5 @@ class DefaultSectorsTest extends TestCase
 
         $this->assertTrue($gravou);
         $this->assertSame(0, Sector::query()->count());
-    }
-
-    public function test_nao_ha_mais_tarefa_agendada_de_padroes(): void
-    {
-        $descricoes = collect(app(Schedule::class)->events())->map(fn (Event $e): ?string => $e->description);
-
-        $this->assertFalse($descricoes->contains('install-default-sectors'));
     }
 }

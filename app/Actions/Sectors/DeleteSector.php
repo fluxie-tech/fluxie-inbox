@@ -57,13 +57,11 @@ class DeleteSector
     /** @return array<int, string> nomes dos fluxos */
     private function flowsTransferringTo(Sector $sector): array
     {
-        $names = Workflow::query()->get()
+        return Workflow::query()->get()
             ->filter(fn (Workflow $workflow): bool => $this->transfersTo($workflow->draft, $sector->id)
                 || ($workflow->latestVersion() !== null && $this->transfersTo($workflow->latestVersion()->graph, $sector->id)))
             ->map(fn (Workflow $workflow): string => $workflow->name)
             ->all();
-
-        return $names;
     }
 
     /** @param  array<string, mixed>  $graph */

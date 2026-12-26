@@ -25,3 +25,17 @@ test('abrir o popover leva o foco ao primeiro campo do painel assim que o Alpine
 
     assert.deepEqual(focused, ['campo']);
 });
+
+test('Esc com o popover aberto fecha só ele; fechado, deixa passar', () => {
+    const component = factory();
+    const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    component.root = { querySelector: () => null };
+
+    component.escape(event);
+    assert.equal(event.defaultPrevented, false);
+
+    component.open = true;
+    component.escape(event);
+    assert.equal(component.open, false);
+    assert.equal(event.defaultPrevented, true);
+});

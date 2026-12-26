@@ -37,83 +37,54 @@ enum AuditAction: string
     case CspViolation = 'csp.violation';
     case ContactPhoneChanged = 'contact.phone_changed';
 
-    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
-    private const LABELS = [
-        'auth.login' => 'Login',
-        'auth.login_failed' => 'Login recusado',
-        'auth.logout' => 'Saída',
-        'user.created' => 'Usuário criado',
-        'user.updated' => 'Usuário alterado',
-        'user.role_changed' => 'Papel alterado',
-        'user.password_set' => 'Senha definida',
-        'user.deactivated' => 'Usuário desativado',
-        'user.activated' => 'Usuário reativado',
-        'backup.downloaded' => 'Backup baixado',
-        'backup.manual_requested' => 'Backup manual pedido',
-        'restore.requested' => 'Restauração pedida',
-        'restore.succeeded' => 'Restauração concluída',
-        'restore.failed' => 'Restauração falhou',
-        'restore.switched' => 'Volta ao banco guardado pedida',
-        'google.connected' => 'Google conectado',
-        'google.disconnected' => 'Google desconectado',
-        'google.auto_create_changed' => 'Cadastro automático no Google alterado',
-        'channel.created' => 'Canal criado',
-        'channel.deleted' => 'Canal apagado',
-        'retention.purge_requested' => 'Expurgo de anexos pedido',
-        'update.requested' => 'Atualização pedida',
-        'update.succeeded' => 'Atualização concluída',
-        'update.reverted' => 'Atualização desfeita',
-        'update.failed' => 'Atualização falhou',
-        'calls.settings_updated' => 'Ligações alteradas',
-        'sla.updated' => 'SLA alterado',
-        'access_contact.updated' => 'Contato para acesso alterado',
-        'accent_palette.updated' => 'Cor do sistema alterada',
-        'csp.violation' => 'Violação da CSP',
-        'contact.phone_changed' => 'Número do contato corrigido',
-    ];
-
-    private const GROUPS = [
-        'auth.login' => 'Acesso',
-        'auth.login_failed' => 'Acesso',
-        'auth.logout' => 'Acesso',
-        'user.created' => 'Usuários',
-        'user.updated' => 'Usuários',
-        'user.role_changed' => 'Usuários',
-        'user.password_set' => 'Usuários',
-        'user.deactivated' => 'Usuários',
-        'user.activated' => 'Usuários',
-        'backup.downloaded' => 'Backup',
-        'backup.manual_requested' => 'Backup',
-        'restore.requested' => 'Backup',
-        'restore.succeeded' => 'Backup',
-        'restore.failed' => 'Backup',
-        'restore.switched' => 'Backup',
-        'google.connected' => 'Configurações',
-        'google.disconnected' => 'Configurações',
-        'google.auto_create_changed' => 'Configurações',
-        'channel.created' => 'Configurações',
-        'channel.deleted' => 'Configurações',
-        'retention.purge_requested' => 'Configurações',
-        'update.requested' => 'Configurações',
-        'update.succeeded' => 'Configurações',
-        'update.reverted' => 'Configurações',
-        'update.failed' => 'Configurações',
-        'calls.settings_updated' => 'Configurações',
-        'sla.updated' => 'Configurações',
-        'access_contact.updated' => 'Configurações',
-        'accent_palette.updated' => 'Configurações',
-        'csp.violation' => 'Segurança',
-        'contact.phone_changed' => 'Configurações',
-    ];
-
     public function label(): string
     {
-        return self::LABELS[$this->value];
+        return match ($this) {
+            self::Login => 'Login',
+            self::LoginFailed => 'Login recusado',
+            self::Logout => 'Saída',
+            self::UserCreated => 'Usuário criado',
+            self::UserUpdated => 'Usuário alterado',
+            self::UserRoleChanged => 'Papel alterado',
+            self::UserPasswordSet => 'Senha definida',
+            self::UserDeactivated => 'Usuário desativado',
+            self::UserActivated => 'Usuário reativado',
+            self::BackupDownloaded => 'Backup baixado',
+            self::BackupManualRequested => 'Backup manual pedido',
+            self::RestoreRequested => 'Restauração pedida',
+            self::RestoreSucceeded => 'Restauração concluída',
+            self::RestoreFailed => 'Restauração falhou',
+            self::RestoreSwitched => 'Volta ao banco guardado pedida',
+            self::GoogleConnected => 'Google conectado',
+            self::GoogleDisconnected => 'Google desconectado',
+            self::GoogleAutoCreateChanged => 'Cadastro automático no Google alterado',
+            self::ChannelCreated => 'Canal criado',
+            self::ChannelDeleted => 'Canal apagado',
+            self::RetentionPurgeRequested => 'Expurgo de anexos pedido',
+            self::UpdateRequested => 'Atualização pedida',
+            self::UpdateSucceeded => 'Atualização concluída',
+            self::UpdateReverted => 'Atualização desfeita',
+            self::UpdateFailed => 'Atualização falhou',
+            self::CallSettingsUpdated => 'Ligações alteradas',
+            self::SlaUpdated => 'SLA alterado',
+            self::AccessContactUpdated => 'Contato para acesso alterado',
+            self::AccentPaletteUpdated => 'Cor do sistema alterada',
+            self::CspViolation => 'Violação da CSP',
+            self::ContactPhoneChanged => 'Número do contato corrigido',
+        };
     }
 
     public function group(): string
     {
-        return self::GROUPS[$this->value];
+        return match ($this) {
+            self::Login, self::LoginFailed, self::Logout => 'Acesso',
+            self::UserCreated, self::UserUpdated, self::UserRoleChanged, self::UserPasswordSet, self::UserDeactivated, self::UserActivated => 'Usuários',
+            self::BackupDownloaded, self::BackupManualRequested, self::RestoreRequested, self::RestoreSucceeded, self::RestoreFailed, self::RestoreSwitched => 'Backup',
+            self::GoogleConnected, self::GoogleDisconnected, self::GoogleAutoCreateChanged, self::ChannelCreated, self::ChannelDeleted, self::RetentionPurgeRequested,
+            self::UpdateRequested, self::UpdateSucceeded, self::UpdateReverted, self::UpdateFailed, self::CallSettingsUpdated, self::SlaUpdated,
+            self::AccessContactUpdated, self::AccentPaletteUpdated, self::ContactPhoneChanged => 'Configurações',
+            self::CspViolation => 'Segurança',
+        };
     }
 
     /** @return list<string> */

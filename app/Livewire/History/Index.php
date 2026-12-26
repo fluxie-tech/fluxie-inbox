@@ -129,7 +129,7 @@ class Index extends Component
 
         foreach (['hoje' => 0, '7' => 7, '30' => 30] as $period => $days) {
             if ($this->from === $today->copy()->subDays($days)->toDateString()) {
-                return "{$period}";
+                return (string) $period;
             }
         }
 

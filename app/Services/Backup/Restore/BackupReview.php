@@ -86,11 +86,6 @@ class BackupReview
         }
     }
 
-    public function discard(string $source): void
-    {
-        $this->sources->discard($source);
-    }
-
     /** @return array<string, string> */
     private function describe(DumpInfo $info): array
     {

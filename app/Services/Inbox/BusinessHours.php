@@ -6,13 +6,11 @@ use App\Models\BusinessHour;
 use App\Models\Holiday;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Carbon\CarbonPeriodImmutable;
 use Illuminate\Support\Arr;
 
 use function abs;
 use function array_fill_keys;
 use function array_map;
-use function assert;
 use function count;
 use function explode;
 use function implode;
@@ -183,9 +181,7 @@ class BusinessHours
         $total = 0;
 
         // `$end` antes de `$start` não passa por nenhum dia com tempo positivo: a soma fica em 0.
-        foreach (CarbonPeriodImmutable::create($start->startOfDay(), $end) as $day) {
-            assert($day instanceof CarbonImmutable);
-
+        for ($day = $start->startOfDay(); $day <= $end; $day = $day->addDay()) {
             foreach ($this->windowsOn($day, $windows, $holidays) as $window) {
                 $begin = $day->setTimeFromTimeString($window->opens_at)->max($start);
                 $finish = $day->setTimeFromTimeString($window->closes_at)->min($end);
@@ -264,7 +260,7 @@ class BusinessHours
      * @param  array<string, true>  $holidays
      * @return list<BusinessHour>
      */
-    private function windowsOn(CarbonInterface $day, array $windows, array $holidays): array
+    private function windowsOn(CarbonImmutable $day, array $windows, array $holidays): array
     {
         return isset($holidays[$day->toDateString()]) ? [] : ($windows[$day->dayOfWeek] ?? []);
     }

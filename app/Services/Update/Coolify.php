@@ -18,11 +18,6 @@ final class Coolify
     /** UUID que nunca existe: a resposta (404 ou 403) prova a permissão `deploy` sem mexer em nada. */
     private const MISSING_UUID = '00000000-nao-existe-0000';
 
-    /** Ajuste fino, em segundos: tempo para conectar ao painel e para ele responder. */
-    private const CONNECT_TIMEOUT = 5;
-
-    private const TIMEOUT = 30;
-
     public function compose(): string
     {
         $compose = $this->send('GET', '')->json('docker_compose_raw');
@@ -109,7 +104,7 @@ final class Coolify
         $url = rtrim($panel, '/')."/api/v1/services/{$uuid}{$path}";
 
         try {
-            return Http::withToken($token)->acceptJson()->asJson()->connectTimeout(self::CONNECT_TIMEOUT)->timeout(self::TIMEOUT)
+            return Http::withToken($token)->acceptJson()->asJson()->connectTimeout(5)->timeout(30)
                 ->send($method, $url, $body === [] ? [] : ['json' => $body]);
         } catch (ConnectionException) {
             // Sem `previous`: a mensagem do cURL pode trazer o cabeçalho com o token.

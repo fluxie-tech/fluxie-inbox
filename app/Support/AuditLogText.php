@@ -29,7 +29,7 @@ final class AuditLogText
             AuditAction::Login => "{$who} entrou no sistema",
             AuditAction::LoginFailed => "Login recusado para {$subject}",
             AuditAction::Logout => "{$who} saiu do sistema",
-            AuditAction::UserCreated => trim("{$who} criou o usuário {$subject} ".self::role($log, 'role', '(', ')')),
+            AuditAction::UserCreated => trim("{$who} criou o usuário {$subject} ".self::role($log)),
             AuditAction::UserUpdated => trim("{$who} alterou o usuário {$subject} ".self::fields($log)),
             AuditAction::UserRoleChanged => "{$who} mudou o papel de {$subject}: ".(self::roleLabel($log, 'from') ?? '?').' → '.(self::roleLabel($log, 'to') ?? '?'),
             AuditAction::UserPasswordSet => "{$who} definiu uma nova senha para {$subject}",
@@ -68,11 +68,11 @@ final class AuditLogText
         return is_string($value) ? UserRole::tryFrom($value)?->label() : null;
     }
 
-    private static function role(AuditLog $log, string $key, string $open, string $close): string
+    private static function role(AuditLog $log): string
     {
-        $label = self::roleLabel($log, $key);
+        $label = self::roleLabel($log, 'role');
 
-        return $label === null ? '' : $open.$label.$close;
+        return $label === null ? '' : "({$label})";
     }
 
     /** "(nome, setores)": só os campos que a tela conhece. */

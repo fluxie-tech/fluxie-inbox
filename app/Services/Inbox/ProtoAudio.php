@@ -27,7 +27,7 @@ final class ProtoAudio
         $seconds = ProtoMedia::key($node, 'seconds');
         $raw = ProtoMedia::key($node, 'waveform');
         $bytes = base64_decode(is_string($raw) ? $raw : '', true);
-        $wave = array_map('ord', str_split("{$bytes}"));
+        $wave = array_map('ord', str_split((string) $bytes));
         $valid = count($wave) === 64 && max($wave) <= 100 && count(array_unique($wave)) > 1;
 
         // Compara antes de converter: (int) de 1e30 vira exceção no PHP 8.5.

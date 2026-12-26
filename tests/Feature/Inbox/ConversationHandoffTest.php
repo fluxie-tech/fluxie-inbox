@@ -133,7 +133,7 @@ class ConversationHandoffTest extends TestCase
         $ticket = $this->ticket(null);
         ConversationHandoff::flashExisting($this->me, $ticket, $this->contact, '');
 
-        $this->assertSame('Já existe uma conversa aberta com Maria Souza (de a fila).', ConversationHandoff::pull($this->me, $ticket)['notice']);
+        $this->assertSame('Já existe uma conversa aberta com Maria Souza (na fila).', ConversationHandoff::pull($this->me, $ticket)['notice']);
     }
 
     public function test_aviso_de_bloqueio_usa_o_primeiro_nome_sem_espacos_na_frente(): void

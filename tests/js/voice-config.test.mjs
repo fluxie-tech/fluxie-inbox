@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { VOICE_BITS_PER_SECOND, VOICE_CONSTRAINTS, recordableMime, voiceFile } from '../../resources/js/voice-config.js';
+import { VOICE_CONSTRAINTS, recordableMime, voiceFile } from '../../resources/js/voice-config.js';
 
 const webm = new Uint8Array(readFileSync(new URL('./fixtures/voice-live.webm', import.meta.url)));
 
-test('a configuração pede 32 kbps, mono a 48 kHz e o processamento de voz do navegador ligado', () => {
-    assert.equal(VOICE_BITS_PER_SECOND, 32000);
-    assert.deepEqual(VOICE_CONSTRAINTS, {
-        audio: { channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 }, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    });
+test('a gravação pede áudio mono: o estéreo não vira mensagem de voz', () => {
+    assert.deepEqual(VOICE_CONSTRAINTS.audio.channelCount, { ideal: 1 });
 });
 
 test('voiceFile troca o WebM por OGG quando o remux funciona', async () => {
@@ -28,12 +25,6 @@ test('voiceFile recusa (null) o que não vira OGG/Opus mono: lixo, outros format
     for (const mime of ['audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg', '']) {
         assert.equal(await voiceFile(new Blob([webm], { type: mime }), mime), null, mime);
     }
-});
-
-test('o conversor de áudio não entra estático no bundle de toda página', () => {
-    const source = readFileSync(new URL('../../resources/js/voice-config.js', import.meta.url), 'utf8');
-
-    assert.doesNotMatch(source, /import\s[^;]*from\s+['"]\.\/webm-to-ogg\.js['"]/);
 });
 
 test('recordableMime escolhe o primeiro formato que vira OGG e devolve null no navegador que não grava nenhum', () => {

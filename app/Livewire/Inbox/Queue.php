@@ -21,7 +21,6 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-use function compact;
 use function in_array;
 use function mb_substr;
 use function trim;
@@ -53,9 +52,6 @@ class Queue extends Component
 
     /** Mais mudanças que isso no mesmo desenho: a lista inteira troca, e animar tudo só confunde (e pesa). */
     private const MAX_ANIMATED_CHANGES = 20;
-
-    /** Selo do cartão aberto que o responsável já está vendo. */
-    private const NO_UNREAD = 0;
 
     #[Url]
     public string $tab = 'todos';
@@ -206,12 +202,11 @@ class Queue extends Component
      */
     private function unchanged(): bool
     {
-        return $this->tab !== 'encerrados' && $this->remembered($this->digestOf($this->read()));
-    }
+        if ($this->tab === 'encerrados') {
+            return false;
+        }
 
-    /** Grava o digest lido e diz se era o mesmo do último desenho. */
-    private function remembered(string $digest): bool
-    {
+        $digest = $this->digestOf($this->read());
         $same = $digest === $this->digest;
         $this->digest = $digest;
 
@@ -222,14 +217,14 @@ class Queue extends Component
     private function digestOf(array $data): string
     {
         $user = $this->user();
-        $compact = $user->prefersCompactQueue();
-        $sort = $user->queue_sort->value;
-        $tab = $this->tab;
-        $tagId = $this->tagId;
-        $search = $this->search;
 
-        // `compact()` e não um array com chaves: a chave de um `=>` trocado por `>` ainda mudaria o digest e esconderia o esquecimento da entrada.
-        return QueueDigest::of($data, compact('compact', 'sort', 'tab', 'tagId', 'search'));
+        return QueueDigest::of($data, [
+            'compact' => $user->prefersCompactQueue(),
+            'sort' => $user->queue_sort->value,
+            'tab' => $this->tab,
+            'tagId' => $this->tagId,
+            'search' => $this->search,
+        ]);
     }
 
     /** O botão só vale em Todos e Aguardando; nas outras abas o valor da URL é ignorado. */
@@ -279,7 +274,7 @@ class Queue extends Component
         // custaria um segundo redesenho no `ticket.seen`. Quem só espia vê o número real.
         $open = $this->drawn($data)->first(fn (Ticket $t): bool => $t->id === $this->openTicketId);
         if ($open !== null && in_array($open->assigned_user_id, [null, $user->id], true)) {
-            $open->setAttribute('unread', self::NO_UNREAD);
+            $open->setAttribute('unread', 0);
         }
 
         $this->dataKey = $key;

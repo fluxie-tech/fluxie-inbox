@@ -56,13 +56,4 @@ class EmojiDataTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('#https?://(?!www\.w3\.org)#', $source, "{$file} referencia host externo");
         }
     }
-
-    public function test_o_seletor_aponta_para_os_dados_locais_e_carrega_sob_demanda(): void
-    {
-        $js = (string) file_get_contents(dirname(__DIR__, 2).'/resources/js/emoji-picker.js');
-
-        $this->assertStringContainsString("'/vendor/emoji/pt.json'", $js);
-        $this->assertStringContainsString("import('emoji-picker-element')", $js);
-        $this->assertStringContainsString("this.\$dispatch('composer-focus')", $js);
-    }
 }

@@ -31,9 +31,8 @@ class MarkTicketSeenByAgent
         // nem de avisar a Fila. `$announce` falso: quem chama já avisa a Fila por outro evento (o `MessageCreated`).
         $latestId = $ticket->messages()->where('direction', MessageDirection::IN->value)->max('id');
         assert($latestId === null || is_int($latestId));
-        $seenId = $ticket->agent_seen_message_id;
 
-        if ($ticket->agent_seen_at !== null && ($latestId === null || ($seenId !== null && $latestId <= $seenId))) {
+        if ($ticket->agent_seen_at !== null && ($latestId === null || $latestId <= ($ticket->agent_seen_message_id ?? 0))) {
             return false;
         }
 

@@ -4,4 +4,3 @@
   decidiu em 01/12/2026 que não quer. Atendentes sem perfil técnico erram digitando e o atalho acidental causa mais transtorno que
   ganho. No máximo uma dica que só aparece ao passar o mouse. Teclado para acessibilidade (Tab, Enter, Esc, foco visível) continua
   valendo e não entra aqui. O Ctrl+K da busca já existe e fica.
-- **`resources/views/welcome.blade.php`**: tela padrão do Laravel sem rota, mantida de propósito; cores e animação dela não contam.

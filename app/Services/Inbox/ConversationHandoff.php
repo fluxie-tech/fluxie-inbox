@@ -29,13 +29,13 @@ final class ConversationHandoff
     /** Já havia conversa aberta: o aviso diz de quem é e, se o usuário pode responder, o texto digitado vai para o campo dele. */
     public static function flashExisting(User $user, Ticket $ticket, Contact $contact, string $text): void
     {
-        $owner = $ticket->assignee->name ?? 'a fila';
+        $where = $ticket->assignee === null ? 'na fila' : "de {$ticket->assignee->name}";
         $text = trim($text);
         // Sem texto digitado (o desvio do `open` leva direto ao ticket) não há mensagem para levar ao campo.
         $carriesText = $text !== '' && $user->can('reply', $ticket);
 
         Cache::put(self::key($user, $ticket), [
-            'notice' => 'Já existe uma conversa aberta com '.$contact->label().' (de '.$owner.').'.($carriesText ? ' Sua mensagem está no campo de resposta.' : ''),
+            'notice' => 'Já existe uma conversa aberta com '.$contact->label()." ({$where}).".($carriesText ? ' Sua mensagem está no campo de resposta.' : ''),
             'draft' => $carriesText ? $text : null,
         ], self::TTL_SECONDS);
     }

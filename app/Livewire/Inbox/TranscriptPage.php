@@ -26,12 +26,6 @@ class TranscriptPage extends Component
 {
     use CurrentUser;
 
-    /** O maior id de uma página sem mensagem. */
-    private const NO_MESSAGE_ID = 0;
-
-    /** Quanto o aviso de nota apagada fica na tela (ajuste fino). */
-    private const TOAST_MS = 8000;
-
     /** Duração do destaque da nota nova (a animação leva 1,2 s) com folga. */
     private const NEW_NOTE_SECONDS = 3;
 
@@ -106,7 +100,7 @@ class TranscriptPage extends Component
         $token = $trash->delete($note, $this->user());
         $this->moveNotes = true;
 
-        Flux::toast(text: 'Nota apagada.', duration: self::TOAST_MS, action: ['label' => 'Desfazer', 'event' => 'undo-note-delete', 'params' => ['token' => $token]]);
+        Flux::toast(text: 'Nota apagada.', duration: 8000, action: ['label' => 'Desfazer', 'event' => 'undo-note-delete', 'params' => ['token' => $token]]);
     }
 
     /** "Adicionar aos contatos" no cartão de contato recebido: cria o contato (ou reaproveita o que já existe) sem duplicar. */
@@ -132,7 +126,7 @@ class TranscriptPage extends Component
         $data = $query->range($user, $this->ticketId, $this->from, $this->to, withLead: ! $this->oldest);
         $messages = $data['messages'];
         $live = $this->to === null;
-        $newest = $messages->reduce(fn (int $max, Message $message): int => max($max, $message->id), self::NO_MESSAGE_ID);
+        $newest = $messages->reduce(fn (int $max, Message $message): int => max($max, $message->id), 0);
 
         // Só a viva anima, e só quando o maior id cresce de um valor conhecido; abrir a página e qualquer outro render pulam a transição.
         if (! $this->moveNotes && (! $live || $this->newestId === null || $newest <= $this->newestId)) {

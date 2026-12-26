@@ -19,24 +19,19 @@ final class ReleaseRegistry
     /** Sem este `Accept` o GHCR responde 404 até para uma tag que existe. */
     private const MANIFEST_ACCEPT = 'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json';
 
-    /** Ajuste fino, em segundos: quanto esperar o GHCR (token e manifesto) e o GitHub (arquivo do compose). */
-    private const GHCR_TIMEOUT = 10;
-
-    private const DOWNLOAD_TIMEOUT = 15;
-
     public function imageError(Version $target): ?string
     {
         $path = Str::after(config()->string('fluxie.image'), 'ghcr.io/');
         $missing = "A imagem {$target} não está publicada no GHCR.";
 
         try {
-            $token = Http::timeout(self::GHCR_TIMEOUT)->get('https://ghcr.io/token', ['scope' => "repository:{$path}:pull"])->json('token');
+            $token = Http::timeout(10)->get('https://ghcr.io/token', ['scope' => "repository:{$path}:pull"])->json('token');
 
             if (! is_string($token) || $token === '') {
                 return 'Não foi possível consultar o GHCR agora.';
             }
 
-            $manifest = Http::withToken($token)->withHeaders(['Accept' => self::MANIFEST_ACCEPT])->timeout(self::GHCR_TIMEOUT)->get("https://ghcr.io/v2/{$path}/manifests/{$target}");
+            $manifest = Http::withToken($token)->withHeaders(['Accept' => self::MANIFEST_ACCEPT])->timeout(10)->get("https://ghcr.io/v2/{$path}/manifests/{$target}");
         } catch (ConnectionException) {
             return 'Sem conexão com o GHCR.';
         }
@@ -51,7 +46,7 @@ final class ReleaseRegistry
     public function download(string $url): ?string
     {
         try {
-            $response = Http::withUserAgent('Fluxie-Inbox')->timeout(self::DOWNLOAD_TIMEOUT)->get($url);
+            $response = Http::withUserAgent('Fluxie-Inbox')->timeout(15)->get($url);
         } catch (ConnectionException) {
             return null;
         }

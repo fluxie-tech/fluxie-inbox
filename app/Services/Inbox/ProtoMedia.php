@@ -97,8 +97,7 @@ final class ProtoMedia
      */
     private static function exifTurned(string $path): bool
     {
-        $head = file_get_contents($path, length: 65536);
-        $head = "{$head}";
+        $head = (string) file_get_contents($path, length: 65536);
 
         // Anda pelos segmentos (marcador FF xx, tamanho de 2 bytes) até achar o APP1 com "Exif"; o SOS (DA) encerra os metadados.
         for ($at = 2; ($head[$at] ?? '') === "\xFF" && ($head[$at + 1] ?? "\xDA") !== "\xDA"; $at += 2 + self::u16($head, 'n', $at + 2)) {

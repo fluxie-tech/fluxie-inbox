@@ -26,9 +26,6 @@ class Index extends Component
 {
     use CurrentUser;
 
-    /** Quanto o aviso de recusa fica na tela (ms): ajuste fino de leitura. */
-    private const WARNING_TOAST_MS = 8000;
-
     public bool $showNew = false;
 
     public string $newName = '';
@@ -121,7 +118,7 @@ class Index extends Component
         try {
             $action();
         } catch (DomainException $e) {
-            Flux::toast(text: $e->getMessage(), variant: 'warning', duration: self::WARNING_TOAST_MS);
+            Flux::toast(text: $e->getMessage(), variant: 'warning', duration: 8000);
         }
     }
 

@@ -33,9 +33,6 @@ class MessageMediaController extends Controller
         'application/pdf',
     ];
 
-    /** Tamanho de cada bloco repassado ao navegador. */
-    private const CHUNK_BYTES = 8192;
-
     public function __invoke(Request $request, Message $message): Response
     {
         Gate::authorize('view', $message->ticket()->firstOrFail());
@@ -102,7 +99,7 @@ class MessageMediaController extends Controller
             set_time_limit(0);
 
             while (! $body->eof()) {
-                echo $body->read(self::CHUNK_BYTES);
+                echo $body->read(8192);
             }
         }, in_array($upstream->status(), [206, 416], true) ? $upstream->status() : 200, $this->headersFor($message, $fallbackName, $upstream));
     }
