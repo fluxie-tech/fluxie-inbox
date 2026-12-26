@@ -87,7 +87,7 @@ jobs:
 
       - name: Setup PHP
         if: steps.tested.outputs.tested != 'true'
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: ${{ steps.versions.outputs.php }}
           extensions: pdo_pgsql, pgsql, mbstring, intl, zip, gd
@@ -177,7 +177,7 @@ jobs:
 
       - name: Setup PHP
         if: steps.tested.outputs.tested != 'true'
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: ${{ steps.versions.outputs.php }}
           extensions: mbstring, intl, zip, gd
@@ -266,7 +266,7 @@ jobs:
         uses: ./.github/actions/versions
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: ${{ steps.versions.outputs.php }}
           tools: composer:v2
