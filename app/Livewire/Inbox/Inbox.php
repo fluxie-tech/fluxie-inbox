@@ -248,7 +248,7 @@ class Inbox extends Component
 
         $this->validate($this->ticketPanel()->transferRules($ticket, $this->user(), $this->transferSectorId, $this->transferUserId), TicketPanel::transferMessages($ticket, $this->transferSectorId));
 
-        $wasPending = $ticket->isPending();
+        $wasPending = $ticket->inBotTriage();
         $eventId = $this->ticketPanel()->transfer($ticket, $this->user(), $this->transferSectorId, $this->transferUserId, $this->transferNote);
         $moved = $eventId !== null;
 
@@ -281,7 +281,7 @@ class Inbox extends Component
         $this->closeSummary = trim($this->closeSummary);
         $this->validate(TicketPanel::closeRules($this->reasonId()), TicketPanel::CLOSE_MESSAGES);
 
-        $wasPending = $ticket->isPending();
+        $wasPending = $ticket->inBotTriage();
         $eventId = $this->ticketPanel()->close($ticket, $this->user(), $this->reasonId(), $this->closeSummary);
         $this->closePanel();
 

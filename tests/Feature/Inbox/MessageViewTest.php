@@ -225,7 +225,7 @@ class MessageViewTest extends TestCase
             'contato' => [['type' => 'contact', 'body' => 'x'], 'contact'],
             'expirada' => [$media('image/jpeg', $none + ['media_purged_at' => now()]), 'expired'],
             'carregando' => [$media('image/jpeg', $none), 'pending'],
-            'figurinha' => [$media('image/webp'), 'webp'],
+            'figurinha' => [$media('image/webp'), 'sticker'],
             'figurinha sem arquivo' => [$media('image/webp', $none), 'pending'],
             'figurinha expirada' => [$media('image/webp', $none + ['media_purged_at' => now()]), 'expired'],
             'foto' => [$media('image/jpeg'), 'image'],

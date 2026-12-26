@@ -38,8 +38,8 @@ final class QueueDigest
             $data['tabCounts'],
             // O mais antigo entra como instante, não como minutos: o passar do tempo sozinho não muda o desenho gravado.
             [$data['urgency']['waiting'], $data['urgency']['overdue'], $data['urgency']['oldestSince']?->toIso8601String()],
-            self::tags($data['contactTags']),
-            self::tags($data['ticketTags']),
+            TagList::visible($data['contactTags']),
+            TagList::visible($data['ticketTags']),
             $data['showSector'],
             $data['showChannel'],
         ]));
@@ -67,17 +67,8 @@ final class QueueDigest
             $t->assignee?->name,
             $t->sector?->name,
             [$channel?->id, $channel?->name, $channel?->phoneLabel(), $channel?->kind->value],
-            self::tags(TagList::sortedByName($t->contact->tags ?? new EloquentCollection)),
-            self::tags(TagList::sortedByName($t->tags)),
+            TagList::visible(TagList::sortedByName($t->contact->tags ?? new EloquentCollection)),
+            TagList::visible(TagList::sortedByName($t->tags)),
         ];
-    }
-
-    /**
-     * @param  Collection<int, Tag>  $tags
-     * @return array<int, array{int, string, string, string}>
-     */
-    private static function tags(Collection $tags): array
-    {
-        return $tags->map(fn (Tag $tag): array => [$tag->id, $tag->name, $tag->scope->value, $tag->color->value])->values()->all();
     }
 }

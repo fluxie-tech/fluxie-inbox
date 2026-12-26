@@ -8,6 +8,7 @@ use App\Enums\MessageOrigin;
 use App\Models\Message;
 use App\Models\User;
 use App\Policies\MessagePolicy;
+use App\Support\MediaPresentation;
 use App\Support\PhoneFormat;
 use Carbon\CarbonInterface;
 
@@ -15,7 +16,6 @@ use function array_flip;
 use function array_intersect_key;
 use function array_map;
 use function in_array;
-use function str_starts_with;
 
 /**
  * O que a bolha precisa para se desenhar, calculado uma vez por mensagem fora do Blade. Propriedades não promovidas: o
@@ -35,7 +35,7 @@ final readonly class MessageView
 
     /**
      * Qual ramo de `media.blade.php` a bolha usa: `none`, `view_once`, `location`, `contact`, `expired` (sem arquivo e já
-     * apagado), `pending` (sem arquivo), `webp` (figurinha), `image`, `audio`, `video` ou `document`.
+     * apagado), `pending` (sem arquivo), `sticker` (figurinha), `image`, `audio`, `video` ou `document`.
      */
     public string $mediaKind;
 
@@ -131,15 +131,7 @@ final readonly class MessageView
             return $message->media_purged_at !== null ? 'expired' : 'pending';
         }
 
-        $mime = "{$message->media_mime}";
-
-        return match (true) {
-            $mime === 'image/webp' => 'webp',
-            str_starts_with($mime, 'image/') => 'image',
-            str_starts_with($mime, 'audio/') => 'audio',
-            str_starts_with($mime, 'video/') => 'video',
-            default => 'document',
-        };
+        return MediaPresentation::kind($message->media_mime);
     }
 
     /**

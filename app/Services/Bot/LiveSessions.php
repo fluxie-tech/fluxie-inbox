@@ -68,6 +68,16 @@ final class LiveSessions
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_handoff', 'payload' => ['reason' => 'sem_workflow']]);
     }
 
+    /**
+     * Só o pendente tem bot vivo, e nada devolve um ticket a pendente. Quem criar uma reabertura para pendente revisa esta trava.
+     */
+    public static function lock(int $ticketId, bool $pending): void
+    {
+        if ($pending) {
+            BotSession::query()->where('ticket_id', $ticketId)->lockForUpdate()->first();
+        }
+    }
+
     /** A equipe tirou o ticket da triagem: as sessões ativas dele acabam e a trilha ganha o `bot_ended_by_team` (só se havia sessão). */
     public static function abandonByTeam(int $ticketId): void
     {

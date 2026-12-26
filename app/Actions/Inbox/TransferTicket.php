@@ -4,7 +4,6 @@ namespace App\Actions\Inbox;
 
 use App\Enums\TicketStatus;
 use App\Events\TicketUpdated;
-use App\Models\BotSession;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
@@ -37,7 +36,7 @@ class TransferTicket
 
         return DB::transaction(function () use ($ticket, $actor, $to, $text, $announce, $endBot, $pending): bool {
             // Ordem de travas igual à da automação e do HandOverTicket (sessão, setor, ticket): outra ordem faz deadlock.
-            $this->lockBotSession($ticket, $endBot && $pending);
+            LiveSessions::lock($ticket->id, $endBot && $pending);
 
             // O setor é relido com trava antes do ticket (mesma ordem do DeleteSector): o modelo recebido pode estar velho.
             if (RoutingLocks::receivingSector($to->id) === null) {
@@ -85,16 +84,6 @@ class TransferTicket
 
             return $moved;
         }, attempts: 3); // A ordem de travas com o bot pode dar deadlock raro; o retry só age fora de transação.
-    }
-
-    /**
-     * Só o pendente tem bot vivo, e nada devolve um ticket a pendente. Quem criar uma reabertura para pendente revisa esta trava.
-     */
-    private function lockBotSession(Ticket $ticket, bool $lock): void
-    {
-        if ($lock) {
-            BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
-        }
     }
 
     private function record(Ticket $ticket, ?User $actor, Sector $to, Ticket $locked, ?string $note): void

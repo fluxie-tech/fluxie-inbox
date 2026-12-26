@@ -25,8 +25,8 @@
     <p class="px-1.5 py-[3px] text-ink-2 italic">Arquivo expirado (os anexos são guardados por 90 dias).</p>
 @elseif ($v->mediaKind === 'pending')
     <p class="px-1.5 py-[3px] text-ink-2 italic">{{ $message->created_at?->gt(now()->subMinutes(2)) ? 'Carregando mídia…' : 'Mídia indisponível' }}</p>
-@elseif (in_array($v->mediaKind, ['webp', 'image'], true))
-    @if ($v->mediaKind === 'webp')
+@elseif (in_array($v->mediaKind, ['sticker', 'image'], true))
+    @if ($v->mediaKind === 'sticker')
         {{-- Figurinha (webp): caixa fixa de 160 px, com ou sem medida, para a conversa não pular ao carregar. --}}
         <div class="relative">
             <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="{{ $v->out ? 'Figurinha enviada' : 'Figurinha recebida' }}" loading="lazy" class="size-40 rounded-lg object-contain"></a>
