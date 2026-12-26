@@ -80,7 +80,9 @@ enum AuditAction: string
             self::Login, self::LoginFailed, self::Logout => 'Acesso',
             self::UserCreated, self::UserUpdated, self::UserRoleChanged, self::UserPasswordSet, self::UserDeactivated, self::UserActivated => 'Usuários',
             self::BackupDownloaded, self::BackupManualRequested, self::RestoreRequested, self::RestoreSucceeded, self::RestoreFailed, self::RestoreSwitched => 'Backup',
-            self::GoogleConnected, self::GoogleDisconnected, self::GoogleAutoCreateChanged, self::ChannelCreated, self::ChannelDeleted, self::RetentionPurgeRequested, self::UpdateRequested, self::UpdateSucceeded, self::UpdateReverted, self::UpdateFailed, self::CallSettingsUpdated, self::SlaUpdated, self::AccessContactUpdated, self::AccentPaletteUpdated, self::ContactPhoneChanged => 'Configurações',
+            self::GoogleConnected, self::GoogleDisconnected, self::GoogleAutoCreateChanged, self::ChannelCreated, self::ChannelDeleted, self::RetentionPurgeRequested,
+            self::UpdateRequested, self::UpdateSucceeded, self::UpdateReverted, self::UpdateFailed, self::CallSettingsUpdated, self::SlaUpdated,
+            self::AccessContactUpdated, self::AccentPaletteUpdated, self::ContactPhoneChanged => 'Configurações',
             self::CspViolation => 'Segurança',
         };
     }
