@@ -77,7 +77,6 @@ class Channel extends Model
         ];
     }
 
-    /** O número como o resto do app mostra, ou `null` enquanto o WAHA não o informou. */
     /** @return BelongsTo<Workflow, $this> */
     public function workflow(): BelongsTo
     {

@@ -72,7 +72,7 @@ class MessageViewTest extends TestCase
         }
     }
 
-    /** Caracterização do `timeMode` (tipo | mime | com arquivo | com corpo), fixada antes de o tipo da mídia virar `mediaKind`. */
+    /** Caracterização do `timeMode` (tipo | mime | com arquivo | com corpo). */
     public function test_matriz_do_modo_da_hora_por_tipo_mime_arquivo_e_corpo(): void
     {
         $expected = [

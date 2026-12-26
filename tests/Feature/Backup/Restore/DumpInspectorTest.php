@@ -99,7 +99,6 @@ class DumpInspectorTest extends TestCase
         ];
     }
 
-    /** @dataProvider estranhos */
     #[DataProvider('estranhos')]
     public function test_recusa_objetos_fora_da_lista(string $line): void
     {

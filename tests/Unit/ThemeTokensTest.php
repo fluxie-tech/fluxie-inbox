@@ -423,7 +423,6 @@ class ThemeTokensTest extends TestCase
         $this->assertSame([], $offenders, 'use text-<token>-foreground no lugar de text-white');
     }
 
-    /** Mistura `$top` sobre `$bottom` com a opacidade dada (a classe `bg-x/10` do Tailwind). */
     /** Os dois tons do selo que não são `/10` de um token: `accent` (`accent-content` sobre `accent-soft`) e `neutral` (`ink-2` sobre canvas/surface). */
     public function test_selo_accent_e_neutral_tem_contraste_aa_nos_dois_temas(): void
     {

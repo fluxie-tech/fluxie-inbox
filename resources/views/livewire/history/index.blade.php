@@ -200,7 +200,6 @@
         </div>
     </section>
 
-    {{-- Detalhes --}}
         <x-ticket-details :ticket="$ticket" :tz="$tz" :readonly="true" :events="$events" :timeline="$timeline" panel />
     </div>
 

@@ -37,11 +37,7 @@ class WorkflowPublisher
         $workflow->update(['draft' => $graph, 'updated_by' => $by->id]);
     }
 
-    /**
-     * Valida o rascunho e grava a próxima versão.
-     *
-     * @return list<string> os erros do rascunho atual, sem publicar nada
-     */
+    /** @return list<string> os erros do rascunho atual, sem publicar nada */
     public function check(Workflow $workflow): array
     {
         return $this->checkGraph($workflow->draft);
