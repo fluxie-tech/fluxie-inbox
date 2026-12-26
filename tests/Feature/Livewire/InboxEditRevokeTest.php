@@ -160,13 +160,12 @@ class InboxEditRevokeTest extends TestCase
     {
         $this->mine->update(['revoked_at' => now()]);
         $this->client->update(['revoked_at' => now()]);
-        $phone = $this->own(['wa_message_id' => 'PH1', 'origin' => MessageOrigin::FORA_DO_PAINEL, 'author_user_id' => null, 'revoked_at' => now()]);
+        $this->own(['wa_message_id' => 'PH1', 'origin' => MessageOrigin::FORA_DO_PAINEL, 'author_user_id' => null, 'revoked_at' => now()]);
 
         $html = $this->inbox()->html();
 
         $this->assertStringContainsString('Mensagem apagada pelo atendente', $html);
         $this->assertStringContainsString('Mensagem apagada pelo cliente', $html);
         $this->assertStringContainsString('Mensagem apagada no celular', $html);
-        $this->assertNotNull($phone->id);
     }
 }

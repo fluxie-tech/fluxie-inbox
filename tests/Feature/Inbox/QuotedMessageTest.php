@@ -66,7 +66,7 @@ class QuotedMessageTest extends TestCase
     public function test_citacao_do_gows_de_mensagem_nossa_guarda_o_id_e_o_trecho_local(): void
     {
         $author = User::query()->sole();
-        $mine = Message::factory()->for($this->ingestTicket())->create([
+        Message::factory()->for($this->ingestTicket())->create([
             'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $author->id, 'wa_message_id' => '3EB0AAAA', 'body' => 'Opa, tudo bem?',
         ]);
 
@@ -74,7 +74,6 @@ class QuotedMessageTest extends TestCase
 
         $this->assertSame('3EB0AAAA', $reply->quoted_wa_message_id);
         $this->assertSame(['author' => 'Ana Lima', 'type' => 'text', 'excerpt' => 'Opa, tudo bem?'], $reply->quoted_snapshot);
-        $this->assertNotNull($mine->id);
     }
 
     public function test_citacao_no_formato_normalizado_do_waha(): void

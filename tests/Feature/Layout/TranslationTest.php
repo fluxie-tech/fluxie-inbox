@@ -87,7 +87,6 @@ class TranslationTest extends TestCase
         $message = (string) session('errors')->first('email');
         $this->assertStringNotContainsString('credentials', $message);
         $this->assertSame(trans('auth.failed'), $message);
-        $this->assertStringNotContainsString('These credentials', $message);
     }
 
     public function test_validacao_em_portugues(): void

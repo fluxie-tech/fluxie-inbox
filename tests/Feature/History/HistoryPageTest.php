@@ -225,14 +225,13 @@ class HistoryPageTest extends TestCase
 
     public function test_busca_filtra_por_contato_protocolo_e_texto(): void
     {
-        $joaquim = $this->closed('Joaquim Pereira');
+        $this->closed('Joaquim Pereira');
         $maria = $this->closed('Maria Souza');
         Message::factory()->for($maria)->create(['body' => 'preciso de cotacao de inox']);
 
         $this->page()->set('q', 'joaquim')->assertSee('Joaquim Pereira')->assertDontSee('Maria Souza');
         $this->page()->set('q', (string) $maria->protocol)->assertSee('Maria Souza')->assertDontSee('Joaquim Pereira');
         $this->page()->set('q', 'cotacao')->assertSee('Maria Souza')->assertDontSee('Joaquim Pereira');
-        $this->assertNotNull($joaquim->id);
     }
 
     public function test_filtros_de_periodo_setor_e_motivo(): void

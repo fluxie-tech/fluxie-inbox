@@ -134,7 +134,7 @@ class SectorsPageTest extends TestCase
     public function test_mover_troca_a_ordem_do_menu_e_deixa_a_sequencia_continua(): void
     {
         $a = Sector::factory()->create(['name' => 'A', 'menu_order' => 1]);
-        $b = Sector::factory()->create(['name' => 'B', 'menu_order' => 5]);
+        Sector::factory()->create(['name' => 'B', 'menu_order' => 5]);
         $c = Sector::factory()->create(['name' => 'C', 'menu_order' => 9]);
 
         Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class)
@@ -143,7 +143,6 @@ class SectorsPageTest extends TestCase
 
         $this->assertSame(['A', 'C', 'B'], Sector::query()->orderBy('menu_order')->pluck('name')->all());
         $this->assertSame([1, 2, 3], Sector::query()->orderBy('menu_order')->pluck('menu_order')->all());
-        $this->assertNotNull($b->fresh());
     }
 
     public function test_mover_para_baixo_e_no_ultimo_nao_faz_nada(): void
