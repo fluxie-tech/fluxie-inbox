@@ -92,6 +92,7 @@ class BackupsPageTest extends TestCase
         Queue::fake();
 
         Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->call('runNow')->assertSee('Backup em andamento');
+        $this->assertTrue((new ManualBackupState)->isRunning());
 
         // Fila `history`: o worker dela tem timeout de 900 s; na `default` (120 s) um dump longo mataria o worker inteiro.
         Queue::assertPushed(QueuedCommand::class, fn (QueuedCommand $job): bool => $job->queue === 'history'
@@ -121,16 +122,6 @@ class BackupsPageTest extends TestCase
         Livewire::actingAs($supervisor)->test(Backups::class)->assertForbidden();
 
         Queue::assertNothingPushed();
-    }
-
-    public function test_fazer_agora_marca_em_andamento(): void
-    {
-        Queue::fake();
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->call('runNow')
-            ->assertSee('Backup em andamento');
-
-        $this->assertTrue((new ManualBackupState)->isRunning());
     }
 
     public function test_clicar_de_novo_com_um_em_andamento_nao_enfileira_outro(): void

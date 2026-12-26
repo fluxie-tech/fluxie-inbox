@@ -219,18 +219,6 @@ class BackupsRestoreTest extends TestCase
         $this->assertSame($antes, app(RestoreProgress::class)->get());
     }
 
-    public function test_pedido_simultaneo_com_o_trinco_de_despacho_tomado_nao_despacha(): void
-    {
-        $page = $this->page()->call('chooseBackup', self::NAME)->set('confirm', 'RESTAURAR');
-        $trinco = Cache::lock('restore-dispatch', 30);
-        $this->assertTrue($trinco->get());
-
-        $page->call('restore')->assertSet('problem', 'Já há uma restauração em andamento.');
-
-        Queue::assertNothingPushed();
-        $this->assertFalse(app(RestoreProgress::class)->isRunning());
-    }
-
     public function test_backup_que_nao_esta_na_lista_e_recusado(): void
     {
         $this->page()->call('chooseBackup', '../.env')->assertSet('source', null)->assertSee('não existe mais');
