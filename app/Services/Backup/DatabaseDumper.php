@@ -46,7 +46,7 @@ class DatabaseDumper
 
         $directory = config()->string('backup.tmp_path');
         File::ensureDirectoryExists($directory);
-        $this->sweepOrphans($directory);
+        self::sweepOrphans($directory, 'backup');
         $path = $directory.'/backup-'.Str::lower(Str::ulid()).'.dump';
 
         try {
@@ -82,11 +82,12 @@ class DatabaseDumper
         }
     }
 
-    private function sweepOrphans(string $directory): void
+    /** `$prefix` é o começo do nome dos arquivos: `backup` ou `restore` (`RestoreSource`). */
+    public static function sweepOrphans(string $directory, string $prefix): void
     {
         $limit = now()->subHours(self::ORPHAN_AGE_HOURS)->getTimestamp();
 
-        foreach (glob($directory.'/backup-*.dump') ?: [] as $orphan) {
+        foreach (glob($directory.'/'.$prefix.'-*.dump') ?: [] as $orphan) {
             if ((filemtime($orphan) ?: $limit) < $limit) {
                 File::delete($orphan);
             }

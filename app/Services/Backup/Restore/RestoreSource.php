@@ -3,14 +3,13 @@
 namespace App\Services\Backup\Restore;
 
 use App\Services\Backup\BackupCatalog;
+use App\Services\Backup\DatabaseDumper;
 use ErrorException;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
 use function fclose;
-use function filemtime;
 use function fopen;
-use function glob;
 use function is_resource;
 use function preg_match;
 use function str_starts_with;
@@ -65,7 +64,7 @@ class RestoreSource
 
         $directory = config()->string('backup.tmp_path');
         File::ensureDirectoryExists($directory);
-        $this->sweepOrphans($directory);
+        DatabaseDumper::sweepOrphans($directory, 'restore');
         $path = $directory.'/restore-'.Str::lower(Str::ulid()).'.dump';
 
         try {
@@ -161,16 +160,5 @@ class RestoreSource
     private function uploadKey(string $id): string
     {
         return 'restauracao/'.$id.'.dump';
-    }
-
-    private function sweepOrphans(string $directory): void
-    {
-        $limit = now()->subHours(self::ORPHAN_AGE_HOURS)->getTimestamp();
-
-        foreach (glob($directory.'/restore-*.dump') ?: [] as $orphan) {
-            if ((filemtime($orphan) ?: $limit) < $limit) {
-                File::delete($orphan);
-            }
-        }
     }
 }
