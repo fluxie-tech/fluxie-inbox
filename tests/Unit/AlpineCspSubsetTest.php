@@ -33,13 +33,6 @@ class AlpineCspSubsetTest extends TestCase
 {
     use ReadsBladeViews;
 
-    /**
-     * Views ainda não convertidas. Vazia: o guarda cobre todas as views; uma exceção nova precisa de motivo no commit.
-     *
-     * @var list<string>
-     */
-    private const PENDENTES = [];
-
     /** @return array<string, array{string, list<string>}> */
     public static function amostras(): array
     {
@@ -92,28 +85,12 @@ class AlpineCspSubsetTest extends TestCase
         $achados = [];
 
         foreach (self::views() as $relativo => $conteudo) {
-            if (in_array($relativo, self::PENDENTES, true)) {
-                continue;
-            }
-
             foreach (self::violacoes($conteudo) as $v) {
                 $achados[] = "{$relativo}:{$v['linha']} [{$v['atributo']}] {$v['regra']}";
             }
         }
 
         $this->assertSame([], $achados, "Expressões fora do subconjunto do build CSP do Alpine:\n".implode("\n", $achados));
-    }
-
-    public function test_a_lista_de_pendentes_nao_apodrece(): void
-    {
-        $this->addToAssertionCount(1); // com a lista vazia (o normal) o laço abaixo não afirma nada
-
-        $views = self::views();
-
-        foreach (self::PENDENTES as $relativo) {
-            $this->assertArrayHasKey($relativo, $views, "{$relativo} não existe mais: tirar de PENDENTES");
-            $this->assertNotSame([], self::violacoes($views[$relativo]), "{$relativo} já está limpa: tirar de PENDENTES");
-        }
     }
 
     /** Regras do parser instalado (`vendor/livewire/livewire/dist/livewire.csp.js`): o que ele não tokeniza, não parseia ou proíbe. */
