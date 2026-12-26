@@ -1,5 +1,8 @@
 # Spec delta: ramos e mutação a 100 % — V1
 
+**Meta revogada pelo dono em 26/12/2026.** Ela gerou teste e código que só existiam para o número. Só as linhas do `app/` seguem a 100 %;
+ramos e mutação são medidos toda semana, sem reprovar (`CONSTRAINTS.md`). O texto abaixo fica como histórico.
+
 Status: implementada em 20/12/2026 (aprovada em 18/12/2026). O plano fica em `tasks/plan.md`, e as tarefas em `tasks/todo.md`.
 Origem: `docs/specs/cobertura-100.md` (linhas a 100 %, implementada). Herda dela os comandos, a estrutura, o estilo, a ordem
 "apagar/reescrever → teste de comportamento → fake do Laravel" e a lista **Nunca**. Aqui só o que muda.
