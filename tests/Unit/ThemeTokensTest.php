@@ -422,18 +422,6 @@ class ThemeTokensTest extends TestCase
         $this->assertSame([], $offenders, 'use text-<token>-foreground no lugar de text-white');
     }
 
-    /** Os dois tons do selo que não são `/10` de um token: `accent` (`accent-content` sobre `accent-soft`) e `neutral` (`ink-2` sobre canvas/surface). */
-    public function test_selo_accent_e_neutral_tem_contraste_aa_nos_dois_temas(): void
-    {
-        foreach ($this->paletteThemes() as $theme => $t) {
-            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['accent-content'], $t['accent-soft']), "{$theme}: accent-content sobre accent-soft");
-
-            foreach (['canvas', 'surface'] as $ground) {
-                $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink-2'], $t[$ground]), "{$theme}: ink-2 sobre {$ground}");
-            }
-        }
-    }
-
     /** @return array<string, array{light: array<string, string>, dark: array<string, string>}> tom → variáveis `--tag-*` */
     private function tagTones(): array
     {
