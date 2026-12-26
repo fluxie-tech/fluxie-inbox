@@ -456,8 +456,16 @@ whenAlpineInit(() => {
                 this.errors = [];
                 this.markErrors();
 
+                const draft = () => JSON.stringify(withMessages(api.getGraph(), this.messages));
+                const sent = draft();
+
                 try {
-                    return await action(withMessages(api.getGraph(), this.messages));
+                    const result = await action(JSON.parse(sent));
+
+                    // O canvas segue editável durante o envio: o que mudou depois dele ainda não foi gravado.
+                    this.dirty = !result.saved || draft() !== sent;
+
+                    return result;
                 } finally {
                     this.busy = false;
                 }
@@ -467,7 +475,6 @@ whenAlpineInit(() => {
             async save() {
                 const result = await this.run((graph) => $wire.saveDraft(graph));
 
-                this.dirty = !result.saved;
                 this.unpublished = result.unpublished ?? this.unpublished;
                 this.errors = result.errors ?? [];
                 this.markErrors();
@@ -522,7 +529,6 @@ whenAlpineInit(() => {
             async publish() {
                 const result = await this.run((graph) => $wire.publish(graph));
 
-                this.dirty = !result.saved;
                 this.unpublished = result.unpublished ?? this.unpublished;
                 this.errors = result.errors ?? [];
                 this.markErrors();
