@@ -15,29 +15,29 @@
     --color-ink-2: #3D4A5E; /* Texto secundário, prévia */
     --color-ink-3: #566478; /* Metadado, hora, rótulo */
     --color-line: #DFE6EF; /* Borda e divisória */
-    --color-line-strong: #C3CEDC; /* Borda de campo e botão secundário (novo) */
+    --color-line-strong: #C3CEDC; /* Borda de campo e botão secundário */
     --color-canvas: #F4F7FB; /* Fundo da página e do menu */
     --color-surface: #FFFFFF; /* Cartão, painel, campo, bolha do cliente */
     --color-muted: #EAF0F7; /* Hover, selo neutro, trilho */
     --color-accent: #1763D1; /* Ação primária, seleção, não lidas */
-    --color-accent-hover: #1354B5; /* Hover do primário (novo) */
-    --color-accent-content: #1450AB; /* Texto/link/ícone de destaque, anel de foco (antes: mesmo valor do accent) */
+    --color-accent-hover: #1354B5; /* Hover do primário */
+    --color-accent-content: #1450AB; /* Texto/link/ícone de destaque, anel de foco */
     --color-accent-foreground: #FFFFFF; /* Texto sobre accent */
     --color-accent-soft: #E3EEFF; /* Fundo de item ativo e selo de destaque */
     --color-bubble-out: #DDEBFF; /* Bolha da equipe */
     --color-talk: #F4F7FB; /* Fundo da conversa */
     --color-quote: #1450AB; /* Nome na citação */
     --color-ok: #13703A; /* Conectado, dentro do SLA */
-    --color-ok-soft: #E5F4EB; /* Fundo de selo ok (novo) */
+    --color-ok-soft: #E5F4EB; /* Fundo de selo ok */
     --color-warn: #8A4B00; /* Aviso, SLA a 80 % */
     --color-warn-foreground: #FFFFFF; /* Texto sobre warn */
     --color-warn-soft: #FFF3D6; /* Fundo de aviso e nota privada */
     --color-warn-line: #E9B44C; /* Borda da nota e da faixa de aviso */
     --color-danger: #BE1E2D; /* SLA estourado, erro, destrutivo */
     --color-danger-foreground: #FFFFFF; /* Texto sobre danger */
-    --color-danger-soft: #FDECEC; /* Fundo de erro e de tempo estourado (novo) */
-    --color-bot: #6440C4; /* Automação (era índigo; agora violeta, longe do azul de ação) */
-    --color-bot-soft: #F0EBFF; /* Fundo da bolha e do selo da Automação (novo) */
+    --color-danger-soft: #FDECEC; /* Fundo de erro e de tempo estourado */
+    --color-bot: #6440C4; /* Automação (violeta, longe do azul de ação) */
+    --color-bot-soft: #F0EBFF; /* Fundo da bolha e do selo da Automação */
     --color-read: #006A8E; /* Tique de lida (azul-petróleo) */
 
     /* Gráficos de Relatórios: ordem fixa, a cor segue o setor/série, nunca a posição (validado: luminosidade, croma, daltonismo, 3:1). */
