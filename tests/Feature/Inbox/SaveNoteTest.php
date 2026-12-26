@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
@@ -194,10 +195,10 @@ class SaveNoteTest extends TestCase
     }
 
     /** @return array{0: User, 1: Ticket, 2: TicketNote} */
-    private function noteOf(): array
+    private function noteOf(TicketStatus $status = TicketStatus::EM_ATENDIMENTO): array
     {
         $autor = User::factory()->create();
-        $ticket = $this->ticket($autor);
+        $ticket = $this->ticket($autor, $status);
         $note = TicketNote::factory()->for($ticket)->create(['user_id' => $autor->id, 'body' => 'Ligar amanhã', 'created_at' => now()->subHour()->startOfSecond()]);
 
         return [$autor, $ticket, $note];
@@ -239,6 +240,30 @@ class SaveNoteTest extends TestCase
         $this->assertSame(['Ligar amanhã', $autor->id, NoteOrigin::EQUIPE], [$restored->body, $restored->user_id, $restored->origin]);
         $this->assertTrue($note->created_at->equalTo($restored->created_at));
         $this->assertTrue(TicketEvent::query()->where(['ticket_id' => $ticket->id, 'type' => 'note_restored', 'actor_user_id' => $autor->id])->exists());
+    }
+
+    public function test_nota_apagada_com_a_conversa_ja_encerrada_volta(): void
+    {
+        [$autor, $ticket, $note] = $this->noteOf(TicketStatus::ENCERRADO);
+        $screen = $this->transcriptPage($autor, $ticket)->call('deleteNote', $note->id);
+
+        $this->casco($autor, $ticket)->call('restoreNote', $this->undoToken($screen))->assertNotDispatched('toast-show');
+
+        $this->assertSame('Ligar amanhã', TicketNote::query()->where('ticket_id', $ticket->id)->sole()->body);
+    }
+
+    public function test_conversa_encerrada_depois_de_apagar_a_nota_nao_a_recria_e_avisa(): void
+    {
+        [$autor, $ticket, $note] = $this->noteOf();
+        $token = $this->undoToken($this->transcriptPage($autor, $ticket)->call('deleteNote', $note->id));
+        $ticket->update(['status' => TicketStatus::ENCERRADO]);
+
+        // O painel de outra conversa também ouve o "Desfazer": só o da nota avisa.
+        $this->casco($autor, $this->ticket($autor))->call('restoreNote', $token)->assertNotDispatched('toast-show');
+        $this->casco($autor, $ticket)->call('restoreNote', $token)
+            ->assertDispatched('toast-show', fn (string $event, array $params): bool => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'A nota não voltou'));
+
+        $this->assertSame(0, TicketNote::query()->count());
     }
 
     public function test_o_mesmo_token_nao_recria_duas_vezes(): void
@@ -298,9 +323,11 @@ class SaveNoteTest extends TestCase
         $this->assertSame(0, TicketNote::query()->count());
     }
 
-    public function test_desfazer_de_usuario_inativado_na_janela_nao_recria(): void
+    #[TestWith([TicketStatus::EM_ATENDIMENTO])]
+    #[TestWith([TicketStatus::ENCERRADO])]
+    public function test_desfazer_de_usuario_inativado_na_janela_nao_recria(TicketStatus $status): void
     {
-        [$autor, $ticket, $note] = $this->noteOf();
+        [$autor, $ticket, $note] = $this->noteOf($status);
         $screen = $this->transcriptPage($autor, $ticket)->call('deleteNote', $note->id);
         $token = $this->undoToken($screen);
 

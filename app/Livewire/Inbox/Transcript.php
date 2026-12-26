@@ -9,6 +9,7 @@ use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketNoteTrash;
 use App\Services\Inbox\TranscriptQuery;
 use App\Services\Inbox\TranscriptSync;
+use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -29,6 +30,9 @@ use function is_numeric;
  */
 class Transcript extends Component
 {
+    /** Quanto o aviso de que a nota não voltou fica na tela (ajuste fino). */
+    private const TOAST_MS = 8000;
+
     #[Locked]
     public int $ticketId;
 
@@ -231,8 +235,8 @@ class Transcript extends Component
     {
         $user = auth()->user();
 
-        if ($user instanceof User) {
-            $trash->restore($user, $this->ticketId, $token);
+        if ($user instanceof User && ! $trash->restore($user, $this->ticketId, $token) && $trash->saved($user, $this->ticketId, $token) !== null) {
+            Flux::toast(variant: 'warning', text: 'A nota não voltou: a conversa foi encerrada ou você não tem mais acesso a ela.', duration: self::TOAST_MS);
         }
 
         $this->sync([], animate: true);

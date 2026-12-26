@@ -63,6 +63,31 @@ class HistoryFiltersTest extends TestCase
         $this->assertSame(3, $this->page()->set('sectorId', $sector->id)->set('outcome', (string) CloseReason::query()->value('id'))->set('userId', User::factory()->create()->id)->viewData('activeFilters'));
     }
 
+    /** Link cortado ou digitado errado: a tela abre como se a data não estivesse na URL. */
+    #[DataProvider('datasInvalidas')]
+    public function test_data_invalida_e_ignorada(string $date): void
+    {
+        $this->actingAs(User::factory()->admin()->create())->get("/historico?from={$date}&to={$date}")->assertOk();
+
+        $page = Livewire::withQueryParams(['from' => $date, 'to' => $date])->test(Index::class);
+        $this->assertSame([$this->defaultFrom(), '', '30', 0], [$page->get('from'), $page->get('to'), $page->get('period'), $page->viewData('activeFilters')]);
+
+        $page->set('from', $date)->set('to', $date);
+        $this->assertSame(['', ''], [$page->get('from'), $page->get('to')]);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function datasInvalidas(): array
+    {
+        return [
+            'texto' => ['abc'],
+            'link cortado' => ['2026-12-'],
+            'mês 13' => ['2026-13-45'],
+            'dia que não existe' => ['2026-02-30'],
+            'ano que o banco recusa' => ['0000-01-01'],
+        ];
+    }
+
     public function test_limpar_filtros_so_aparece_com_filtro_ativo(): void
     {
         $sector = Sector::factory()->create();

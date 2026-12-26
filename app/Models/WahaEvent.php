@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['waha_event_id', 'channel_id', 'event', 'session', 'payload', 'received_at'])]
+#[Fillable(['waha_event_id', 'channel_id', 'event', 'session', 'payload', 'received_at', 'queued_at'])]
 class WahaEvent extends Model
 {
     /**

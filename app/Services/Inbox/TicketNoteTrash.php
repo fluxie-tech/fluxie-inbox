@@ -2,6 +2,7 @@
 
 namespace App\Services\Inbox;
 
+use App\Enums\TicketStatus;
 use App\Events\TicketUpdated;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
@@ -29,12 +30,11 @@ final class TicketNoteTrash
     public function delete(TicketNote $note, User $by): string
     {
         $token = Str::random(32);
-        Cache::put($this->undoKey($by->id, $token), ['ticket_id' => $note->ticket_id, 'user_id' => $note->user_id, 'origin' => $note->origin->value, 'body' => $note->body, 'mentions' => $note->mentions, 'created_at' => $note->created_at->toIso8601String()], self::UNDO_SECONDS);
+        $ticket = Ticket::query()->find($note->ticket_id);
+        Cache::put($this->undoKey($by->id, $token), ['ticket_id' => $note->ticket_id, 'user_id' => $note->user_id, 'origin' => $note->origin->value, 'body' => $note->body, 'mentions' => $note->mentions, 'created_at' => $note->created_at->toIso8601String(), 'closed' => $ticket?->status === TicketStatus::ENCERRADO], self::UNDO_SECONDS);
 
         $note->delete();
         TicketEvent::create(['ticket_id' => $note->ticket_id, 'type' => 'note_deleted', 'actor_user_id' => $by->id, 'payload' => ['note_id' => $note->id]]);
-
-        $ticket = Ticket::query()->find($note->ticket_id);
 
         if ($ticket !== null) {
             $this->touchTicket($ticket);
@@ -46,19 +46,20 @@ final class TicketNoteTrash
     /** Recria a nota idêntica (mesmo autor, origem e horário), uma vez só, e só neste ticket; false se nada foi recriado. */
     public function restore(User $by, int $ticketId, string $token): bool
     {
-        // O evento chega a todo painel aberto: só gasta o token quem é do ticket certo, e `forget` devolve true a um único chamador.
-        $saved = Cache::get($this->undoKey($by->id, $token));
+        $saved = $this->saved($by, $ticketId, $token);
+        $createdAt = $saved['created_at'] ?? null;
 
-        $createdAt = is_array($saved) ? ($saved['created_at'] ?? null) : null;
-
-        // Quem apagou pode ter sido inativado, o ticket encerrado ou ter sumido (mesclado, apagado), na janela de 60 s: nada é recriado e o token não é gasto.
-        if (! is_array($saved) || ($saved['ticket_id'] ?? null) !== $ticketId || ! is_string($createdAt)) {
+        if ($saved === null || ! is_string($createdAt)) {
             return false;
         }
 
         $ticket = Ticket::query()->find($ticketId);
 
-        if ($ticket === null || ! $by->can('note', $ticket) || ! Cache::forget($this->undoKey($by->id, $token))) {
+        // Quem apagou pode ter sido inativado, o ticket encerrado ou ter sumido (mesclado, apagado), na janela de 60 s: nada é recriado e o token não é gasto.
+        // No ticket que já estava encerrado ao apagar, a nota volta para onde estava.
+        $allowed = $ticket !== null && ($by->can('note', $ticket) || (! empty($saved['closed']) && $by->can('view', $ticket)));
+
+        if (! $allowed || ! Cache::forget($this->undoKey($by->id, $token))) {
             return false;
         }
 
@@ -70,6 +71,19 @@ final class TicketNoteTrash
         $this->touchTicket($ticket);
 
         return true;
+    }
+
+    /**
+     * O que o token ainda guarda para este ticket (o evento chega a todo painel aberto). Depois de um `restore` falso, diz que a
+     * nota existia e foi recusada, e não que o token é de outro ticket, de outra pessoa, já usado ou vencido.
+     *
+     * @return array<mixed>|null
+     */
+    public function saved(User $by, int $ticketId, string $token): ?array
+    {
+        $saved = Cache::get($this->undoKey($by->id, $token));
+
+        return is_array($saved) && ($saved['ticket_id'] ?? null) === $ticketId ? $saved : null;
     }
 
     /** Por usuário: o token de outra pessoa não acha nada. */

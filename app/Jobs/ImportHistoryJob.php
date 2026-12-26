@@ -65,6 +65,8 @@ class ImportHistoryJob implements ShouldBeUnique, ShouldQueue
         $channel = Channel::query()->find($this->channelId);
 
         if ($channel === null || ! $channel->active) {
+            $this->releaseReservation();
+
             return;
         }
 
@@ -123,6 +125,11 @@ class ImportHistoryJob implements ShouldBeUnique, ShouldQueue
      * @SuppressWarnings("PHPMD.UnusedFormalParameter")
      */
     public function failed(Throwable $e): void
+    {
+        $this->releaseReservation();
+    }
+
+    private function releaseReservation(): void
     {
         Channel::query()->whereKey($this->channelId)->update(['backfill_last_run_at' => null]);
     }
