@@ -49,17 +49,6 @@ final class AlertRecipients
         })->get();
     }
 
-    /**
-     * Tickets com SLA estourado cujo alerta este usuário recebe: a regra de {@see self::sla()} vista do outro lado
-     * (o responsável, ou a fila quando não há responsável; supervisor e admin, todos). Alimenta a faixa e o som repetido.
-     *
-     * @return Builder<Ticket>
-     */
-    public function breachedFor(User $user): Builder
-    {
-        return Ticket::query()->slaBreachedFor($user);
-    }
-
     /** @return Builder<User> */
     private function active(): Builder
     {

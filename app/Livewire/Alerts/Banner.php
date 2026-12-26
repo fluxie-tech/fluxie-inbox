@@ -3,7 +3,7 @@
 namespace App\Livewire\Alerts;
 
 use App\Models\Channel;
-use App\Services\Alerts\AlertRecipients;
+use App\Models\Ticket;
 use App\Support\ConnectionState;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -52,7 +52,7 @@ class Banner extends Component
     {
         $user = Auth::user();
 
-        return $user === null ? 0 : app(AlertRecipients::class)->breachedFor($user)->count();
+        return $user === null ? 0 : Ticket::query()->slaBreachedFor($user)->count();
     }
 
     public function mute(int $minutes): void

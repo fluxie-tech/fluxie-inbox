@@ -12,7 +12,6 @@ use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Alerts\AlertRecipients;
 use App\Services\Inbox\TicketQueueQuery;
 use App\Support\SidebarState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -92,7 +91,7 @@ class TicketQueueUrgencyTest extends TestCase
         $this->assertSame('estourou', $muted->slaState());
         // O resumo conta todo card estourado, como os Relatórios; silenciar cala só o alarme (menu, sino e som).
         $this->assertSame(1, app(SidebarState::class)->counts($this->me)['breached']);
-        $this->assertSame(1, app(AlertRecipients::class)->breachedFor($this->me)->count());
+        $this->assertSame(1, Ticket::query()->slaBreachedFor($this->me)->count());
     }
 
     /** @return array<string, array{UserRole, int}> */

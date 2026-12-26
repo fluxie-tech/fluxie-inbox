@@ -10,7 +10,6 @@ use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Alerts\AlertRecipients;
 use App\Support\SidebarState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -114,7 +113,7 @@ class BannerTest extends TestCase
             'waiting_since' => now()->subHour(), 'sla_warn_at' => null, 'sla_due_at' => now()->subMinutes(5),
         ]);
 
-        $this->assertSame(1, app(AlertRecipients::class)->breachedFor($dono)->count());
+        $this->assertSame(1, Ticket::query()->slaBreachedFor($dono)->count());
         $this->assertSame(1, app(SidebarState::class)->counts($dono)['breached']);
     }
 
@@ -126,7 +125,7 @@ class BannerTest extends TestCase
             'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
         ]);
 
-        $this->assertSame(0, app(AlertRecipients::class)->breachedFor($dono)->count());
+        $this->assertSame(0, Ticket::query()->slaBreachedFor($dono)->count());
         $this->assertSame(0, app(SidebarState::class)->counts($dono)['breached']);
     }
 
@@ -137,7 +136,7 @@ class BannerTest extends TestCase
         Ticket::factory()->create($base);
         Ticket::factory()->create($base + ['sla_alarm_muted_at' => now()]);
 
-        $contagem = app(AlertRecipients::class)->breachedFor($dono)->count();
+        $contagem = Ticket::query()->slaBreachedFor($dono)->count();
 
         $this->assertSame(1, app(SidebarState::class)->counts($dono)['breached']);
         $this->assertSame($contagem, app(SidebarState::class)->counts($dono)['breached']);

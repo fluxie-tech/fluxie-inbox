@@ -12,7 +12,6 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
-use App\Services\Alerts\AlertRecipients;
 use App\Services\Inbox\SlaClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -53,7 +52,7 @@ class MuteSlaAlarmTest extends TestCase
 
     private function alarms(User $user): int
     {
-        return app(AlertRecipients::class)->breachedFor($user)->count();
+        return Ticket::query()->slaBreachedFor($user)->count();
     }
 
     public function test_silenciar_tira_o_ticket_da_faixa_para_todos(): void
