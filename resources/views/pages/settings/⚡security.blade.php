@@ -43,9 +43,6 @@ new #[Title('Segurança')] class extends Component {
 
     /* @end-chisel-passkeys */
 
-    /**
-     * Mount the component.
-     */
     public function mount(DisableTwoFactorAuthentication $disableTwoFactorAuthentication): void
     {
         /* @chisel-2fa */
