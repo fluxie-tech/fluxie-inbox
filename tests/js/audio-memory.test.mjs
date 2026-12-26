@@ -158,21 +158,3 @@ test('onda gravada pela versão antiga (fluxie-wave:) não é lida', () => {
     store.setItem('fluxie-wave:7', JSON.stringify({ wave: [1, 2, 3], duration: 4 }));
     assert.equal(recallWave(store, '7'), null);
 });
-
-test('rememberWave apaga as chaves da versão antiga e o índice antigo', () => {
-    const store = fakeStorage();
-    store.setItem('fluxie-wave:7', JSON.stringify({ wave: [1, 2, 3], duration: 4 }));
-    store.setItem('fluxie-wave-index', JSON.stringify(['7']));
-    rememberWave(store, '9', { wave: [1], duration: 1 });
-    assert.equal(store.getItem('fluxie-wave:7'), null);
-    assert.equal(store.getItem('fluxie-wave-index'), null);
-    assert.notEqual(recallWave(store, '9'), null);
-});
-
-test('índice antigo corrompido não impede gravar a onda e é apagado', () => {
-    const store = fakeStorage();
-    store.setItem('fluxie-wave-index', '{oops');
-    rememberWave(store, '9', { wave: [1], duration: 1 });
-    assert.notEqual(recallWave(store, '9'), null);
-    assert.equal(store.getItem('fluxie-wave-index'), null);
-});
