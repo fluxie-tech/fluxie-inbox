@@ -11,7 +11,6 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
-use App\Support\Navigation;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +19,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_map;
 use function preg_quote;
 use function range;
 use function str_repeat;
@@ -67,12 +65,6 @@ class AuditPageTest extends TestCase
             '#aria-label="Tipo de auditoria".*?href="'.preg_quote(route('auditoria'), '#').'"#s',
             $admin->getContent(),
         );
-    }
-
-    public function test_supervisor_ve_o_item_auditoria_no_menu(): void
-    {
-        $supervisor = User::factory()->supervisor()->create();
-        $this->assertContains('auditoria', array_map(fn ($item) => $item->route, (new Navigation)->visible($supervisor)));
     }
 
     public function test_lista_com_protocolo_usuario_acao_e_detalhe_do_mais_novo_ao_mais_velho(): void

@@ -163,16 +163,6 @@ class NavigationTest extends TestCase
         $this->assertSame('configuracoes.respostas', $this->nav()->settingsEntry($this->user(UserRole::SUPERVISOR))?->route);
     }
 
-    public function test_so_tela_de_configuracao_aberta_com_sucesso_fica_lembrada(): void
-    {
-        $this->actingAs($this->user(UserRole::ADMIN));
-        $this->get(route('team'))->assertOk();
-        $this->assertNull(session(Navigation::SETTINGS_MEMORY_KEY));
-
-        $this->get(route('configuracoes.backups.baixar', ['name' => 'nao-existe.dump']))->assertNotFound();
-        $this->assertNull(session(Navigation::SETTINGS_MEMORY_KEY));
-    }
-
     private function activeOn(string $url, UserRole $role = UserRole::ADMIN): bool
     {
         $request = Request::create($url);

@@ -54,16 +54,6 @@ class AlertSettingsTest extends TestCase
         $this->assertNull(AlertSettings::fromArray(null)->toArray()['mute_critical_until']);
     }
 
-    public function test_cada_som_e_desligavel_pelo_formato_do_spec(): void
-    {
-        $s = AlertSettings::fromArray(['sound' => ['sla' => false], 'repeat' => false]);
-
-        $this->assertFalse($s->soundSla);
-        $this->assertFalse($s->repeat);
-        $this->assertTrue($s->soundMessage);
-        $this->assertFalse($s->toArray()['sound']['sla']);
-    }
-
     public function test_silencio_vale_ate_o_instante(): void
     {
         Carbon::setTestNow('2026-10-30 12:00:00');

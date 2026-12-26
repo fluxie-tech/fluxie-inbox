@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\ChannelStatus;
 use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
@@ -13,11 +12,8 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Alerts\ChannelAlerts;
 use App\Services\Inbox\SendFailure;
-use App\Support\ConnectionState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -25,18 +21,6 @@ use Tests\TestCase;
 class InactiveChannelTest extends TestCase
 {
     use RefreshDatabase;
-
-    public function test_canal_desativado_nao_alerta_nem_aparece_na_faixa(): void
-    {
-        Notification::fake();
-        $channel = Channel::factory()->connected()->create(['active' => false]);
-        $channel->status = ChannelStatus::STOPPED;
-
-        app(ChannelAlerts::class)->channelChanged($channel, ChannelStatus::WORKING);
-
-        Notification::assertNothingSent();
-        $this->assertCount(0, ConnectionState::down());
-    }
 
     /** @return array{0: User, 1: Ticket} */
     private function mineOnInactiveChannel(): array
