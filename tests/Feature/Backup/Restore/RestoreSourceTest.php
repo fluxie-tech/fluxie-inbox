@@ -84,7 +84,6 @@ class RestoreSourceTest extends TestCase
 
     protected function tearDown(): void
     {
-        Str::createUlidsNormally();
         File::deleteDirectory($this->tmp);
 
         parent::tearDown();

@@ -22,7 +22,7 @@ class MessageFullIdTest extends TestCase
         $channel = $this->channel ??= Channel::factory()->create();
         $ticket = Ticket::query()->where('contact_id', $contact->id)->first() ?? Ticket::factory()->for($contact)->for($channel)->create();
 
-        return Message::factory()->for($ticket)->create(['direction' => $direction, 'wa_message_id' => $waId ?? null]);
+        return Message::factory()->for($ticket)->create(['direction' => $direction, 'wa_message_id' => $waId]);
     }
 
     public function test_id_completo_de_entrada_e_de_saida_com_wa_id(): void

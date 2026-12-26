@@ -53,13 +53,6 @@ class EngineExtraNodesTest extends TestCase
         ]);
     }
 
-    protected function tearDown(): void
-    {
-        CarbonImmutable::setTestNow();
-
-        parent::tearDown();
-    }
-
     /**
      * Fluxo de uma linha: Início → blocos (ligados pela porta `out`) → Transferir.
      *

@@ -33,13 +33,6 @@ class LastInboundMarkTest extends TestCase
         Carbon::setTestNow(self::START);
     }
 
-    protected function tearDown(): void
-    {
-        Carbon::setTestNow();
-
-        parent::tearDown();
-    }
-
     public function test_a_marca_so_sobe(): void
     {
         LastInboundMark::note(7, 10);

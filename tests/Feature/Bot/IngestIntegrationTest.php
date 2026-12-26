@@ -119,13 +119,6 @@ class IngestIntegrationTest extends TestCase
         return Message::query()->where('origin', MessageOrigin::BOT->value)->orderBy('id')->pluck('body')->all();
     }
 
-    protected function tearDown(): void
-    {
-        CarbonImmutable::setTestNow();
-
-        parent::tearDown();
-    }
-
     public function test_canal_sem_workflow_continua_nascendo_aguardando(): void
     {
         $this->ingest('false_A1');

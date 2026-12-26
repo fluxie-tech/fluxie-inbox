@@ -82,8 +82,6 @@ class InboxTypingTest extends TestCase
 
     public function test_parar_de_digitar_manda_paused_e_agenda_offline(): void
     {
-        Queue::fake();
-
         $this->screen()->call('typing', false, $this->ticket->id);
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/main/presence') && $r['presence'] === 'paused' && $r['chatId'] === self::PEER);

@@ -114,12 +114,6 @@ class OutboxDrainTest extends TestCase
         $this->assertNull(Cache::get('outbox:retries:'.$id));
     }
 
-    /** O worker solta o bloqueio de unicidade antes de rodar o job; chamando `handle` direto, soltamos à mão. */
-    private function releaseUniqueLock(): void
-    {
-        Cache::lock('laravel_unique_job:'.DrainOutboxJob::class.$this->channel->id)->forceRelease();
-    }
-
     public function test_envia_as_aguardando_em_ordem_e_marca_enviadas(): void
     {
         $this->fakeWaha(fn (Request $r, int $n) => Http::response(['id' => "true_5516997524950@c.us_ID{$n}"], 201));

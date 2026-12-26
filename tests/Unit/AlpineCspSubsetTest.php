@@ -191,7 +191,7 @@ class AlpineCspSubsetTest extends TestCase
                 continue;
             }
 
-            if ($nome[0] === ':' && self::tagDe($blade, $inicio) !== null && str_contains((string) self::tagDe($blade, $inicio), ':')) {
+            if ($nome[0] === ':' && str_contains((string) self::tagDe($blade, $inicio), ':')) {
                 continue; // `:prop="php"` em <flux:...>/<livewire:...> é prop Blade, não Alpine
             }
 

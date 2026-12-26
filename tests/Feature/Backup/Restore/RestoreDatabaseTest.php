@@ -40,7 +40,6 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use Mockery;
 use Mockery\MockInterface;
 use RuntimeException;
 use Tests\TestCase;
@@ -659,7 +658,6 @@ class RestoreDatabaseTest extends TestCase
         $lock = Cache::lock('restore-database', 60);
         $this->assertTrue($lock->get());
         $lock->release();
-        Mockery::close();
     }
 
     public function test_nome_guardado_ocupado_a_vida_toda_para_de_avancar_em_60_minutos(): void
