@@ -73,7 +73,10 @@ class PresenceSendTest extends TestCase
 
     private function send(string $text = 'Segue o orcamento'): Message
     {
-        return app(SendTicketMessage::class)($this->ticket, $this->author, $text);
+        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, $text);
+        app(SendTicketMessage::class)->deliver($message);
+
+        return $message;
     }
 
     public function test_sequencia_visto_digitando_envio(): void

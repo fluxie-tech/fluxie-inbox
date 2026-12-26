@@ -50,7 +50,7 @@ class ContactToPersonTest extends TestCase
             'notes' => 'nota', 'birthday' => '1990-05-10', 'urls' => ['https://a.com', 'https://b.com'],
         ]);
         $google = $this->google(new GoogleAgenda(
-            name: 'Maria Silva', email: 'a@x.com', company: 'Acme', jobTitle: 'Gerente', address: 'Rua A, 1', addresses: ['Rua A, 1', 'Rua B, 2'],
+            name: 'Maria Silva', email: 'a@x.com', company: 'Acme', jobTitle: 'Gerente', address: 'Rua A, 1',
             notes: 'nota', birthday: ['year' => 1990, 'month' => 5, 'day' => 10], urls: ['https://a.com', 'https://b.com', 'https://c.com'],
             entries: [
                 'emailAddresses' => [['value' => 'a@x.com'], ['value' => 'b@x.com']],

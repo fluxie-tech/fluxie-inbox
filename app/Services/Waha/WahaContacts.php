@@ -13,12 +13,6 @@ class WahaContacts
 {
     public function __construct(private readonly WahaClient $client) {}
 
-    /** O número tem conta no WhatsApp? `$waId` como `5516999999999@c.us`; só os dígitos vão ao WAHA. */
-    public function numberExists(string $waId): bool
-    {
-        return $this->lookup($waId) !== null;
-    }
-
     /**
      * A consulta completa: `chatId` é como o WhatsApp endereça o número (pode ser `…@lid`) e `pn` o telefone registrado
      * (`…@c.us`), que pode diferir do digitado (nono dígito) e pode faltar. `null` quando o número não tem conta.

@@ -18,9 +18,6 @@ final readonly class GooglePerson
 
     public ?string $address;
 
-    /** @var list<string> */
-    public array $addresses;
-
     public ?string $notes;
 
     /** @var array{year: int, month: int, day: int}|null */
@@ -64,7 +61,6 @@ final readonly class GooglePerson
         $this->company = $agenda->company;
         $this->jobTitle = $agenda->jobTitle;
         $this->address = $agenda->address;
-        $this->addresses = $agenda->addresses;
         $this->notes = $agenda->notes;
         $this->birthday = $agenda->birthday;
         $this->urls = $agenda->urls;

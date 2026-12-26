@@ -93,7 +93,6 @@ class User extends Authenticatable implements PasskeyUser
             'active' => 'boolean',
             'can_transfer' => 'boolean',
             'max_tickets' => 'integer',
-            'sign_messages' => 'boolean',
             'alert_settings' => 'array',
             'queue_density' => QueueDensity::class,
             'queue_sort' => QueueSort::class,
