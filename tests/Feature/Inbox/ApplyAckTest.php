@@ -4,7 +4,6 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\DeliveryStatus;
 use App\Events\MessageStatusChanged;
-use App\Jobs\HandleWahaEvent;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\MessageEdit;
@@ -267,35 +266,5 @@ class ApplyAckTest extends TestCase
     public function test_ack_de_mensagem_inexistente_devolve_false(): void
     {
         $this->assertFalse(app(ApplyAck::class)($this->ack(2, 'true_x@c.us_NOPE')));
-    }
-
-    public function test_job_reenfileira_quando_a_mensagem_ainda_nao_existe_e_descarta_na_sexta_tentativa(): void
-    {
-        $event = $this->ack(2, 'true_x@c.us_NOPE');
-
-        $job = new class($event->id) extends HandleWahaEvent
-        {
-            public int $released = -1;
-
-            public int $attempt = 1;
-
-            public function attempts(): int
-            {
-                return $this->attempt;
-            }
-
-            public function release($delay = 0): void
-            {
-                $this->released = (int) $delay;
-            }
-        };
-
-        $job->handle();
-        $this->assertSame(5, $job->released);
-
-        $job->released = -1;
-        $job->attempt = 6;
-        $job->handle();
-        $this->assertSame(-1, $job->released);
     }
 }

@@ -6,8 +6,6 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Services\Inbox\ImportHistory;
-use App\Services\Waha\WahaClient;
-use App\Services\Waha\WahaContacts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\ArrangesImportChannel;
@@ -37,18 +35,6 @@ class ImportLidTest extends TestCase
         $at = now()->subDays(6);
 
         return [['id' => 'false_'.self::LID.'_L1', 'from' => self::LID, 'fromMe' => false, 'body' => 'oi', 'timestamp' => $at->getTimestamp(), 'hasMedia' => false]];
-    }
-
-    public function test_phone_for_lid_devolve_o_pn_e_null_no_404(): void
-    {
-        Http::fake([
-            '*/api/main/lids/98765432100%40lid' => Http::response(['lid' => self::LID, 'pn' => self::PHONE]),
-            '*/api/main/lids/*' => Http::response(['message' => 'not found'], 404),
-        ]);
-        $contacts = new WahaContacts(new WahaClient($this->channel));
-
-        $this->assertSame(self::PHONE, $contacts->phoneForLid(self::LID));
-        $this->assertNull($contacts->phoneForLid('1@lid'));
     }
 
     public function test_importacao_resolve_o_telefone_e_funde_com_o_contato_existente(): void

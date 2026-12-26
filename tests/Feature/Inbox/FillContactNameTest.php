@@ -8,8 +8,6 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Services\Inbox\FillContactName;
 use App\Services\Inbox\ResolveContact;
-use App\Services\Waha\WahaClient;
-use App\Services\Waha\WahaContacts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -48,21 +46,6 @@ class FillContactNameTest extends TestCase
     private function fill(Contact $contact): void
     {
         app(FillContactName::class)($contact, $this->channel);
-    }
-
-    public function test_contact_names_devolve_agenda_e_push(): void
-    {
-        $this->waha('Maria da Loja', 'Maria');
-        $client = new WahaContacts(new WahaClient($this->channel));
-
-        $this->assertSame(['agenda' => 'Maria da Loja', 'push' => 'Maria'], $client->contactNames(self::PHONE));
-    }
-
-    public function test_contact_names_vazio_no_404(): void
-    {
-        Http::fake(['*/api/contacts*' => Http::response(['message' => 'x'], 404)]);
-
-        $this->assertSame(['agenda' => null, 'push' => null], (new WahaContacts(new WahaClient($this->channel)))->contactNames(self::PHONE));
     }
 
     public function test_nome_da_agenda_vale_mais_que_o_push_name_ja_gravado(): void

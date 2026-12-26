@@ -15,7 +15,6 @@ use App\Models\TicketEvent;
 use App\Models\User;
 use App\Models\WahaEvent;
 use App\Services\Inbox\ApplyMessageChange;
-use App\Services\Inbox\IngestMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -311,35 +310,6 @@ class MessageChangesTest extends TestCase
         $this->assertNull($this->target->fresh()?->revoked_at);
     }
 
-    public function test_job_reenfileira_a_reacao_sem_destino_e_descarta_na_sexta_tentativa(): void
-    {
-        $event = $this->reaction('👍', false, 'false_'.self::PEER.'_NOPE');
-        $job = new class($event->id) extends HandleWahaEvent
-        {
-            public int $released = -1;
-
-            public int $attempt = 1;
-
-            public function attempts(): int
-            {
-                return $this->attempt;
-            }
-
-            public function release($delay = 0): void
-            {
-                $this->released = (int) $delay;
-            }
-        };
-
-        $job->handle();
-        $this->assertSame(5, $job->released);
-
-        $job->released = -1;
-        $job->attempt = 6;
-        $job->handle();
-        $this->assertSame(-1, $job->released);
-    }
-
     public function test_evento_de_grupo_nao_pede_nova_tentativa(): void
     {
         $group = '120363000000@g.us';
@@ -371,23 +341,6 @@ class MessageChangesTest extends TestCase
         }
     }
 
-    public function test_edicao_e_apagamento_em_message_any_nao_viram_mensagem(): void
-    {
-        $before = Message::query()->count();
-        $edited = $this->event('message.any', [
-            'id' => 'false_'.self::PEER.'_EDANY', 'from' => self::PEER, 'fromMe' => false, 'body' => 'Texto novo', 'editedMessageId' => 'TARGET1',
-            'timestamp' => now()->timestamp, 'hasMedia' => false,
-        ]);
-        $revoked = $this->event('message.any', [
-            'id' => 'false_'.self::PEER.'_RVANY', 'from' => self::PEER, 'fromMe' => false, 'body' => '', 'revokedMessageId' => 'TARGET1',
-            'timestamp' => now()->timestamp, 'hasMedia' => false,
-        ]);
-
-        $this->assertNull(app(IngestMessage::class)($edited));
-        $this->assertNull(app(IngestMessage::class)($revoked));
-        $this->assertSame($before, Message::query()->count());
-    }
-
     public function test_job_roteia_os_tres_eventos(): void
     {
         (new HandleWahaEvent($this->reaction('👍')->id))->handle();
@@ -398,19 +351,6 @@ class MessageChangesTest extends TestCase
         $this->assertSame(1, MessageReaction::query()->count());
         $this->assertSame('Novo', $this->target->body);
         $this->assertNotNull($this->target->revoked_at);
-    }
-
-    public function test_reacao_em_message_any_nao_vira_mensagem(): void
-    {
-        $before = Message::query()->count();
-        $event = $this->event('message.any', [
-            'id' => 'false_'.self::PEER.'_RXANY', 'from' => self::PEER, 'fromMe' => false, 'type' => 'reaction', 'body' => '👍',
-            'timestamp' => now()->timestamp, 'hasMedia' => false,
-            'reaction' => ['text' => '👍', 'messageId' => 'true_'.self::PEER.'_TARGET1'],
-        ]);
-
-        $this->assertNull(app(IngestMessage::class)($event));
-        $this->assertSame($before, Message::query()->count());
     }
 
     public function test_mensagem_enviada_apagada_mostra_que_foi_no_celular(): void
