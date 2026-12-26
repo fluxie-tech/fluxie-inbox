@@ -2,8 +2,8 @@
 
 namespace App\Livewire\Automation;
 
+use App\Livewire\Concerns\CurrentUser;
 use App\Models\Channel;
-use App\Models\User;
 use App\Models\Workflow;
 use App\Services\Bot\EditorConfig;
 use App\Services\Bot\FlowGraphShape;
@@ -18,7 +18,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-use function assert;
 use function in_array;
 use function mb_strlen;
 use function trim;
@@ -33,6 +32,8 @@ use function trim;
 #[Title('Editor de automação')]
 class Editor extends Component
 {
+    use CurrentUser;
+
     private const SIM_TEXT_MAX = 1000;
 
     private const CLOCKS = ['real', 'aberto', 'fechado'];
@@ -252,14 +253,6 @@ class Editor extends Component
         $this->result = ['ok' => false, 'errors' => [$error]];
 
         return false;
-    }
-
-    private function user(): User
-    {
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        return $user;
     }
 
     public function render(): View

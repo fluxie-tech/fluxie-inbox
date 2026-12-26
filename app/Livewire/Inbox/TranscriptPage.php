@@ -3,8 +3,8 @@
 namespace App\Livewire\Inbox;
 
 use App\Actions\Inbox\ContactFromCard;
+use App\Livewire\Concerns\CurrentUser;
 use App\Models\Message;
-use App\Models\User;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketNoteTrash;
 use App\Services\Inbox\TranscriptQuery;
@@ -15,7 +15,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-use function assert;
 use function max;
 
 /**
@@ -25,6 +24,8 @@ use function max;
  */
 class TranscriptPage extends Component
 {
+    use CurrentUser;
+
     /** O maior id de uma página sem mensagem. */
     private const NO_MESSAGE_ID = 0;
 
@@ -122,14 +123,6 @@ class TranscriptPage extends Component
         if ($contact !== null) {
             $this->dispatch('start-conversation', contactId: $contact->id);
         }
-    }
-
-    private function user(): User
-    {
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        return $user;
     }
 
     public function render(TranscriptQuery $query): View

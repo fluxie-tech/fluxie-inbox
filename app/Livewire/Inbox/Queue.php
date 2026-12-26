@@ -4,6 +4,7 @@ namespace App\Livewire\Inbox;
 
 use App\Enums\QueueSort;
 use App\Enums\TagScope;
+use App\Livewire\Concerns\CurrentUser;
 use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
 use App\Livewire\Inbox\Concerns\SkipsUnseenTicketEvents;
@@ -20,7 +21,6 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-use function assert;
 use function compact;
 use function in_array;
 use function mb_substr;
@@ -41,6 +41,7 @@ use function trim;
  */
 class Queue extends Component
 {
+    use CurrentUser;
     use ForgetsMissingTag;
     use RefreshesOnContactUpdate;
     use SkipsUnseenTicketEvents;
@@ -197,14 +198,6 @@ class Queue extends Component
     public function setQueueSort(string $sort): void
     {
         $this->user()->chooseQueueSort($sort);
-    }
-
-    private function user(): User
-    {
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        return $user;
     }
 
     /**

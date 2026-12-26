@@ -2,8 +2,8 @@
 
 namespace App\Livewire\Automation;
 
+use App\Livewire\Concerns\CurrentUser;
 use App\Models\Channel;
-use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowVersion;
 use App\Services\Bot\WorkflowCards;
@@ -18,13 +18,14 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 use function array_column;
-use function assert;
 use function implode;
 use function trim;
 
 #[Title('Automação')]
 class Index extends Component
 {
+    use CurrentUser;
+
     /** Quanto o aviso de recusa fica na tela (ms): ajuste fino de leitura. */
     private const WARNING_TOAST_MS = 8000;
 
@@ -122,14 +123,6 @@ class Index extends Component
         } catch (DomainException $e) {
             Flux::toast(text: $e->getMessage(), variant: 'warning', duration: self::WARNING_TOAST_MS);
         }
-    }
-
-    private function user(): User
-    {
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        return $user;
     }
 
     public function render(): View

@@ -3,6 +3,7 @@
 namespace App\Livewire\Inbox;
 
 use App\Actions\Inbox\MarkTicketSeenByAgent;
+use App\Livewire\Concerns\CurrentUser;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\TicketLookup;
@@ -17,7 +18,6 @@ use Livewire\Attributes\Renderless;
 use Livewire\Component;
 
 use function array_unshift;
-use function assert;
 use function is_numeric;
 
 /**
@@ -30,6 +30,8 @@ use function is_numeric;
  */
 class Transcript extends Component
 {
+    use CurrentUser;
+
     /** Quanto o aviso de que a nota não voltou fica na tela (ajuste fino). */
     private const TOAST_MS = 8000;
 
@@ -98,14 +100,6 @@ class Transcript extends Component
 
         $this->apply($opened['state']);
         $this->newestNoteId = $opened['newestNoteId'];
-    }
-
-    private function user(): User
-    {
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        return $user;
     }
 
     private function readable(): ?Ticket

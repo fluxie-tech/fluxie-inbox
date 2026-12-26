@@ -6,6 +6,7 @@ use App\Actions\Users\SaveUser;
 use App\Enums\AuditAction;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Livewire\Concerns\CurrentUser;
 use App\Livewire\Concerns\ReceivesAvatar;
 use App\Models\Sector;
 use App\Models\User;
@@ -20,7 +21,6 @@ use Livewire\Component;
 
 use function array_filter;
 use function array_values;
-use function assert;
 use function filter_var;
 
 #[Title('Usuários')]
@@ -28,6 +28,7 @@ class Users extends Component
 {
     public bool $showForm = false;
 
+    use CurrentUser;
     use ReceivesAvatar;
 
     /** Conta os envios: a wire:key do erro de `x-password-rules` muda só a cada envio, não a cada render. */
@@ -193,14 +194,6 @@ class Users extends Component
     private function allowedRoles(): array
     {
         return array_values(array_filter(UserRole::cases(), fn (UserRole $role): bool => $this->user()->can('create', [User::class, $role])));
-    }
-
-    private function user(): User
-    {
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        return $user;
     }
 
     private function resetForm(): void

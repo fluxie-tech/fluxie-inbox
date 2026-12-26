@@ -4,10 +4,10 @@ namespace App\Livewire\Inbox;
 
 use App\Actions\Inbox\ResolveTypedContact;
 use App\Actions\Inbox\StartConversation;
+use App\Livewire\Concerns\CurrentUser;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
-use App\Models\User;
 use App\Services\Inbox\ConversationHandoff;
 use App\Services\Inbox\ConversationNotStarted;
 use App\Services\Inbox\NewConversationChoices;
@@ -16,7 +16,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-use function assert;
 use function intval;
 use function is_numeric;
 use function mb_strlen;
@@ -26,6 +25,8 @@ use function trim;
 /** A janela "Nova conversa": aberta pelo evento `start-conversation` (Fila, Contatos, ficha e cartão de contato recebido). */
 class NewConversation extends Component
 {
+    use CurrentUser;
+
     private const SEARCH_MAX = 100;
 
     public ?int $contactId = null;
@@ -201,13 +202,5 @@ class NewConversation extends Component
     private function choices(): NewConversationChoices
     {
         return app(NewConversationChoices::class);
-    }
-
-    private function user(): User
-    {
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        return $user;
     }
 }
