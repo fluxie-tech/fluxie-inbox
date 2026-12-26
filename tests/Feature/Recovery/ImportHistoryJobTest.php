@@ -11,6 +11,8 @@ use App\Services\Inbox\ImportHistory;
 use App\Services\Inbox\RecoveryResult;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\CallQueuedHandler;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
@@ -18,6 +20,8 @@ use Illuminate\Support\Facades\Queue;
 use Mockery;
 use RuntimeException;
 use Tests\TestCase;
+
+use function serialize;
 
 class ImportHistoryJobTest extends TestCase
 {
@@ -95,6 +99,28 @@ class ImportHistoryJobTest extends TestCase
         (new ImportHistoryJob($channel->id))->failed(new RuntimeException('x'));
 
         $this->assertNull($channel->fresh()->backfill_last_run_at);
+    }
+
+    public function test_importacao_interrompida_pela_desativacao_roda_de_novo_na_reconexao(): void
+    {
+        Queue::fake();
+        $this->mock(ImportHistory::class, fn ($m) => $m->shouldNotReceive('__invoke'));
+        $channel = Channel::factory()->create(['status' => ChannelStatus::STARTING, 'backfill_days' => 5]);
+        $channel->update(['status' => ChannelStatus::WORKING]);
+
+        $channel->update(['active' => false, 'status' => ChannelStatus::STOPPED]);
+        $this->runLikeWorker(Queue::pushed(ImportHistoryJob::class)->sole());
+        $channel->refresh()->update(['active' => true, 'status' => ChannelStatus::STARTING]);
+        $channel->update(['status' => ChannelStatus::WORKING]);
+
+        Queue::assertPushed(ImportHistoryJob::class, 2);
+        $this->assertNotNull($channel->fresh()->backfill_last_run_at);
+    }
+
+    /** Pelo mesmo caminho do worker, que é quem solta a trava do job único quando ele termina. */
+    private function runLikeWorker(ImportHistoryJob $job): void
+    {
+        app(CallQueuedHandler::class)->call(new SyncJob(app(), '{}', 'sync', 'history'), ['command' => serialize($job)]);
     }
 
     public function test_canal_inativo_ou_apagado_nao_importa_nem_reenfileira(): void

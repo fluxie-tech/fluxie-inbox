@@ -44,6 +44,21 @@ class RecoverMessagesCardTest extends TestCase
             && $job->to->equalTo(now()));
     }
 
+    public function test_recuperacao_automatica_na_fila_nao_engole_a_manual(): void
+    {
+        $channel = Channel::factory()->connected()->create();
+        $channel->update(['status' => ChannelStatus::STOPPED]);
+        $this->travel(10)->minutes();
+        $channel->update(['status' => ChannelStatus::WORKING]);
+
+        $this->card($channel)->set('recoverHours', 72)->call('recover');
+        // Outra aba pede a mesma janela com a primeira ainda na fila: é reaproveitada.
+        $this->card($channel)->set('recoverHours', 72)->call('recover');
+
+        $this->assertSame([[false, 20], [true, 72 * 60]], Queue::pushed(RecoverMessagesJob::class)
+            ->map(fn (RecoverMessagesJob $job): array => [$job->manual, (int) $job->from->diffInMinutes($job->to)])->values()->all());
+    }
+
     public function test_poll_sem_recuperacao_pedida_nao_consome_o_resultado_nem_muda_o_aviso(): void
     {
         $channel = Channel::factory()->connected()->create();
@@ -162,13 +177,13 @@ class RecoverMessagesCardTest extends TestCase
             $card->call('checkRecoverResult')->assertSet('recoverPending', false)->assertSee('Recuperação concluída');
         }
 
-        Queue::assertPushed(RecoverMessagesJob::class, 1);
+        Queue::assertPushed(RecoverMessagesJob::class, 4);
 
         foreach ([0, 2, 5, 7, 23, 25, 71, 73] as $horas) {
             $card->set('recoverHours', $horas)->call('recover')->assertHasErrors('recoverHours')->assertSet('recoverNotice', null);
         }
 
-        Queue::assertPushed(RecoverMessagesJob::class, 1);
+        Queue::assertPushed(RecoverMessagesJob::class, 4);
     }
 
     public function test_pedido_lê_o_estado_atual_do_canal_e_o_resultado_zero_fecha_a_espera(): void

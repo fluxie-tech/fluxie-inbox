@@ -10,6 +10,7 @@ use App\Settings\WahaSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
+use RuntimeException;
 use Tests\TestCase;
 
 use function array_merge;
@@ -99,6 +100,23 @@ class WahaWebhookTest extends TestCase
         $this->sendEvent()->assertOk();
 
         $this->assertSame(1, WahaEvent::count());
+        Queue::assertPushed(HandleWahaEvent::class, 1);
+    }
+
+    public function test_evento_gravado_com_a_fila_fora_do_ar_e_processado_no_reenvio(): void
+    {
+        Channel::factory()->create(['waha_session' => 'main']);
+        $queue = Queue::getFacadeRoot();
+        Queue::shouldReceive('connection')->once()->andThrow(new RuntimeException('fila fora do ar'));
+
+        $this->sendEvent()->assertServerError();
+        Queue::swap($queue);
+        $this->sendEvent()->assertOk();
+        $this->sendEvent()->assertOk();
+
+        $event = WahaEvent::query()->sole();
+        Queue::assertPushed(HandleWahaEvent::class, 1);
+        Queue::assertPushed(HandleWahaEvent::class, fn (HandleWahaEvent $job): bool => $job->wahaEventId === $event->id);
     }
 
     public function test_sessao_desconhecida_nao_quebra(): void

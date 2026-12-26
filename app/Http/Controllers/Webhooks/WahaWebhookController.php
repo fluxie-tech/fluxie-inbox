@@ -9,6 +9,7 @@ use App\Models\WahaEvent;
 use App\Services\Waha\WebhookSignature;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 use function is_array;
 use function is_int;
@@ -46,12 +47,17 @@ class WahaWebhookController
                 'session' => $session,
                 'payload' => $body,
                 'received_at' => now(),
+                'queued_at' => null,
             ],
         );
 
-        if ($event->wasRecentlyCreated) {
-            HandleWahaEvent::dispatch($event->id);
-        }
+        // Marca e fila andam juntas: se a fila recusa, a marca é desfeita, a resposta é erro e o reenvio do WAHA tenta de novo. Dois
+        // reenvios ao mesmo tempo esperam pela mesma linha, e só um enfileira.
+        DB::transaction(function () use ($event): void {
+            if (WahaEvent::query()->whereKey($event->id)->whereNull('queued_at')->update(['queued_at' => now()]) === 1) {
+                HandleWahaEvent::dispatch($event->id);
+            }
+        });
 
         return response()->json(['ok' => true]);
     }
