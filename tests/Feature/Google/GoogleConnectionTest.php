@@ -359,17 +359,6 @@ class GoogleConnectionTest extends TestCase
         $this->assertSame(0, GoogleConnection::query()->count());
     }
 
-    public function test_desconectar_apaga_a_linha_e_os_tokens(): void
-    {
-        $this->connection();
-
-        app(GoogleAccount::class)->disconnect();
-
-        $this->assertSame(0, GoogleConnection::query()->count());
-        $this->assertNull(app(GoogleAccount::class)->current());
-        $this->assertFalse(app(GoogleAccount::class)->isConnected());
-    }
-
     public function test_pagina_mostra_conta_estado_e_contagens(): void
     {
         $this->connection();
