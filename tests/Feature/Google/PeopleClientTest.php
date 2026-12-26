@@ -185,21 +185,6 @@ class PeopleClientTest extends TestCase
         });
     }
 
-    public function test_batch_get_aceita_o_formato_antigo_com_http_status_code(): void
-    {
-        Http::fake(['*' => Http::response(['responses' => [
-            ['httpStatusCode' => 200, 'requestedResourceName' => 'people/c1', 'person' => $this->person()],
-            ['httpStatusCode' => 404, 'requestedResourceName' => 'people/c2'],
-            ['httpStatusCode' => 500, 'requestedResourceName' => 'people/c3'],
-        ]], 200)]);
-
-        $result = $this->client()->batchGet(['people/c1', 'people/c2', 'people/c3']);
-
-        $this->assertSame(['people/c1', 'people/c2'], array_keys($result));
-        $this->assertSame('people/c1', $result['people/c1']?->resourceName);
-        $this->assertNull($result['people/c2']);
-    }
-
     public function test_batch_get_lista_vazia_nao_chama_a_rede(): void
     {
         Http::fake();

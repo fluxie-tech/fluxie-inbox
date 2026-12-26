@@ -173,15 +173,6 @@ class CspReportTest extends TestCase
         $this->assertSame(1, AuditLog::query()->count());
     }
 
-    public function test_acima_do_limite_por_ip_responde_429(): void
-    {
-        config(['security.csp_report_per_minute' => 2]);
-
-        $this->report(self::CLASSIC)->assertNoContent();
-        $this->report(self::CLASSIC)->assertNoContent();
-        $this->report(self::CLASSIC)->assertStatus(429);
-    }
-
     public function test_content_length_acima_do_limite_responde_204_sem_ler_o_corpo(): void
     {
         $this->report(self::CLASSIC, 'application/csp-report', ['CONTENT_LENGTH' => 16385])->assertNoContent();

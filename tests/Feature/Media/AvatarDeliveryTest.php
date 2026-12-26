@@ -232,14 +232,6 @@ class AvatarDeliveryTest extends TestCase
         Queue::assertPushed(SyncContactPhotoJob::class, 1);
     }
 
-    public function test_foto_de_contato_com_content_length_acima_do_limite_e_recusada(): void
-    {
-        Http::fake(['https://pps.whatsapp.net/*' => Http::response('pequeno', 200, ['Content-Type' => 'image/jpeg', 'Content-Length' => '3000000'])]);
-        $contact = Contact::factory()->create(['avatar_url' => 'https://pps.whatsapp.net/v/t61/enorme.jpg']);
-
-        $this->actingAs(User::factory()->create())->get($contact->avatarUrl())->assertNotFound();
-    }
-
     public function test_foto_de_contato_recusa_http_texto_e_arquivo_grande(): void
     {
         $viewer = User::factory()->create();

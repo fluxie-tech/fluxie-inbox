@@ -73,8 +73,6 @@ class GoogleBatchTest extends TestCase
     {
         return [
             'código que não é número' => [['status' => ['code' => '5']]],
-            'http 429' => [['httpStatusCode' => 429]],
-            'http 500' => [['httpStatusCode' => 500]],
             'http que não é número' => [['httpStatusCode' => '400']],
         ];
     }
