@@ -61,7 +61,7 @@ Em ordem, com uma parada:
 
 ## Comandos
 
-- Testes: `composer test:fast`; régua completa: `composer test`.
+- Testes: `composer test:fast`; régua completa: `composer check:full`.
 - Auditoria de dependência: `composer security:audit`.
 
 ## Estrutura

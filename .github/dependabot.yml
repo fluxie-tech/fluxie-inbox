@@ -3,7 +3,7 @@ version: 2
 # Atualizações de patch e minor entram agrupadas num PR por ecossistema; versão MAIOR (major) abre um PR próprio, para que
 # uma quebra de compatibilidade não derrube o grupo inteiro (foi o que aconteceu com o fontaine 1.x no PR do npm).
 # Versões de PHP e Node do CI vêm dos Dockerfiles (ação local .github/actions/versions), então estes dois ecossistemas
-# docker também mantêm o CI atualizado. As imagens postgres/redis do compose.yaml têm conferência no job `static`.
+# docker também mantêm o CI atualizado. O CI sobe o Postgres e o Redis do compose.yaml.
 updates:
   - package-ecosystem: "composer"
     directory: "/"
@@ -54,7 +54,10 @@ updates:
           - "patch"
 
   - package-ecosystem: "github-actions"
-    directory: "/"
+    # A raiz só cobre os workflows; ação local precisa da própria pasta.
+    directories:
+      - "/"
+      - "/.github/actions/setup"
     schedule:
       interval: "weekly"
     cooldown:
@@ -81,7 +84,7 @@ updates:
     cooldown:
       default-days: 5
 
-  # Postgres e Redis do desenvolvimento local (o CI é conferido contra estas versões).
+  # Postgres e Redis do desenvolvimento local e do CI.
   - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:

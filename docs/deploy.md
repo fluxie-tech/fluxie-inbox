@@ -198,20 +198,12 @@ versão mais velha é recusado ("Atualize o sistema para essa versão antes de r
   `FLUXIE_UPDATE_PRERELEASE=true`. Atualiza pelo botão **Atualizar** (Configuração → Sistema) a cada pré-release. Merge verde
   na `main` só publica as tags `edge` e `sha-<sha>`; nenhum ambiente muda sozinho.
 - **production** (`inbox.fluxie.com.br`): **Service** com o compose colado da Release (como no passo 2 acima). Ao publicar uma
-  Release `vX.Y.Z`, o workflow cria as tags `X.Y.Z` e `X.Y` e anexa à Release o compose com a versão no padrão. O job
-  `production` grava o compose e `FLUXIE_VERSION` e reinicia o Service com pull, devolvendo os dois se falhar; pula
-  pré-releases.
-### Segredos do repositório
-
-| Segredo | Para quê |
-|---|---|
-| `COOLIFY_URL`, `COOLIFY_API_TOKEN` | API do Coolify. O token precisa das permissões deploy, read, read:sensitive (para guardar o compose) e escrita de variáveis. |
-| `COOLIFY_PRODUCTION_UUID` | UUID do Service da production. Sem ele a Release promove a imagem e pula a atualização. |
+  Release `vX.Y.Z`, o workflow cria as tags `X.Y.Z` e `X.Y` e anexa à Release o compose com a versão no padrão. A production
+  se atualiza pelo botão **Atualizar**.
 
 ### Soltar uma versão
 
-1. Confira que o commit a lançar passou pelo `tests` na `main` (a imagem `sha-<sha>` dele precisa existir; sem ela o workflow
-   falha).
+1. Confira que o `release-image` publicou a imagem `sha-<sha>` do commit a lançar (sem ela a Release falha).
 2. Primeiro no staging: crie uma pré-release no commit e espere o `release-image` promover a imagem e anexar o compose:
 
    ```
@@ -225,10 +217,9 @@ versão mais velha é recusado ("Atualize o sistema para essa versão antes de r
    gh release create vX.Y.Z --target <sha> --generate-notes
    ```
 
-4. Acompanhe o workflow `release-image` no Actions: ele promove a imagem, anexa o compose e atualiza a production.
+4. Acompanhe o workflow `release-image` no Actions: ele promove a imagem e anexa o compose. Depois clique em **Atualizar** na production.
 
-Releases só no formato `vX.Y.Z[-pré-release]`; outra tag falha na validação. Pré-release publica só a tag completa (sem `X.Y`) e não
-atualiza a production.
+Releases só no formato `vX.Y.Z[-pré-release]`; outra tag falha na validação. Pré-release publica só a tag completa (sem `X.Y`).
 
 O CI roda a fumaça de atualização (`docker/smoke/upgrade-smoke.sh`): sobe o compose da Release anterior, cria dados e troca
 para o compose e a imagem candidatos. Para ela seguir verde:

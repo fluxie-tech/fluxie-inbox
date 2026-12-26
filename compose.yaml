@@ -6,6 +6,11 @@ services:
       POSTGRES_USER: fluxie
       POSTGRES_PASSWORD: secret
     ports: ["5432:5432"]
+    # -h: durante o init.sql o Postgres só atende no socket, e o --wait do CI não pode passar antes.
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fluxie"]
+      interval: 2s
+      retries: 30
     volumes:
       - pgdata:/var/lib/postgresql
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
