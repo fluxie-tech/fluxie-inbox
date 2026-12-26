@@ -325,6 +325,7 @@ export async function createEditor(container, graph, hooks) {
 
     async function drawNodes(source) {
         await editor.clear();
+        current = null;
 
         const { nodes, connections } = fromGraph(source);
 
@@ -358,7 +359,6 @@ export async function createEditor(container, graph, hooks) {
     async function restore(state) {
         await draw(JSON.parse(state), { fit: false });
         last = state;
-        current = null;
         hooks.onSelect?.(null);
         hooks.onChange?.();
         announce();

@@ -143,3 +143,14 @@ test('restaurar uma versão confere de novo os erros do rascunho anterior', asyn
     await screen.restore(1);
     assert.deepEqual(screen.errors, []);
 });
+
+test('depois de restaurar uma versão, o foco volta a selecionar o bloco que estava selecionado', async () => {
+    const { screen, focus } = await open({ restore: async () => ({ ok: true, graph: flow('Versão 1'), unpublished: false }) });
+
+    await focus('m');
+    await screen.restore(1);
+    assert.equal(screen.selected, null);
+
+    await focus('m');
+    assert.equal(screen.selected?.data.texto, 'Versão 1');
+});
