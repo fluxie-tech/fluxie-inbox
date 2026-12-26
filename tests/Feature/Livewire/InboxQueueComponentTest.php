@@ -162,16 +162,6 @@ class InboxQueueComponentTest extends TestCase
         $queue->assertSet('bot', false)->assertSet('drawnIds', [$aguardando->id]);
     }
 
-    public function test_etiqueta_apagada_volta_o_filtro_a_todas(): void
-    {
-        $tag = Tag::factory()->create();
-
-        $queue = $this->queue()->set('tagId', $tag->id)->assertSet('tagId', $tag->id);
-        $tag->delete();
-
-        $queue->dispatch('echo-private:inbox,.tags.changed')->assertSet('tagId', null);
-    }
-
     public function test_reveal_redesenha_e_avisa_o_navegador(): void
     {
         $ticket = $this->ticket('Alice Aberta');

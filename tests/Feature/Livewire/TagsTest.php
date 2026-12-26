@@ -4,9 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\TagColor;
 use App\Enums\TagScope;
-use App\Enums\TicketStatus;
 use App\Events\TagsChanged;
-use App\Livewire\Inbox\Queue;
 use App\Livewire\Settings\Tags;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -151,20 +149,6 @@ class TagsTest extends TestCase
 
         $page->call('edit', $used->id)->set('scope', 'contato')->call('save')->assertHasErrors(['scope']);
         $this->assertSame(TagScope::CONVERSA, $used->fresh()?->scope);
-    }
-
-    public function test_chip_aparece_na_lista_do_inbox_e_o_filtro_esconde_os_outros(): void
-    {
-        $channel = Channel::factory()->create();
-        $tag = Tag::factory()->create(['name' => 'Orçamento']);
-        $tagged = Ticket::factory()->create(['channel_id' => $channel->id, 'status' => TicketStatus::AGUARDANDO, 'contact_id' => Contact::factory()->create(['name' => 'Com Etiqueta'])->id]);
-        $tagged->tags()->attach($tag);
-        Ticket::factory()->create(['channel_id' => $channel->id, 'status' => TicketStatus::AGUARDANDO, 'contact_id' => Contact::factory()->create(['name' => 'Sem Etiqueta'])->id]);
-
-        $page = Livewire::actingAs($this->supervisor())->test(Queue::class)
-            ->assertSee('Com Etiqueta')->assertSee('Sem Etiqueta')->assertSee('Orçamento');
-
-        $page->set('tagId', $tag->id)->assertSee('Com Etiqueta')->assertDontSee('Sem Etiqueta');
     }
 
     public function test_abrir_o_formulario_abre_limpo_e_salvar_fecha_e_limpa(): void

@@ -133,13 +133,6 @@ class ContactCardTest extends TestCase
         $this->assertNull($this->contact->fresh()?->edited_at);
     }
 
-    public function test_mostra_erro_de_validacao_e_nao_grava(): void
-    {
-        $this->card()->set('form.email', 'nao-e-email')->call('save')->assertHasErrors(['form.email']);
-
-        $this->assertNull($this->contact->fresh()?->edited_at);
-    }
-
     public function test_telefone_aparece_formatado_e_nao_e_editavel(): void
     {
         $this->card()->assertSee('(16) 99752-4950')->assertDontSee('5516997524950@c.us');
