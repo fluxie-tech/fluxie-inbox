@@ -23,11 +23,6 @@ class SectorFactory extends Factory
         ];
     }
 
-    public function foraDoMenu(): static
-    {
-        return $this->state(fn () => ['status' => SectorStatus::FORA_DO_MENU]);
-    }
-
     public function desativado(): static
     {
         return $this->state(fn () => ['status' => SectorStatus::DESATIVADO]);
