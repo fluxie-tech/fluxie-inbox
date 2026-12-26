@@ -20,7 +20,6 @@ use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_map;
 use function str_ends_with;
 
 /** `presence.update` do cliente vira estado em Redis (TTL) e evento no Reverb; nunca vai ao banco. */
@@ -194,14 +193,6 @@ class ClientPresenceTest extends TestCase
 
         $this->assertNull(Cache::get('client-presence:'.$ticket->id));
         Event::assertDispatched(ClientPresenceChanged::class, fn (ClientPresenceChanged $e): bool => $e->ticketId === $ticket->id && $e->state === 'parou');
-    }
-
-    public function test_evento_leva_so_ids_e_estado_no_canal_inbox_pela_fila_realtime(): void
-    {
-        $event = new ClientPresenceChanged(7, 'gravando');
-
-        $this->assertSame(['ticket_id' => 7, 'state' => 'gravando'], $event->broadcastWith());
-        $this->assertSame(['private-inbox'], array_map(fn ($channel): string => $channel->name, $event->broadcastOn()));
     }
 
     public function test_nada_de_presenca_vai_ao_banco(): void

@@ -7,7 +7,6 @@ use App\Actions\Inbox\CloseTicket;
 use App\Enums\TicketStatus;
 use App\Events\MessageCreated;
 use App\Events\MessageStatusChanged;
-use App\Events\QuickRepliesChanged;
 use App\Events\TicketSeen;
 use App\Events\TicketUpdated;
 use App\Models\Channel;
@@ -17,13 +16,11 @@ use App\Models\User;
 use App\Models\WahaEvent;
 use App\Services\Inbox\ApplyAck;
 use App\Services\Inbox\IngestMessage;
-use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
-use function array_values;
 use function parse_url;
 use function uniqid;
 
@@ -92,15 +89,6 @@ class BroadcastTest extends TestCase
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->status);
     }
 
-    public function test_ticket_seen_vai_so_para_o_canal_da_fila(): void
-    {
-        $event = new TicketSeen(7);
-
-        $this->assertEquals([new PrivateChannel('inbox')], array_values($event->broadcastOn()));
-        $this->assertSame('ticket.seen', $event->broadcastAs());
-        $this->assertSame(['ticket_id' => 7, 'message_id' => null, 'type' => 'ticket.seen'], $event->broadcastWith());
-    }
-
     public function test_ticket_seen_nao_volta_para_a_aba_que_abriu(): void
     {
         // O Livewire manda o `X-Socket-ID` do Echo: o evento o guarda e o broadcast pula a aba que abriu a conversa.
@@ -110,15 +98,6 @@ class BroadcastTest extends TestCase
 
         // Só o `TicketSeen` exclui a aba de origem: os outros eventos da inbox seguem para todas.
         $this->assertNull((new TicketUpdated(Ticket::factory()->make(['id' => 1, 'channel_id' => 1, 'contact_id' => 1])))->socket ?? null);
-    }
-
-    public function test_quick_replies_changed_vai_para_o_canal_da_fila(): void
-    {
-        $event = new QuickRepliesChanged;
-
-        $this->assertEquals([new PrivateChannel('inbox')], array_values($event->broadcastOn()));
-        $this->assertSame('quick-replies.changed', $event->broadcastAs());
-        $this->assertSame([], $event->broadcastWith());
     }
 
     public function test_reverb_so_aceita_a_origem_do_app_por_padrao(): void

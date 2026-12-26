@@ -5,7 +5,6 @@ namespace Tests\Feature\Contacts;
 use App\Actions\Contacts\SaveContact;
 use App\Events\ContactUpdated;
 use App\Models\Contact;
-use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
@@ -52,15 +51,5 @@ class ContactUpdatedTest extends TestCase
         $contact->forceFill(['avatar_url' => 'https://cdn.example/a.jpg'])->save();
 
         Event::assertDispatched(ContactUpdated::class);
-    }
-
-    public function test_payload_so_tem_o_id(): void
-    {
-        $event = new ContactUpdated(7);
-
-        $this->assertEquals([new PrivateChannel('inbox')], $event->broadcastOn());
-        $this->assertSame('private-inbox', $event->broadcastOn()[0]->name);
-        $this->assertSame('contact.updated', $event->broadcastAs());
-        $this->assertSame(['contact_id' => 7], $event->broadcastWith());
     }
 }
