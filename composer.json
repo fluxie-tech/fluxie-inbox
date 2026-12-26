@@ -71,18 +71,10 @@
         "lint:check": [
             "pint --parallel --test --cache-file=.pint.cache"
         ],
-        "ci:check": [
-            "Composer\\Config::disableProcessTimeout",
-            "@ci:static",
-            "@ci:tests"
-        ],
         "ci:static": [
             "@lint:check",
             "@types:check",
             "@complexity"
-        ],
-        "ci:tests": [
-            "@coverage"
         ],
         "hooks:install": [
             "git config core.hooksPath .githooks"
@@ -117,17 +109,11 @@
         ],
         "check:full": [
             "Composer\\Config::disableProcessTimeout",
-            "@ci:check",
+            "@ci:static",
+            "@coverage",
             "node --test tests/js",
             "@security:audit",
             "node .github/scripts/floor-guard.mjs"
-        ],
-        "test": [
-            "@php artisan config:clear --ansi",
-            "@lint:check",
-            "@types:check",
-            "@complexity",
-            "@php artisan test"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

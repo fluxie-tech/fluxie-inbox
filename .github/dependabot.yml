@@ -54,7 +54,10 @@ updates:
           - "patch"
 
   - package-ecosystem: "github-actions"
-    directory: "/"
+    # A raiz só cobre os workflows; ação local precisa da própria pasta.
+    directories:
+      - "/"
+      - "/.github/actions/setup"
     schedule:
       interval: "weekly"
     cooldown:

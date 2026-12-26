@@ -1,6 +1,6 @@
 name: compose-smoke
 
-# Sobe o docker-compose.yml com a imagem construída do código e confere o stack; também roda o teste dos scripts do Coolify.
+# Sobe o docker-compose.yml com a imagem construída do código e confere o stack; também roda o teste dos scripts.
 # Só no PR: na main, o job edge do release-image refaz os dois testes.
 on:
   pull_request:
@@ -30,7 +30,7 @@ jobs:
 
       - name: Scripts tests
         run: |
-          bash tests/scripts/coolify-test.sh
+          bash tests/scripts/release-tags-test.sh
           bash tests/scripts/only-docs-test.sh
 
       # A base vem do GHCR (pública); o runtime é construído aqui.
@@ -40,17 +40,6 @@ jobs:
       - name: Compose smoke test
         run: bash docker/smoke/compose-smoke.sh fluxie-smoke:ci
 
-  # Regra do compose: o compose do PR aplicado por cima da instalação da última Release. Barra antes do merge.
-  upgrade:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Build the runtime image
-        run: docker build --target runtime -f docker/Dockerfile -t fluxie-smoke:ci .
-
+      # Regra do compose: o compose do PR aplicado por cima da instalação da última Release. Barra antes do merge.
       - name: Upgrade smoke test
         run: bash docker/smoke/upgrade-smoke.sh fluxie-smoke:ci

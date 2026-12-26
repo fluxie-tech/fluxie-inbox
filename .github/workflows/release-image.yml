@@ -4,8 +4,6 @@ name: release-image
 #  - push verde na main (workflow_run do `tests`): publica `edge` e `sha-<sha>`; nenhum ambiente é atualizado.
 #  - Release ou pré-release `vX.Y.Z[-pre]`: promove `sha-<sha do commit da tag>` para `X.Y.Z[-pre]` (e `X.Y` só na estável) e
 #    anexa o compose da versão. O staging pega a pré-release pelo botão Atualizar do app.
-#  - Só na Release estável o job `production` atualiza a production (apenas a primeira subida; ver o comentário dele).
-# Sem COOLIFY_PRODUCTION_UUID o workflow promove a imagem e pula a production com um aviso.
 on:
   workflow_run:
     workflows: [tests]
@@ -82,7 +80,7 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          source .github/scripts/coolify.sh
+          source .github/scripts/release-tags.sh
           out=$(release_tags "$TAG") || { echo "::error::Tag $TAG fora do padrão vX.Y.Z[-pré-release]"; exit 1; }
           read -r full minor <<< "$out"
           echo "version=$full" >> "$GITHUB_OUTPUT"
@@ -131,32 +129,3 @@ jobs:
           [ "$(grep -cF "FLUXIE_VERSION:-$VERSION}" "$RUNNER_TEMP/docker-compose.yml")" = 2 ] || { echo "::error::esperava 2 trocas da versão (imagem e ambiente)"; exit 1; }
           cp "$RUNNER_TEMP/docker-compose.yml" docker-compose.yml
           gh release upload "$TAG" docker-compose.yml --clobber
-
-  # Este job só faz a primeira subida da production (0.1.0 -> primeira versão com o botão Atualizar); um PR depois dessa Release
-  # o remove, e dali em diante a production se atualiza pelo botão, como os terceiros. Sem backup antes: a production ainda não
-  # tem número nem uso. Grava o compose da Release (o asset que o compose-asset acabou de anexar, o mesmo que terceiros colam) e
-  # FLUXIE_VERSION; se gravar ou reiniciar falhar, devolve compose e versão guardados (hoje 0.1.0, sem a variável gravada),
-  # reinicia sem pull na versão anterior e falha. timeout-minutes cobre os dois restarts (~11 min cada) com folga.
-  production:
-    needs: [retag, compose-asset]
-    if: ${{ !github.event.release.prerelease }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Atualiza a production
-        env:
-          UUID: ${{ secrets.COOLIFY_PRODUCTION_UUID }}
-          VERSION: ${{ needs.retag.outputs.version }}
-          TAG: ${{ github.event.release.tag_name }}
-          GH_TOKEN: ${{ github.token }}
-          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
-          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
-        run: |
-          [ -n "$UUID" ] || { echo "::notice::COOLIFY_PRODUCTION_UUID não definido: imagem promovida, atualização da production pulada"; exit 0; }
-          gh release download "$TAG" -p docker-compose.yml -D "$RUNNER_TEMP/release"
-          source .github/scripts/coolify.sh
-          coolify_update_service "$UUID" "$RUNNER_TEMP/release/docker-compose.yml" "$VERSION"

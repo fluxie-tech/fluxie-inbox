@@ -120,7 +120,7 @@ jobs:
 
       - name: Run tests with coverage
         if: steps.tested.outputs.tested != 'true'
-        run: composer ci:tests
+        run: composer coverage
 
       # CONSTRAINTS.md: linhas alteradas no mínimo 100 % cobertas, lidas do Cobertura que a suíte acima já gerou. Só avisa até
       # 2026-12-28 (decisão do dono em 14/12); depois tirar o continue-on-error. HEAD^1 do merge commit é a base do PR.
