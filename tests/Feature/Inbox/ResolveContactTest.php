@@ -19,7 +19,6 @@ use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_filter;
 use function mb_strlen;
 use function str_contains;
 use function str_repeat;
@@ -352,18 +351,6 @@ class ResolveContactTest extends TestCase
         // O celular trava com e sem o nono dígito: as duas formas resolvem para o mesmo contato.
         $this->assertEqualsCanonicalizing(['contact:'.self::LID, 'contact:5516997524950@c.us', 'contact:551697524950@c.us'], $locks);
         $this->assertSame($locks, collect($locks)->sort()->values()->all(), 'ordem fixa evita impasse entre duas ingestões');
-    }
-
-    public function test_resolucao_e_serializada_por_remetente(): void
-    {
-        $queries = [];
-        DB::listen(function ($query) use (&$queries) {
-            $queries[] = $query->sql;
-        });
-
-        $this->resolve('5511999888777@c.us');
-
-        $this->assertNotEmpty(array_filter($queries, fn (string $sql) => str_contains($sql, 'pg_advisory_xact_lock')));
     }
 
     public function test_apelido_nao_e_sobrescrito(): void

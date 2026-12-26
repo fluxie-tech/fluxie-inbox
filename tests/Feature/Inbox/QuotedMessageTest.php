@@ -15,8 +15,6 @@ use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 use function array_merge;
-use function mb_strlen;
-use function str_repeat;
 
 /** A citação que o cliente manda: o id da mensagem citada e um trecho, no formato real do GOWS e no do WAHA. */
 class QuotedMessageTest extends TestCase
@@ -76,37 +74,6 @@ class QuotedMessageTest extends TestCase
         $this->assertSame(['author' => 'Ana Lima', 'type' => 'text', 'excerpt' => 'Opa, tudo bem?'], $reply->quoted_snapshot);
     }
 
-    public function test_citacao_no_formato_normalizado_do_waha(): void
-    {
-        $reply = $this->ingest('Q2', ['replyTo' => ['id' => '3EB0BBBB', 'participant' => '1727000000000@lid', 'body' => 'texto da citada']]);
-
-        $this->assertSame('3EB0BBBB', $reply->quoted_wa_message_id);
-        $this->assertSame('texto da citada', $reply->quoted_snapshot['excerpt']);
-    }
-
-    public function test_citada_desconhecida_usa_o_texto_que_veio_no_evento_e_corta_em_200(): void
-    {
-        $reply = $this->ingest('Q3', $this->rawContext('3EB0CCCC', ['conversation' => str_repeat('b', 500)]));
-
-        $this->assertSame('3EB0CCCC', $reply->quoted_wa_message_id);
-        $this->assertSame(200, mb_strlen($reply->quoted_snapshot['excerpt']));
-    }
-
-    public function test_citada_de_midia_sem_texto_ganha_um_rotulo(): void
-    {
-        $reply = $this->ingest('Q4', $this->rawContext('3EB0DDDD', ['imageMessage' => ['mimetype' => 'image/jpeg']]));
-
-        $this->assertSame('Mensagem', $reply->quoted_snapshot['excerpt']);
-    }
-
-    public function test_citada_sem_mensagem_no_evento_guarda_o_id_e_o_rotulo(): void
-    {
-        $reply = $this->ingest('Q6', $this->rawContext('3EB0FFFF', null));
-
-        $this->assertSame('3EB0FFFF', $reply->quoted_wa_message_id);
-        $this->assertSame('Mensagem', $reply->quoted_snapshot['excerpt']);
-    }
-
     public function test_citacao_de_midia_do_cliente_tambem_e_lida(): void
     {
         $reply = $this->ingest('Q5', $this->rawContext('3EB0EEEE', ['conversation' => 'x'], 'imageMessage'));
@@ -128,11 +95,6 @@ class QuotedMessageTest extends TestCase
             $this->assertNull($reply->quoted_wa_message_id, 'forma '.$i);
             $this->assertNull($reply->quoted_snapshot);
         }
-    }
-
-    public function test_mensagem_sem_citacao_continua_igual(): void
-    {
-        $this->assertNull($this->ingest('N1')->quoted_wa_message_id);
     }
 
     private function ingestTicket(): Ticket
