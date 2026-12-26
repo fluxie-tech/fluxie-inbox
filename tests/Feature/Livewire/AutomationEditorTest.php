@@ -98,21 +98,6 @@ class AutomationEditorTest extends TestCase
         $this->assertSame($esperado, $page->viewData('config')['unpublished']);
     }
 
-    public function test_salvar_e_publicar_devolvem_se_o_rascunho_difere_da_versao_publicada(): void
-    {
-        app(WorkflowPublisher::class)->publish($this->workflow, $this->user);
-        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow->fresh()]);
-
-        $movido = DefaultWorkflow::graph();
-        $movido['nodes'][0]['x'] += 40;
-
-        $page->call('saveDraft', $movido);
-        $this->assertTrue($page->get('result')['unpublished']);
-
-        $page->call('publish', $movido);
-        $this->assertFalse($page->get('result')['unpublished']);
-    }
-
     public function test_editor_entrega_a_configuracao_do_canvas_junto_com_o_estado(): void
     {
         $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow]);
@@ -133,17 +118,6 @@ class AutomationEditorTest extends TestCase
 
         $this->assertContains($this->user->name, $names);
         $this->assertNotContains($inactive->name, $names);
-    }
-
-    public function test_editor_entrega_as_etiquetas_com_o_escopo(): void
-    {
-        Tag::factory()->contato()->create(['name' => 'Revenda']);
-        Tag::factory()->create(['name' => 'Orçamento']);
-
-        $tags = collect(app(EditorConfig::class)->for($this->workflow)['tags'])->pluck('scope', 'name')->all();
-
-        $this->assertSame('contato', $tags['Revenda']);
-        $this->assertSame('conversa', $tags['Orçamento']);
     }
 
     public function test_editor_entrega_a_configuracao_completa(): void

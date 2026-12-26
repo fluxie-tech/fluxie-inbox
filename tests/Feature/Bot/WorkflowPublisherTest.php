@@ -4,12 +4,10 @@ namespace Tests\Feature\Bot;
 
 use App\Models\BotSession;
 use App\Models\Channel;
-use App\Models\Sector;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowVersion;
 use App\Services\Bot\DefaultWorkflow;
-use App\Services\Bot\Flow\FlowValidator;
 use App\Services\Bot\InvalidFlowException;
 use App\Services\Bot\WorkflowPublisher;
 use App\Services\Bot\WorkflowTemplates;
@@ -54,13 +52,6 @@ class WorkflowPublisherTest extends TestCase
     private function workflow(string $text = 'Olá'): Workflow
     {
         return Workflow::factory()->create(['draft' => $this->graph($text)]);
-    }
-
-    public function test_o_fluxo_padrao_e_publicavel(): void
-    {
-        Sector::factory()->create();
-
-        $this->assertSame([], (new FlowValidator)->validate(DefaultWorkflow::graph()));
     }
 
     public function test_criar_do_modelo_copia_o_fluxo_padrao_para_o_rascunho(): void

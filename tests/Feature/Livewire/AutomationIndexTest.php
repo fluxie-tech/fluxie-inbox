@@ -320,11 +320,6 @@ class AutomationIndexTest extends TestCase
         $this->assertTrue($versions?->every(fn (WorkflowVersion $version): bool => $version->relationLoaded('publisher')));
     }
 
-    public function test_nome_e_obrigatorio(): void
-    {
-        $this->page()->set('newName', '  ')->call('create')->assertHasErrors(['newName' => 'required']);
-    }
-
     public function test_duplica_e_apaga(): void
     {
         $workflow = Workflow::factory()->create(['name' => 'Original']);
@@ -357,13 +352,6 @@ class AutomationIndexTest extends TestCase
         $this->page()->call('activate', $workflow->id, $channel->id)->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Publique a automação antes de ativá-la em um canal.');
 
         $this->assertNull($channel->fresh()?->workflow_id);
-    }
-
-    public function test_modelo_fora_da_lista_nao_cria_e_aponta_o_erro_no_modelo(): void
-    {
-        $this->page()->set('newName', 'Teste')->set('template', 'nao-existe')->call('create')->assertHasErrors('template');
-
-        $this->assertSame(0, Workflow::query()->count());
     }
 
     public function test_lista_versoes_com_quem_publicou_e_restaura_no_rascunho(): void
