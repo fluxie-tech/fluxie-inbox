@@ -215,14 +215,6 @@ class AutomationEditorTest extends TestCase
         $this->assertSame(1, $this->workflow->versions()->count());
     }
 
-    public function test_validar_lista_os_erros_do_rascunho_enviado(): void
-    {
-        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
-            ->call('validateDraft', DefaultWorkflow::blank());
-
-        $this->assertNotEmpty($page->get('result')['errors']);
-    }
-
     public function test_revalidar_lista_os_erros_do_grafo_sem_gravar_o_rascunho(): void
     {
         $antes = $this->workflow->fresh()?->draft;

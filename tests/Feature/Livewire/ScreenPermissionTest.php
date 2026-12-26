@@ -176,7 +176,6 @@ class ScreenPermissionTest extends TestCase
             'responder na simulação' => ['simReply', [[], 'oi']],
             'silêncio na simulação' => ['simSilence', [[]]],
             'salvar o rascunho' => ['saveDraft', [[]]],
-            'validar o rascunho' => ['validateDraft', [[]]],
             'conferir o rascunho' => ['checkDraft', [[]]],
             'publicar' => ['publish', [[]]],
             'restaurar versão' => ['restore', [1]],

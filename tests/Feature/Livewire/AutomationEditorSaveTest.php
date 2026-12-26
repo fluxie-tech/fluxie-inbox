@@ -25,7 +25,7 @@ class AutomationEditorSaveTest extends TestCase
     /** @return array<string, array{string}> */
     public static function acoes(): array
     {
-        return ['salvar' => ['saveDraft'], 'validar' => ['validateDraft'], 'publicar' => ['publish']];
+        return ['salvar' => ['saveDraft'], 'publicar' => ['publish']];
     }
 
     #[DataProvider('acoes')]
@@ -52,7 +52,6 @@ class AutomationEditorSaveTest extends TestCase
         $invalid = ['nodes' => [['id' => 'i', 'type' => 'inicio', 'x' => 0, 'y' => 0, 'data' => []]], 'edges' => []];
 
         $editor->call('saveDraft', $moved)->assertReturned(fn (mixed $r): bool => $r == ['ok' => true, 'saved' => true, 'unpublished' => true]);
-        $editor->call('validateDraft', $moved)->assertReturned(fn (mixed $r): bool => $r == ['ok' => true, 'saved' => true, 'unpublished' => true, 'errors' => $publisher->check($workflow->refresh())]);
         $editor->call('publish', $invalid)->assertReturned(fn (mixed $r): bool => $r == ['ok' => false, 'saved' => true, 'unpublished' => true, 'errors' => $publisher->checkGraph($invalid)]);
 
         $editor->call('publish', $moved)->assertReturned(fn (mixed $r): bool => $r == [
