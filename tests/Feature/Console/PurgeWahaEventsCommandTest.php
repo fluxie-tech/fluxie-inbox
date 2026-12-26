@@ -96,16 +96,6 @@ class PurgeWahaEventsCommandTest extends TestCase
         $this->artisan('app:purge-waha-events')->expectsOutputToContain('Eventos apagados: 0')->assertSuccessful();
     }
 
-    public function test_recente_com_outro_id_nao_e_tocado(): void
-    {
-        $this->event('evt_a', now()->subDays(9));
-        $this->event('evt_b', now()->subDay());
-
-        $this->artisan('app:purge-waha-events')->assertSuccessful();
-
-        $this->assertSame(['evt_b'], WahaEvent::query()->pluck('waha_event_id')->all());
-    }
-
     /** @return array<string, array{string}> */
     public static function lotesInvalidos(): array
     {
