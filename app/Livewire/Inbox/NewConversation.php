@@ -6,6 +6,7 @@ use App\Actions\Inbox\ResolveTypedContact;
 use App\Actions\Inbox\StartConversation;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Sector;
 use App\Models\User;
 use App\Services\Inbox\ConversationHandoff;
 use App\Services\Inbox\ConversationNotStarted;
@@ -137,8 +138,8 @@ class NewConversation extends Component
             ['channelId.required' => 'Escolha o canal.', 'sectorId.required' => 'Escolha o setor.', 'text.required' => 'Escreva a primeira mensagem.', 'text.max' => 'A mensagem passa de '.StartConversation::TEXT_LIMIT.' caracteres.', 'name.max' => 'O nome passa de 120 caracteres.', 'phone.max' => 'O telefone passa de 32 caracteres.'],
         );
 
-        $channel = $this->choices()->channel($this->asId($this->channelId));
-        $sector = $this->choices()->sector($this->asId($this->sectorId));
+        $channel = Channel::query()->findOrFail($this->asId($this->channelId));
+        $sector = Sector::query()->findOrFail($this->asId($this->sectorId));
 
         try {
             $contact = $this->contactId !== null ? Contact::query()->findOrFail($this->contactId) : $this->typedContact($typed, $channel);

@@ -39,8 +39,8 @@ final class AuditLogText
             AuditAction::BackupManualRequested => "{$who} pediu um backup manual",
             AuditAction::RestoreRequested => "{$who} pediu a restauração de {$subject}",
             AuditAction::RestoreSwitched => "{$who} pediu para voltar ao banco guardado {$subject}",
-            AuditAction::RestoreSucceeded => trim("Restauração concluída ({$subject}), pedida por {$who}. ".self::message($log)),
-            AuditAction::RestoreFailed => trim("Restauração falhou ({$subject}), pedida por {$who}. ".self::message($log)),
+            AuditAction::RestoreSucceeded => trim("Restauração concluída ({$subject}), pedida por {$who}. ".self::detailText($log, 'message')),
+            AuditAction::RestoreFailed => trim("Restauração falhou ({$subject}), pedida por {$who}. ".self::detailText($log, 'message')),
             AuditAction::GoogleConnected => "{$who} conectou a conta Google {$subject}",
             AuditAction::GoogleDisconnected => "{$who} desconectou a conta Google",
             AuditAction::GoogleAutoCreateChanged => "{$who} {$subject} o cadastro automático de clientes no Google",
@@ -54,9 +54,9 @@ final class AuditLogText
             AuditAction::ContactPhoneChanged => "{$who} corrigiu o número de {$subject}: ".PhoneFormat::display(self::detailText($log, 'from')).' → '.PhoneFormat::display(self::detailText($log, 'to')),
             AuditAction::UpdateRequested => "{$who} pediu a atualização para {$subject}",
             AuditAction::UpdateSucceeded => "Atualização para {$subject} concluída, pedida por {$who}.",
-            AuditAction::UpdateReverted => trim("Atualização para {$subject} desfeita, pedida por {$who}. ".self::message($log)),
+            AuditAction::UpdateReverted => trim("Atualização para {$subject} desfeita, pedida por {$who}. ".self::detailText($log, 'message')),
             AuditAction::CspViolation => "{$who} bloqueou ".self::detailText($log, 'blocked')." ({$subject}) em ".self::detailText($log, 'document'),
-            AuditAction::UpdateFailed => trim("Atualização para {$subject} falhou, pedida por {$who}. ".self::message($log)),
+            AuditAction::UpdateFailed => trim("Atualização para {$subject} falhou, pedida por {$who}. ".self::detailText($log, 'message')),
             default => $log->action,
         };
     }
@@ -88,11 +88,6 @@ final class AuditLogText
         }
 
         return $names === [] ? '' : '('.implode(', ', $names).')';
-    }
-
-    private static function message(AuditLog $log): string
-    {
-        return self::detailText($log, 'message');
     }
 
     private static function sla(string $who, AuditLog $log): string
