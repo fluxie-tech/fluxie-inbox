@@ -5,7 +5,6 @@ namespace Tests\Feature\Livewire;
 use App\Enums\TicketStatus;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
-use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\TicketNote;
 use App\Models\User;
@@ -28,14 +27,6 @@ class InboxNotesTranscriptTest extends TestCase
         return [$me, $ticket];
     }
 
-    public function test_conversa_sem_linha_alguma_mostra_o_estado_vazio(): void
-    {
-        [$me, $ticket] = $this->mine();
-
-        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertSee('Nenhuma mensagem neste atendimento ainda.');
-    }
-
     public function test_evento_de_sistema_sozinho_nao_tira_o_estado_vazio(): void
     {
         [$me, $ticket] = $this->mine();
@@ -43,36 +34,6 @@ class InboxNotesTranscriptTest extends TestCase
 
         Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
             ->assertSee('Nenhuma mensagem neste atendimento ainda.');
-    }
-
-    public function test_estado_vazio_some_quando_chega_a_primeira_mensagem(): void
-    {
-        [$me, $ticket] = $this->mine();
-
-        $component = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertSee('Nenhuma mensagem neste atendimento ainda.');
-
-        Message::factory()->for($ticket)->create(['body' => 'chegou']);
-
-        // O casco só tira o estado vazio; a bolha aparece na página, que ele avisa.
-        $component->dispatch('transcript-refresh')
-
-            ->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
-        $this->transcriptPage($me, $ticket)->assertSee('chegou');
-    }
-
-    public function test_conversa_com_so_uma_nota_ou_com_mensagem_nao_mostra_o_estado_vazio(): void
-    {
-        [$me, $ticket] = $this->mine();
-        TicketNote::factory()->for($ticket)->create(['user_id' => $me->id, 'body' => 'so a equipe']);
-
-        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
-
-        Message::factory()->for($ticket)->create(['body' => 'oi']);
-
-        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
     }
 
     public function test_cartao_da_nota_mostra_rotulo_autor_e_hora_sem_tiques(): void

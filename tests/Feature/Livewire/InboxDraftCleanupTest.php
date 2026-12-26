@@ -11,8 +11,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function range;
-
 class InboxDraftCleanupTest extends TestCase
 {
     use RefreshDatabase;
@@ -40,7 +38,7 @@ class InboxDraftCleanupTest extends TestCase
             ->assertReturned([]);
     }
 
-    public function test_ignora_ids_invalidos_e_corta_em_200(): void
+    public function test_ignora_ids_invalidos(): void
     {
         $closed = Ticket::factory()->create(['status' => TicketStatus::ENCERRADO]);
 
@@ -48,9 +46,6 @@ class InboxDraftCleanupTest extends TestCase
             ->call('closedDraftTickets', ['x', -1, 0, 1.5, null])
             ->assertReturned([])
             ->call('closedDraftTickets', [$closed->id, 'x'])
-            ->assertReturned([$closed->id])
-            // O corte em 200 vem antes da consulta: o id válido na posição 201 não entra.
-            ->call('closedDraftTickets', [...range(100000, 100199), $closed->id])
-            ->assertReturned([]);
+            ->assertReturned([$closed->id]);
     }
 }

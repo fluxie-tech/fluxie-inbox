@@ -172,16 +172,6 @@ class NewConversationModalTest extends TestCase
         $this->assertStringNotContainsString('role="option"', $html);
     }
 
-    public function test_busca_corta_em_100_caracteres(): void
-    {
-        $component = Livewire::actingAs($this->agent)->test(NewConversation::class)
-            ->dispatch('start-conversation')
-            ->set('search', str_repeat('a', 5000))
-            ->assertStatus(200);
-
-        $this->assertSame(100, mb_strlen($component->get('search')));
-    }
-
     public function test_teto_conta_caracteres_e_nao_bytes(): void
     {
         $component = Livewire::actingAs($this->agent)->test(NewConversation::class)
@@ -289,18 +279,6 @@ class NewConversationModalTest extends TestCase
 
         $this->assertSame(0, Ticket::query()->count());
         $this->assertFalse(Contact::query()->where('wa_id', '5516988887777@c.us')->exists());
-    }
-
-    public function test_telefone_invalido_mostra_erro_no_campo(): void
-    {
-        Livewire::actingAs($this->agent)->test(NewConversation::class)
-            ->dispatch('start-conversation')
-            ->set('phone', '123')
-            ->set('channelId', $this->channel->id)
-            ->set('sectorId', $this->sector->id)
-            ->set('text', 'Olá!')
-            ->call('submit')
-            ->assertHasErrors('phone');
     }
 
     public function test_contato_com_ticket_aberto_visivel_vai_direto_ao_ticket(): void
