@@ -23,7 +23,7 @@ voltam a ser medidos depois, sobre o código já simplificado.
 | Mutação (run 50069658790, antes da #269) | 3332 mutantes, 114 escapados, Covered MSI 96,58 % |
 | Ramos (mesmo run) | 93,62 % (140 sem teste em 48 classes), caminhos 26,64 % |
 
-Lições das ondas de mutação (`docs/specs/cobertura-100-plano.md`, `mutacao-equivalentes.md`): boa parte dos "equivalentes" sumiu
+Lições das ondas de mutação (`docs/specs/cobertura-100-plano.md`, `docs/arquivo/2026-12-ramos-e-mutacao/mutacao-equivalentes.md`): boa parte dos "equivalentes" sumiu
 apagando campo morto, valor padrão nunca usado, cast e `array_values` redundantes; uma simplificação errada (o `trim` da resposta do
 cliente no `BotEngine`) passou na suíte e voltou na revisão. Regra: simplificar exige prova para toda entrada, não só para a dos testes.
 Casts e `array_values` que o PHPStan max exige não saem sem trocar a forma do código (ver `strict_types` abaixo).
