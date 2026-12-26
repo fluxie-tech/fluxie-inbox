@@ -2,7 +2,6 @@
 
 namespace App\Events;
 
-use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
@@ -10,18 +9,8 @@ use Illuminate\Foundation\Events\Dispatchable;
 /** As respostas rápidas (ou quem as vê: setor apagado, setores ou papel de um usuário) mudaram: os compositores abertos relêem a lista. Sem payload. */
 class QuickRepliesChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
+    use BroadcastsToInbox;
     use Dispatchable;
-
-    public function broadcastQueue(): string
-    {
-        return 'realtime';
-    }
-
-    /** @return array<int, PrivateChannel> */
-    public function broadcastOn(): array
-    {
-        return [new PrivateChannel('inbox')];
-    }
 
     public function broadcastAs(): string
     {
