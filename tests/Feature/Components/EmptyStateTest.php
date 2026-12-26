@@ -5,10 +5,6 @@ namespace Tests\Feature\Components;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function preg_replace;
-use function strip_tags;
-use function trim;
-
 class EmptyStateTest extends TestCase
 {
     /** @return array<string, array{string, list<string>, list<string>}> */

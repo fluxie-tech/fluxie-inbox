@@ -37,9 +37,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
-use function sys_get_temp_dir;
-use function uniqid;
-
 class ResetSystemTest extends TestCase
 {
     use RefreshDatabase;

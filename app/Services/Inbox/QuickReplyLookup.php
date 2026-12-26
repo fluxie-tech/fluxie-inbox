@@ -6,9 +6,6 @@ use App\Models\QuickReply;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 
-use function preg_match;
-use function strtolower;
-
 /** As respostas rápidas que o atendente pode usar na barra de envio. */
 final class QuickReplyLookup
 {

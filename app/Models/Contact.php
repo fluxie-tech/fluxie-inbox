@@ -18,17 +18,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
-use function addcslashes;
-use function array_filter;
-use function array_keys;
-use function in_array;
-use function preg_match;
-use function sha1;
-use function str_starts_with;
-use function strlen;
-use function substr;
-use function trim;
-
 /**
  * @property int $id
  * @property string|null $wa_id

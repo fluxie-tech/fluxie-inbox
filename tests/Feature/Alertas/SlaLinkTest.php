@@ -14,8 +14,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function str_contains;
-
 /** O alerta de SLA do sino leva à conversa estourada há mais tempo; o aviso de WhatsApp fora diz a quem não é admin o que fazer. */
 class SlaLinkTest extends TestCase
 {

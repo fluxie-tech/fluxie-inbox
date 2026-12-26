@@ -28,11 +28,6 @@ use RuntimeException;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
-use function json_encode;
-use function preg_match;
-use function str_contains;
-use function str_repeat;
-
 class SaveNoteTest extends TestCase
 {
     use MountsTranscriptPage;

@@ -2,10 +2,6 @@
 
 namespace App\Support;
 
-use function array_flip;
-use function count;
-use function intdiv;
-
 /** Quantos cards mudaram entre dois desenhos de uma lista: os que entraram, os que saíram e os que trocaram de posição. */
 final class ListChange
 {

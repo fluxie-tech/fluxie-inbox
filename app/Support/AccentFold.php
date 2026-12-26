@@ -2,12 +2,6 @@
 
 namespace App\Support;
 
-use function array_map;
-use function assert;
-use function is_string;
-use function preg_quote;
-use function preg_replace;
-
 /**
  * Busca sem diferenciar acento nem caixa. No banco, só com funções nativas e imutáveis: o índice aceita e a restauração de backup
  * também (ela recusa função própria e extensão além da `pg_trgm`, por isso não é `unaccent`).

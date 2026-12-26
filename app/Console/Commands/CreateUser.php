@@ -7,9 +7,6 @@ use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 
-use function is_string;
-use function strlen;
-
 class CreateUser extends Command
 {
     protected $signature = 'app:create-user {email} {name} {--role=atendente}';

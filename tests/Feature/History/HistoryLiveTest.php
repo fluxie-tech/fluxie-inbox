@@ -17,9 +17,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function range;
-use function sprintf;
-
 /** O Histórico relê o banco quando o websocket avisa, sem mexer nos filtros da URL. */
 class HistoryLiveTest extends TestCase
 {

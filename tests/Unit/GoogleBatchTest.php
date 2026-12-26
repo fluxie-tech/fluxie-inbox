@@ -6,8 +6,6 @@ use App\Services\Google\GoogleBatch;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-use function array_keys;
-
 class GoogleBatchTest extends TestCase
 {
     public function test_erro_permanente_vira_null(): void

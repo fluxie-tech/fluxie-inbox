@@ -8,9 +8,6 @@ use App\Models\Workflow;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
-use function filter_var;
-use function is_array;
-
 /**
  * O que cada cartão da lista de automações mostra: estado, gatilho e resumo do rascunho. Vem das versões e dos canais já lidos,
  * sem consulta por cartão (só os setores, uma vez por lista).

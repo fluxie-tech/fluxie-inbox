@@ -22,8 +22,6 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function mb_substr;
-
 /**
  * Sem os marcadores de morph, o Livewire pareia os irmãos por chave e, sem chave, pela posição: um bloco condicional antes de um
  * irmão com estado o desloca. Estes testes exigem `wire:key` nos blocos e nos irmãos com estado, sempre no mesmo pai.

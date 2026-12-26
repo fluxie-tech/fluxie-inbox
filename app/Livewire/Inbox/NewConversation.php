@@ -16,11 +16,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-use function is_numeric;
-use function mb_strlen;
-use function mb_substr;
-use function trim;
-
 /** A janela "Nova conversa": aberta pelo evento `start-conversation` (Fila, Contatos, ficha e cartão de contato recebido). */
 class NewConversation extends Component
 {

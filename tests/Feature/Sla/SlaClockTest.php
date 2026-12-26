@@ -16,12 +16,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
-use function array_filter;
-use function array_replace;
-use function array_values;
-use function str_contains;
-use function strtolower;
-
 class SlaClockTest extends TestCase
 {
     use RefreshDatabase;

@@ -12,12 +12,6 @@ use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_map;
-use function base64_encode;
-use function implode;
-use function range;
-use function uniqid;
-
 class AudioWaveformTest extends TestCase
 {
     use RefreshDatabase;

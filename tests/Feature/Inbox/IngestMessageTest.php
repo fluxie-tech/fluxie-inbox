@@ -25,12 +25,6 @@ use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_filter;
-use function array_merge;
-use function count;
-use function str_contains;
-use function uniqid;
-
 class IngestMessageTest extends TestCase
 {
     use RefreshDatabase;

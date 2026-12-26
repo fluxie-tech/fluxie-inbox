@@ -6,11 +6,6 @@ use Carbon\CarbonInterface;
 use Generator;
 use Illuminate\Support\Facades\Log;
 
-use function array_filter;
-use function array_map;
-use function count;
-use function max;
-
 /**
  * Lista as mensagens de um canal no WAHA por janela de horário (`chats/all/messages`), página a página. Fica fora do
  * `WahaClient`, que já tem um método por endpoint de sessão.

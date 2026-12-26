@@ -18,9 +18,6 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function str_contains;
-use function str_repeat;
-
 class ResolveContactTest extends TestCase
 {
     use RefreshDatabase;

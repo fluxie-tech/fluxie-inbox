@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\Storage;
 use Mockery;
 use Tests\TestCase;
 
-use function rawurlencode;
-use function strlen;
-
 class BackupDownloadTest extends TestCase
 {
     use RefreshDatabase;

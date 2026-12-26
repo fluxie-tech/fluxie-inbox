@@ -12,21 +12,6 @@ use App\Services\Media\MediaDisk;
 use Database\Seeders\SoRodaEmAmbienteDeTeste;
 use Illuminate\Database\Seeder;
 
-use function array_shift;
-use function count;
-use function imagecolorallocate;
-use function imagecreatetruecolor;
-use function imagefill;
-use function imageline;
-use function imagepng;
-use function imagesetthickness;
-use function imagewebp;
-use function intdiv;
-use function ob_get_clean;
-use function ob_start;
-use function sprintf;
-use function strlen;
-
 /**
  * Conversa longa com foto em pé, deitada e sem medida, figurinha, PDF e áudio, com arquivo real no disco de mídia,
  * para conferir o tamanho das bolhas e a rolagem. A foto em pé, a deitada e a figurinha gravam `media_width`/`media_height`;

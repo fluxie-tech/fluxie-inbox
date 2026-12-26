@@ -16,9 +16,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function strip_tags;
-use function substr_count;
-
 /** A etiqueta do contato aparece nas listas além da Fila: Contatos (com filtro), Histórico (lista e painel) e Nova conversa. */
 class ContactTagsEverywhereTest extends TestCase
 {

@@ -16,12 +16,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_filter;
-use function array_keys;
-use function array_map;
-use function array_values;
-use function preg_match_all;
-
 /** Quem o casco `Transcript` avisa, e o que ele redesenha, em cada evento de tempo real (critérios do portão da parte 3). */
 class TranscriptShellEventsTest extends TestCase
 {

@@ -25,9 +25,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
-use function array_map;
-use function range;
-
 class InboxTranscriptTest extends TestCase
 {
     use MountsTranscriptPage;

@@ -9,8 +9,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
-use function str_repeat;
-
 class SendFailureTest extends TestCase
 {
     /** @return array<string, array{Throwable, string}> */

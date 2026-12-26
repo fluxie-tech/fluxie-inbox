@@ -10,8 +10,6 @@ use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaContacts;
 use Illuminate\Support\Facades\Cache;
 
-use function in_array;
-
 /**
  * Dá ao contato o nome que o WhatsApp tem para ele: primeiro o salvo na agenda do celular, senão o push name (que só preenche
  * contato sem nome). Contato editado à mão nunca muda. O nome da agenda fica marcado (`name_source`) para o push name das

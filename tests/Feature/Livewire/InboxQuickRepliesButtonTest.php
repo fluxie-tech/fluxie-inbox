@@ -15,10 +15,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function count;
-use function range;
-use function sprintf;
-
 /** O botão "Respostas rápidas" do compositor: lista as do usuário e entrega o texto ao Alpine, que o insere no cursor. */
 class InboxQuickRepliesButtonTest extends TestCase
 {

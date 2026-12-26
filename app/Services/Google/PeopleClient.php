@@ -11,17 +11,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
-use function array_filter;
-use function array_map;
-use function count;
-use function ctype_digit;
-use function implode;
-use function is_array;
-use function min;
-use function preg_match;
-use function random_int;
-use function rawurlencode;
-
 /**
  * Cliente fino do People API (contatos). A escrita no Google é sequencial: quem chama garante um processo por vez.
  *

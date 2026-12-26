@@ -2,13 +2,6 @@
 
 namespace App\Services\Bot\Flow;
 
-use function array_filter;
-use function array_keys;
-use function array_map;
-use function array_values;
-use function count;
-use function is_array;
-
 /**
  * O grafo de um workflow: `nodes` (id, type, data; a posição x/y é do editor e o motor não a lê) e `edges` (from, port, to). É dado não confiável: tudo que o
  * motor lê passa por aqui, e o que não casa com o formato é ignorado.
@@ -36,7 +29,7 @@ final class FlowGraph
     {
         $value = $this->messages[$key] ?? null;
 
-        return \is_string($value) ? $value : null;
+        return is_string($value) ? $value : null;
     }
 
     /** @return array<string, array<string, mixed>> */
@@ -45,7 +38,7 @@ final class FlowGraph
         $nodes = [];
 
         foreach (is_array($raw) ? $raw : [] as $node) {
-            if (is_array($node) && \is_string($node['id'] ?? null) && \is_string($node['type'] ?? null)) {
+            if (is_array($node) && is_string($node['id'] ?? null) && is_string($node['type'] ?? null)) {
                 /** @var array<string, mixed> $data */
                 $data = is_array($node['data'] ?? null) ? $node['data'] : [];
                 $nodes[$node['id']] = ['type' => $node['type'], 'data' => $data];
@@ -61,8 +54,8 @@ final class FlowGraph
         $edges = [];
 
         foreach (is_array($raw) ? $raw : [] as $edge) {
-            if (is_array($edge) && \is_string($edge['from'] ?? null) && \is_string($edge['to'] ?? null)) {
-                $edges[$edge['from']][\is_string($edge['port'] ?? null) ? $edge['port'] : 'out'] = $edge['to'];
+            if (is_array($edge) && is_string($edge['from'] ?? null) && is_string($edge['to'] ?? null)) {
+                $edges[$edge['from']][is_string($edge['port'] ?? null) ? $edge['port'] : 'out'] = $edge['to'];
             }
         }
 
@@ -93,7 +86,7 @@ final class FlowGraph
     {
         $type = $this->nodes[$id]['type'] ?? null;
 
-        return \is_string($type) ? NodeType::tryFrom($type) : null;
+        return is_string($type) ? NodeType::tryFrom($type) : null;
     }
 
     /** O id do único bloco Início (nulo quando não há exatamente um). */

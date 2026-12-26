@@ -15,8 +15,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function trim;
-
 class ReportsMarkupTest extends TestCase
 {
     use RefreshDatabase;

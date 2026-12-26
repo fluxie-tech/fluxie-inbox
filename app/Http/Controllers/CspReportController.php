@@ -6,8 +6,6 @@ use App\Services\Security\CspReports;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-use function strlen;
-
 /** Coletor interno das violações da CSP: sem login nem sessão, responde 204 a qualquer corpo (o navegador não lê a resposta). */
 class CspReportController extends Controller
 {

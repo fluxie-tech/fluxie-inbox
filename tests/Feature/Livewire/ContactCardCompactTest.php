@@ -14,10 +14,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_map;
-use function array_slice;
-use function range;
-
 class ContactCardCompactTest extends TestCase
 {
     use RefreshDatabase;

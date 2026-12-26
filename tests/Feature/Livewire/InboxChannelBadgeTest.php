@@ -13,10 +13,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function preg_match_all;
-use function preg_replace;
-use function strip_tags;
-
 class InboxChannelBadgeTest extends TestCase
 {
     use RefreshDatabase;

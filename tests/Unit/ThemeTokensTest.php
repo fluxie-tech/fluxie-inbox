@@ -10,32 +10,6 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
-use function array_column;
-use function array_combine;
-use function array_intersect_key;
-use function array_keys;
-use function array_map;
-use function basename;
-use function dirname;
-use function file;
-use function file_get_contents;
-use function hexdec;
-use function implode;
-use function ltrim;
-use function max;
-use function min;
-use function preg_match;
-use function preg_match_all;
-use function preg_quote;
-use function round;
-use function sort;
-use function sprintf;
-use function str_contains;
-use function str_ends_with;
-use function str_replace;
-use function str_split;
-use function strtolower;
-
 class ThemeTokensTest extends TestCase
 {
     private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'quote', 'danger-foreground', 'warn-foreground', 'line-strong', 'accent-hover', 'ok-soft', 'danger-soft', 'bot-soft'];

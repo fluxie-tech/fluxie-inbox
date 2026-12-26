@@ -9,8 +9,6 @@ use App\Services\Google\GooglePerson;
 use App\Services\Google\GooglePhones;
 use PHPUnit\Framework\TestCase;
 
-use function array_keys;
-
 /** O que vai ao Google soma ao que a pessoa já guardou lá: listas, organização e telefones. */
 class GoogleMesclaTest extends TestCase
 {

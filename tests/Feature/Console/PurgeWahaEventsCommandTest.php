@@ -7,8 +7,6 @@ use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-use function range;
-
 class PurgeWahaEventsCommandTest extends TestCase
 {
     use RefreshDatabase;

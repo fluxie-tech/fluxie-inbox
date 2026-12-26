@@ -13,8 +13,6 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Tests\TestCase;
 
-use function array_map;
-
 class TicketProtocolTest extends TestCase
 {
     use RefreshDatabase;

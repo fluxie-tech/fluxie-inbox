@@ -12,8 +12,6 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use stdClass;
 
-use function assert;
-
 #[Title('Google Contatos')]
 class GoogleContacts extends Component
 {

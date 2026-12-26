@@ -6,15 +6,6 @@ use App\Support\ContactFieldRules;
 use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
 
-use function array_fill_keys;
-use function array_flip;
-use function array_intersect_key;
-use function array_keys;
-use function array_map;
-use function explode;
-use function range;
-use function str_repeat;
-
 class ContactFieldRulesTest extends TestCase
 {
     /** @param  array<string, mixed>  $dados */

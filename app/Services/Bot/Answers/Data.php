@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Bot\Answers;
 
-use function checkdate;
-use function preg_match;
-use function sprintf;
-
 /** Data `dd/mm/aaaa` que existe no calendário (zero à esquerda é opcional). */
 final class Data implements Answer
 {

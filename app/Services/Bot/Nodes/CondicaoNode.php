@@ -7,10 +7,6 @@ use App\Services\Bot\BotRun;
 use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Step;
 
-use function mb_strtolower;
-use function str_contains;
-use function trim;
-
 /**
  * Escolhe o caminho `true`/`false` pelo horário de funcionamento (feriados incluídos), por o contato já ter nome, por já ter
  * sido atendido antes (outro ticket dele), por ter uma etiqueta (do contato ou da conversa, conforme o escopo dela) ou pelo valor

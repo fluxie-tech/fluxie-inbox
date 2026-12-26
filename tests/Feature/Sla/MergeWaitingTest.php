@@ -12,8 +12,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-use function array_replace;
-
 /** A fusão de contatos (lid + telefone) não pode esconder a espera de um cliente nem reiniciá-la. */
 class MergeWaitingTest extends TestCase
 {

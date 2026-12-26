@@ -22,8 +22,6 @@ use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function range;
-
 /** Caracterização: quantas consultas cada caminho da tela da Inbox faz hoje. As tarefas de leitura baixam estes números. */
 class InboxQueryCountTest extends TestCase
 {

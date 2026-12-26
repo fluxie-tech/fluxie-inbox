@@ -28,8 +28,6 @@ use Mockery;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
-use function array_map;
-
 class BackupsRestoreTest extends TestCase
 {
     use RefreshDatabase;

@@ -9,8 +9,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
-use function json_encode;
-
 class AuthAuditTest extends TestCase
 {
     use RefreshDatabase;

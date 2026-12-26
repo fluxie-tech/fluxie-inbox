@@ -7,11 +7,6 @@ use App\Services\Holidays\HolidayImportParser;
 use App\Services\Holidays\HolidayImportRow;
 use PHPUnit\Framework\TestCase;
 
-use function array_fill;
-use function array_map;
-use function json_encode;
-use function str_repeat;
-
 class HolidayImportParserTest extends TestCase
 {
     /**

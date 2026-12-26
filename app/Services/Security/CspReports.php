@@ -9,20 +9,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use JsonException;
 
-use function array_filter;
-use function array_slice;
-use function explode;
-use function is_array;
-use function is_int;
-use function is_string;
-use function json_decode;
-use function mb_substr;
-use function sha1;
-use function strcspn;
-use function strtolower;
-use function substr;
-use function trim;
-
 /** Relatórios de violação da CSP enviados pelo navegador: lê os dois formatos e grava um por hora e por violação igual. */
 final class CspReports
 {

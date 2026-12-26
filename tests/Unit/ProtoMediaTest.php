@@ -6,19 +6,6 @@ use App\Services\Inbox\ProtoMedia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-use function chr;
-use function count;
-use function file_put_contents;
-use function implode;
-use function pack;
-use function str_repeat;
-use function strlen;
-use function substr;
-use function sys_get_temp_dir;
-use function tempnam;
-use function uniqid;
-use function unlink;
-
 class ProtoMediaTest extends TestCase
 {
     public function test_dimensions_le_camel_e_pascal_case_e_descarta_lado_invalido(): void

@@ -6,10 +6,6 @@ use App\Models\Sector;
 use App\Models\User;
 use App\Settings\CompanySettings;
 
-use function str_replace;
-use function strtr;
-use function trim;
-
 /**
  * A assinatura do atendente nas mensagens do painel (como no Chatwoot): `*Jessé @ Empresa:*` e o texto na linha de baixo.
  * Vale sempre que a empresa liga a assinatura (não há escolha por atendente). A mensagem é gravada já assinada: o eco `fromMe` do WhatsApp

@@ -5,13 +5,6 @@ namespace Tests\Feature\Security;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-use function bin2hex;
-use function random_bytes;
-use function random_int;
-use function range;
-use function strtoupper;
-use function ucfirst;
-
 class LoginRateLimitTest extends TestCase
 {
     use RefreshDatabase;

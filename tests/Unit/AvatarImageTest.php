@@ -8,19 +8,6 @@ use Illuminate\Http\UploadedFile;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function getimagesizefromstring;
-use function imagecolorallocate;
-use function imagecreatetruecolor;
-use function imagefill;
-use function imagejpeg;
-use function imagepng;
-use function ob_get_clean;
-use function ob_start;
-use function pack;
-use function str_repeat;
-use function strlen;
-use function substr;
-
 class AvatarImageTest extends TestCase
 {
     private static function pngBytes(): string

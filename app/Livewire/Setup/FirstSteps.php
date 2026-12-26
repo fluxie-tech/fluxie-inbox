@@ -16,8 +16,6 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-use function assert;
-
 /** Os três passos do admin recém-criado: empresa, segmento e canal. Concluir leva à fila. */
 #[Layout('layouts::auth')]
 class FirstSteps extends Component

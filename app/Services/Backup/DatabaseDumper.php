@@ -9,14 +9,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 
-use function filemtime;
-use function filesize;
-use function glob;
-use function is_file;
-use function sprintf;
-use function str_replace;
-use function trim;
-
 /**
  * Gera o dump do banco em um arquivo temporário (`pg_dump -Fc`, cliente 18) e o confere com `pg_restore --list`.
  * A senha vai só no ambiente do processo (`PGPASSWORD`), nunca na linha de comando nem em mensagem de erro.

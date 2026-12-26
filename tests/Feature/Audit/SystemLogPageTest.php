@@ -14,9 +14,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function json_encode;
-use function range;
-
 class SystemLogPageTest extends TestCase
 {
     use RefreshDatabase;

@@ -2,9 +2,6 @@
 
 namespace App\Enums;
 
-use function array_column;
-use function array_filter;
-
 enum SectorStatus: string
 {
     case ATIVO = 'ativo';

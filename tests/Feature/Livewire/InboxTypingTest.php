@@ -18,8 +18,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function str_ends_with;
-
 class InboxTypingTest extends TestCase
 {
     use RefreshDatabase;

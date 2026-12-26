@@ -2,11 +2,6 @@
 
 namespace App\Services\Google;
 
-use function is_array;
-use function is_string;
-use function mb_strlen;
-use function str_starts_with;
-
 /** Diz se o valor de um campo do `Person` do app já é o que o contato tem no Google (para não reenviar o que não mudou). */
 final class GoogleFieldMatch
 {

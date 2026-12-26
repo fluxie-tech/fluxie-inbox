@@ -13,8 +13,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_replace;
-
 /** O selo de estado e o de motivo no cartão compacto do contato. */
 class StatusBadgeScreensTest extends TestCase
 {

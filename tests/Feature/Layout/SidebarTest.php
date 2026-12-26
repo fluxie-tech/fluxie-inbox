@@ -16,12 +16,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_map;
-use function iterator_to_array;
-use function mb_strtoupper;
-use function mb_substr;
-use function trim;
-
 class SidebarTest extends TestCase
 {
     use RefreshDatabase;

@@ -20,9 +20,6 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-use function str_contains;
-use function str_repeat;
-
 /** Editar e apagar para todos: o WAHA recebe o pedido, a auditoria guarda o autor e o painel só muda pelo eco. */
 class EditRevokeMessageTest extends TestCase
 {

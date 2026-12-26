@@ -10,9 +10,6 @@ use Tests\Concerns\LocksAdminDatabases;
 use Tests\Concerns\UsesOwnActiveDatabase;
 use Tests\TestCase;
 
-use function time;
-use function touch;
-
 /** Postgres de verdade, com bancos descartáveis derivados do nome do banco de teste (a suíte paralela dá um a cada processo). */
 class PurgeOldDatabasesCommandTest extends TestCase
 {

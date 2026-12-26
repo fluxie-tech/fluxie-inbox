@@ -6,15 +6,6 @@ use App\Models\TicketNote;
 use App\Models\User;
 use Illuminate\Support\HtmlString;
 
-use function array_filter;
-use function array_map;
-use function implode;
-use function is_array;
-use function preg_quote;
-use function preg_replace;
-use function strlen;
-use function usort;
-
 /** O corpo da nota em HTML: o texto é escapado primeiro (WhatsAppText) e só depois o `@Nome` de quem foi mencionado ganha destaque. */
 final class NoteBody
 {

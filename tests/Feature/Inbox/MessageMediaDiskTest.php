@@ -14,11 +14,6 @@ use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_merge;
-use function ini_get;
-use function set_time_limit;
-use function str_contains;
-
 class MessageMediaDiskTest extends TestCase
 {
     use RefreshDatabase;

@@ -10,10 +10,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
-use function array_keys;
-use function is_string;
-use function str_repeat;
-
 class AuditorTest extends TestCase
 {
     use RefreshDatabase;

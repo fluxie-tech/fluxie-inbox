@@ -2,8 +2,6 @@
 
 namespace App\Settings;
 
-use function is_string;
-
 /** Ajustes do Google Contatos em `settings` (`google.*`): o cadastro automático e a última conta conectada. */
 final class GoogleSettings
 {

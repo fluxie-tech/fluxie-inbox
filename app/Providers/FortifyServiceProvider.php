@@ -11,8 +11,6 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Fortify;
 
-use function is_string;
-
 class FortifyServiceProvider extends ServiceProvider
 {
     /**

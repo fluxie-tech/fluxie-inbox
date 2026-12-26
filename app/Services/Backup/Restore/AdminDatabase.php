@@ -9,13 +9,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Throwable;
 
-use function get_object_vars;
-use function is_string;
-use function preg_match;
-use function str_contains;
-use function str_starts_with;
-use function usort;
-
 /**
  * Operações de banco inteiro (criar, apagar, trocar por renomeação, listar os guardados) pela conexão administrativa, que
  * conecta no banco `postgres` com o mesmo usuário do app (precisa poder criar bancos). Todo nome de banco é validado por

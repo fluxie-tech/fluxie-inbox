@@ -17,10 +17,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function range;
-use function str_ends_with;
-use function str_repeat;
-
 class ChannelsCallsTest extends TestCase
 {
     use RefreshDatabase;

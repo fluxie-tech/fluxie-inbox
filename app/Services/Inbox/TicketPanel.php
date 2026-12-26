@@ -19,9 +19,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
-use function array_filter;
-use function implode;
-
 /**
  * As ações da conversa: os painéis transferir (setor e pessoa) e encerrar (regras de validação, mensagens, listas de opções e a ação de
  * cada um).

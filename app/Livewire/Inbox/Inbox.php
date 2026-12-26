@@ -27,8 +27,6 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-use function trim;
-
 #[Title('Fila')]
 #[Layout('layouts::inbox')]
 class Inbox extends Component

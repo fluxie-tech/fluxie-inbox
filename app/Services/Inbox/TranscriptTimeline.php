@@ -12,10 +12,6 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
-use function array_keys;
-use function array_map;
-use function usort;
-
 /** Monta a linha do tempo da conversa: mensagens, notas e eventos de sistema em ordem, com separador de dia e mensagens seguidas agrupadas por autor. */
 final class TranscriptTimeline
 {

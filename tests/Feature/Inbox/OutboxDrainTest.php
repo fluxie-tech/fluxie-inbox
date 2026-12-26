@@ -25,9 +25,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\ArrangesOutbox;
 use Tests\TestCase;
 
-use function range;
-use function str_ends_with;
-
 class OutboxDrainTest extends TestCase
 {
     use ArrangesOutbox;

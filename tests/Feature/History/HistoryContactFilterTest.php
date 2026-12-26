@@ -13,8 +13,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_replace;
-
 class HistoryContactFilterTest extends TestCase
 {
     use RefreshDatabase;

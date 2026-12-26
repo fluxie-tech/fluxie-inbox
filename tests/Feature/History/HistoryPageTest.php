@@ -28,10 +28,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_replace;
-use function count;
-use function range;
-
 class HistoryPageTest extends TestCase
 {
     use RefreshDatabase;

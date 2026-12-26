@@ -8,18 +8,6 @@ use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
-use function array_key_exists;
-use function array_keys;
-use function array_map;
-use function file_get_contents;
-use function in_array;
-use function is_array;
-use function str_contains;
-use function str_ends_with;
-use function str_replace;
-use function str_starts_with;
-use function strtolower;
-
 /**
  * O mundo externo da atualização num `Http::fake` só: painel do Coolify (Service `svc123`), GHCR e GitHub. O estado das variáveis
  * acompanha as gravações (`PATCH` de chave ausente dá 404, como no Coolify), então o que o pré-voo grava é o que o aplicar lê.

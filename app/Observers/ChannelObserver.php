@@ -11,8 +11,6 @@ use App\Services\Alerts\ChannelAlerts;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
-use function is_string;
-
 /**
  * Um único lugar decide quando a caixa de saída esvazia: sempre que o canal passa a WORKING, venha a mudança do webhook
  * `session.status` ou da tela Canais (que grava o status sozinha por polling e fazia o webhook chegar tarde demais).

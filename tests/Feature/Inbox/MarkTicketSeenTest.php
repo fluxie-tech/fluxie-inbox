@@ -18,8 +18,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function str_ends_with;
-
 /** O cliente só recebe o "visto" quando o atendente responde (o envio o manda antes da mensagem); abrir ou ler a conversa não manda. */
 class MarkTicketSeenTest extends TestCase
 {

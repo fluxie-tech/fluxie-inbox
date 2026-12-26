@@ -18,9 +18,6 @@ use Tests\Concerns\ArrangesOutbox;
 use Tests\TestCase;
 use Throwable;
 
-use function str_ends_with;
-use function uniqid;
-
 class OutboxDeliveryTest extends TestCase
 {
     use ArrangesOutbox;

@@ -6,14 +6,6 @@ use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
-use function dirname;
-use function file_get_contents;
-use function ksort;
-use function str_ends_with;
-use function str_replace;
-use function strlen;
-use function substr;
-
 /** Os testes que varrem `resources/views` leem as views pelo mesmo caminho. */
 trait ReadsBladeViews
 {

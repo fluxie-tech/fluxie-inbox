@@ -11,8 +11,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-use function str_contains;
-
 class DefaultSectorsTest extends TestCase
 {
     use RefreshDatabase;

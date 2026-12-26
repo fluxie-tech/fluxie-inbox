@@ -6,9 +6,6 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 
-use function array_map;
-use function is_numeric;
-
 /**
  * Último uso do app por pessoa, no cache: um valor por pessoa (não por aba nem por aparelho), então uma aba parada não derruba
  * quem usa outra. Sem registro (cache limpo num deploy, quem nunca abriu) o uso é DESCONHECIDO: `lastUse` devolve nulo e `away`

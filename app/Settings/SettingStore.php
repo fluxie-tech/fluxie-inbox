@@ -8,10 +8,6 @@ use App\Models\Setting;
 use App\Support\SettingsMemo;
 use Illuminate\Support\Facades\Crypt;
 
-use function is_scalar;
-use function json_decode;
-use function json_encode;
-
 /** Lê, grava e apaga os ajustes da tabela `settings`. Fica fora do modelo, que só descreve a linha. */
 final class SettingStore
 {

@@ -16,8 +16,6 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
-use function assert;
-
 #[Title('Backup')]
 class Backups extends Component
 {

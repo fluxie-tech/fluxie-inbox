@@ -8,9 +8,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-use function array_map;
-use function range;
-
 class BackupCatalogTest extends TestCase
 {
     protected function setUp(): void

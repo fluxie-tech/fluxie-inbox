@@ -22,8 +22,6 @@ use Illuminate\Support\Facades\Http;
 use Tests\Concerns\ArrangesImportChannel;
 use Tests\TestCase;
 
-use function str_contains;
-
 class ImportedTicketTest extends TestCase
 {
     use ArrangesImportChannel;

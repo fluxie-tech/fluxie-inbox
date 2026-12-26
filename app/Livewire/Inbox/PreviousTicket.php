@@ -9,8 +9,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-use function assert;
-
 /**
  * A folha do atendimento anterior (só leitura), por cima da conversa aberta no Inbox. Lê só o que a pessoa lê no Histórico e nada passa
  * por `Inbox::open()`: abrir a folha não marca visto, não grava evento, não troca o ticket do Inbox nem mexe no rascunho.

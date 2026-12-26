@@ -7,8 +7,6 @@ use App\Services\Inbox\SpecialContent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-use function str_repeat;
-
 /** O que é conteúdo especial (visualização única, cartão de contato, localização) e o que segue o caminho normal. */
 class SpecialContentTest extends TestCase
 {

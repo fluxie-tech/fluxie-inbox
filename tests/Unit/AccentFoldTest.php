@@ -7,8 +7,6 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function preg_match;
-
 class AccentFoldTest extends TestCase
 {
     /** O PostgreSQL e o destaque da tela precisam concordar: o que a busca acha, a tela destaca. */

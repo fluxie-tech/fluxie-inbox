@@ -7,18 +7,6 @@ use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Redis\Connections\PredisConnection;
 use Illuminate\Session\CacheBasedSessionHandler;
 
-use function assert;
-use function is_array;
-use function is_scalar;
-use function is_string;
-use function phpversion;
-use function preg_match;
-use function preg_quote;
-use function str_starts_with;
-use function strlen;
-use function substr;
-use function version_compare;
-
 /**
  * Apaga as sessões de login: o `Cache::flush()` não as alcança (ficam no Redis DB 0, o cache em outro), e depois do
  * `migrate:fresh` os IDs de usuário recomeçam, então uma sessão velha entraria como a conta nova de mesmo ID.

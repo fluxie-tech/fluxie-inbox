@@ -2,9 +2,6 @@
 
 namespace App\Services\Bot\Answers;
 
-use function preg_split;
-use function trim;
-
 /** Escolhe o tipo de resposta pelo nome gravado no bloco Pergunta (`validacao`). Nome desconhecido vale o texto aparado. */
 final class Answers
 {

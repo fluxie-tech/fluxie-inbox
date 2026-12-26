@@ -5,10 +5,6 @@ namespace App\Services\Waha;
 use App\Models\Channel;
 use App\Services\Alerts\ChannelAlerts;
 
-use function explode;
-use function preg_replace;
-use function str_ends_with;
-
 /**
  * O número do canal vem do WAHA (`me.id` na sessão e no webhook `session.status`), nunca de digitação. Um único ponto o
  * grava, para o poll da tela Canais e o webhook não divergirem. Número vazio não apaga o gravado; troca real guarda o

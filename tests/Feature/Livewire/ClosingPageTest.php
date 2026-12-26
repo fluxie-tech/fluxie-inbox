@@ -18,9 +18,6 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function str_contains;
-use function str_repeat;
-
 class ClosingPageTest extends TestCase
 {
     use RefreshDatabase;

@@ -5,9 +5,6 @@ namespace App\Console\Commands;
 use App\Models\AuditLog;
 use Illuminate\Console\Command;
 
-use function max;
-use function min;
-
 class PurgeAuditLogsCommand extends Command
 {
     /** A auditoria guarda IP e e-mail digitado (dado pessoal): um ano cobre uma investigação e não fica para sempre. */

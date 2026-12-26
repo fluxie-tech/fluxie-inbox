@@ -5,12 +5,6 @@ namespace App\Services\Google;
 use Illuminate\Http\Client\Response;
 use RuntimeException;
 
-use function array_filter;
-use function implode;
-use function in_array;
-use function is_array;
-use function mb_substr;
-
 /**
  * Falha numa chamada ao People API. `reason` é um código curto e estável (vai para `contacts.google_error`);
  * a mensagem nunca carrega token nem dado do contato. `detail` repete o que o Google respondeu (status, mensagem e os campos
@@ -32,7 +26,7 @@ class GooglePeopleException extends RuntimeException
     {
         $status = $response->status();
         $error = $response->json('error');
-        $google = is_array($error) && \is_string($error['status'] ?? null) ? $error['status'] : '';
+        $google = is_array($error) && is_string($error['status'] ?? null) ? $error['status'] : '';
 
         $reason = match (true) {
             $status === 401 => 'unauthorized',
@@ -71,8 +65,8 @@ class GooglePeopleException extends RuntimeException
 
         foreach (is_array($error['details'] ?? null) ? $error['details'] : [] as $item) {
             foreach (is_array($item) && is_array($item['fieldViolations'] ?? null) ? $item['fieldViolations'] : [] as $violation) {
-                if (is_array($violation) && \is_string($violation['field'] ?? null)) {
-                    $fields[] = $violation['field'].(\is_string($violation['description'] ?? null) ? ' ('.$violation['description'].')' : '');
+                if (is_array($violation) && is_string($violation['field'] ?? null)) {
+                    $fields[] = $violation['field'].(is_string($violation['description'] ?? null) ? ' ('.$violation['description'].')' : '');
                 }
             }
         }

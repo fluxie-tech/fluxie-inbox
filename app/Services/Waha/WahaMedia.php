@@ -8,16 +8,6 @@ use App\Models\Channel;
 use App\Services\Inbox\OggOpus;
 use Illuminate\Http\Client\Response;
 
-use function base64_decode;
-use function basename;
-use function is_array;
-use function is_string;
-use function parse_url;
-use function rawurldecode;
-use function rawurlencode;
-use function str_contains;
-use function substr;
-
 /**
  * Mídia no WAHA: pedir o download de uma mensagem, achar o arquivo guardado e lê-lo em stream.
  */

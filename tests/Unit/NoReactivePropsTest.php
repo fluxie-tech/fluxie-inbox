@@ -7,10 +7,6 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
-use function dirname;
-use function file_get_contents;
-use function str_contains;
-
 /** A conversa em páginas redesenha por evento nomeado; propriedade reativa ou modelável reintroduziria o redesenho em cascata. */
 class NoReactivePropsTest extends TestCase
 {

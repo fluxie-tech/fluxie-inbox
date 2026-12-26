@@ -13,9 +13,6 @@ use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function file_get_contents;
-use function str_contains;
-
 class CoolifyTest extends TestCase
 {
     use RefreshDatabase;

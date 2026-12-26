@@ -19,8 +19,6 @@ use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_fill_keys;
-
 class MergeLidContactMarkTest extends TestCase
 {
     use RefreshDatabase;

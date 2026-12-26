@@ -8,8 +8,6 @@ use App\Models\Message;
 use App\Models\Ticket;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
-use function strtoupper;
-
 /**
  * @extends Factory<Message>
  */

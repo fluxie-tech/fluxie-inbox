@@ -26,10 +26,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
-use function array_map;
-use function base64_decode;
-use function str_contains;
-
 class UpdateWatchTest extends TestCase
 {
     use FakesUpdateWorld;

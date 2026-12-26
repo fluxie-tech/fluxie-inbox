@@ -8,9 +8,6 @@ use App\Services\Backup\BackupCatalog;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-use function fclose;
-use function fpassthru;
-
 /** Entrega um backup ao admin em stream. O nome só vale se estiver na lista do catálogo: nunca vira caminho de arquivo. */
 class BackupDownloadController extends Controller
 {

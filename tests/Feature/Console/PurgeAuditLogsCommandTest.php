@@ -8,8 +8,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-use function range;
-
 class PurgeAuditLogsCommandTest extends TestCase
 {
     use RefreshDatabase;

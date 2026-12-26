@@ -16,9 +16,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 
-use function array_key_exists;
-use function array_values;
-
 /**
  * Passada única: traz o cadastro do Google para os contatos que já estavam ligados antes da chave existir. Até 200 por rodada
  * (a varredura despacha de novo enquanto sobrar). Só marca `google_pulled_at` o que o Google respondeu; erro de rede, token ou

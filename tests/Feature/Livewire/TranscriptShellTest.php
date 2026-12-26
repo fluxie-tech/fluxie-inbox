@@ -16,9 +16,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_column;
-use function array_unique;
-
 /** O casco da conversa: monta uma página por intervalo, só se redesenha quando a lista muda e nunca quebra com snapshot de versão antiga. */
 class TranscriptShellTest extends TestCase
 {

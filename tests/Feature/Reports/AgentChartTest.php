@@ -5,10 +5,6 @@ namespace Tests\Feature\Reports;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function str_repeat;
-use function strip_tags;
-use function trim;
-
 class AgentChartTest extends TestCase
 {
     /** @param list<array{name: string, seconds: int|null}> $rows */

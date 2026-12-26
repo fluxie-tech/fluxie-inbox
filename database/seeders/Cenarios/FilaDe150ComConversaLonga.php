@@ -27,21 +27,6 @@ use Database\Seeders\MensagensDeOntemEHoje;
 use Database\Seeders\SoRodaEmAmbienteDeTeste;
 use Illuminate\Database\Seeder;
 
-use function array_map;
-use function array_values;
-use function cos;
-use function count;
-use function implode;
-use function in_array;
-use function intdiv;
-use function mb_strlen;
-use function range;
-use function round;
-use function sin;
-use function sprintf;
-use function strlen;
-use function trim;
-
 /**
  * Carga para medir o navegador (spec 2026-12-04-navegador-leve): 150 conversas abertas visíveis ao admin, uma delas com 200
  * mensagens (texto, foto, áudio, citação, falha, notas no meio). Sem sorteio: a medida se compara antes e depois.

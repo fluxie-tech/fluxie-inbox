@@ -10,9 +10,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function range;
-use function sprintf;
-
 /** Contatos relê o banco quando o websocket avisa, sem mexer em busca, etiqueta, página nem ficha aberta. */
 class ContactsLiveTest extends TestCase
 {

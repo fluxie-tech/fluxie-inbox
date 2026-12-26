@@ -11,10 +11,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
-use function array_map;
-use function range;
-use function str_repeat;
-
 class GoogleToContactTest extends TestCase
 {
     use RefreshDatabase;

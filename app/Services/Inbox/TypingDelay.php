@@ -2,11 +2,6 @@
 
 namespace App\Services\Inbox;
 
-use function max;
-use function mb_strlen;
-use function min;
-use function random_int;
-
 /**
  * Tempo de "digitando" antes de enviar: de 1 a 6 s, crescendo com o texto e com variação aleatória. Tempo fixo é tão
  * suspeito para o WhatsApp quanto nenhum.

@@ -7,11 +7,6 @@ namespace App\Services\Backup\Restore;
 use App\Services\Backup\BackupStamp;
 use Carbon\CarbonImmutable;
 
-use function is_numeric;
-use function is_string;
-use function preg_match;
-use function preg_quote;
-
 /** Um banco anterior guardado depois de uma restauração (`<db>_antes_AAAAMMDDHHMM`), para voltar a ele. */
 final readonly class StoredDatabase
 {

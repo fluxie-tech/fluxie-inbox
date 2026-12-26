@@ -15,9 +15,6 @@ use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_replace;
-use function uniqid;
-
 /** A reação do atendente a uma mensagem do cliente é resposta: zera a espera e o SLA. */
 class ReactionSlaTest extends TestCase
 {

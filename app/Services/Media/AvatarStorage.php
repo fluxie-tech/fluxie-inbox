@@ -5,15 +5,6 @@ namespace App\Services\Media;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
-use function array_map;
-use function basename;
-use function fclose;
-use function fpassthru;
-use function in_array;
-use function preg_replace;
-use function sha1;
-use function substr;
-
 /**
  * Guarda e entrega as imagens de usuário e o logo no disco de mídia (RustFS). A chave é aleatória e sem dado pessoal; trocar a
  * imagem grava um objeto novo, então o cache longo do navegador nunca serve imagem velha (a URL leva a versão).

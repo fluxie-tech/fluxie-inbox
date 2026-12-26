@@ -7,10 +7,6 @@ use App\Services\Inbox\TicketPanel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-use function array_keys;
-use function array_unique;
-use function array_values;
-
 class PanelAbilitiesAndCardTicketTest extends TestCase
 {
     use RefreshDatabase;

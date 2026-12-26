@@ -5,11 +5,6 @@ namespace App\Actions\Contacts;
 use App\Jobs\SyncContactToGoogleJob;
 use App\Models\Contact;
 
-use function array_key_exists;
-use function is_array;
-use function is_scalar;
-use function trim;
-
 /** Grava a edição de um contato. A primeira edição marca `edited_at`: dali em diante o contato vai ao Google. */
 class SaveContact
 {

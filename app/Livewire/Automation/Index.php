@@ -17,10 +17,6 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-use function array_column;
-use function implode;
-use function trim;
-
 #[Title('Automação')]
 class Index extends Component
 {

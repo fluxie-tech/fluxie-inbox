@@ -11,8 +11,6 @@ use App\Services\Inbox\BusinessHours;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
-use function trim;
-
 /**
  * O bot de verdade: grava, envia e muda o ticket. Cada assunto fica num colaborador que recebe o mesmo `Ticket`, para que o
  * `refresh()` do `exclusive` valha para todos.

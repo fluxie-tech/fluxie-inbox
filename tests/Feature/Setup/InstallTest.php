@@ -16,10 +16,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function html_entity_decode;
-use function preg_match;
-use function substr_count;
-
 class InstallTest extends TestCase
 {
     use RefreshDatabase;

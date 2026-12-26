@@ -16,10 +16,6 @@ use App\Services\Inbox\WhatsAppNumber;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
-use function mb_strlen;
-use function str_ends_with;
-use function trim;
-
 /**
  * O atendente começa uma conversa: a única porta em que o ticket nasce de uma mensagem nossa. Toda recusa acontece antes de
  * criar qualquer linha; o ticket e a primeira mensagem nascem juntos, o ticket já em atendimento e do autor, sem SLA e sem bot.

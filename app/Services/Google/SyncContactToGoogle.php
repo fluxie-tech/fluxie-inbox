@@ -7,11 +7,6 @@ use App\Settings\GoogleSettings;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Log;
 
-use function array_flip;
-use function array_intersect_key;
-use function implode;
-use function sprintf;
-
 /**
  * Espelha um contato editado no Google Contatos (só de ida). Devolve `created`, `linked` (só ligado ao que já existia, no envio automático), `updated`, `unchanged`, `skipped` ou `failed`
  * e nunca lança erro do Google: a falha fica em `contacts.google_error`, para a ficha mostrar e a rotina reenviar.

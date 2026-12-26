@@ -2,18 +2,6 @@
 
 namespace App\Services\Inbox;
 
-use function assert;
-use function fopen;
-use function fseek;
-use function is_array;
-use function is_int;
-use function is_readable;
-use function str_starts_with;
-use function stream_get_contents;
-use function strlen;
-use function substr;
-use function unpack;
-
 /**
  * Largura e altura de exibição de um MP4/MOV, lidas do cabeçalho da faixa de vídeo (`moov > trak > tkhd`), já com a rotação
  * da matriz (vídeo em pé gravado deitado). Só lê os cabeçalhos das caixas de topo e o `moov`; os dados (`mdat`) são pulados.

@@ -15,10 +15,6 @@ use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function hash_hmac;
-use function json_encode;
-use function random_int;
-
 class RateLimitTest extends TestCase
 {
     use RefreshDatabase;

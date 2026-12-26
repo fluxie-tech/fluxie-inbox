@@ -18,9 +18,6 @@ use Mockery;
 use RuntimeException;
 use Tests\TestCase;
 
-use function str_repeat;
-use function substr_count;
-
 class BackupsPageTest extends TestCase
 {
     use RefreshDatabase;

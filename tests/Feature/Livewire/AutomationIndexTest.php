@@ -17,9 +17,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_values;
-use function str_repeat;
-
 class AutomationIndexTest extends TestCase
 {
     use RefreshDatabase;

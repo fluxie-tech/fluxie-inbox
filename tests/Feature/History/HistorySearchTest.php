@@ -14,8 +14,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-use function array_replace;
-
 class HistorySearchTest extends TestCase
 {
     use RefreshDatabase;

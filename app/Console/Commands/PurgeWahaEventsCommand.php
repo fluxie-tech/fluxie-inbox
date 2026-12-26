@@ -5,9 +5,6 @@ namespace App\Console\Commands;
 use App\Models\WahaEvent;
 use Illuminate\Console\Command;
 
-use function max;
-use function min;
-
 class PurgeWahaEventsCommand extends Command
 {
     /** O envelope bruto só serve ao job que o lê logo depois de chegar; a mensagem e o ticket já guardam o dado definitivo. */

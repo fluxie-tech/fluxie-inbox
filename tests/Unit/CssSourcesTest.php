@@ -7,13 +7,6 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
-use function dirname;
-use function file_get_contents;
-use function preg_match;
-use function str_contains;
-use function str_ends_with;
-use function str_replace;
-
 class CssSourcesTest extends TestCase
 {
     /** Com as stubs do card fora do CSS, nenhuma tela nem componente do Flux pode usar o card: as classes dele não existiriam. */

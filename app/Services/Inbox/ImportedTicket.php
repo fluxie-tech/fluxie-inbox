@@ -9,8 +9,6 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 
-use function assert;
-
 /**
  * O ticket encerrado de importação de uma mensagem: o contato tem vários, separados por pausas de mais de `GAP_HOURS` sem
  * mensagem. A decisão é da própria mensagem (a janela do ticket a alcança ou não), então a importação segue idempotente e

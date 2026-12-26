@@ -8,8 +8,6 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
-use function is_int;
-
 /** O que a Fila decide a partir da lista que mostra: se o card diz o setor e o resumo do dia da coluna vazia. */
 final class QueueOverview
 {

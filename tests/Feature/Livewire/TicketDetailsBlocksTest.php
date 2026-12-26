@@ -20,11 +20,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_keys;
-use function preg_replace;
-use function str_contains;
-use function trim;
-
 class TicketDetailsBlocksTest extends TestCase
 {
     use RefreshDatabase;

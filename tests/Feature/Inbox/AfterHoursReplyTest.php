@@ -27,11 +27,6 @@ use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_merge;
-use function str_contains;
-use function str_ends_with;
-use function uniqid;
-
 class AfterHoursReplyTest extends TestCase
 {
     use RefreshDatabase;

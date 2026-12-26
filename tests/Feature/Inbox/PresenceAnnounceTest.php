@@ -17,9 +17,6 @@ use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function is_string;
-use function str_ends_with;
-
 class PresenceAnnounceTest extends TestCase
 {
     use RefreshDatabase;

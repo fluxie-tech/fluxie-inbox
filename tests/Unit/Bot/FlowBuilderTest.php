@@ -6,10 +6,6 @@ use App\Services\Bot\Templates\FlowBuilder;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
-use function array_column;
-use function array_map;
-use function array_search;
-
 class FlowBuilderTest extends TestCase
 {
     /** @return list<string> */

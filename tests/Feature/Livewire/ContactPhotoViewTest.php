@@ -15,8 +15,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function substr_count;
-
 class ContactPhotoViewTest extends TestCase
 {
     use RefreshDatabase;

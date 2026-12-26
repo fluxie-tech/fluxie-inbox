@@ -6,8 +6,6 @@ use App\Models\TicketNote;
 use App\Support\NoteBody;
 use PHPUnit\Framework\TestCase;
 
-use function preg_replace;
-
 class NoteBodyTest extends TestCase
 {
     private const SPAN = '<span data-mention>';

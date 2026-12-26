@@ -15,13 +15,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_column;
-use function array_filter;
-use function array_map;
-use function array_slice;
-use function array_values;
-use function trim;
-
 /** As ações da paleta Ctrl+K: o que o usuário pode fazer agora, sempre pela política e pelo papel. */
 class PaletteActionsTest extends TestCase
 {

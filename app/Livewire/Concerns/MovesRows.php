@@ -6,8 +6,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-use function array_search;
-
 /** Sobe ou desce uma linha de uma lista ordenada por uma coluna de posição (setores, motivos de encerramento). */
 trait MovesRows
 {

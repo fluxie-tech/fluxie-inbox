@@ -7,11 +7,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 
-use function array_search;
-use function file_put_contents;
-use function glob;
-use function sys_get_temp_dir;
-
 /** `pg_dump` e `pg_restore` de mentira: o dump grava `$content` no arquivo pedido em `-f` e cada binário sai com o código dado. */
 trait FakesPgDump
 {

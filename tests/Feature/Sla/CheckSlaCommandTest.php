@@ -7,8 +7,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
-use function str_contains;
-
 class CheckSlaCommandTest extends TestCase
 {
     use RefreshDatabase;

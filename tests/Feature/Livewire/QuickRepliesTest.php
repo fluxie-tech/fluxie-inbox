@@ -21,9 +21,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_column;
-use function str_repeat;
-
 class QuickRepliesTest extends TestCase
 {
     use RefreshDatabase;

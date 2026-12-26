@@ -12,8 +12,6 @@ use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function json_encode;
-
 class UserAuditTest extends TestCase
 {
     use RefreshDatabase;

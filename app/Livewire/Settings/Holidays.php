@@ -17,15 +17,6 @@ use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
-use function array_column;
-use function array_count_values;
-use function array_map;
-use function mb_strlen;
-use function mb_strtoupper;
-use function mb_substr;
-use function preg_replace;
-use function trim;
-
 /** Os feriados do horário de atendimento: lista com tipo, cadastro à mão, a chave "a empresa fecha" e a importação por JSON. */
 #[Title('Feriados')]
 class Holidays extends Component

@@ -7,12 +7,6 @@ use Illuminate\Support\Arr;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-use function array_keys;
-use function file_get_contents;
-use function is_string;
-use function json_decode;
-use function json_encode;
-
 class PhoneFormatTest extends TestCase
 {
     /** @return array<string, array{string|null, string}> */

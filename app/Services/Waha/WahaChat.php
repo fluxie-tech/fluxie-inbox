@@ -2,10 +2,6 @@
 
 namespace App\Services\Waha;
 
-use function is_string;
-use function str_contains;
-use function str_replace;
-
 /** Leitura dos ids de chat que o WAHA devolve, nos dois formatos que o app recebe (webhook e listagem). */
 final class WahaChat
 {

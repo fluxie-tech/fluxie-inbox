@@ -4,10 +4,6 @@ namespace App\Services\Waha;
 
 use App\Models\Channel;
 
-use function base64_encode;
-use function is_string;
-use function str_starts_with;
-
 /**
  * O QR de pareamento da sessão: o texto cru (o navegador o desenha com a logo) e a imagem do WAHA como reserva.
  */

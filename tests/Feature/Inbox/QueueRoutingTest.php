@@ -22,10 +22,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-use function file_get_contents;
-use function max;
-use function preg_match;
-
 /** Cada fila tem um consumidor em `docker/worker.sh`; job numa fila que ninguém lê é perda silenciosa. */
 class QueueRoutingTest extends TestCase
 {

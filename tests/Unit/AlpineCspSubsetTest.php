@@ -6,24 +6,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Concerns\ReadsBladeViews;
 
-use function array_column;
-use function array_unique;
-use function array_values;
-use function implode;
-use function in_array;
-use function preg_match;
-use function preg_match_all;
-use function preg_replace;
-use function preg_replace_callback;
-use function sort;
-use function str_contains;
-use function str_repeat;
-use function str_starts_with;
-use function strrpos;
-use function substr;
-use function substr_count;
-use function trim;
-
 /**
  * Guarda das expressões de atributo Alpine/Livewire: o build CSP do Alpine (`livewire.csp.js`) não avalia strings e só aceita um
  * subconjunto (ver docs/arquivo/2026-10-superpowers/specs/2026-11-12-csp-sem-unsafe-eval-design.md). Este teste varre `resources/views` e falha com

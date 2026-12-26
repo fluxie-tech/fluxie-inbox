@@ -7,8 +7,6 @@ use App\Models\Channel;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-use function is_array;
-
 /** Aplica um app do WAHA (`apply`) em um canal sem derrubar quem chamou, ou em todos os canais ativos e conectados. */
 trait AppliesToWorkingChannels
 {

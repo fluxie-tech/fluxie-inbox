@@ -14,9 +14,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function preg_match;
-use function preg_quote;
-
 /** Todo campo e todo botão só com ícone ou símbolo tem nome acessível e alvo de pelo menos 32 px (auditoria de UX). */
 class AccessibleNamesTest extends TestCase
 {

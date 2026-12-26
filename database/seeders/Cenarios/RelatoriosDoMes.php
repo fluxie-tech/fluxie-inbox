@@ -19,14 +19,6 @@ use Database\Seeders\SoRodaEmAmbienteDeTeste;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
-use function array_push;
-use function array_rand;
-use function array_values;
-use function count;
-use function mt_rand;
-use function mt_srand;
-use function range;
-
 /**
  * 30 dias para os Relatórios: tickets com 1ª resposta medida (SLA de 10 min) de três atendentes em dois setores, com uns dias abaixo da
  * meta (dias "ruins", em que a atendente lenta entra), e mensagens recebidas de 7h a 21h, também em fins de semana. Determinístico (semente fixa).

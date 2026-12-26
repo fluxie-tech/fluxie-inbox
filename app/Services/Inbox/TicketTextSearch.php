@@ -5,9 +5,6 @@ namespace App\Services\Inbox;
 use App\Models\Ticket;
 use Illuminate\Database\Eloquent\Builder;
 
-use function addcslashes;
-use function trim;
-
 /**
  * Busca de texto da Fila e do Histórico: nome, apelido, e-mail, empresa ou telefone do contato, ou o protocolo do ticket. `%`, `_` e `\`
  * valem como texto; termo vazio (ou só espaços) não filtra. Só estreita a consulta: a visibilidade do usuário é outro escopo, aplicado antes.

@@ -4,9 +4,6 @@ namespace App\Services\Waha;
 
 use App\Models\Channel;
 
-use function array_intersect_key;
-use function is_string;
-
 /**
  * Liga em cada sessão o app `brazilian-phone-numbers` do WAHA: ele normaliza o nono dígito e consulta o número no WhatsApp
  * (strict + lookup), com cache em memória e em disco. Vale sempre, não depende de configuração do usuário. Como em `WahaCalls`,

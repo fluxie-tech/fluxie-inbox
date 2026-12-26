@@ -7,9 +7,6 @@ use Carbon\CarbonImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-use function file_get_contents;
-use function json_decode;
-
 class WaitLabelTest extends TestCase
 {
     /** @return iterable<string, array{int, string}> a tabela é a mesma que `tests/js/relative-time.test.mjs` lê: servidor e navegador escrevem o mesmo texto */

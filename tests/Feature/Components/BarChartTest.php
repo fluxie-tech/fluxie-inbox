@@ -4,8 +4,6 @@ namespace Tests\Feature\Components;
 
 use Tests\TestCase;
 
-use function strip_tags;
-
 class BarChartTest extends TestCase
 {
     /** @param  list<array{label: string, value: int}>  $rows */

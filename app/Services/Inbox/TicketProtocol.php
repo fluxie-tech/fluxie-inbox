@@ -5,10 +5,6 @@ namespace App\Services\Inbox;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
-use function assert;
-use function is_numeric;
-use function sprintf;
-
 /**
  * Protocolo `AAAA-NNNNNN`, sequencial por ano. Chamar dentro da transação que cria o ticket: o incremento fica
  * preso à linha do ano até o commit, então duas criações simultâneas não repetem número e, se o ticket não for

@@ -14,11 +14,6 @@ use App\Settings\SettingStore;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
-use function abs;
-use function is_string;
-use function str_replace;
-use function trim;
-
 /**
  * Responde sozinho a quem escreve fora do horário de funcionamento, uma vez por período fechado.
  *

@@ -8,9 +8,6 @@ use App\Models\SystemUpdate;
 use RuntimeException;
 use Throwable;
 
-use function implode;
-use function is_string;
-
 /**
  * Conferências, backup novo e troca do compose e da versão no Coolify. Nada muda no Coolify antes de tudo passar; depois da primeira
  * escrita, qualquer falha regrava o compose e a versão guardados (menos o reinício sem resposta clara, que fica com o vigia).

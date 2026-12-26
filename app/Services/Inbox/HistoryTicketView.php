@@ -10,8 +10,6 @@ use App\Support\TicketTimeline;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
-use function in_array;
-
 /** O ticket aberto no histórico: o ticket (só se estiver no histórico do usuário), as últimas mensagens, os eventos e quem encerrou. */
 final class HistoryTicketView
 {

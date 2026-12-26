@@ -33,17 +33,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
-use function array_column;
-use function array_filter;
-use function array_map;
-use function array_values;
-use function base64_decode;
-use function base64_encode;
-use function end;
-use function json_encode;
-use function str_contains;
-use function str_ends_with;
-
 class ApplyUpdateTest extends TestCase
 {
     use FakesUpdateWorld;

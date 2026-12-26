@@ -6,9 +6,6 @@ namespace App\Support;
 
 use Carbon\CarbonInterface;
 
-use function intdiv;
-use function round;
-
 /**
  * Há quanto tempo, curto para o card da fila, no mesmo texto que o navegador escreve depois (`resources/js/relative-time.js`):
  * "agora", "12 min", "3 h", "2 d". Igual de propósito: sem isso o card troca de texto ao carregar. A tabela de casos é a de

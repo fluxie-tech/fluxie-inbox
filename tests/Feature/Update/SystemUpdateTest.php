@@ -33,9 +33,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
-use function array_column;
-use function str_contains;
-
 class SystemUpdateTest extends TestCase
 {
     use RefreshDatabase;

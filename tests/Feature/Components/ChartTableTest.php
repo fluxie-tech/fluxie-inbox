@@ -6,14 +6,6 @@ use Illuminate\Support\Facades\Blade;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function mb_strlen;
-use function mb_strpos;
-use function preg_match_all;
-use function strip_tags;
-use function strpos;
-use function substr;
-use function substr_count;
-
 class ChartTableTest extends TestCase
 {
     /** @return array<string, array{0: string, 1: array<string, mixed>, 2: list<string>}> */

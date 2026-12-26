@@ -15,10 +15,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-use function is_array;
-use function is_numeric;
-use function is_string;
-
 /**
  * Aplica em uma mensagem que já existe uma reação, uma edição ou um apagamento (`message.reaction`, `message.edited`,
  * `message.revoked`). Devolve `false` quando a mensagem de destino ainda não foi gravada (o job tenta de novo, como no ack)

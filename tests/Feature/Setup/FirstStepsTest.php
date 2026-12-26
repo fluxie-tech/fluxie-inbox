@@ -22,9 +22,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
-use function str_repeat;
-use function substr_count;
-
 class FirstStepsTest extends TestCase
 {
     use RefreshDatabase;

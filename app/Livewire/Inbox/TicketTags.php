@@ -19,10 +19,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-use function assert;
-use function json_encode;
-use function sha1;
-
 /**
  * Etiquetas da conversa no painel de detalhes: quem vê o ticket aberto aplica e tira (inclusive as que o bot pôs).
  * Cada mudança fica na auditoria do ticket e avisa a Fila. Ticket encerrado e histórico são só leitura.

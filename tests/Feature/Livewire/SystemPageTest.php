@@ -22,12 +22,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Update\FakesUpdateWorld;
 use Tests\TestCase;
 
-use function array_flip;
-use function array_intersect_key;
-use function array_map;
-use function json_encode;
-use function str_repeat;
-
 class SystemPageTest extends TestCase
 {
     use FakesUpdateWorld;

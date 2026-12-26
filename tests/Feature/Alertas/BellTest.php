@@ -28,12 +28,6 @@ use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-use function array_column;
-use function array_map;
-use function collect;
-use function range;
-use function trim;
-
 class BellTest extends TestCase
 {
     use RefreshDatabase;

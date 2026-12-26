@@ -2,10 +2,6 @@
 
 namespace App\Settings;
 
-use function hash_hmac;
-use function is_string;
-use function rtrim;
-
 /**
  * Conexão com o WAHA: URL e API key vêm do ambiente do app (config/services.php);
  * o segredo do webhook é derivado da APP_KEY e enviado ao WAHA ao iniciar a sessão,

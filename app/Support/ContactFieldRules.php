@@ -5,11 +5,6 @@ namespace App\Support;
 use App\Rules\NoControlChars;
 use Closure;
 
-use function in_array;
-use function is_string;
-use function parse_url;
-use function trim;
-
 /** Regras dos campos editáveis do contato: valem para a ficha (`ContactForm`) e para o que vem do Google (`GoogleToContact`). */
 final class ContactFieldRules
 {

@@ -8,8 +8,6 @@ use App\Models\Tag;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
-use function mb_strtolower;
-
 /** Listas de etiquetas como as telas as mostram. */
 final class TagList
 {

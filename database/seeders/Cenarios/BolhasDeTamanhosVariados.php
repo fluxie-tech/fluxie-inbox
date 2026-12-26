@@ -11,8 +11,6 @@ use App\Services\Inbox\OutgoingMessages;
 use Database\Seeders\SoRodaEmAmbienteDeTeste;
 use Illuminate\Database\Seeder;
 
-use function str_repeat;
-
 class BolhasDeTamanhosVariados extends Seeder
 {
     use SoRodaEmAmbienteDeTeste;

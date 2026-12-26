@@ -20,17 +20,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_map;
-use function array_replace;
-use function array_slice;
-use function count;
-use function explode;
-use function range;
-use function str_replace;
-use function strip_tags;
-use function substr_count;
-use function trim;
-
 class InboxQueueCardTest extends TestCase
 {
     use RefreshDatabase;

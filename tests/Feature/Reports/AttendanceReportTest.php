@@ -21,15 +21,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_column;
-use function array_fill;
-use function array_filter;
-use function array_keys;
-use function array_map;
-use function array_values;
-use function count;
-use function str_contains;
-
 class AttendanceReportTest extends TestCase
 {
     use RefreshDatabase;

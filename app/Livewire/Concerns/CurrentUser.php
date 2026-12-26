@@ -4,8 +4,6 @@ namespace App\Livewire\Concerns;
 
 use App\Models\User;
 
-use function assert;
-
 trait CurrentUser
 {
     private function user(): User

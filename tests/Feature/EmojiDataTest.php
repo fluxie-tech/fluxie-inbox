@@ -4,16 +4,6 @@ namespace Tests\Feature;
 
 use PHPUnit\Framework\TestCase;
 
-use function array_filter;
-use function array_values;
-use function count;
-use function dirname;
-use function file_get_contents;
-use function glob;
-use function json_decode;
-use function strlen;
-use function substr;
-
 /** O seletor de emoji usa dados em português servidos pelo próprio app e nunca chama um host de terceiros. */
 class EmojiDataTest extends TestCase
 {

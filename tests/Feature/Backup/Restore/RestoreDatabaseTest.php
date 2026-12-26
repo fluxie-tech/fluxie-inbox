@@ -44,15 +44,6 @@ use Mockery\MockInterface;
 use RuntimeException;
 use Tests\TestCase;
 
-use function array_column;
-use function array_filter;
-use function array_keys;
-use function array_values;
-use function count;
-use function json_encode;
-use function str_repeat;
-use function str_starts_with;
-
 /** O orquestrador com os colaboradores trocados por mocks que anotam a ordem das chamadas. */
 class RestoreDatabaseTest extends TestCase
 {

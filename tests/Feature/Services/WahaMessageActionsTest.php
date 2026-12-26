@@ -14,8 +14,6 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-use function array_unique;
-
 /** Reagir, editar e apagar no WAHA: o id completo da mensagem, o chat na rota e o motivo da recusa. */
 class WahaMessageActionsTest extends TestCase
 {

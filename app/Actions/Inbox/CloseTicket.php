@@ -13,8 +13,6 @@ use App\Models\User;
 use App\Support\TicketUndoSnapshot;
 use Illuminate\Support\Facades\DB;
 
-use function array_filter;
-
 class CloseTicket
 {
     /**

@@ -7,9 +7,6 @@ use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Waha\WahaMessageActions;
 
-use function mb_strlen;
-use function trim;
-
 /**
  * Editar uma mensagem de texto enviada pelo painel: pede ao WAHA e grava o evento de auditoria. O corpo novo e a versão
  * anterior entram pelo eco do WhatsApp (`ApplyMessageChange::edited`), como já acontece com a edição do cliente.

@@ -12,11 +12,6 @@ use App\Services\Media\MediaDisk;
 use Database\Seeders\SoRodaEmAmbienteDeTeste;
 use Illuminate\Database\Seeder;
 
-use function pack;
-use function round;
-use function sin;
-use function strlen;
-
 /**
  * Um áudio do cliente e um da equipe, com arquivo real no disco de mídia, para conferir o player (onda, ouvido, retomar).
  * O WAV tem trechos de fala e um estalo de amplitude máxima perto dos 4 s: a onda pelo pico achata o resto, a pela média não.

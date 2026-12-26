@@ -8,10 +8,6 @@ use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_column;
-use function array_diff_key;
-use function round;
-
 class RestoreProgressTest extends TestCase
 {
     public function test_get_sem_estado_devolve_idle(): void

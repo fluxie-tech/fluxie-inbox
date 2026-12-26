@@ -10,8 +10,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_map;
-
 /** O setor no card só ajuda com dois setores recebendo tickets e uma lista que os mistura. */
 class QueueSectorChipTest extends TestCase
 {

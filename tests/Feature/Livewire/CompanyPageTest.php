@@ -15,9 +15,6 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function str_repeat;
-use function strpos;
-
 class CompanyPageTest extends TestCase
 {
     use RefreshDatabase;

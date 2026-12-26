@@ -14,10 +14,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
-use function array_filter;
-use function str_contains;
-use function substr_count;
-
 class ContactCardMessageTest extends TestCase
 {
     use MountsTranscriptPage;
