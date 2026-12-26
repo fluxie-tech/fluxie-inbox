@@ -13,6 +13,7 @@ use App\Services\Inbox\HistoryResults;
 use App\Services\Inbox\HistorySearch;
 use App\Services\Inbox\HistoryTicketView;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -96,11 +97,25 @@ class Index extends Component
             ? now(config()->string('app.display_timezone'))->subDays(self::DEFAULT_DAYS)->toDateString()
             : '';
 
+        $this->dropInvalidDates();
+
         if ($this->from === '') {
             $this->from = $this->defaultFrom;
         }
 
         $this->period = $this->periodOfDates();
+    }
+
+    /** Só data que existe vale (e a partir do ano 1, que o banco aceita): a URL cortada ou digitada errado abre sem o filtro. */
+    private function dropInvalidDates(): void
+    {
+        $this->from = $this->validDate($this->from);
+        $this->to = $this->validDate($this->to);
+    }
+
+    private function validDate(string $date): string
+    {
+        return Validator::make(['date' => $date], ['date' => ['date_format:Y-m-d', 'after_or_equal:0001-01-01']])->passes() ? $date : '';
     }
 
     /** O preset que as datas da URL representam; qualquer outra combinação é "Personalizado". */
@@ -175,6 +190,8 @@ class Index extends Component
 
     public function updated(string $name): void
     {
+        $this->dropInvalidDates();
+
         if (in_array($name, ['q', 'from', 'to', 'sectorId', 'userId', 'outcome', 'contactId'], true)) {
             $this->resetPage();
         }
