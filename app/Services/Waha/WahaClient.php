@@ -29,15 +29,15 @@ class WahaClient
      */
     public function session(): array
     {
-        return $this->decode($this->request()->get('/api/sessions/'.$this->sessionName()));
+        return $this->decode($this->http()->get('/api/sessions/'.$this->sessionName()));
     }
 
     public function start(): void
     {
-        $existing = $this->request()->get('/api/sessions/'.$this->sessionName());
+        $existing = $this->http()->get('/api/sessions/'.$this->sessionName());
 
         if ($existing->status() === 404) {
-            $this->ensureOk($this->request()->post('/api/sessions', [
+            $this->check($this->http()->post('/api/sessions', [
                 'name' => $this->sessionName(),
                 'start' => true,
                 'config' => $this->sessionConfig(),
@@ -46,14 +46,14 @@ class WahaClient
             return;
         }
 
-        $this->ensureOk($existing);
+        $this->check($existing);
 
         // Sessão já existe: reaplica a configuração (webhook/HMAC) e inicia (idempotente).
-        $this->ensureOk($this->request()->put('/api/sessions/'.$this->sessionName(), [
+        $this->check($this->http()->put('/api/sessions/'.$this->sessionName(), [
             'name' => $this->sessionName(),
             'config' => $this->sessionConfig(),
         ]));
-        $this->ensureOk($this->request()->post($this->sessionPath('/start', true)));
+        $this->check($this->http()->post($this->sessionPath('/start', true)));
     }
 
     /**
@@ -71,29 +71,29 @@ class WahaClient
 
     public function stop(): void
     {
-        $this->acceptMissing($this->request()->post($this->sessionPath('/stop', true)));
+        $this->acceptMissing($this->http()->post($this->sessionPath('/stop', true)));
     }
 
     public function restart(): void
     {
-        $this->ensureOk($this->request()->post($this->sessionPath('/restart', true)));
+        $this->check($this->http()->post($this->sessionPath('/restart', true)));
     }
 
     public function logout(): void
     {
         // A rota atual é `POST /api/sessions/{sessão}/logout` (conferida no OpenAPI do WAHA 2026.10.1); `/api/{sessão}/logout` não existe.
-        $this->acceptMissing($this->request()->post($this->sessionPath('/logout', true)));
+        $this->acceptMissing($this->http()->post($this->sessionPath('/logout', true)));
     }
 
     /** Remove a sessão no WAHA (idempotente). O canal e os tickets daqui não são tocados. */
     public function deleteSession(): void
     {
-        $this->acceptMissing($this->request()->delete('/api/sessions/'.$this->sessionName()));
+        $this->acceptMissing($this->http()->delete('/api/sessions/'.$this->sessionName()));
     }
 
     public function requestPairingCode(string $phoneNumber): string
     {
-        $response = $this->request()->post($this->sessionPath('/auth/request-code'), [
+        $response = $this->http()->post($this->sessionPath('/auth/request-code'), [
             'phoneNumber' => preg_replace('/\D/', '', $phoneNumber),
         ]);
 
@@ -117,7 +117,7 @@ class WahaClient
      */
     public function sendText(string $chatId, string $text, ?string $replyTo = null): array
     {
-        return $this->decode($this->request()->post('/api/sendText', array_filter([
+        return $this->decode($this->http()->post('/api/sendText', array_filter([
             'session' => $this->sessionName(),
             'chatId' => $chatId,
             'text' => $text,
@@ -130,9 +130,9 @@ class WahaClient
      */
     public function sendSeen(string $chatId, array $messageIds = [], ?int $timeoutSeconds = null): void
     {
-        $request = $timeoutSeconds === null ? $this->request() : $this->request()->timeout($timeoutSeconds);
+        $request = $timeoutSeconds === null ? $this->http() : $this->http()->timeout($timeoutSeconds);
 
-        $this->ensureOk($request->post('/api/sendSeen', array_filter([
+        $this->check($request->post('/api/sendSeen', array_filter([
             'session' => $this->sessionName(),
             'chatId' => $chatId,
             'messageIds' => $messageIds,
@@ -141,7 +141,7 @@ class WahaClient
 
     public function startTyping(string $chatId): void
     {
-        $this->ensureOk($this->request()->post('/api/startTyping', [
+        $this->check($this->http()->post('/api/startTyping', [
             'session' => $this->sessionName(),
             'chatId' => $chatId,
         ]));
@@ -149,7 +149,7 @@ class WahaClient
 
     public function stopTyping(string $chatId): void
     {
-        $this->ensureOk($this->request()->post('/api/stopTyping', [
+        $this->check($this->http()->post('/api/stopTyping', [
             'session' => $this->sessionName(),
             'chatId' => $chatId,
         ]));
@@ -160,7 +160,7 @@ class WahaClient
      */
     public function setPresence(string $presence, ?string $chatId = null): void
     {
-        $this->ensureOk($this->request()->post($this->sessionPath('/presence'), array_filter([
+        $this->check($this->http()->post($this->sessionPath('/presence'), array_filter([
             'chatId' => $chatId,
             'presence' => $presence,
         ])));
@@ -171,7 +171,10 @@ class WahaClient
      */
     public function http(): PendingRequest
     {
-        return $this->request();
+        return Http::baseUrl(WahaSettings::baseUrl())
+            ->withHeaders(['X-Api-Key' => WahaSettings::apiKey()])
+            ->acceptJson()
+            ->timeout($this->timeoutSeconds);
     }
 
     public function sessionName(): string
@@ -181,15 +184,9 @@ class WahaClient
 
     public function check(Response $response): void
     {
-        $this->ensureOk($response);
-    }
-
-    private function request(): PendingRequest
-    {
-        return Http::baseUrl(WahaSettings::baseUrl())
-            ->withHeaders(['X-Api-Key' => WahaSettings::apiKey()])
-            ->acceptJson()
-            ->timeout($this->timeoutSeconds);
+        if ($response->failed()) {
+            throw new WahaRequestException($response->status(), $this->messageFor($response));
+        }
     }
 
     private function sessionPath(string $suffix, bool $management = false): string
@@ -199,20 +196,13 @@ class WahaClient
         return $prefix.$this->sessionName().$suffix;
     }
 
-    private function ensureOk(Response $response): void
-    {
-        if ($response->failed()) {
-            throw new WahaRequestException($response->status(), $this->messageFor($response));
-        }
-    }
-
     private function acceptMissing(Response $response): void
     {
         if ($response->status() === 404) {
             return;
         }
 
-        $this->ensureOk($response);
+        $this->check($response);
     }
 
     private function messageFor(Response $response): string
@@ -231,9 +221,9 @@ class WahaClient
     /**
      * @return array<string, mixed>
      */
-    private function decode(Response $response): array
+    public function decode(Response $response): array
     {
-        $this->ensureOk($response);
+        $this->check($response);
 
         $body = $response->json();
 

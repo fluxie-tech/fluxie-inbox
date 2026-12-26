@@ -8,10 +8,10 @@ use App\Models\Channel;
 use App\Services\Inbox\OggOpus;
 use Illuminate\Http\Client\Response;
 
-use function array_filter;
 use function base64_decode;
 use function basename;
 use function is_array;
+use function is_string;
 use function parse_url;
 use function rawurldecode;
 use function rawurlencode;
@@ -82,12 +82,7 @@ class WahaMedia
         }
 
         // O WAHA sobe o arquivo ao WhatsApp antes de responder: documento de vários MB passa dos 15 s padrão.
-        $response = $this->client->http()->timeout(self::SEND_TIMEOUT_SECONDS)->post($endpoint, $body);
-        $this->client->check($response);
-
-        $json = $response->json();
-
-        return is_array($json) ? array_filter($json, is_string(...), ARRAY_FILTER_USE_KEY) : [];
+        return $this->client->decode($this->client->http()->timeout(self::SEND_TIMEOUT_SECONDS)->post($endpoint, $body));
     }
 
     /**
@@ -115,8 +110,8 @@ class WahaMedia
         $mimetype = $media['mimetype'] ?? null;
 
         return [
-            'filename' => \is_string($filename) && $filename !== '' ? $filename : null,
-            'mimetype' => \is_string($mimetype) ? $mimetype : null,
+            'filename' => is_string($filename) && $filename !== '' ? $filename : null,
+            'mimetype' => is_string($mimetype) ? $mimetype : null,
         ];
     }
 
@@ -146,9 +141,9 @@ class WahaMedia
      */
     private function filenameFromUrl(mixed $url): ?string
     {
-        $path = \is_string($url) ? parse_url($url, PHP_URL_PATH) : null;
+        $path = is_string($url) ? parse_url($url, PHP_URL_PATH) : null;
 
-        return \is_string($path) && str_contains($path, '/api/files/') ? rawurldecode(basename($path)) : null;
+        return is_string($path) && str_contains($path, '/api/files/') ? rawurldecode(basename($path)) : null;
     }
 
     /**
