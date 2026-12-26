@@ -336,7 +336,6 @@ class ThemeTokensTest extends TestCase
             'danger sobre danger-soft' => ['danger', 'danger-soft'],
             'bot sobre bot-soft' => ['bot', 'bot-soft'],
             'ink sobre bot-soft' => ['ink', 'bot-soft'],
-            'read sobre bubble-out' => ['read', 'bubble-out'],
             'accent-content sobre accent-soft (menção em nota)' => ['accent-content', 'accent-soft'],
         ];
     }

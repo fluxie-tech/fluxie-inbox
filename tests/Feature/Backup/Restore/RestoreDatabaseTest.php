@@ -608,7 +608,6 @@ class RestoreDatabaseTest extends TestCase
         $this->assertNotContains('leave', $this->calls, 'preso em manutenção de propósito: o banco pode estar meio migrado');
         $this->assertSame('failed', $this->state()['status']);
         $this->assertSame('As migrações do esquema falharam. Atenção: não foi possível desfazer a troca; o sistema foi deixado em manutenção. Confira o banco ativo e rode `php artisan up` quando estiver certo.', $this->state()['message']);
-        $this->assertStringContainsString('manutenção', $this->state()['message']);
         Exceptions::assertReported(fn (SwapFailed $e): bool => $e->getMessage() === 'não foi possível voltar');
     }
 

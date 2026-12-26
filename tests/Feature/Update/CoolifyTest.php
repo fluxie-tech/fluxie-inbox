@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-use function array_key_exists;
 use function base64_encode;
 use function file_get_contents;
 use function str_contains;
@@ -102,8 +101,6 @@ class CoolifyTest extends TestCase
         $envs = app(Coolify::class)->envs();
 
         $this->assertSame(['FLUXIE_VERSION' => '', 'APP_URL' => 'https://x.example', 'NULO' => null], $envs);
-        $this->assertTrue(array_key_exists('NULO', $envs));
-        $this->assertFalse(array_key_exists('OUTRA', $envs));
     }
 
     /** @return array<string, array{string}> */

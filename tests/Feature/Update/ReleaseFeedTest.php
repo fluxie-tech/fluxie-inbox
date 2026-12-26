@@ -187,7 +187,6 @@ class ReleaseFeedTest extends TestCase
 
         $check = UpdateSettings::lastCheck();
         $this->assertFalse($check['ok']);
-        $this->assertNotEmpty($check['error']);
         $this->assertSame('Sem conexão com o GitHub.', $check['error']);
         $this->assertStringNotContainsString('cURL', (string) $check['error']);
         Notification::assertNothingSent();
