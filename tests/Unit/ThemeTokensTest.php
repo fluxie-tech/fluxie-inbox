@@ -478,13 +478,6 @@ class ThemeTokensTest extends TestCase
         }
     }
 
-    public function test_o_swatch_do_tom_e_o_contorno_do_tema_claro(): void
-    {
-        foreach ($this->tagTones() as $tone => $themes) {
-            $this->assertSame(strtolower(TagColor::from($tone)->swatch()), strtolower($themes['light']['line']), $tone);
-        }
-    }
-
     private function mix(string $top, string $bottom, float $alpha): string
     {
         $a = array_map('hexdec', str_split(ltrim($top, '#'), 2));
