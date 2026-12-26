@@ -1,4 +1,4 @@
-@props(['for', 'field' => 'password', 'hideWhenBlank' => false, 'attempt' => 0])
+@props(['for', 'hideWhenBlank' => false, 'attempt' => 0])
 
 {{-- Requisitos da senha ao vivo (resources/js/password-rules-ui.js lê o campo `for`). O servidor continua validando; o erro dele ocupa o lugar da lista, na mesma célula, sem mexer na altura. A `wire:key` leva o contador de tentativas de envio (`attempt`): cada envio recusado refaz o componente e o erro volta mesmo que seja o mesmo texto; outros renders (busca, foto, tabela) mantêm o nó e o erro não se repete para o leitor de tela. --}}
 @php
@@ -10,11 +10,11 @@
         'symbols' => fn () => 'Pelo menos um símbolo',
     ];
     $rules = \App\Support\PasswordRequirements::current();
-    $error = $errors->first($field);
+    $error = $errors->first('password');
     $total = count($rules);
 @endphp
 <div
-    wire:key="password-rules-{{ $field }}-{{ $hideWhenBlank ? 'blank-hides' : 'always' }}-{{ $error !== '' ? $attempt : 'ok' }}"
+    wire:key="password-rules-password-{{ $hideWhenBlank ? 'blank-hides' : 'always' }}-{{ $error !== '' ? $attempt : 'ok' }}"
     x-data="passwordRules"
     x-show="visible"
     x-bind:data-error="errorFlag"

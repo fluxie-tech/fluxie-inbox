@@ -129,10 +129,8 @@
                                     <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Setor</span><span class="text-xs text-ink-2">{{ $item->sector?->name ?? 'Sem setor' }}</span></flux:table.cell>
                                     <flux:table.cell role="cell" :data-empty="$item->assignee ? null : true" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Atendente</span><span class="text-xs text-ink-2">{{ $item->assignee?->name ?? '—' }}</span></flux:table.cell>
                                     <flux:table.cell role="cell" :data-empty="$item->closeReason || $item->closed_reason ? null : true" class="@max-[68rem]:lg:hidden lg:px-4! lg:py-[11px] border-line!">
-                                        @if ($item->closeReason)
-                                            <x-status-badge tone="neutral">{{ $item->closeReason->name }}</x-status-badge>
-                                        @elseif ($item->closed_reason)
-                                            <x-status-badge tone="neutral">{{ $item->closed_reason->label() }}</x-status-badge>
+                                        @if ($item->closeReason || $item->closed_reason)
+                                            <x-status-badge tone="neutral">{{ $item->closeReason?->name ?? $item->closed_reason?->label() }}</x-status-badge>
                                         @else
                                             <span class="text-xs text-ink-3">—</span>
                                         @endif
@@ -179,10 +177,8 @@
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 overflow-x-clip">
                 <span>Encerrado em {{ $ticket->closed_at?->timezone($tz)->format('d/m/Y \à\s H:i') }}@if ($closer) por {{ $closer }}@endif</span>
                 <span class="relative whitespace-nowrap before:absolute before:end-[calc(100%+0.3125rem)] before:content-['·']">duração {{ \App\Support\WaitLabel::duration($ticket->opened_at, $ticket->closed_at) }}</span>
-                @if ($ticket->closeReason)
-                    <x-status-badge tone="neutral">{{ $ticket->closeReason->name }}</x-status-badge>
-                @elseif ($ticket->closed_reason)
-                    <x-status-badge tone="neutral">{{ $ticket->closed_reason->label() }}</x-status-badge>
+                @if ($ticket->closeReason || $ticket->closed_reason)
+                    <x-status-badge tone="neutral">{{ $ticket->closeReason?->name ?? $ticket->closed_reason?->label() }}</x-status-badge>
                 @endif
             </div>
         </div>
