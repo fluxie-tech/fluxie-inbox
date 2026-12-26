@@ -263,7 +263,7 @@ whenAlpineInit(() => {
                 }
             },
 
-            // Depois de desfazer/refazer o grafo mudou: a lista de erros na tela (se há) é conferida de novo, sem gravar.
+            // Depois de desfazer, refazer ou restaurar uma versão o grafo mudou: a lista de erros na tela (se há) é conferida de novo, sem gravar.
             async undo() {
                 await api?.undo();
                 await this.recheck();
@@ -628,6 +628,7 @@ whenAlpineInit(() => {
                 this.dirty = false;
                 this.unpublished = result.unpublished;
                 this.status = 'Versão copiada para o rascunho. Publique para valer.';
+                await this.recheck();
             },
         };
     });

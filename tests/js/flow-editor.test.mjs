@@ -129,3 +129,17 @@ test('o que muda durante o envio continua como alteração não salva', async ()
         }
     }
 });
+
+test('restaurar uma versão confere de novo os erros do rascunho anterior', async () => {
+    const { screen } = await open({
+        publish: async () => ({ ok: false, saved: true, unpublished: true, errors: ['m: escreva o texto'] }),
+        restore: async () => ({ ok: true, graph: flow('Versão 1'), unpublished: false }),
+        checkDraft: async (graph) => ({ ok: true, errors: graph.nodes[1].data.texto === 'Versão 1' ? [] : ['m: escreva o texto'] }),
+    });
+
+    await screen.publish();
+    assert.deepEqual(screen.errors, ['m: escreva o texto']);
+
+    await screen.restore(1);
+    assert.deepEqual(screen.errors, []);
+});
