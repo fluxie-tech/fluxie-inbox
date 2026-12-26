@@ -4,9 +4,9 @@ namespace Tests\Feature\Update;
 
 use App\Models\SystemUpdate;
 use App\Services\Update\OpenUpdate;
-use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
+use Tests\Concerns\WaitsOnPostgresLocks;
 use Tests\TestCase;
 
 use function microtime;
@@ -16,17 +16,7 @@ use function usleep;
 /** Dois processos reais: o segundo `start()` espera a trava do primeiro e, ao entrar, enxerga a atualização dele. */
 class SystemUpdateConcurrencyTest extends TestCase
 {
-    use DatabaseTruncation;
-
-    /** Os motivos de encerramento vêm da migração: truncar apagaria os dados de base que os outros testes do mesmo banco usam. */
-    protected $exceptTables = ['close_reasons'];
-
-    protected function tearDown(): void
-    {
-        $this->truncateTablesForAllConnections();
-
-        parent::tearDown();
-    }
+    use WaitsOnPostgresLocks;
 
     public function test_start_em_outro_processo_espera_a_trava_e_e_recusado(): void
     {

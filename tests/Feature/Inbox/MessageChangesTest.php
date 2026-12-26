@@ -149,9 +149,7 @@ class MessageChangesTest extends TestCase
 
     public function test_edicao_atualiza_corpo_e_edited_at(): void
     {
-        $event = $this->event('message.edited', ['id' => 'false_'.self::PEER.'_ED1', 'from' => self::PEER, 'fromMe' => false, 'body' => 'Texto corrigido', 'editedMessageId' => 'TARGET1', 'timestamp' => now()->timestamp]);
-
-        $this->assertTrue(app(ApplyMessageChange::class)->edited($event));
+        $this->assertTrue(app(ApplyMessageChange::class)->edited($this->edit('Texto corrigido')));
 
         $this->target->refresh();
         $this->assertSame('Texto corrigido', $this->target->body);
