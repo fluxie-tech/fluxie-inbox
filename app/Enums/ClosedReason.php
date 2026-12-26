@@ -11,17 +11,14 @@ enum ClosedReason: string
     /** Conversa trazida da importação inicial do histórico: nunca foi atendimento deste sistema. */
     case IMPORTADO = 'importado';
 
-    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
-    private const LABELS = [
-        'manual' => 'Encerrado por atendente',
-        'inatividade' => 'Encerrado por inatividade',
-        'mesclado' => 'Mesclado em outro ticket do mesmo cliente',
-        'bot' => 'Encerrado pela Automação',
-        'importado' => 'Histórico importado',
-    ];
-
     public function label(): string
     {
-        return self::LABELS[$this->value];
+        return match ($this) {
+            self::MANUAL => 'Encerrado por atendente',
+            self::INATIVIDADE => 'Encerrado por inatividade',
+            self::MESCLADO => 'Mesclado em outro ticket do mesmo cliente',
+            self::BOT => 'Encerrado pela Automação',
+            self::IMPORTADO => 'Histórico importado',
+        };
     }
 }

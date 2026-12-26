@@ -50,26 +50,12 @@ class UpdateWatchCommand extends Command
         $minutes = $update->step_at === null ? PHP_INT_MAX : (int) $update->step_at->diffInMinutes(now(), true);
 
         match ($update->status) {
-            UpdateStatus::Conferindo, UpdateStatus::Backup => $this->failWhenStalled($update, $apply, $minutes),
-            UpdateStatus::Aplicando => $this->revertWhenStalled($update, $apply, $minutes),
+            UpdateStatus::Conferindo, UpdateStatus::Backup => $minutes > 20 && $apply->fail($update, 'A atualização parou no meio e foi encerrada. Nada mudou no Coolify.'),
+            UpdateStatus::Aplicando => $minutes > 5 && $apply->revert($update, 'A gravação no Coolify não terminou a tempo.'),
             UpdateStatus::Reiniciando => $this->watchRestart($update, $apply, $running, $pending, $minutes),
             // `open()` só devolve estados abertos; um estado novo sem braço aqui falha alto em vez de cair no reinício.
             default => throw new LogicException('Estado fechado não é vigiado.'),
         };
-    }
-
-    private function failWhenStalled(SystemUpdate $update, ApplyUpdate $apply, int $minutes): void
-    {
-        if ($minutes > 20) {
-            $apply->fail($update, 'A atualização parou no meio e foi encerrada. Nada mudou no Coolify.');
-        }
-    }
-
-    private function revertWhenStalled(SystemUpdate $update, ApplyUpdate $apply, int $minutes): void
-    {
-        if ($minutes > 5) {
-            $apply->revert($update, 'A gravação no Coolify não terminou a tempo.');
-        }
     }
 
     private function watchRestart(SystemUpdate $update, ApplyUpdate $apply, string $running, bool $pending, int $minutes): void
@@ -105,7 +91,7 @@ class UpdateWatchCommand extends Command
                 // O banco grava antes do broadcast: se ele falhar, quem já tem a linha no sino não recebe outra na próxima rodada.
                 // A chave inclui o estado: `revertida` que vira `falhou` (devolução do job que não deu) avisa de novo.
                 $admins = $recipients->admins()->reject(fn (User $admin): bool => $admin->notifications()->where('type', UpdateFinished::class)
-                    ->whereRaw("(data::jsonb ->> 'update_id') = ? and (data::jsonb ->> 'state') = ?", ["{$update->id}", $update->status->value])->exists());
+                    ->whereRaw("(data::jsonb ->> 'update_id') = ? and (data::jsonb ->> 'state') = ?", [(string) $update->id, $update->status->value])->exists());
                 Notification::send($admins, new UpdateFinished($update->status->value, $update->to_version, $update->id));
             } catch (Throwable $e) {
                 report($e); // sem marcar: o próximo minuto tenta de novo

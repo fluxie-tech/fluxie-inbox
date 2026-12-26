@@ -125,7 +125,7 @@ final class SlaClock
 
         $warn = self::warnSeconds(intdiv($seconds, 60));
 
-        // `filter()` descarta o nulo e estreita o tipo; os ids ficam como chave.
+        // `filter()` descarta o nulo; os ids ficam como chave.
         $waitingSince = $tickets->mapWithKeys(fn (Ticket $ticket): array => [$ticket->id => $ticket->waiting_since])->filter();
 
         foreach ($waitingSince as $id => $since) {
@@ -157,9 +157,10 @@ final class SlaClock
                     TicketEvent::create([
                         'ticket_id' => $ticket->id,
                         'type' => 'sla_breached',
-                        // A seleção só traz as duas datas preenchidas; `filter()` estreita o tipo.
-                        'payload' => collect(['waiting_since' => $ticket->waiting_since, 'due_at' => $ticket->sla_due_at])->filter()
-                            ->map(fn (CarbonInterface $at): string => $at->utc()->toIso8601String())->all(),
+                        'payload' => [
+                            'waiting_since' => $ticket->waiting_since?->utc()->toIso8601String(),
+                            'due_at' => $ticket->sla_due_at?->utc()->toIso8601String(),
+                        ],
                     ]);
                 }
 

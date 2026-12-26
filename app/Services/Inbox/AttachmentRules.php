@@ -30,9 +30,6 @@ final class AttachmentRules
 
     public const MAX_FILES = 10;
 
-    /** Bytes lidos do começo da gravação para conferir o cabeçalho Ogg/Opus (`OggOpus::isMono` olha até o byte 38). */
-    private const VOICE_HEADER_BYTES = 38;
-
     /** Outros nomes que o libmagic dá ao mesmo arquivo: OGG e os `.doc`/`.xls` antigos. */
     private const MIME_ALIASES = ['application/ogg' => 'audio/ogg', 'application/CDFV2' => 'application/x-ole-storage'];
 
@@ -89,7 +86,7 @@ final class AttachmentRules
         $name = self::safeName($file->getClientOriginalName());
 
         // O temporário do Livewire sai do disco (limpeza de 24 h): getRealPath() devolve o caminho mesmo sem o arquivo.
-        $path = "{$file->getRealPath()}";
+        $path = (string) $file->getRealPath();
 
         if (! $file->isValid() || ! is_file($path)) {
             return "Não foi possível receber o arquivo {$name}.";
@@ -106,8 +103,8 @@ final class AttachmentRules
         }
 
         // Com FILEINFO_MIME_TYPE o libmagic devolve só o tipo, sem parâmetros.
-        $detected = (new finfo(FILEINFO_MIME_TYPE))->file($path);
-        $mime = self::MIME_ALIASES["{$detected}"] ?? "{$detected}";
+        $detected = (string) (new finfo(FILEINFO_MIME_TYPE))->file($path);
+        $mime = self::MIME_ALIASES[$detected] ?? $detected;
         $ext = strtolower(pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION));
 
         if (! self::accepts($path, $mime, $ext, $voice)) {
@@ -130,9 +127,8 @@ final class AttachmentRules
             return false;
         }
 
-        $header = file_get_contents($path, length: self::VOICE_HEADER_BYTES);
-
-        return ! $voice || OggOpus::isMono("{$header}");
+        // `isMono` olha até o byte 38.
+        return ! $voice || OggOpus::isMono((string) file_get_contents($path, length: 38));
     }
 
     /** `image`, `video`, `audio` ou `document`, pelo endpoint que o WAHA exige para cada um. */

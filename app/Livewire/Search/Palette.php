@@ -81,12 +81,7 @@ class Palette extends Component
         $like = '%'.addcslashes($term, '%_\\').'%';
 
         return Ticket::query()->readableBy($user)->whereRaw('protocol ilike ?', [$like])->with('contact')->orderByRaw('lower(protocol) = lower(?) desc', [$term])->latest('opened_at')->limit(self::LIMIT)->get()
-            ->map(function (Ticket $ticket): array {
-                // `tickets.contact_id` é NOT NULL com chave estrangeira: o contato existe sempre.
-                assert($ticket->contact instanceof Contact);
-
-                return ['label' => "{$ticket->protocol}", 'detail' => $ticket->contact->label(), 'url' => route('inbox', ['ticket' => $ticket->id])];
-            })
+            ->map(fn (Ticket $ticket) => ['label' => (string) $ticket->protocol, 'detail' => $ticket->contact?->label() ?? '', 'url' => route('inbox', ['ticket' => $ticket->id])])
             ->all();
     }
 

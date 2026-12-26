@@ -23,9 +23,6 @@ class Presence
 {
     private const LAST_SEEN_IDS = 20;
 
-    /** Sem marca guardada: os ids de mensagem começam em 1. */
-    private const NOTHING_SEEN = 0;
-
     /** Teto do "digitando" do bot: a fila `outbound` tem um processo só, e um bot lento atrasaria a resposta humana. */
     private const BOT_TYPING_CAP_MS = 3000;
 
@@ -178,7 +175,7 @@ class Presence
     /** Só o que chegou depois do último visto enviado: reenviar os mesmos ids a cada resposta é requisição à toa. */
     private function markSeen(WahaClient $client, Ticket $ticket, string $chatId, ?int $timeoutSeconds = null): void
     {
-        $seenUpTo = Cache::integer($this->seenKey($ticket->id), self::NOTHING_SEEN); // o Redis devolve o inteiro como texto
+        $seenUpTo = Cache::integer($this->seenKey($ticket->id), 0); // o Redis devolve o inteiro como texto
 
         $received = LastInboundMark::newerThan($ticket->id, $seenUpTo, self::LAST_SEEN_IDS);
 

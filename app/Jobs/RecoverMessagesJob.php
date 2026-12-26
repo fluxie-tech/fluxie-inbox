@@ -66,7 +66,7 @@ class RecoverMessagesJob implements ShouldBeUnique, ShouldQueue
     /** A manual só é a mesma se a janela tem o mesmo tamanho: a automática que está na fila cobre outro período e não responde ao cartão. */
     public function uniqueId(): string
     {
-        return $this->manual ? "{$this->channelId}:manual:".(int) $this->from->diffInHours($this->to) : "{$this->channelId}";
+        return $this->manual ? "{$this->channelId}:manual:".(int) $this->from->diffInHours($this->to) : (string) $this->channelId;
     }
 
     /** @return array<int, object> */

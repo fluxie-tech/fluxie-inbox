@@ -39,7 +39,6 @@ export function createClock(ms = 30000, timers = { setInterval: (fn, every) => s
             };
         },
         tick,
-        size: () => subscribers.size,
     };
 }
 

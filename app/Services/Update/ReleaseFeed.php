@@ -19,9 +19,6 @@ final class ReleaseFeed
 {
     private const COMPOSE_ASSET = 'docker-compose.yml';
 
-    /** Ajuste fino, em segundos: quanto esperar o GitHub responder. */
-    private const TIMEOUT = 10;
-
     public function __construct(private readonly InstalledVersion $installed, private readonly AlertRecipients $recipients) {}
 
     /** Nunca lança: falha vira `lastCheck.ok = false` com uma mensagem curta. */
@@ -54,7 +51,7 @@ final class ReleaseFeed
         $prerelease = config('fluxie.update_prerelease');
         $url = "https://api.github.com/repos/{$repo}/releases".($prerelease ? '?per_page=30' : '/latest');
 
-        $response = Http::withUserAgent('Fluxie-Inbox')->acceptJson()->timeout(self::TIMEOUT)->get($url);
+        $response = Http::withUserAgent('Fluxie-Inbox')->acceptJson()->timeout(10)->get($url);
         $body = $response->json();
 
         if (! $response->ok() || ! is_array($body)) {
@@ -98,7 +95,7 @@ final class ReleaseFeed
         }
 
         return ['version' => $version, 'info' => [
-            'tag' => "{$tag}",
+            'tag' => (string) $tag,
             'published_at' => is_string($release['published_at'] ?? null) ? $release['published_at'] : '',
             'notes_url' => is_string($release['html_url'] ?? null) ? $release['html_url'] : '',
             'compose_url' => $compose,

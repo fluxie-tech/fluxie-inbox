@@ -12,36 +12,28 @@ enum ChannelStatus: string
     case WORKING = 'WORKING';
     case FAILED = 'FAILED';
 
-    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
-    private const LABELS = [
-        'STOPPED' => 'Parado',
-        'STARTING' => 'Iniciando',
-        'SCAN_QR_CODE' => 'Aguardando QR',
-        'PASSKEY_REQUIRED' => 'Senha do aparelho',
-        'PASSKEY_CONFIRMATION_REQUIRED' => 'Confirmar senha do aparelho',
-        'WORKING' => 'Conectado',
-        'FAILED' => 'Falhou',
-    ];
-
-    private const TONES = [
-        'STOPPED' => 'neutral',
-        'STARTING' => 'neutral',
-        'SCAN_QR_CODE' => 'warn',
-        'PASSKEY_REQUIRED' => 'warn',
-        'PASSKEY_CONFIRMATION_REQUIRED' => 'warn',
-        'WORKING' => 'ok',
-        'FAILED' => 'danger',
-    ];
-
     public function label(): string
     {
-        return self::LABELS[$this->value];
+        return match ($this) {
+            self::STOPPED => 'Parado',
+            self::STARTING => 'Iniciando',
+            self::SCAN_QR_CODE => 'Aguardando QR',
+            self::PASSKEY_REQUIRED => 'Senha do aparelho',
+            self::PASSKEY_CONFIRMATION_REQUIRED => 'Confirmar senha do aparelho',
+            self::WORKING => 'Conectado',
+            self::FAILED => 'Falhou',
+        };
     }
 
     /** Tom do selo (`x-status-badge`): neutral, bot, ok, warn, danger ou accent. Sem `default`: caso novo precisa de tom. */
     public function tone(): string
     {
-        return self::TONES[$this->value];
+        return match ($this) {
+            self::STOPPED, self::STARTING => 'neutral',
+            self::SCAN_QR_CODE, self::PASSKEY_REQUIRED, self::PASSKEY_CONFIRMATION_REQUIRED => 'warn',
+            self::WORKING => 'ok',
+            self::FAILED => 'danger',
+        };
     }
 
     public function needsQr(): bool

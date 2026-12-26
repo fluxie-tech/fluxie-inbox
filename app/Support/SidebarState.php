@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Enums\TicketStatus;
 use App\Models\Ticket;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
@@ -35,7 +34,7 @@ class SidebarState
      */
     private function queueCounts(User $user): array
     {
-        $tickets = Ticket::query()->open()->visibleTo($user)->select('status')->tap(fn (Builder $q) => TicketQueue::withUnread($q));
+        $tickets = Ticket::query()->open()->visibleTo($user)->select('status')->tap(TicketQueue::withUnread(...));
 
         $row = (array) DB::query()->fromSub($tickets, 'tickets')
             ->selectRaw('count(*) filter (where status = ?) as waiting, count(*) filter (where status <> ? and unread > 0) as unread', [TicketStatus::AGUARDANDO->value, TicketStatus::PENDENTE->value])

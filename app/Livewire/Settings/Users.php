@@ -77,7 +77,7 @@ class Users extends Component
         $this->email = $target->email;
         $this->role = $target->role->value;
         $this->canTransfer = $target->can_transfer;
-        $this->maxTickets = "{$target->max_tickets}";
+        $this->maxTickets = (string) $target->max_tickets;
         $this->sectorIds = $target->sectors()->get()->map(fn (Sector $sector): int => $sector->id)->all();
     }
 

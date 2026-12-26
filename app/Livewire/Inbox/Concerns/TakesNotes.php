@@ -10,8 +10,7 @@ use App\Services\Inbox\NoteMentions;
 use Livewire\Attributes\Renderless;
 use Throwable;
 
-use function array_is_list;
-use function assert;
+use function array_values;
 use function trim;
 
 /**
@@ -67,10 +66,6 @@ trait TakesNotes
         $ticket = $this->selected();
         $this->authorize('note', $ticket);
 
-        $list = app(NoteMentions::class)->candidates($ticket, $this->user())->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name])->all();
-        // `get()` devolve as chaves 0, 1, 2…: sem `array_values`, o JSON segue sendo uma lista.
-        assert(array_is_list($list));
-
-        return $list;
+        return array_values(app(NoteMentions::class)->candidates($ticket, $this->user())->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name])->all());
     }
 }

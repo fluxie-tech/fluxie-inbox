@@ -84,7 +84,7 @@ class Company extends Component
         $this->signatureTemplate = CompanySettings::signatureTemplate();
         $this->signaturePosition = CompanySettings::signaturePosition();
         $saved = CompanySettings::accessContactUserId();
-        $this->accessContactUserId = $saved !== null && $this->admins()->contains('id', $saved) ? "{$saved}" : '';
+        $this->accessContactUserId = $saved !== null && $this->admins()->contains('id', $saved) ? (string) $saved : '';
     }
 
     public function save(): void

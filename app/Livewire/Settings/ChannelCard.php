@@ -41,9 +41,6 @@ class ChannelCard extends Component
 
     private const ACTIONS = ['disconnect', 'deactivate', 'delete-session', 'delete-channel'];
 
-    /** Um relatório por canal e tipo de erro a cada 5 minutos (ver `fail`). */
-    private const REPORTS_PER_WINDOW = 1;
-
     public ?string $qr = null;
 
     /** O texto cru do QR, para o navegador desenhar com a logo; `qr` (PNG do WAHA) é o fallback. */
@@ -332,7 +329,7 @@ class ChannelCard extends Component
     private function fail(Throwable $exception): void
     {
         // O poll roda a cada 5 s: sem o limite, o WAHA fora do ar gravaria um stack trace a cada 5 s.
-        RateLimiter::attempt('channel-card-report:'.$this->channel->id.':'.$exception::class, self::REPORTS_PER_WINDOW, fn () => report($exception), 300);
+        RateLimiter::attempt('channel-card-report:'.$this->channel->id.':'.$exception::class, 1, fn () => report($exception), 300);
 
         // Sem resposta HTTP (`null`), nenhuma das comparações abaixo vale.
         $status = $exception instanceof WahaRequestException ? $exception->statusCode : null;

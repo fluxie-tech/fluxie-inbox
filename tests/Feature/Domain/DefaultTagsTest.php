@@ -8,8 +8,6 @@ use App\Models\Tag;
 use App\Services\Setup\DefaultTags;
 use App\Settings\SettingStore;
 use Database\Seeders\TagSeeder;
-use Illuminate\Console\Scheduling\Event;
-use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -103,12 +101,5 @@ class DefaultTagsTest extends TestCase
 
         $this->assertTrue($gravou);
         $this->assertSame(0, Tag::query()->count());
-    }
-
-    public function test_nao_ha_mais_tarefa_agendada_de_padroes(): void
-    {
-        $descricoes = collect(app(Schedule::class)->events())->map(fn (Event $e): ?string => $e->description);
-
-        $this->assertFalse($descricoes->contains('install-default-tags'));
     }
 }

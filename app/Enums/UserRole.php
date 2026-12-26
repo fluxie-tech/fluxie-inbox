@@ -8,15 +8,12 @@ enum UserRole: string
     case SUPERVISOR = 'supervisor';
     case ATENDENTE = 'atendente';
 
-    // Mapa e não `match`: o ramo "nenhum caso" do `match` exaustivo é inalcançável, e o PHPStan acusa chave faltando igual.
-    private const LABELS = [
-        'admin' => 'Administrador',
-        'supervisor' => 'Supervisor',
-        'atendente' => 'Atendente',
-    ];
-
     public function label(): string
     {
-        return self::LABELS[$this->value];
+        return match ($this) {
+            self::ADMIN => 'Administrador',
+            self::SUPERVISOR => 'Supervisor',
+            self::ATENDENTE => 'Atendente',
+        };
     }
 }

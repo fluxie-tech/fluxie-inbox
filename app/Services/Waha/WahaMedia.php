@@ -28,9 +28,6 @@ class WahaMedia
 
     public const SEND_TIMEOUT_SECONDS = 90;
 
-    /** Caracteres de base64 lidos do áudio para a assinatura OGG/Opus (66 bytes: a assinatura termina no byte 37). */
-    private const SIGNATURE_BASE64_CHARS = 88;
-
     public function __construct(private readonly WahaClient $client) {}
 
     public static function forChannel(Channel $channel): self
@@ -65,8 +62,8 @@ class WahaMedia
         }
 
         if ($kind === 'audio') {
-            // Só o começo importa para a assinatura: o arquivo todo não é decodificado aqui.
-            $native = OggOpus::isMono((string) base64_decode(substr($data, 0, self::SIGNATURE_BASE64_CHARS), true));
+            // Só o começo importa para a assinatura: 88 caracteres de base64 são 66 bytes, e o arquivo todo não é decodificado aqui.
+            $native = OggOpus::isMono((string) base64_decode(substr($data, 0, 88), true));
             $body['convert'] = ! $native;
 
             if ($native) {

@@ -28,7 +28,7 @@ final class GoogleBatch
         $named = array_filter(is_array($responses) ? $responses : [], fn (mixed $item): bool => is_array($item) && is_string($item['requestedResourceName'] ?? null));
 
         foreach ($named as $item) {
-            $name = "{$item['requestedResourceName']}";
+            $name = (string) $item['requestedResourceName'];
             $code = self::code($item);
 
             if ($code === 0 && is_array($item['person'] ?? null)) {

@@ -78,7 +78,7 @@ class ResolveMessageMediaJob implements ShouldQueue
         }
 
         $contact = Contact::findOrFail($message->contact_id);
-        $chatId = $contact->wa_id ?? "{$contact->lid}";
+        $chatId = $contact->chatId();
         $serialized = ($message->direction === MessageDirection::OUT ? 'true' : 'false').'_'.$chatId.'_'.$message->wa_message_id;
 
         $client = new WahaMedia(new WahaClient($message->channel()->firstOrFail()));
@@ -156,6 +156,6 @@ class ResolveMessageMediaJob implements ShouldQueue
             $names[] = $message->wa_message_id.$ext;
         }
 
-        return array_values(array_unique(array_filter(array_map(fn (?string $name): ?string => IncomingMedia::safeRef($name), $names))));
+        return array_values(array_unique(array_filter(array_map(IncomingMedia::safeRef(...), $names))));
     }
 }

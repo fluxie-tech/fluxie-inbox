@@ -133,7 +133,7 @@ final class Preflight
     {
         $parsed = Yaml::parse($yaml);
 
-        return is_array($parsed) ? $this->normalized(array_filter($parsed, fn (int|string $key): bool => ! str_starts_with("{$key}", 'x-'), ARRAY_FILTER_USE_KEY)) : $this->normalized($parsed);
+        return is_array($parsed) ? $this->normalized(array_filter($parsed, fn (int|string $key): bool => ! str_starts_with((string) $key, 'x-'), ARRAY_FILTER_USE_KEY)) : $this->normalized($parsed);
     }
 
     private function normalized(mixed $value): mixed
@@ -141,7 +141,7 @@ final class Preflight
         if (is_array($value)) {
             ksort($value);
 
-            return array_map(fn (mixed $item): mixed => $this->normalized($item), $value);
+            return array_map($this->normalized(...), $value);
         }
 
         return match (true) {

@@ -42,14 +42,15 @@ class SideDatabaseTest extends TestCase
 
     private string $database;
 
-    private mixed $realPassword;
+    /** @var array<string, mixed> */
+    private array $realConnection;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->useOwnActiveDatabase();
-        $this->realPassword = config('database.connections.pgsql.password');
+        $this->realConnection = config('database.connections.pgsql');
         $this->admin = new AdminDatabase;
         $this->side = new SideDatabase($this->admin);
         // O banco ativo é só desta thread (useOwnActiveDatabase); a data no futuro evita esbarrar em outro teste da mesma thread.
@@ -58,8 +59,8 @@ class SideDatabaseTest extends TestCase
 
     protected function tearDown(): void
     {
-        // Os testes de comando trocam a senha da configuração; a limpeza precisa da verdadeira.
-        config(['database.connections.pgsql.password' => $this->realPassword]);
+        // Os testes de comando trocam a configuração da conexão; a limpeza precisa da verdadeira.
+        config(['database.connections.pgsql' => $this->realConnection]);
         DB::purge('pgsql');
         $this->admin = new AdminDatabase;
 
@@ -197,9 +198,10 @@ class SideDatabaseTest extends TestCase
         Process::fake(fn (PendingProcess $process) => Process::result('', '', 0));
 
         foreach (['require' => 'require', '' => 'prefer'] as $configured => $expected) {
-            $side = new SideDatabase($this->adminWith(['sslmode' => (string) $configured]));
+            config(['database.connections.pgsql.sslmode' => (string) $configured]);
+            DB::purge('pgsql');
 
-            $side->restore($this->database, '/tmp/arquivo.dump');
+            $this->side->restore($this->database, '/tmp/arquivo.dump');
 
             Process::assertRan(fn (PendingProcess $process): bool => ($process->environment['PGSSLMODE'] ?? null) === $expected);
         }
@@ -366,20 +368,5 @@ class SideDatabaseTest extends TestCase
         } catch (RestoreRejected $e) {
             $this->assertSame('O backup é de uma versão mais nova do sistema (migrações desconhecidas: 2099_01_01_000001_a, 2099_01_01_000002_b, 2099_01_01_000003_c).', $e->getMessage());
         }
-    }
-
-    /** @param  array<string, string>  $override */
-    private function adminWith(array $override): AdminDatabase
-    {
-        return new class($override) extends AdminDatabase
-        {
-            /** @param  array<string, string>  $override */
-            public function __construct(private readonly array $override) {}
-
-            public function settings(): array
-            {
-                return [...parent::settings(), ...$this->override];
-            }
-        };
     }
 }

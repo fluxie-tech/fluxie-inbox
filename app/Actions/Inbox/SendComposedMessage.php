@@ -46,7 +46,7 @@ final class SendComposedMessage
 
         // Sem texto, só arquivos que nenhum passa: quem só podia assumir não assume para não enviar nada.
         if ($draft === '' && $files !== []) {
-            $errors = array_map(fn (TemporaryUploadedFile $file): ?string => AttachmentRules::validate($file), $files);
+            $errors = array_map(AttachmentRules::validate(...), $files);
 
             if (! in_array(null, $errors, true)) {
                 return $errors[array_key_first($errors)];

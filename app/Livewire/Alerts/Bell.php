@@ -16,7 +16,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 use function assert;
-use function count;
 use function in_array;
 use function is_int;
 use function is_string;
@@ -62,19 +61,19 @@ class Bell extends Component
     /** Marca como lido e, no SLA, também os outros do mesmo ticket (a lista mostra só o mais recente por ticket). */
     private function read(User $user, DatabaseNotification $notification): void
     {
-        $changed = $notification->read_at === null ? [$notification] : [];
+        $changed = $notification->read_at === null ? 1 : 0;
         $notification->markAsRead();
 
         $ticketId = $this->slaTicketId($notification);
 
         if ($ticketId > 0) {
-            $siblings = $user->unreadNotifications()->get()
+            $changed += $user->unreadNotifications()->get()
                 ->filter(fn (DatabaseNotification $other): bool => $this->slaTicketId($other) === $ticketId)
-                ->each(fn (DatabaseNotification $other) => $other->markAsRead());
-            $changed = [...$changed, ...$siblings->all()];
+                ->each(fn (DatabaseNotification $other) => $other->markAsRead())
+                ->count();
         }
 
-        AlertsRead::ifChanged(count($changed));
+        AlertsRead::ifChanged($changed);
     }
 
     /** O ticket de um alerta de SLA (aviso ou estouro); 0 nos demais alertas. */
@@ -104,11 +103,7 @@ class Bell extends Component
 
     public function markAllRead(): void
     {
-        $unread = Auth::user()?->unreadNotifications();
-
-        if ($unread !== null) {
-            AlertsRead::ifChanged($unread->update(['read_at' => now()]));
-        }
+        AlertsRead::ifChanged(Auth::user()?->unreadNotifications()->update(['read_at' => now()]) ?? 0);
     }
 
     /** O sino ficou aberto o bastante: tudo vira lido (o contador zera), e o destaque dos que eram novos fica até fechar. */
@@ -236,7 +231,7 @@ class Bell extends Component
                 default => ['circle-stack', 'danger', 'Backup do banco falhou', 'Veja Configuração > Backup'],
             },
             'update' => $this->updateItem($state, is_string($data['version'] ?? null) ? $data['version'] : ''),
-            'recovery' => ['inbox-arrow-down', 'accent', ($data['state'] ?? '') === 'imported' ? 'Histórico importado' : 'Mensagens recuperadas', RecoverySummary::detail($data, $channel)],
+            'recovery' => ['inbox-arrow-down', 'accent', $state === 'imported' ? 'Histórico importado' : 'Mensagens recuperadas', RecoverySummary::detail($data, $channel)],
             default => ['bell', 'accent', 'Alerta', $detail],
         };
 

@@ -7,9 +7,7 @@ use App\Support\PhoneFormat;
 
 use function array_filter;
 use function array_map;
-use function assert;
 use function in_array;
-use function is_string;
 use function preg_replace;
 use function str_ends_with;
 use function str_starts_with;
@@ -33,7 +31,7 @@ class GoogleContactFinder
             }
         }
 
-        $email = \strtolower(trim("{$contact->email}"));
+        $email = \strtolower(trim((string) $contact->email));
 
         if ($email === '') {
             return null;
@@ -51,14 +49,13 @@ class GoogleContactFinder
     /** @return list<string> */
     private function phoneQueries(Contact $contact): array
     {
-        $waId = "{$contact->wa_id}";
+        $waId = (string) $contact->wa_id;
 
         if (! str_ends_with($waId, '@c.us')) {
             return [];
         }
 
-        $digits = preg_replace('/\D/', '', $waId);
-        assert(is_string($digits));
+        $digits = (string) preg_replace('/\D/', '', $waId);
         $queries = ['+'.$digits];
 
         if (str_starts_with($digits, '55')) {
@@ -70,9 +67,7 @@ class GoogleContactFinder
 
     private function hasPhoneOf(Contact $contact, GooglePerson $candidate): bool
     {
-        // Só chega aqui por `phoneQueries`, que exige o `wa_id` terminado em `@c.us`.
-        assert(is_string($contact->wa_id));
-        $variants = PhoneFormat::variants($contact->wa_id);
+        $variants = PhoneFormat::variants((string) $contact->wa_id);
 
         return array_filter($candidate->phones, fn (string $phone): bool => in_array(PhoneFormat::toWaId($phone), $variants, true)) !== [];
     }

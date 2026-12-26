@@ -20,7 +20,6 @@ use Livewire\WithFileUploads;
 use function array_column;
 use function array_count_values;
 use function array_map;
-use function assert;
 use function mb_strlen;
 use function mb_strtoupper;
 use function mb_substr;
@@ -141,7 +140,7 @@ class Holidays extends Component
 
         $result = $this->readFile($this->importFile, $parser);
         $this->importError = $result['error'];
-        $this->preview = array_map(fn (HolidayImportRow $row): array => $this->previewLine($row), $result['rows']);
+        $this->preview = array_map($this->previewLine(...), $result['rows']);
     }
 
     public function import(HolidayImportParser $parser, ImportHolidays $import): void
@@ -187,7 +186,7 @@ class Holidays extends Component
         /** @var list<string> $existing */
         $existing = Holiday::query()->get(['date'])->map(fn (Holiday $holiday) => $holiday->date->format('Y-m-d'))->all();
 
-        return $parser->parse("{$file->get()}", $existing);
+        return $parser->parse((string) $file->get(), $existing);
     }
 
     /** @return array{date: string, weekday: string, name: string, kind: string, kindLabel: string, state: string, status: string} */
@@ -218,14 +217,7 @@ class Holidays extends Component
     /** `Y-m-d` de calendário: a volta ao texto igual à entrada recusa 2026-02-31. */
     private function isDate(string $text): bool
     {
-        if (! CarbonImmutable::hasFormat($text, 'Y-m-d')) {
-            return false;
-        }
-
-        $date = CarbonImmutable::createFromFormat('!Y-m-d', $text);
-        assert($date instanceof CarbonImmutable);
-
-        return $date->format('Y-m-d') === $text;
+        return CarbonImmutable::hasFormat($text, 'Y-m-d') && CarbonImmutable::createFromFormat('!Y-m-d', $text)?->format('Y-m-d') === $text;
     }
 
     public function render(): View

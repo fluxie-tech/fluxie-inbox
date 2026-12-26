@@ -27,10 +27,10 @@ final class CloseUpdate
     /** O aviso "Versão X disponível" deixa de valer: a X já está rodando. */
     public function dismissNotice(SystemUpdate $update): void
     {
-        $version = Version::parse($update->to_version) ?? $update->to_version;
+        $version = (string) (Version::parse($update->to_version) ?? $update->to_version);
 
         DatabaseNotification::query()->where('type', NewVersionAvailable::class)->whereNull('read_at')
-            ->whereRaw("(data::jsonb ->> 'version') = ?", ["{$version}"])
+            ->whereRaw("(data::jsonb ->> 'version') = ?", [$version])
             ->update(['read_at' => now()]);
     }
 }

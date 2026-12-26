@@ -50,23 +50,25 @@ test('o último a sair para o intervalo e o próximo cria outro', () => {
     off();
 
     assert.equal(stopped.length, 1);
-    assert.equal(clock.size(), 0);
 
     clock.add(() => {});
     assert.equal(started.length, 2);
 });
 
-test('sair duas vezes não para o intervalo dos outros', () => {
+test('quem sai deixa de receber o tique, e sair duas vezes não para o dos outros', () => {
     const { stopped, timers } = fakeTimers();
     const clock = createClock(30000, timers);
 
-    const offA = clock.add(() => {});
-    clock.add(() => {});
+    const seen = [];
+
+    const offA = clock.add(() => seen.push('a'));
+    clock.add(() => seen.push('b'));
     offA();
     offA();
+    clock.tick();
 
     assert.equal(stopped.length, 0);
-    assert.equal(clock.size(), 1);
+    assert.deepEqual(seen, ['b']);
 });
 
 // O servidor escreve estes mesmos textos (App\Support\WaitLabel::narrow): a tabela é a de tests/Unit/WaitLabelTest.php.

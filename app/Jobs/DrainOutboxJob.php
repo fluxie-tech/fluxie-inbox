@@ -36,7 +36,7 @@ class DrainOutboxJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     public function uniqueId(): string
     {
-        return "{$this->channelId}";
+        return (string) $this->channelId;
     }
 
     public function handle(DrainOutbox $drain): void

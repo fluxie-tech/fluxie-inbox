@@ -7,6 +7,7 @@ use App\Actions\Backup\RunManualBackup;
 use App\Services\Backup\BackupOverview;
 use App\Services\Backup\Restore\BackupReview;
 use App\Services\Backup\Restore\InvalidDump;
+use App\Services\Backup\Restore\RestoreSource;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -108,7 +109,7 @@ class Backups extends Component
     public function chooseStored(string $name, BackupReview $review): void
     {
         $this->authorize('admin');
-        $this->clearReview($review);
+        $this->clearReview();
 
         $info = $review->reviewStored($name);
 
@@ -122,16 +123,16 @@ class Backups extends Component
         $this->info = $info;
     }
 
-    public function cancelRestore(BackupReview $review): void
+    public function cancelRestore(): void
     {
         $this->authorize('admin');
-        $this->clearReview($review);
+        $this->clearReview();
     }
 
-    private function clearReview(BackupReview $review): void
+    private function clearReview(): void
     {
         if ($this->source !== null) {
-            $review->discard($this->source);
+            app(RestoreSource::class)->discard($this->source);
         }
 
         $this->reset('source', 'target', 'info', 'confirm', 'problem');
@@ -172,7 +173,7 @@ class Backups extends Component
     /** Abre a conferência do arquivo; o inválido fica só como o aviso da tela. */
     private function open(string $source, BackupReview $review): void
     {
-        $this->clearReview($review);
+        $this->clearReview();
 
         try {
             $this->info = $review->review($source);

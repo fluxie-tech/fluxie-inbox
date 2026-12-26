@@ -61,7 +61,7 @@ class PullContactFromGoogle
         }
 
         try {
-            $person = $this->account->withRenewal($token, $deadline, fn (string $t): ?GooglePerson => (new PeopleClient($t, deadline: $deadline))->getContact("{$contact->google_resource_name}"));
+            $person = $this->account->withRenewal($token, $deadline, fn (string $t): ?GooglePerson => (new PeopleClient($t, deadline: $deadline))->getContact((string) $contact->google_resource_name));
         } catch (GooglePeopleException $e) {
             Log::warning('Google: leitura do botão falhou', ['reason' => $e->reason]);
 

@@ -160,8 +160,6 @@ final class Mp4Size
     /** @param  resource  $handle */
     private static function read($handle, int $length): string
     {
-        $bytes = stream_get_contents($handle, $length);
-
-        return "{$bytes}";
+        return (string) stream_get_contents($handle, $length);
     }
 }

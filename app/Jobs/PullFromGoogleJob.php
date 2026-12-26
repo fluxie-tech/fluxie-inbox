@@ -12,12 +12,12 @@ use App\Settings\GoogleSettings;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 
 use function array_key_exists;
+use function array_values;
 
 /**
  * Passada única: traz o cadastro do Google para os contatos que já estavam ligados antes da chave existir. Até 200 por rodada
@@ -74,15 +74,15 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
         $toRead = $contacts->reject($isCreated);
 
         // Nome fora do padrão derrubaria o lote inteiro (`bad_request`) e não há o que ler: marca e segue com os válidos.
-        $invalid = $toRead->reject(fn (Contact $c): bool => PeopleClient::isResourceName("{$c->google_resource_name}"));
+        $invalid = $toRead->reject(fn (Contact $c): bool => PeopleClient::isResourceName((string) $c->google_resource_name));
         $this->mark($invalid->modelKeys());
         $toRead = $toRead->diff($invalid);
 
-        $names = $this->names($toRead);
+        $names = array_values($toRead->map(fn (Contact $c): string => (string) $c->google_resource_name)->all());
         $found = $names === [] ? [] : $this->fetch($account, $token, $names);
 
         foreach ($toRead as $contact) {
-            $name = "{$contact->google_resource_name}";
+            $name = (string) $contact->google_resource_name;
 
             if (! array_key_exists($name, $found)) {
                 continue;
@@ -117,21 +117,6 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
 
             return [];
         }
-    }
-
-    /**
-     * @param  Collection<int, Contact>  $contacts
-     * @return list<string>
-     */
-    private function names(Collection $contacts): array
-    {
-        $names = [];
-
-        foreach ($contacts as $contact) {
-            $names[] = "{$contact->google_resource_name}";
-        }
-
-        return $names;
     }
 
     /** @param array<int, mixed> $ids */

@@ -69,6 +69,18 @@ test('emoji escolhido fecha o seletor e despacha emoji-insert com o caractere', 
     assert.deepEqual(despachos, [['emoji-insert', '😀']]);
 });
 
+test('Esc com o seletor aberto fecha só ele e devolve o foco ao campo', () => {
+    const { objeto, despachos } = novo();
+    let consumido = false;
+    objeto.open = true;
+
+    objeto.close(true, { preventDefault: () => { consumido = true; } });
+
+    assert.equal(objeto.open, false);
+    assert.equal(consumido, true);
+    assert.deepEqual(despachos, [['composer-focus', undefined]]);
+});
+
 test('dois show() durante a carga criam um seletor só', async () => {
     const { objeto, filhos } = novo();
     let liberar;
@@ -89,6 +101,7 @@ test('dois show() durante a carga criam um seletor só', async () => {
 
     assert.equal(chamadasDaCarga, 1);
     assert.equal(PickerFalso.criados.length, 1);
+    assert.equal(PickerFalso.criados[0].opcoes.dataSource, '/vendor/emoji/pt.json'); // sem isto a biblioteca busca os dados numa CDN
     assert.equal(filhos.length, 1);
 });
 

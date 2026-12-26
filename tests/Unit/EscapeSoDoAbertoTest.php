@@ -32,15 +32,9 @@ class EscapeSoDoAbertoTest extends TestCase
         $this->assertStringContainsString($trecho, file_get_contents(dirname(__DIR__, 2).'/'.$arquivo));
     }
 
-    #[DataProvider('scripts')]
-    public function test_o_js_so_consome_o_esc_pela_funcao_comum(string $arquivo): void
+    /** O alert-ui.js não carrega no `node --test` (import sem extensão): aqui só dá para olhar a fonte. */
+    public function test_o_sino_consome_o_esc_pela_funcao_comum(): void
     {
-        $this->assertStringContainsString('consumeEscape(', file_get_contents(dirname(__DIR__, 2).'/resources/js/'.$arquivo));
-    }
-
-    /** @return array<string, array{0: string}> */
-    public static function scripts(): array
-    {
-        return [['search-escape.js'], ['popover.js'], ['alert-ui.js'], ['photo-preview.js'], ['composer-mode.js'], ['emoji-picker.js']];
+        $this->assertStringContainsString('consumeEscape(this.open, event)', file_get_contents(dirname(__DIR__, 2).'/resources/js/alert-ui.js'));
     }
 }

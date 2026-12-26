@@ -5,7 +5,6 @@ namespace App\Services\Google;
 use App\Support\PhoneFormat;
 
 use function array_diff_key;
-use function array_flip;
 use function array_intersect;
 use function array_map;
 use function array_merge;
@@ -37,7 +36,7 @@ final class GooglePhones
             }
         }
 
-        return $merged === [] ? array_diff_key($person, array_flip(['phoneNumbers'])) : ['phoneNumbers' => $merged] + $person;
+        return $merged === [] ? array_diff_key($person, ['phoneNumbers' => true]) : ['phoneNumbers' => $merged] + $person;
     }
 
     /**
@@ -48,8 +47,7 @@ final class GooglePhones
     private static function phoneKeys(string $phone): array
     {
         $waId = PhoneFormat::toWaId($phone);
-        $digits = preg_replace('/\D/', '', $phone);
 
-        return $waId === null ? ["{$digits}"] : PhoneFormat::variants($waId);
+        return $waId === null ? [(string) preg_replace('/\D/', '', $phone)] : PhoneFormat::variants($waId);
     }
 }

@@ -16,7 +16,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-use function intval;
 use function is_numeric;
 use function mb_strlen;
 use function mb_substr;
@@ -111,7 +110,7 @@ class NewConversation extends Component
 
     private function asId(int|string|null $value): ?int
     {
-        return is_numeric($value) ? intval($value) : null;
+        return is_numeric($value) ? (int) $value : null;
     }
 
     public function pick(int $id): void

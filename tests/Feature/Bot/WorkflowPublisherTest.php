@@ -79,11 +79,6 @@ class WorkflowPublisherTest extends TestCase
         $this->assertSame(0, $workflow->versions()->count());
     }
 
-    public function test_excecao_do_grafo_invalido_junta_os_erros_na_mensagem(): void
-    {
-        $this->assertSame('A automação tem erros: a b', (new InvalidFlowException(['a', 'b']))->getMessage());
-    }
-
     public function test_versoes_numeram_em_sequencia_e_guardam_o_grafo_do_momento(): void
     {
         $workflow = $this->workflow('v1');

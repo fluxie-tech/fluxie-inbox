@@ -21,9 +21,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 use Throwable;
 
-use function array_is_list;
 use function array_values;
-use function assert;
 use function count;
 use function trim;
 
@@ -72,12 +70,8 @@ trait ComposesMessages
     {
         $this->authorizeCompose($this->selected());
 
-        $list = app(QuickReplyLookup::class)->all($this->user())
-            ->map(fn (QuickReply $reply): array => ['id' => $reply->id, 'shortcut' => $reply->shortcut, 'body' => $reply->body])->all();
-        // `get()` devolve as chaves 0, 1, 2…: sem `array_values`, o JSON segue sendo uma lista.
-        assert(array_is_list($list));
-
-        return $list;
+        return array_values(app(QuickReplyLookup::class)->all($this->user())
+            ->map(fn (QuickReply $reply): array => ['id' => $reply->id, 'shortcut' => $reply->shortcut, 'body' => $reply->body])->all());
     }
 
     /** Entra na bandeja o arquivo que acabou de subir (um por requisição); o servidor decide se ele fica. */
@@ -267,7 +261,7 @@ trait ComposesMessages
         if (! $this->user()->can('reply', $ticket)) {
             // Só quem pode responder gera "digitando"; quem só pode assumir (o campo está na tela) volta em silêncio e os demais levam 403.
             if ($on) {
-                app(ReplyClaim::class)->needed($this->user(), $ticket);
+                $this->authorizeCompose($ticket);
             }
 
             return;

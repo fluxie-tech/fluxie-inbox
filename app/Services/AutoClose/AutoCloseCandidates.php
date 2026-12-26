@@ -31,12 +31,6 @@ class AutoCloseCandidates
 
     private const CURSOR_KEY = 'auto-close:cursor';
 
-    /** Sem cursor guardado a lista começa antes do primeiro id (ids começam em 1). */
-    private const START = 0;
-
-    /** Um além do lote: o excedente só avisa que ainda há candidatos. */
-    private const FETCH = self::LIMIT + 1;
-
     /**
      * Avança o cursor ao ser chamado: só a rodada do encerramento automático deve chamar.
      *
@@ -58,7 +52,7 @@ class AutoCloseCandidates
         // Só entra quem tem a última mensagem que conta nossa. Com marca de aviso válida (posterior a ela) só importa o prazo Y
         // desde o aviso; sem marca, o prazo X desde a mensagem. Os minutos corridos nunca passam dos de expediente, então este
         // corte nunca exclui quem o relógio daria como vencido (o horário de atendimento só adia o vencimento).
-        $cursor = Cache::integer(self::CURSOR_KEY, self::START);
+        $cursor = Cache::integer(self::CURSOR_KEY, 0);
 
         $ids = Ticket::query()
             ->joinLateral($lastCounting, 'lm')
@@ -75,7 +69,7 @@ class AutoCloseCandidates
                 ->orWhereDoesntHave('botSession', fn ($session) => $session->active()->whereNotNull('expires_at')))
             ->where('tickets.id', '>', $cursor)
             ->orderBy('tickets.id')
-            ->limit(self::FETCH)
+            ->limit(self::LIMIT + 1)
             ->get(['tickets.id'])
             ->map(fn (Ticket $ticket): int => $ticket->id)
             ->all();
