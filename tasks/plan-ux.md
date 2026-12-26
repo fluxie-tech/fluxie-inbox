@@ -35,7 +35,7 @@ fila-resumo, fila-lote, al-sino, menu-papel, rel-csv, rel-drill.
 - DESIGN.md é atualizado em toda fatia que muda layout.
 - Os testes cobrem o comportamento, não o texto exato, para a suíte não ficar frágil.
 - Produção não entra: o caminho é staging e rc.
-- Aprovado em 20/12/2026. Tarefas em `tasks/todo-ux.md`. O `tasks/plan.md` é de outro trabalho (ramos e mutação).
+- Aprovado em 20/12/2026. Tarefas em `tasks/todo-ux.md`.
 
 ## Pedido do dono durante a fatia 1
 - A dica de instalar vale também para o Chrome do Android (botão "Instalar o app").

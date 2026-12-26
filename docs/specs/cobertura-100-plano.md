@@ -522,7 +522,7 @@ lista do dono; `timeOutCount` (76) não pode crescer.
 | B7 | `Bot/ChoiceReply`, `Bot/Nodes/MenuSetoresNode`, `Bot/Nodes/NotaNode`, `Bot/Nodes/TransferirNode`, `Bot/Flow/NodeType` | 14 | feita |
 | I2 | `Inbox/SlaClock`, `Policies/MessagePolicy`, `Policies/TicketNotePolicy` | 10 | feita |
 
-Resultado das fatias (16/12): os 489 viraram teste, código simplificado ou item da lista `docs/specs/mutacao-equivalentes.md`; nenhum bug de produção. A revisão da onda 1 pegou uma simplificação errada (o `trim` da resposta do cliente no `BotEngine`), que voltou com teste; a regra "simplificar exige prova para toda entrada" foi reforçada nas ondas 2 e 3. Dois testes novos dependiam do cache em memória (trava do backup e da restauração) e falhavam com o Redis do CI; agora forçam o cache em memória, e a suíte passa com e sem Redis (5106 testes).
+Resultado das fatias (16/12): os 489 viraram teste, código simplificado ou item da lista `docs/arquivo/2026-12-ramos-e-mutacao/mutacao-equivalentes.md`; nenhum bug de produção. A revisão da onda 1 pegou uma simplificação errada (o `trim` da resposta do cliente no `BotEngine`), que voltou com teste; a regra "simplificar exige prova para toda entrada" foi reforçada nas ondas 2 e 3. Dois testes novos dependiam do cache em memória (trava do backup e da restauração) e falhavam com o Redis do CI; agora forçam o cache em memória, e a suíte passa com e sem Redis (5106 testes).
 
 Ondas: H sozinha; onda 1 = B1, B2, K2, K1, B4; onda 2 = K3, I1, B5, B3, B6; onda 3 = B8, K4, B7, I2 + lista de equivalentes. Revisão Opus ao
 fim de cada onda. Perguntas ao dono numa leva só no fim (política de texto de log, equivalentes).
