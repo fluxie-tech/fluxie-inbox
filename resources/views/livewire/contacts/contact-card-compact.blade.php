@@ -3,7 +3,7 @@
 <div wire:key="contact-card-compact" class="contents text-sm">
     <x-disclosure title="Contato" remember="contact" testid="details-contact">
         <div class="flex items-center gap-3">
-            <x-avatar :src="$contact->avatarUrl()" :name="$contact->label()" shape="round" size="xl" decorative class="[&>[data-flux-avatar]]:size-18 [&>[data-flux-avatar]]:text-2xl" />
+            <x-contact-photo :contact="$contact" size="xl" class="[&>[data-flux-avatar]]:size-18 [&>[data-flux-avatar]]:text-2xl" />
             <div class="min-w-0">
                 <p class="text-base font-semibold break-words text-ink">{{ $contact->label() }}</p>
                 @if ($contact->created_at !== null)
