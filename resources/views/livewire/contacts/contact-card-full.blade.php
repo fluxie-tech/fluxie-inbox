@@ -2,7 +2,7 @@
 {{-- Coluna da altura útil do flyout (`min-h-dvh` menos o padding, `p-8` a partir de `lg` e `p-4` abaixo, onde a ficha é tela cheia): o rodapé desce ao fim com `mt-auto` e gruda com `sticky` em contato longo. --}}
 <div wire:key="contact-card-full" data-testid="contact-sheet" class="flex min-h-[calc(100dvh-2rem)] flex-col gap-4 text-sm lg:min-h-[calc(100dvh-4rem)]">
     <div class="flex items-center gap-3">
-        <x-avatar :src="$contact->avatarUrl()" :name="$contact->label()" shape="round" size="lg" decorative />
+        <x-contact-photo :contact="$contact" size="lg" />
         {{-- `pe-12`: o X do flyout é absoluto no canto (44 px no toque) e o nome longo não passa por baixo dele. --}}
         <div class="min-w-0 pe-12">
             {{-- tabindex -1 + x-init: o flyout abre antes da ficha chegar (wire:model), então o foco do Flux fica no body; o título o recebe ao entrar. --}}

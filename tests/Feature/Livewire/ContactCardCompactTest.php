@@ -244,6 +244,19 @@ class ContactCardCompactTest extends TestCase
         $screen->dispatch('echo-private:inbox,.tags.changed')->assertOk()->assertDontSee($this->contact->label());
     }
 
+    public function test_foto_do_contato_amplia_ao_clicar_nas_duas_fichas_e_sem_foto_nao_ha_botao(): void
+    {
+        foreach ([true, false] as $compact) {
+            $this->contact->forceFill(['avatar_url' => null])->save();
+            $this->card(['compact' => $compact])->assertDontSeeHtml('Ampliar foto');
+
+            $this->contact->forceFill(['avatar_url' => 'https://pps.whatsapp.net/foto.jpg'])->save();
+            $this->card(['compact' => $compact])
+                ->assertSeeHtml('aria-label="Ampliar foto de Joaquim Silva"')
+                ->assertSeeHtml('alt="Foto de Joaquim Silva"');
+        }
+    }
+
     /** "Conversar" abre Nova conversa com o contato: em ticket ativo a conversa já está aberta (inútil); em encerrado serve para recomeçar. */
     public function test_conversar_so_aparece_em_ticket_encerrado_ou_sem_ticket(): void
     {
