@@ -6,6 +6,7 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/test-results
 /vendor
 .env
 .env.*

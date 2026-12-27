@@ -1,4 +1,6 @@
 # Falsos positivos do gitleaks (impressão digital = commit:arquivo:regra:linha). Senha de exemplo usada só em teste.
+# O squash troca o commit, e a impressão liberada na PR deixa de valer na main: o check `secrets`, obrigatório, reprovaria todas as PRs.
+# Prefira mudar a linha e refazer o commit da PR.
 332489ba1564841019224cb02c57ff25b16a76ad:tests/Feature/Livewire/UsersPageTest.php:generic-api-key:151
 67fb08e99be2f65ae9d365652eac1beb6ac72834:tests/Feature/Audit/UserAuditTest.php:generic-api-key:96
 f19facdab28a6f8a8478872f3f7a6960831f53c7:tests/Feature/Audit/UserAuditTest.php:generic-api-key:96

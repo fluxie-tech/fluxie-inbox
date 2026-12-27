@@ -22,6 +22,7 @@ php artisan queue:work --queue=outbound,inbound,realtime,default,google,history,
 - `composer setup` cria o `.env`, gera a `APP_KEY`, roda as migrações e compila os assets.
 - `db:seed` cria os setores e, se `ADMIN_EMAIL` e `ADMIN_PASSWORD` estiverem no `.env`, o administrador inicial.
 - Atalhos: `composer dev` e `composer test:fast` (suíte em paralelo).
+- Testes de navegador: `npx playwright install chromium` (uma vez) e `npx playwright test`. Apagam e semeiam o banco `fluxie_test`, não enviam mensagem e usam o `npm run build`: feche o `npm run dev` antes. Só cobrem os caminhos essenciais; regra e caso de erro ficam nos testes PHP.
 
 O README tem a visão geral do projeto e a instalação no Coolify.
 
