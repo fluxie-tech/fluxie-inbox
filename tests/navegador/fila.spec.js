@@ -45,6 +45,53 @@ test('trocar de conversa mostra a espera até a resposta chegar', async ({ page 
     await expect(page.getByTestId('header-title')).toContainText('Cliente da Conversa Longa');
 });
 
+// Conta as animações começadas e terminadas pela biblioteca (evento `asciireveal`).
+const contarDecodificacao = (page) => page.evaluate(() => {
+    window.decodificou = { comecou: 0, terminou: 0 };
+    document.addEventListener('asciireveal', ({ detail }) => { window.decodificou[detail.active ? 'comecou' : 'terminou'] += 1; });
+});
+
+test('a conversa aberta chega decodificando e termina com o texto à vista', async ({ page }) => {
+    await contarDecodificacao(page);
+    await page.getByRole('button', { name: /^Cliente da Conversa Longa, em atendimento/ }).click();
+
+    await expect.poll(() => page.evaluate(() => window.decodificou)).toEqual({ comecou: 1, terminou: 1 });
+    await expect(page.locator('#conversa [data-ar-t]')).toHaveCount(0);
+    await expect(page.locator('[data-decode-layer] canvas')).toHaveCount(0);
+});
+
+test('abrir outra conversa no meio do efeito não apaga o desenho da nova', async ({ page }) => {
+    const desenhos = await page.evaluate(() => new Promise((resolve) => {
+        // Como entre conversas da mesma altura: mudança de altura faria a biblioteca encerrar o primeiro efeito sozinha.
+        window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+        const abrir = (nome) => document.querySelector(`.queue-card[aria-label^="${nome}"]`).click();
+        let comecou = 0;
+
+        document.addEventListener('asciireveal', ({ detail }) => {
+            if (! detail.active) return;
+            comecou += 1;
+            if (comecou === 1) {
+                window.requestAnimationFrame = () => 0; // o primeiro efeito fica no meio
+                abrir('Maria Souza');
+            } else {
+                setTimeout(() => resolve(document.querySelectorAll('[data-decode-layer] canvas').length), 0);
+            }
+        });
+        abrir('Cliente da Conversa Longa');
+    }));
+
+    expect(desenhos).toBeGreaterThan(0);
+});
+
+test('sem canvas o texto da conversa aparece mesmo assim', async ({ page }) => {
+    await page.evaluate(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+    await page.getByRole('button', { name: /^Cliente da Conversa Longa, em atendimento/ }).click();
+
+    await expect(page.getByTestId('header-title')).toContainText('Cliente da Conversa Longa');
+    await expect(page.locator('#conversa [data-pending-skeleton]')).toBeHidden();
+    await expect(page.locator('#conversa [data-ar-t]')).toHaveCount(0);
+});
+
 // Por último: a conversa sai das mãos de quem está logado.
 test('transfere a conversa para outro setor', async ({ page }) => {
     await page.getByTestId('header-transfer').click();

@@ -73,7 +73,7 @@
             <div wire:key="conversation-talk" class="relative flex min-h-0 flex-1 flex-col" x-data="talkScroll" data-ticket="{{ $ticket->id }}">
             <div wire:key="conversation-talk-list" x-ref="talk" x-on:scroll.passive="onScroll()" class="vt-talk-list flex min-h-0 flex-1 flex-col-reverse overflow-y-auto bg-talk px-2 py-4 sm:px-4">
                 {{-- Coluna de leitura: a rolagem e a largura ficam na área da conversa, que acompanha a tela. --}}
-                <div data-testid="reading-column" class="flex flex-col-reverse w-full has-[[data-empty-state]]:min-h-full">
+                <div data-testid="reading-column" data-decode class="relative flex flex-col-reverse w-full has-[[data-empty-state]]:min-h-full">
                     {{-- Primeiro filho de um `flex-col-reverse` fica no fim da conversa: o "digitando…" do cliente, como uma bolha dele. --}}
                     {{-- Região viva permanente (como a do composer): o leitor de tela só anuncia o texto que muda numa região que já estava no DOM; o `x-show` fica no filho. --}}
                     <div role="status" aria-live="polite">
@@ -84,6 +84,8 @@
                     {{-- Mensagem nova do cliente anunciada ao leitor de tela (resources/js/arrival-announcer.js); `sr-only`, fora do fluxo. --}}
                     <div wire:key="arrival-{{ $ticket->id }}" x-data="arrivalAnnouncer({{ $ticket->id }})" role="status" aria-live="polite" class="sr-only" x-text="text"></div>
                     <livewire:inbox.transcript :ticket-id="$ticket->id" :key="'transcript-'.$ticket->id" />
+                    {{-- Onde o efeito de chegada desenha (resources/js/decode-talk.js), fora do alcance do morph. --}}
+                    <div wire:key="decode-layer" wire:ignore data-decode-layer aria-hidden="true"></div>
                 </div>
             </div>
             <button type="button" data-testid="talk-to-end" x-show="away" x-cloak x-on:click="toEnd()" x-bind:aria-label="label" class="absolute bottom-3 end-3 z-10 flex size-11 items-center justify-center rounded-full border border-line bg-surface text-ink-2 shadow-2 hover:text-ink">
