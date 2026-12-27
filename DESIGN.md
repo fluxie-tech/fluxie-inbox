@@ -608,7 +608,9 @@ marcado sobe para `surface` com `shadow-1`.
 - **`x-skeleton-rows`** (`list`, `stats` ou `cards`), **`x-conversation-skeleton`** e **`x-flow-canvas-skeleton`**:
   sempre `aria-hidden`. Ao abrir uma conversa a coluna esmaece, fica `inert` (o Tab não chega ao que o esqueleto cobre) e o
   esqueleto entra no clique, sem atraso: com o servidor longe a resposta leva uns 500 ms, e atrasado ele sumia antes de ser
-  visto. O do canvas da Automação aparece depois de 300 ms (`.pending-skeleton`), porque o editor costuma montar rápido.
+  visto. O nome e a foto já são os do cliente, lidos do card clicado (`openTicket.contact`), no mesmo lugar da tela pronta; as
+  bolhas, o rodapé e os campos dos Detalhes são barras iguais para toda conversa. Mudou o cabeçalho, o rodapé ou o topo dos Detalhes: acerte
+  `x-conversation-skeleton` junto, senão o nome pula quando a resposta chega. O do canvas da Automação aparece depois de 300 ms (`.pending-skeleton`), porque o editor costuma montar rápido.
 - **`.skeleton`**: barra `muted` com brilho de 1,4 s. Em `forced-colors` ganha contorno de 1 px, porque o fundo some.
 
 ### Atalhos

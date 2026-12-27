@@ -9,6 +9,7 @@
     class="grid min-h-0 flex-1 grid-cols-1 bg-surface lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)] {{ $ticket ? 'xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]' : 'xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]' }}"
     x-data="ticketDetails"
     x-bind:style="details ? '' : '--details-w: 0px'"
+    @unless ($ticket) x-bind:class="pending ? 'xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]!' : ''" @endunless
     x-effect="syncOpenTicket()"
     data-client-presence="{{ json_encode($clientPresence, JSON_THROW_ON_ERROR) }}"
     data-presence-ttl="{{ config('presence.state_ttl_seconds') }}"
@@ -117,5 +118,8 @@
     {{-- Detalhes --}}
     @if ($ticket)
         <x-ticket-details :ticket="$ticket" :tz="$tz" :can-transfer="$canTransfer" :can-close="$canClose" />
+    @else
+        {{-- Sem conversa aberta não há painel: na espera da primeira, o esqueleto já ocupa o lugar dele. --}}
+        <div wire:key="details-wait" data-testid="details-wait" x-cloak x-show="pending && details" class="relative overflow-hidden border-s border-line max-xl:hidden"><x-conversation-skeleton details /></div>
     @endif
 </div>

@@ -39,10 +39,27 @@ test('trocar de conversa mostra a espera até a resposta chegar', async ({ page 
     await expect(esqueleto).toHaveCSS('opacity', '1');
     await expect(esqueleto).toBeVisible();
     await expect(outra).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('#conversa').getByTestId('wait-name')).toHaveText('Cliente da Conversa Longa');
+    await expect(page.locator('#ticket-details').getByTestId('wait-name')).toHaveText('Cliente da Conversa Longa');
 
     responder();
     await expect(esqueleto).toBeHidden();
     await expect(page.getByTestId('header-title')).toContainText('Cliente da Conversa Longa');
+});
+
+test('a primeira conversa já mostra o painel da direita na espera, com o nome do cliente', async ({ page }) => {
+    let responder;
+    const resposta = new Promise((resolve) => { responder = resolve; });
+
+    await page.goto('/inbox');
+    await page.route(/livewire.*\/update/, async (route) => { await resposta; await route.continue(); });
+    await page.getByRole('button', { name: /^Maria Souza, em atendimento/ }).click();
+    await expect(page.getByTestId('details-wait').getByTestId('wait-name')).toHaveText('Maria Souza');
+    await expect(page.getByTestId('details-wait')).toBeVisible();
+
+    responder();
+    await expect(page.locator('#ticket-details')).toBeVisible();
+    await expect(page.getByTestId('details-wait')).toHaveCount(0);
 });
 
 // Conta as animações começadas e terminadas pela biblioteca (evento `asciireveal`).

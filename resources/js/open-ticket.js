@@ -10,6 +10,18 @@ export function skipsTransition({ slid, narrow, transition }) {
     return Boolean(transition) && (slid || ! narrow);
 }
 
+/** Nome, iniciais e foto que o card já mostra; foto que falhou ou ainda não carregou fica de fora (as iniciais bastam). */
+export function contactOf(card) {
+    const text = (selector) => card.querySelector?.(selector)?.textContent.trim() ?? '';
+    const photo = card.querySelector?.('.queue-avatar img');
+
+    return {
+        name: text('[data-testid="card-name"], [data-testid="closed-card-name"]'),
+        initials: text('.queue-avatar > span'),
+        photos: photo?.complete && photo.naturalWidth > 0 ? [photo.src] : [],
+    };
+}
+
 // Depois da morph (o x-effect que chama `set` roda antes de ela terminar): um turno depois o elemento já está no lugar.
 const focusAfter = (selector) => setTimeout(() => document.querySelector?.(selector)?.focus({ preventScroll: true }), 0);
 
@@ -24,6 +36,10 @@ document.addEventListener('alpine:init', () => {
 
         // O card clicado cuja troca dentro da transição ainda não rodou.
         opening: null,
+
+        // De quem é a conversa clicada, para a espera mostrar o nome e a foto antes da resposta (resources/views/components/conversation-skeleton.blade.php).
+        // `photos` é uma lista (vazia ou de um) para a imagem ser refeita a cada troca: trocar só o `src` deixaria a foto da pessoa anterior até a nova carregar.
+        contact: { name: '', initials: '', photos: [] },
 
         // `{ id, count }` das não lidas do card clicado, para a marca "Novas mensagens".
         unread: null,
@@ -56,6 +72,7 @@ document.addEventListener('alpine:init', () => {
 
         // O selo de não lidas some no clique; o próximo redesenho da Fila apaga o atributo.
         open(id, el) {
+            this.contact = contactOf(el);
             prepareDecode();
             // Abaixo de `lg` o clique troca a Fila pela conversa (esqueleto) na hora: a troca cai dentro da transição, que a faz entrar da direita.
             if (this.id === null && isNarrow() && document.startViewTransition) {

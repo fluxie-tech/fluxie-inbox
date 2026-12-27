@@ -73,6 +73,24 @@ test('open(id, el) marca o card como lido só se ele tem data-seen-on-open, e se
     assert.deepEqual(semSelo.attrs, {});
 });
 
+test('open leva o nome, as iniciais e a foto do card para a espera, e a conversa seguinte sem foto não herda a anterior', () => {
+    const store = stores.openTicket;
+    const comContato = (nome, iniciais, foto) => ({ ...cartao(false), querySelector: (seletor) => {
+        if (seletor.includes('card-name')) return { textContent: ` ${nome} ` };
+        if (seletor.endsWith('img')) return foto;
+        return seletor.startsWith('.queue-avatar') ? { textContent: iniciais } : null;
+    } });
+
+    store.open(7, comContato('Ana Lima', 'AL', { complete: true, naturalWidth: 96, src: '/ana.webp' }));
+    assert.deepEqual(store.contact, { name: 'Ana Lima', initials: 'AL', photos: ['/ana.webp'] });
+
+    store.open(8, comContato('Bia Reis', 'BR', null));
+    assert.deepEqual(store.contact, { name: 'Bia Reis', initials: 'BR', photos: [] });
+
+    store.open(9, comContato('Caio Sá', 'CS', { complete: true, naturalWidth: 0, src: '/quebrada.webp' }));
+    assert.deepEqual(store.contact.photos, []);
+});
+
 test('queue-revealed rola a lista até o card, só o necessário, no próximo quadro', () => {
     const rolagens = [];
     const seletores = [];
