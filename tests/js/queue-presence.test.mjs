@@ -76,15 +76,19 @@ test('hiddenWhenOpen esconde a Fila abaixo de lg só com conversa aberta', () =>
     assert.equal(root.hiddenWhenOpen, 'hidden lg:flex');
 });
 
-test('o sync do Inbox põe o ticket do servidor no store, e null sem ticket', () => {
+test('o sync do Inbox põe o ticket do servidor no store, fora do efeito, e null sem ticket', async () => {
+    stores.openTicket.set(null);
     const root = factories.ticketDetails();
 
     root.$wire = { ticketId: 9 };
     root.syncOpenTicket();
+    assert.equal(stores.openTicket.id, null);
+    await Promise.resolve();
     assert.equal(stores.openTicket.id, 9);
 
     root.$wire = { ticketId: null };
     root.syncOpenTicket();
+    await Promise.resolve();
     assert.equal(stores.openTicket.id, null);
 });
 

@@ -685,14 +685,14 @@ ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; widt
 @media (forced-colors: active) { .skeleton { outline: 1px solid GrayText; outline-offset: -1px; } }
 @keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
-/* Abrir ou trocar a conversa (store `openTicket.pending`): o que estava na coluna esmaece na hora; o esqueleto só aparece passados 300 ms
-   (resposta rápida não pisca). Abaixo de `lg` a Fila já saiu e o esqueleto entra na hora. O atraso fica em animation-delay: o reduced-motion
-   só encurta a duração, então o atraso (que não é movimento) continua valendo. */
+/* Abrir ou trocar a conversa (store `openTicket.pending`): o que estava na coluna esmaece e o esqueleto entra no clique, sem atraso: com o servidor
+   longe a resposta leva uns 500 ms, e um esqueleto atrasado sumia antes de ser visto. */
 [data-pending] > :not([data-pending-skeleton]) { opacity: 0.6; }
 #ticket-details:not(.sheet) { position: relative; }
+/* Canvas da Automação: o esqueleto só aparece passados 300 ms (montagem rápida não pisca). O atraso fica em animation-delay: o reduced-motion
+   só encurta a duração, então o atraso (que não é movimento) continua valendo. */
 .pending-skeleton:not([hidden]) { animation: pending-skeleton-in 1ms linear 300ms backwards; }
 @keyframes pending-skeleton-in { from { visibility: hidden; } }
-@media (max-width: 63.999rem) { .pending-skeleton:not([hidden]) { animation: none; } }
 
 /* Esqueleto que sai (o conteúdo chegou): esmaece em vez de sumir seco, no mesmo lugar e tamanho. O display (inline do wire:loading e do x-show) e o
    visibility (o [hidden] da conversa, que o preflight do Tailwind força a display:none !important) transitam como valores discretos: o

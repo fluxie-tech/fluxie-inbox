@@ -104,9 +104,13 @@ document.addEventListener('alpine:init', () => {
 
         // O ticket aberto é do servidor (`x-effect` da raiz do Inbox): o store `openTicket` destaca o card da Fila sem redesenhá-la.
         syncOpenTicket() {
-            window.Alpine.store('openTicket').set(this.$wire.ticketId ?? null);
-            // Fora do efeito: ler a folha aqui faria a raiz reagir a ela e avisar duas vezes.
-            queueMicrotask(() => syncInboxHistory('ticket'));
+            const id = this.$wire.ticketId ?? null;
+
+            // Fora do efeito: ler o store ou a folha aqui faria a raiz reagir ao clique no card e desfazer a espera antes da resposta.
+            queueMicrotask(() => {
+                window.Alpine.store('openTicket').set(id);
+                syncInboxHistory('ticket');
+            });
         },
 
         // O ticket aberto do Histórico é do servidor (`x-effect` da raiz): o histórico do navegador acompanha.
