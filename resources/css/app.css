@@ -681,6 +681,8 @@ ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; widt
     background-repeat: no-repeat;
     animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
+/* Na bolha da equipe o `muted` some no azul: a barra vira um tom da própria bolha. */
+.bubble--out .skeleton { background-color: color-mix(in srgb, var(--color-accent) 16%, transparent); background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-bubble-out) 60%, transparent), transparent); }
 /* Modo de alto contraste: o fundo some, então o bloco ganha contorno. O contraste do bloco com o fundo é baixo de propósito (1,1 a 1,3 : 1, decorativo, aria-hidden). */
 @media (forced-colors: active) { .skeleton { outline: 1px solid GrayText; outline-offset: -1px; } }
 @keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
