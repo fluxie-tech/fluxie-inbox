@@ -17,7 +17,6 @@ const env = {
     LIVEWIRE_CSP_SAFE: 'true',
     WAHA_URL: 'http://127.0.0.1:9',
     WAHA_API_KEY: 'navegador',
-    PHP_CLI_SERVER_WORKERS: '4',
 };
 
 // Um worker e nenhuma nova tentativa: os testes dividem o banco, e teste que só passa na segunda vez é defeito.
@@ -33,6 +32,7 @@ export default defineConfig({
         { name: 'entrar', testMatch: 'entrar.setup.js' },
         { name: 'telas', dependencies: ['entrar'], use: { storageState: 'storage/framework/testing/navegador.json' } },
     ],
+    // Sem o --no-reload, o `serve` só repassa ao servidor parte do env acima, e o .env venceria.
     webServer: {
         command: 'php artisan migrate:fresh --force --seed --seeder=AmbienteDeTesteSeeder && php artisan serve --no-reload --host=127.0.0.1 --port=8123',
         url: `${baseURL}/up`,
