@@ -2,11 +2,11 @@
 @props(['details' => false])
 
 @php
-    // [da equipe, primeira do grupo, larguras das linhas]: o que não cabe é cortado em cima, como na conversa rolada até o fim.
+    // [da equipe, primeira do grupo, tamanho]: duas voltas enchem uma tela alta; o que não cabe é cortado em cima, como na conversa rolada até o fim.
     $bubbles = [
-        [false, true, ['w-56', 'w-32']], [true, true, ['w-64']], [false, true, ['w-40']], [false, false, ['w-72', 'w-60', 'w-24']],
-        [true, true, ['w-72', 'w-44']], [true, false, ['w-36']], [false, true, ['w-64']], [true, true, ['w-52', 'w-28']],
-        [false, true, ['w-44']], [false, false, ['w-64', 'w-36']], [true, true, ['w-72', 'w-56']], [false, true, ['w-32']], [true, true, ['w-60']],
+        [false, true, 'h-13 w-120'], [true, true, 'h-13 w-88'], [true, false, 'h-13 w-132'], [false, true, 'h-8.5 w-72'],
+        [true, true, 'h-18 w-132'], [false, true, 'h-8.5 w-52'], [false, false, 'h-13 w-132'], [true, true, 'h-13 w-96'],
+        [true, false, 'h-8.5 w-64'], [false, true, 'h-18 w-128'], [true, true, 'h-13 w-120'],
     ];
 @endphp
 
@@ -49,15 +49,9 @@
             <div class="flex h-6 items-center lg:h-6.5"><div class="skeleton h-2.5 w-1/2"></div></div>
         </div>
         <div class="flex min-h-0 flex-1 flex-col justify-end overflow-hidden px-2 py-4 sm:px-4">
-            @foreach ($bubbles as [$out, $first, $lines])
+            @foreach ([...$bubbles, ...$bubbles] as [$out, $first, $size])
                 <div @class(['msg-row shrink-0', 'msg-row--out' => $out, 'msg-row--cont' => ! $first])>
-                    <div @class(['bubble', 'bubble--out' => $out, 'bubble--tail' => $first])>
-                        <div class="space-y-2 px-2 py-1.5">
-                            @foreach ($lines as $width)
-                                <div class="skeleton h-3 max-w-full {{ $width }}"></div>
-                            @endforeach
-                        </div>
-                    </div>
+                    <div @class(['bubble', $size, 'bubble--out' => $out, 'bubble--tail' => $first])><div class="bubble-shine"></div></div>
                 </div>
             @endforeach
         </div>

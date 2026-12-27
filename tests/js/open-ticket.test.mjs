@@ -11,6 +11,7 @@ const transitions = [];
 globalThis.document = {
     addEventListener: (event, handler) => { listeners[event] = handler; },
     startViewTransition: (config) => { transitions.push(config); },
+    documentElement: { hasAttribute: () => false, removeAttribute: () => {} }, // decode-talk.js: sem texto escondido, nada decodifica
 };
 let narrow = false;
 globalThis.window = {

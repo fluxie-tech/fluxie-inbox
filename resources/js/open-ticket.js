@@ -1,7 +1,7 @@
 // A conversa aberta, no navegador: destaca o card da Fila (`aria-current`) sem redesenhar a lista (resources/views/livewire/inbox/queue-card.blade.php).
 // O card a muda no clique (antes da resposta do servidor) e a raiz do Inbox a acerta pelo servidor (resources/js/ticket-details.js).
 
-import { decodeTalk, prepareDecode } from './decode-talk.js';
+import { decodeTalk, holdTalk, prepareDecode } from './decode-talk.js';
 
 const isNarrow = () => window.matchMedia?.('(max-width: 63.999rem)').matches === true;
 
@@ -117,6 +117,8 @@ const hookCommit = () => {
 
         onSuccess(({ payload }) => {
             if (skipsTransition({ slid: select && store.slid, narrow: isNarrow(), transition: payload.effects.transition })) payload.effects.transition = { skip: true };
+            // Só numa abertura à espera: um `select` da conversa que já está na tela não troca nada, e o texto ficaria escondido à toa.
+            if (select && store.pending) holdTalk();
         });
         // O `fail` do hook acima não cobre falha de rede: sem isto o esqueleto fica preso e o "Tentar de novo" não acerta o store.
         onFailure(() => restore(message.component));

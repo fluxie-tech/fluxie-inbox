@@ -681,11 +681,30 @@ ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; widt
     background-repeat: no-repeat;
     animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
-/* Na bolha da equipe o `muted` some no azul: a barra vira um tom da própria bolha. */
-.bubble--out .skeleton { background-color: color-mix(in srgb, var(--color-accent) 16%, transparent); background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-bubble-out) 60%, transparent), transparent); }
 /* Modo de alto contraste: o fundo some, então o bloco ganha contorno. O contraste do bloco com o fundo é baixo de propósito (1,1 a 1,3 : 1, decorativo, aria-hidden). */
-@media (forced-colors: active) { .skeleton { outline: 1px solid GrayText; outline-offset: -1px; } }
+@media (forced-colors: active) { .skeleton, .bubble-shine { outline: 1px solid GrayText; outline-offset: -1px; } }
 @keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Bolha do esqueleto da conversa: cheia, na cor da bolha de verdade, e o brilho a atravessa inteira (`ink` escurece no claro e clareia no escuro).
+   Numa camada própria porque o `overflow` na bolha cortaria a cauda. */
+.bubble-shine { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.bubble-shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--color-ink) 9%, transparent) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: bubble-shine 1.4s ease-in-out infinite;
+}
+.msg-row:nth-child(4n+2) .bubble-shine::after { animation-delay: .12s; }
+.msg-row:nth-child(4n+3) .bubble-shine::after { animation-delay: .24s; }
+.msg-row:nth-child(4n) .bubble-shine::after { animation-delay: .36s; }
+@keyframes bubble-shine { to { transform: translateX(100%); } }
+
+/* Conversa nova na tela e o efeito de chegada ainda não começou (decode-talk.js): bolhas cheias e sem texto, como as do esqueleto. Do mesmo jeito que a
+   biblioteca esconde: o texto segue no DOM e a cor dele (que ela lê para desenhar) não muda. */
+[data-decode-hold] [data-decode] * { -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; }
+[data-decode-hold] [data-decode] :is(img, video, canvas) { opacity: 0 !important; }
 
 /* Abrir ou trocar a conversa (store `openTicket.pending`): o que estava na coluna esmaece e o esqueleto entra no clique, sem atraso: com o servidor
    longe a resposta leva uns 500 ms, e um esqueleto atrasado sumia antes de ser visto. */
@@ -712,6 +731,7 @@ html:root { --livewire-progress-bar-color: var(--color-accent); }
 
 @media (prefers-reduced-motion: reduce) {
     .skeleton { animation: none !important; background-image: none; }
+    .bubble-shine::after { animation: none !important; }
 
     *,
     ::before,
