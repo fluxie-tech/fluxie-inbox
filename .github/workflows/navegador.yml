@@ -1,0 +1,50 @@
+name: navegador
+
+# Quatro caminhos essenciais num navegador de verdade: entrar, responder, transferir e publicar uma automação. O banco, a fila e o WAHA
+# de mentira ficam no playwright.config.js. Sem `paths`: só pode virar check obrigatório se rodar em toda PR.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  navegador:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start Postgres
+        run: docker compose -f compose.yaml up -d --wait postgres
+
+      - name: Setup PHP and Node
+        uses: ./.github/actions/setup
+        with:
+          node: true
+
+      - name: Setup Application
+        run: composer setup
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Run browser tests
+        run: npx playwright test
+
+      # Artefato de repositório público: só tem os dados fictícios do seeder.
+      - name: Upload traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: navegador
+          path: test-results/
+          retention-days: 7

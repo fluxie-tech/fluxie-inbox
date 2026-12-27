@@ -34,6 +34,7 @@
         "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000"
     },
     "devDependencies": {
+        "@playwright/test": "^1.66.1",
         "fontaine": "^0.8.2",
         "laravel-echo": "^2.6.3",
         "pusher-js": "^8.6.0"
