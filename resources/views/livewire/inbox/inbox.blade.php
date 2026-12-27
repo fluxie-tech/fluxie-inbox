@@ -97,7 +97,7 @@
             @include('livewire.inbox.partials.summary')
         @endif
 
-        {{-- Espera da conversa clicada: a de antes fica esmaecida na hora e o esqueleto entra depois do atraso (celular: na hora, a Fila já saiu). --}}
+        {{-- Espera da conversa clicada: a de antes esmaece e o esqueleto entra no clique. --}}
         <div wire:key="conversation-wait" class="contents">
             <x-conversation-skeleton />
         </div>

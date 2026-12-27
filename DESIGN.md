@@ -367,8 +367,8 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
 - Os padrões em JS consultam `reducedMotion()` (`motion.js`): contador, cor do sistema e tema trocam direto, sem View
   Transition; a Fila troca seca, sem deslize, fantasma nem entrada; o toast abre na hora. Os de CSS que só valem com movimento ficam em `prefers-reduced-motion: no-preference`
   (erro do campo, vazio, slide do Primeiros passos).
-- O que fica: o estado final, o foco, o texto e o anúncio ao leitor de tela. O atraso de 300 ms do esqueleto da conversa
-  (`.pending-skeleton`) não é movimento e continua.
+- O que fica: o estado final, o foco, o texto e o anúncio ao leitor de tela. O atraso de 300 ms do esqueleto do canvas da
+  Automação (`.pending-skeleton`) não é movimento e continua.
 
 ### Onde cada padrão vive e como reaproveitar
 
@@ -603,8 +603,8 @@ marcado sobe para `surface` com `shadow-1`.
   região, fora do `aria-busy`, para o leitor de tela não segurar o aviso.
 - **`x-skeleton-rows`** (`list`, `stats` ou `cards`), **`x-conversation-skeleton`** e **`x-flow-canvas-skeleton`**:
   sempre `aria-hidden`. Ao abrir uma conversa a coluna esmaece, fica `inert` (o Tab não chega ao que o esqueleto cobre) e o
-  esqueleto aparece depois de 300 ms (`.pending-skeleton`); abaixo de `lg` ele entra na hora, porque a Fila já saiu.
-  O canvas da Automação usa o mesmo atraso de 300 ms.
+  esqueleto entra no clique, sem atraso: com o servidor longe a resposta leva uns 500 ms, e atrasado ele sumia antes de ser
+  visto. O do canvas da Automação aparece depois de 300 ms (`.pending-skeleton`), porque o editor costuma montar rápido.
 - **`.skeleton`**: barra `muted` com brilho de 1,4 s. Em `forced-colors` ganha contorno de 1 px, porque o fundo some.
 
 ### Atalhos
