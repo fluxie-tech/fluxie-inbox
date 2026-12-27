@@ -386,6 +386,9 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
   do navegador.
 - Esqueleto que sai: classe `.skeleton-fade` (`x-loading-region`, `x-conversation-skeleton`, esqueleto do canvas da
   Automação): fade de saída com o mesmo tamanho, sem layout shift.
+- Conversa que chega: `decode-talk.js` decodifica as mensagens à vista por uma grade de caracteres (`ascii-reveal`, ~0,4 s, por
+  baixo do esqueleto que sai). Só ao abrir por um card; a falha que volta à conversa anterior não anima. A biblioteca baixa no
+  clique e, se não chegar antes da resposta, a conversa aparece direto. Reduced-motion e `forced-colors`: sem efeito.
 - Vazio que entra: `x-empty-state` (`[data-empty-state]`) sobe 8 px com `@starting-style`, atrasado por
   `--duration-fast` para esperar a lista colapsar. Vale em toda tela que usa o componente.
 - Campo: o `[data-flux-error]` entra com fade e sobe 4 px (`@starting-style`). `x-password-rules` +
@@ -443,6 +446,7 @@ código já tinha, registrado pela sessão.
 - Animações em laço: brilho do esqueleto (1,4 s; `background-position`), `flow-pulse` do canvas da Automação (`box-shadow`) e o
   truque de 1 ms do `.pending-skeleton`.
 - O `clip-path` do círculo do tema.
+- A decodificação da conversa: desenha em canvas e usa os tempos da biblioteca, sem token (escolha do dono, 27/12/2026).
 - Pisca uma vez, registrado pela sessão: a nota nova de colega pisca o fundo âmbar por 1,2 s (`nota-nova`, `--ease-out`;
   `background-color`).
 - Fora de `transform` e `opacity`: `width` da barra da restauração (`restore/progress`, `restore-progress.js`), `height` da onda

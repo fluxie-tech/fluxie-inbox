@@ -171,7 +171,8 @@ test('erro que chega antes do primeiro quadro: o update tardio não prende a con
 test('celular: abrir leva o foco ao título da conversa e voltar o leva ao card de onde veio; no desktop o foco não se mexe', async () => {
     const store = stores.openTicket;
     const focados = [];
-    globalThis.document.querySelector = (seletor) => ({ focus: () => focados.push(seletor) });
+    // Sem a coluna que decodifica (decode-talk.js), que aqui não tem o que animar.
+    globalThis.document.querySelector = (seletor) => (seletor === '[data-decode]' ? null : { focus: () => focados.push(seletor) });
     const cenarios = [
         { narrow: true, passos: ['abre', 'volta'], esperado: ['[data-testid="header-title"]', '[wire\\:key="ticket-5"]'] },
         { narrow: false, passos: ['abre', 'volta'], esperado: [] },

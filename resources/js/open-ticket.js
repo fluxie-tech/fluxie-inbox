@@ -1,6 +1,8 @@
 // A conversa aberta, no navegador: destaca o card da Fila (`aria-current`) sem redesenhar a lista (resources/views/livewire/inbox/queue-card.blade.php).
 // O card a muda no clique (antes da resposta do servidor) e a raiz do Inbox a acerta pelo servidor (resources/js/ticket-details.js).
 
+import { decodeTalk, prepareDecode } from './decode-talk.js';
+
 const isNarrow = () => window.matchMedia?.('(max-width: 63.999rem)').matches === true;
 
 /** A resposta do servidor perde a transição: se o clique já deslizou (cortaria o slide) ou se a tela é larga (nada desliza, a captura só congela). */
@@ -40,6 +42,9 @@ document.addEventListener('alpine:init', () => {
             this.id = id;
             this.confirmed = id;
 
+            // Um turno depois, como o foco: as mensagens já estão no lugar.
+            if (opened) setTimeout(decodeTalk, 0);
+
             // Celular: a troca de tela tira de cena o que tinha o foco (o card, o botão Voltar); sem isto ele cai no body.
             if (isNarrow() && (opened || closed)) focusAfter(opened ? '[data-testid="header-title"]' : `[wire\\:key="ticket-${before}"]`);
         },
@@ -51,6 +56,7 @@ document.addEventListener('alpine:init', () => {
 
         // O selo de não lidas some no clique; o próximo redesenho da Fila apaga o atributo.
         open(id, el) {
+            prepareDecode();
             // Abaixo de `lg` o clique troca a Fila pela conversa (esqueleto) na hora: a troca cai dentro da transição, que a faz entrar da direita.
             if (this.id === null && isNarrow() && document.startViewTransition) {
                 // O update roda no primeiro quadro, às vezes depois da resposta: se `set` (confirmação ou erro) já veio, `opening` caiu e ele não põe o id de volta.
