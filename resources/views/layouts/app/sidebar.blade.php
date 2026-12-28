@@ -104,6 +104,8 @@
             <x-alert-toast />
         @endpersist
 
+        <x-update-banner />
+
         <x-restart-overlay />
 
         @fluxScripts

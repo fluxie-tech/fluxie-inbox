@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Notifications\NewVersionAvailable;
 use App\Notifications\UpdateFinished;
 use App\Services\Update\OpenUpdate;
+use App\Settings\SettingStore;
+use App\Settings\UpdateSettings;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -38,6 +40,7 @@ class UpdateWatchTest extends TestCase
         parent::setUp();
         Notification::fake();
         $this->prepareUpdateSettings(); // versão rodando = 0.1.0
+        UpdateSettings::reportRunning('worker', '0.2.0');
         $this->update = OpenUpdate::start(null, '0.1.0', '0.2.0') ?? throw new RuntimeException('trava');
     }
 
@@ -93,6 +96,80 @@ class UpdateWatchTest extends TestCase
         $this->assertSame('0.2.0', AuditLog::query()->where('action', AuditAction::UpdateSucceeded->value)->firstOrFail()->subject);
         Notification::assertSentToTimes($admin, UpdateFinished::class, 1);
         $this->assertNotNull($update->notified_at);
+    }
+
+    public function test_so_conclui_quando_o_worker_tambem_esta_na_versao_nova(): void
+    {
+        UpdateSettings::reportRunning('worker', '0.1.0');
+        config(['fluxie.version' => '0.2.0']);
+        $this->at(UpdateStatus::Reiniciando, 5);
+        $this->assertSame(UpdateStatus::Reiniciando, $this->watch()->status);
+
+        UpdateSettings::reportRunning('worker', '0.2.0');
+        $this->assertSame(UpdateStatus::Concluida, $this->watch()->status);
+    }
+
+    /** @return array<string, array{string, string, array{int, mixed}}> versão do scheduler, contêiner que se apresentou e resposta do Coolify */
+    public static function sistemaPelaMetade(): array
+    {
+        return [
+            'worker nunca se apresentou' => ['0.2.0', 'ninguém', [200, ['message' => 'ok']]],
+            // O app novo já migrou o banco: devolver deixaria código velho sobre o esquema novo.
+            'só o app trocou' => ['0.1.0', 'app', [200, ['message' => 'ok']]],
+            'Coolify recusa o reinício' => ['0.2.0', 'ninguém', [422, ['message' => 'não']]],
+        ];
+    }
+
+    /** @param  array{int, mixed}  $restart */
+    #[DataProvider('sistemaPelaMetade')]
+    public function test_sistema_pela_metade_reinicia_tudo_uma_vez_e_so_depois_falha(string $scheduler, string $reported, array $restart): void
+    {
+        SettingStore::forget('update.running.worker');
+        UpdateSettings::reportRunning($reported, '0.2.0');
+        config(['fluxie.version' => $scheduler]);
+        $this->world['restart'] = $restart;
+
+        $this->at(UpdateStatus::Reiniciando, 11);
+        $this->assertSame(UpdateStatus::Reiniciando, $this->watch()->status);
+        $this->assertSame([self::PANEL.'/svc123/restart?latest=true'], array_map(fn (Request $r): string => $r->url(), $this->writes()));
+        $this->assertSame(UpdateStatus::Reiniciando, $this->watch()->status);
+        $this->assertNoCoolifyWrites();
+
+        $this->at(UpdateStatus::Reiniciando, 21);
+        $update = $this->watch();
+        $this->assertSame(UpdateStatus::Falhou, $update->status);
+        $this->assertStringContainsString('Pull Latest Images & Restart', (string) $update->message);
+        $this->assertNoCoolifyWrites();
+    }
+
+    public function test_devolver_recria_o_app_anterior(): void
+    {
+        $this->at(UpdateStatus::Reiniciando, 11);
+
+        $this->assertSame(UpdateStatus::Revertida, $this->watch()->status);
+        $writes = $this->writes();
+        $this->assertSame(self::PANEL.'/svc123/applications/uuid-app/start?latest=true', end($writes)->url());
+    }
+
+    /** @return array<string, array{array<string, mixed>, UpdateStatus}> */
+    public static function devolucaoSemRecriarOApp(): array
+    {
+        return [
+            'Coolify cai depois de gravar a devolução' => [['deploy' => [500, ['message' => 'x']]], UpdateStatus::Revertida],
+            'a devolução não gravou: recriar subiria a versão que falhou' => [['service_patch' => [500, ['message' => 'x']]], UpdateStatus::Falhou],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $world */
+    #[DataProvider('devolucaoSemRecriarOApp')]
+    public function test_falha_ao_recriar_o_app_anterior_nao_derruba_o_vigia_nem_muda_o_resultado(array $world, UpdateStatus $expected): void
+    {
+        $this->world = $world;
+        $this->at(UpdateStatus::Reiniciando, 11);
+
+        $this->assertSame($expected, $this->watch()->status);
+        $deploys = array_filter($this->writes(), fn (Request $r): bool => str_contains($r->url(), '/applications/'));
+        $this->assertCount($expected === UpdateStatus::Revertida ? 1 : 0, $deploys);
     }
 
     public function test_reiniciando_ha_mais_de_10_minutos_com_a_versao_origem_devolve(): void

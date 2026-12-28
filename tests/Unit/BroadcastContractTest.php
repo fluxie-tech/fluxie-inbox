@@ -11,6 +11,7 @@ use App\Events\ContactUpdated;
 use App\Events\MessageCreated;
 use App\Events\MessageStatusChanged;
 use App\Events\QuickRepliesChanged;
+use App\Events\SystemUpdateChanged;
 use App\Events\TagsChanged;
 use App\Events\TicketQueued;
 use App\Events\TicketSeen;
@@ -25,7 +26,7 @@ use ReflectionClass;
 use Tests\TestCase;
 
 /**
- * @phpstan-type Evento AgentTyping|AlertsRead|ChannelStatusChanged|ClientPresenceChanged|ContactUpdated|MessageCreated|MessageStatusChanged|QuickRepliesChanged|TagsChanged|TicketQueued|TicketSeen|TicketUpdated
+ * @phpstan-type Evento AgentTyping|AlertsRead|ChannelStatusChanged|ClientPresenceChanged|ContactUpdated|MessageCreated|MessageStatusChanged|QuickRepliesChanged|SystemUpdateChanged|TagsChanged|TicketQueued|TicketSeen|TicketUpdated
  *
  * Contrato dos eventos de broadcast com quem os ouve (`resources/js` e os `#[On('echo-...')]` dos componentes Livewire):
  * nome, fila, canal e payload. Renomear um deles sem mexer no ouvinte deixa a tela muda, sem erro nenhum.
@@ -56,6 +57,7 @@ class BroadcastContractTest extends TestCase
             'MessageCreated' => [fn (self $t) => new MessageCreated($t->message()), ['private-inbox', 'private-ticket.5', 'private-users.7'], 'message.created', ['ticket_id' => 5, 'message_id' => 11, 'type' => 'message.created', 'direction' => 'in']],
             'MessageStatusChanged' => [fn (self $t) => new MessageStatusChanged($t->message()), ['private-ticket.5'], 'message.status', ['ticket_id' => 5, 'message_id' => 11, 'type' => 'message.status']],
             'QuickRepliesChanged' => [fn () => new QuickRepliesChanged, ['private-inbox'], 'quick-replies.changed', []],
+            'SystemUpdateChanged' => [fn () => new SystemUpdateChanged('restarting', 30), ['private-inbox'], 'system.update', ['state' => 'restarting', 'seconds' => 30]],
             'TagsChanged' => [fn () => new TagsChanged, ['private-inbox'], 'tags.changed', []],
             'TicketQueued' => [fn () => new TicketQueued(5, [7, 8]), ['private-users.7', 'private-users.8'], 'alert.queue', ['kind' => 'queue', 'ticket_id' => 5]],
             'TicketSeen' => [fn () => new TicketSeen(5), ['private-inbox'], 'ticket.seen', ['ticket_id' => 5, 'message_id' => null, 'type' => 'ticket.seen']],

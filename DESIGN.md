@@ -597,7 +597,10 @@ marcado sobe para `surface` com `shadow-1`.
 - **Diálogo de confirmação** (`x-confirm-dialog`, um só, aberto por `data-confirm`): título, texto e botões Cancelar e
   Confirmar,
   este em `danger` quando destrói. Só aparece onde não há "Desfazer".
-- **Aviso de reinício** (`x-restart-overlay`): cobre a página e deixa o resto inerte até o sistema voltar.
+- **Faixa da atualização** (`x-update-banner`): flutua abaixo do cabeçalho da conversa e dos filtros da Fila, sem empurrar o layout nem receber clique. Aparece em todas as
+  telas do pedido de atualização até o reinício, com contagem nos últimos 30 s; o leitor de tela ouve só a troca de estado.
+- **Aviso de reinício** (`x-restart-overlay`): cobre a página e deixa o resto inerte até o sistema voltar. Só entra quando o app
+  cai de fato.
 
 ## Interaction Patterns
 

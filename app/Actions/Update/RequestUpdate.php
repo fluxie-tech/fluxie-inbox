@@ -3,6 +3,7 @@
 namespace App\Actions\Update;
 
 use App\Enums\AuditAction;
+use App\Events\SystemUpdateChanged;
 use App\Jobs\ApplyUpdateJob;
 use App\Models\User;
 use App\Services\Audit\Auditor;
@@ -35,6 +36,7 @@ class RequestUpdate
         }
 
         Auditor::record(AuditAction::UpdateRequested, $by, (string) $target);
+        SystemUpdateChanged::dispatch('running');
         ApplyUpdateJob::dispatch($update->id);
 
         return null;

@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Support\SettingsMemo;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 
@@ -110,6 +111,19 @@ final class UpdateSettings
     public static function tokenSavedAt(): ?CarbonImmutable
     {
         return self::instant(SettingStore::get('update.token_saved_at'));
+    }
+
+    /** A versão com que o contêiner (`app` ou `worker`) subiu pela última vez. Lê do banco: o job espera outro processo gravar. */
+    public static function runningVersion(string $role): ?string
+    {
+        app(SettingsMemo::class)->forget("update.running.{$role}");
+
+        return self::text("update.running.{$role}");
+    }
+
+    public static function reportRunning(string $role, string $version): void
+    {
+        SettingStore::put("update.running.{$role}", $version);
     }
 
     private static function text(string $key): ?string

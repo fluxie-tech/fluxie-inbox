@@ -59,6 +59,8 @@ trait FakesUpdateWorld
                 $url === self::RELEASE_URL => 'release_compose',
                 str_ends_with($url, '/releases/download/v0.1.0/docker-compose.yml') => 'installed_compose',
                 str_contains($url, '/svc123/restart') => 'restart',
+                str_ends_with($url, '/svc123/applications') => 'components',
+                str_contains($url, '/svc123/applications/') => 'deploy',
                 str_contains($url, '/00000000-nao-existe-0000/restart') => 'probe',
                 str_ends_with($url, '/svc123/envs') => 'envs_'.strtolower($request->method()),
                 str_ends_with($url, '/svc123') => 'service_'.strtolower($request->method()),
@@ -87,6 +89,8 @@ trait FakesUpdateWorld
             'envs_patch' => array_key_exists((string) $request['key'], $this->envs) ? $this->writeEnv($request, 200) : [404, ['message' => 'Environment variable not found.']],
             'envs_post' => $this->writeEnv($request, 201),
             'restart' => [200, ['message' => 'Service restarting request queued.']],
+            'components' => [200, array_map(fn (string $n): array => ['uuid' => "uuid-{$n}", 'name' => $n], ['app', 'reverb', 'rustfs', 'scheduler', 'waha', 'worker'])],
+            'deploy' => [200, ['message' => 'Service application deploy request queued.']],
             'probe' => [404, ['message' => 'Service not found.']],
             default => null,
         };

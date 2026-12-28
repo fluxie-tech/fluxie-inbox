@@ -270,6 +270,14 @@ class PreflightTest extends TestCase
         $this->assertFalse($this->coolifyCompose($this->reserialized()));
     }
 
+    /** O que decide a troca parcial: o arquivo que o Coolify guarda (regravado por ele) contra o da Release seguinte. */
+    public function test_compose_regravado_pelo_coolify_contra_a_release_seguinte_so_muda_o_app(): void
+    {
+        $next = str_replace('0.0.0-teste.1', '0.0.0-teste.2', (string) file_get_contents(base_path('tests/Fixtures/coolify/compose-release-asset.yml')));
+
+        $this->assertSame(['app', 'reverb', 'scheduler', 'worker'], app(Preflight::class)->onlyAppChanged($this->reserialized(), $next));
+    }
+
     public function test_mesmos_valores_em_outra_forma_nao_contam_como_edicao(): void
     {
         $release = "x-comum: &comum\n  A: 1\nservices:\n  app:\n    image: x\n    environment:\n      ATIVO: 'true'\n      INATIVO: 'false'\n      PORTA: '8080'\n      VAZIO: ''\n    ports:\n      - '8080'\n      - 'b'\n    deploy:\n      replicas: '2'\n      limits: {cpu: '1'}\n";

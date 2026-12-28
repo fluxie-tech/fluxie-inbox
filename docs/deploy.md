@@ -80,11 +80,24 @@ reiniciando) e o resultado:
 
 1. Confere o token e as permissões, a imagem da versão nova e o compose da Release.
 2. Faz um backup com a versão no nome (`…-v<versão>.dump`).
-3. Grava o compose da Release e `FLUXIE_VERSION` no Service e reinicia com pull. O sistema fica fora 1 a 2 minutos.
-4. Se o reinício falhar, ou a versão nova não subir em 10 minutos com a anterior ainda rodando, o app devolve sozinho o compose
+3. Grava o compose da Release e `FLUXIE_VERSION` no Service e conta 30 segundos na tela de todo mundo.
+4. Compara o compose novo com o que estava instalado:
+   - **Só a imagem do app mudou** (o caso comum): troca `app`, `reverb`, `scheduler` e `worker`, um de cada vez. Banco, Redis,
+     RustFS e WhatsApp seguem no ar. O `app` vai primeiro, porque roda as migrações, e os outros só depois que ele sobe.
+   - **Mudou qualquer outra coisa** (Postgres, Redis, RustFS, WAHA, volumes ou um serviço a mais), ou a troca parcial falhou:
+     reinício completo com pull, 1 a 2 minutos fora.
+5. Só dá por concluída quando o `scheduler` e o `worker` também estão na versão nova.
+6. Se o reinício falhar, ou a versão nova não subir em 10 minutos com a anterior ainda rodando, o app devolve sozinho o compose
    e a versão anteriores.
-5. Se a versão nova subir mas não confirmar em 60 minutos (por exemplo, migração quebrou), a atualização fica como "falhou":
-   siga o [Rollback](#rollback).
+7. Se depois de 10 minutos só parte do sistema trocou de versão, o app pede sozinho um reinício completo, uma vez. Se aos 20
+   minutos ainda não terminou, a atualização fica como "falhou" e nada é devolvido: use **Pull Latest Images & Restart** no
+   Coolify, ou siga o [Rollback](#rollback).
+8. Se a versão que sobe não é a de destino nem a de origem, fecha como "falhou" em 60 minutos: siga o [Rollback](#rollback).
+
+**O que as pessoas veem.** Do clique em Atualizar até o reinício, uma faixa em todas as telas diz que há uma atualização em
+andamento e que dá para continuar; nos últimos 30 segundos ela faz a contagem. A tela "Reiniciando o sistema" só cobre a página
+quando o app cai de fato, e a página recarrega sozinha quando ele volta. O código que conduz a atualização é o da versão
+**instalada**: uma mudança nele só aparece na atualização seguinte à que a instala.
 
 Os admins recebem um alerta no sino no fim, em qualquer resultado.
 

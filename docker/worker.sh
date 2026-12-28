@@ -11,6 +11,11 @@
 artisan=/var/www/html/artisan
 pids=()
 
+# O vigia da atualização só a dá por concluída quando o worker também está na versão nova.
+# Insiste até gravar (o banco pode estar subindo junto), fora das filas; `disown` a tira do `wait` lá embaixo.
+(until timeout 20 php "$artisan" app:report-version worker; do sleep 5; done) &
+disown
+
 start() {
     php "$artisan" queue:work "$@" --timeout="${TIMEOUT:-120}" --max-time=3600 &
     pids+=($!)
