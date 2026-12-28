@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { showsLoadError } from '../../resources/js/load-error.js';
+import { showsLoadError, silencesError } from '../../resources/js/load-error.js';
 
 const cenarios = [
     ['500 mostra', { status: 500 }, true],
@@ -28,3 +28,9 @@ const cenarios = [
 for (const [nome, entrada, esperado] of cenarios) {
     test(nome, () => assert.equal(showsLoadError(entrada), esperado));
 }
+
+test('500 de poll não abre a página de erro do Livewire; ação da pessoa e sessão expirada seguem o caminho normal', () => {
+    assert.equal(silencesError({ status: 500, poll: true }), true);
+    assert.equal(silencesError({ status: 500, poll: false }), false);
+    assert.equal(silencesError({ status: 419, poll: true }), false);
+});

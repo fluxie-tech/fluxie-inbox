@@ -15,6 +15,11 @@ export function showsLoadError({ status = null, failed = false, poll = false, co
     return failed || (typeof status === 'number' && status >= 500);
 }
 
+/** Atualização automática que recebeu 500 (o banco cai antes do app ao reiniciar): sem isto o Livewire abre a página de erro por cima da tela. */
+export function silencesError({ status = null, poll = false } = {}) {
+    return poll && typeof status === 'number' && status >= 500;
+}
+
 const page = () => ({
     hasTemplate: !!document.querySelector('template[data-load-error-template]'),
     hasRestartOverlay: !!document.querySelector('[data-restart-overlay]'),
@@ -62,6 +67,12 @@ if (typeof document !== 'undefined') {
                         sessionExpired = true;
                         window.confirm('Esta página expirou.\nQuer recarregar a página?') && window.location.reload();
                     }
+
+                    return;
+                }
+
+                if (silencesError({ status: response.status, poll: isPoll(message) })) {
+                    preventDefault();
 
                     return;
                 }
