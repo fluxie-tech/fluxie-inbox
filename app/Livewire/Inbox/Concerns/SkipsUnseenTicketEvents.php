@@ -63,14 +63,14 @@ trait SkipsUnseenTicketEvents
     }
 
     /**
-     * O `message.created` só pede nova leitura. O de entrada espera o `ticket.updated` que o `AnnounceInbound` sempre despacha em
+     * O `message.created` só pede nova leitura e chega pelo navegador (`queueEvents`, em inbox-events.js), que já deixa o de entrada
+     * de fora para não gastar um pedido. O de entrada espera o `ticket.updated` que o `AnnounceInbound` sempre despacha em
      * seguida (um redesenho só). O de saída redesenha na hora (se algo visível mudou; com dados iguais o digest pula): o
      * `ticket.updated` do envio pelo painel (`OutboundStatus::sent`) só vem depois da resposta do WAHA, e não vem se o envio falhar
      * ou ficar na caixa de saída. Quem anima é `Queue::render`, pela contagem de mudanças na lista.
      *
      * @param  array{ticket_id?: int|string, direction?: string|null}  $payload
      */
-    #[On('echo-private:inbox,.message.created')]
     public function messageArrived(array $payload = []): void
     {
         $id = $this->ticketFrom($payload);

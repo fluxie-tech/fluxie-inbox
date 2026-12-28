@@ -15,7 +15,7 @@ class RedirectToSetup
     {
         // Rotas liberadas primeiro: a restauração não pode consultar o banco que está sendo restaurado.
         if ($request->routeIs('instalar', 'primeiros-passos', 'logout', '*livewire.*', 'webhooks.waha', 'logo', 'restauracao*')
-            || $request->is('broadcasting/auth')
+            || $request->is('broadcasting/auth', 'broadcasting/auth-lote')
             || SetupState::concluded()) {
             return $next($request);
         }

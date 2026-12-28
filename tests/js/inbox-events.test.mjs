@@ -24,7 +24,7 @@ after(() => {
 const mount = (ticketId, contactId) => {
     let refreshes = 0;
     const component = data.inboxEvents();
-    component.$wire = { ticketId, $refresh: () => { refreshes++; } };
+    component.$wire = { ticketId, $refresh: () => { refreshes++; }, ticketUpdated: () => { refreshes++; } };
     component.$el = { dataset: { contactId: contactId === null ? '' : String(contactId) } };
     component.init();
 
@@ -54,3 +54,32 @@ for (const [nome, evento, payload, ticketId, contactId, esperado] of cenarios) {
         assert.equal(channel.handlers[evento], undefined);
     });
 }
+
+test('o ticket aberto passa pela conferência do servidor, que só redesenha se algo mudou', () => {
+    const chamadas = [];
+    const component = data.inboxEvents();
+    component.$wire = { ticketId: 5, $refresh: () => chamadas.push('refresh'), ticketUpdated: () => chamadas.push('ticketUpdated') };
+    component.init();
+
+    channel.handlers['.ticket.updated']({ ticket_id: 5 });
+    component.$wire.ticketId = null;
+    channel.handlers['.ticket.updated']({ ticket_id: 5 });
+    component.destroy();
+
+    assert.deepEqual(chamadas, ['ticketUpdated', 'refresh']);
+});
+
+test('a Fila não gasta pedido com a mensagem do cliente: o ticket.updated vem em seguida', () => {
+    const pedidos = [];
+    const component = data.queueEvents();
+    component.$wire = { messageArrived: (event) => pedidos.push(event) };
+    component.init();
+
+    const saida = { ticket_id: 5, direction: 'out' };
+    channel.handlers['.message.created']({ ticket_id: 5, direction: 'in' });
+    channel.handlers['.message.created'](saida);
+    component.destroy();
+
+    assert.deepEqual(pedidos, [saida]);
+    assert.equal(channel.handlers['.message.created'], undefined);
+});

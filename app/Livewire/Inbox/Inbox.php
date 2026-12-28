@@ -20,7 +20,9 @@ use App\Services\Inbox\ResendTicketMessage;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketPanel;
 use App\Services\Inbox\TicketQueueQuery;
+use App\Support\SidebarState;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Arr;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -39,6 +41,9 @@ class Inbox extends Component
     use TakesNotes;
     use TogglesTicketOptions;
     use UndoesTicketChange;
+
+    /** Colunas do ticket que mudam a cada mensagem e não aparecem no cabeçalho, no compositor nem nos detalhes. */
+    private const NOT_SHOWN = ['last_inbound_at', 'last_outbound_at', 'agent_seen_at', 'agent_seen_message_id', 'updated_at'];
 
     private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';
 
@@ -64,6 +69,10 @@ class Inbox extends Component
     public string $closeReasonId = '';
 
     public string $closeSummary = '';
+
+    /** Impressão (`digestOf`) do último desenho. Só o servidor escreve. */
+    #[Locked]
+    public string $digest = '';
 
     /** Sentido da troca Fila ↔ conversa neste pedido (`forward` abre, `backward` volta); sem ele, o redesenho pula a transição. */
     private ?string $slide = null;
@@ -103,9 +112,9 @@ class Inbox extends Component
     {
         $this->slide = 'forward';
 
-        // O "(N)" do título da aba (menu) não ouve o visto desta aba: o websocket não o devolve a quem o gerou. Encerrado não marca visto.
+        // O websocket não devolve o visto à aba que o gerou: o "(N)" do título dela vai nesta resposta, sem outro pedido. Encerrado não marca visto.
         if (app(MarkTicketSeenByAgent::class)($ticket, $this->user())) {
-            $this->dispatch('ticket-seen');
+            $this->dispatch('queue-unread', at: microtime(true), count: app(SidebarState::class)->unread($this->user()));
         }
 
         if ($this->ticketId !== $ticket->id) {
@@ -331,6 +340,17 @@ class Inbox extends Component
         $this->resend($messageId, true);
     }
 
+    /**
+     * O `ticket.updated` do ticket aberto (o navegador filtra, em inbox-events.js) chega a cada mensagem e quase nunca muda o cabeçalho, o
+     * compositor ou os detalhes: sem mudança, nada é redesenhado.
+     */
+    public function ticketUpdated(): void
+    {
+        if ($this->digestOf($this->read()) === $this->digest) {
+            $this->skipRender();
+        }
+    }
+
     /** Eventos raros que mudam o cabeçalho e o compositor: só pedem nova leitura do banco. */
     #[On('echo-private:inbox,.channel.status')]
     #[On('contact-saved')]
@@ -357,15 +377,41 @@ class Inbox extends Component
         return $this->lookup()->selected($this->user(), $this->ticketId);
     }
 
+    /**
+     * Impressão do que o desenho recebe. Entra tudo, menos o que muda a cada mensagem e a tela não mostra: assim um dado novo da view não fica
+     * velho por esquecimento. O estado do SLA vai à parte, porque muda com a hora, e não com o ticket.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function digestOf(array $data): string
+    {
+        $ticket = $data['ticket'] instanceof Ticket ? $data['ticket'] : null;
+
+        return sha1(json_encode([
+            Arr::except($data, ['ticket', 'clientPresence']),
+            Arr::except($ticket?->toArray() ?? [], self::NOT_SHOWN),
+            $ticket?->slaState(),
+        ], JSON_THROW_ON_ERROR));
+    }
+
     public function render(): View
     {
         $this->slide === null ? $this->skipTransition() : $this->transition(type: $this->slide);
 
+        $data = $this->read();
+        $this->digest = $this->digestOf($data);
+
+        return view('livewire.inbox.inbox', $data);
+    }
+
+    /** @return array<string, mixed> */
+    private function read(): array
+    {
         $user = $this->user();
         $ticket = $this->lookup()->detailed($user, $this->ticketId);
         $panel = $this->ticketPanel();
 
-        return view('livewire.inbox.inbox', [
+        return [
             ...app(TicketQueueQuery::class)->conversation($user, $ticket),
             'ticket' => $ticket,
             'shortcuts' => $user->keyboard_shortcuts,
@@ -375,6 +421,6 @@ class Inbox extends Component
             ...$panel->abilities($user, $ticket),
             ...$panel->transferForm($this->panel, $ticket, $user, $this->transferSectorId),
             ...$panel->closeForm($this->panel, (int) $this->closeReasonId),
-        ]);
+        ];
     }
 }

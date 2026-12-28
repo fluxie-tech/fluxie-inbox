@@ -31,12 +31,15 @@ class QueueItem extends Component
     /** Marca "os números mudaram nesta requisição": `onTicketUpdated` a liga para o `render()` da mesma requisição não contar de novo (não persiste). */
     private bool $counted = false;
 
+    /** Hora de antes da última contagem, em segundos (não persiste). */
+    private float $readAt = 0.0;
+
     /** @return array<string, string> */
     protected function getListeners(): array
     {
         return [
             'echo-private:inbox,.ticket.updated' => 'onTicketUpdated',
-            // Zerar as não lidas muda o "(N)": noutra aba vem pelo websocket; nesta, o painel avisa (`ticket-seen`).
+            // Zerar as não lidas muda o "(N)": noutra aba vem pelo websocket; nesta, a conversa aberta avisa (`ticket-seen`, do Transcript).
             'echo-private:inbox,.ticket.seen' => 'onTicketSeen',
             'ticket-seen' => 'onTicketUpdated',
             'echo-private:users.'.Auth::id().',.Illuminate\Notifications\Events\BroadcastNotificationCreated' => '$refresh',
@@ -70,15 +73,24 @@ class QueueItem extends Component
 
         if ($counts === $this->counts) {
             $this->skipRender();
+            // Abrir uma conversa muda o título sem passar por aqui (`Inbox::open`): sem este aviso, o próximo número igual ao antigo não o corrigiria.
+            $this->announceUnread($counts['unread']);
         }
 
         $this->counts = $counts;
         $this->counted = true;
     }
 
+    /** `at` é a hora da leitura: a resposta que contou antes de a conversa ser aberta não pode desfazer o número que chegou depois. */
+    private function announceUnread(int $count): void
+    {
+        $this->dispatch('queue-unread', count: $count, at: $this->readAt);
+    }
+
     /** @return array{waiting: int, breached: int, unread: int} */
     private function currentCounts(): array
     {
+        $this->readAt = microtime(true);
         $user = Auth::user();
 
         return $user === null ? ['waiting' => 0, 'breached' => 0, 'unread' => 0] : app(SidebarState::class)->counts($user);
@@ -112,7 +124,7 @@ class QueueItem extends Component
         }
 
         // O título da aba (resources/js/tab-title.js) mostra o "(N)" em qualquer tela; só chega aqui quando os números mudaram.
-        $this->dispatch('queue-unread', count: $this->counts['unread']);
+        $this->announceUnread($this->counts['unread']);
 
         // `counts` e `current` são propriedades públicas: o Livewire já as entrega à view.
         // A barra só tem o selo vermelho: o número é o de estourados, nunca o de aguardando (decisão 3).

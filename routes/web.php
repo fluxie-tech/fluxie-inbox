@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\BackupDownloadController;
+use App\Http\Controllers\BroadcastAuthController;
 use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\GoogleConnectionController;
 use App\Http\Controllers\LogoController;
@@ -58,6 +59,8 @@ Route::post('csp-report', CspReportController::class)->middleware('throttle:csp-
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class, RedirectToSetup::class])
     ->name('csp-report');
 Route::get('marca/logo', LogoController::class)->name('logo');
+// Sem `auth` nem CSRF, como o `/broadcasting/auth` do Laravel: quem nega é cada canal, e a resposta só serve a quem a lê na mesma origem.
+Route::post('broadcasting/auth-lote', BroadcastAuthController::class)->withoutMiddleware(PreventRequestForgery::class);
 
 // Fora de `auth` e da manutenção de propósito: o admin acompanha a restauração mesmo com o sistema em manutenção.
 Route::get('restauracao', RestorePageController::class)->name('restauracao');

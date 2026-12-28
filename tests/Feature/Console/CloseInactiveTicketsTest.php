@@ -405,4 +405,24 @@ class CloseInactiveTicketsTest extends TestCase
         $this->assertNull($step);
         $this->assertSame(0, Message::query()->count());
     }
+
+    /** Prazo parado pelo expediente: o mesmo chamado volta a cada minuto, e travá-lo à toa era metade das consultas do banco. */
+    public function test_candidato_que_ainda_nao_venceu_nao_trava_nem_abre_transacao(): void
+    {
+        BusinessHour::create(['weekday' => 1, 'opens_at' => '09:00', 'closes_at' => '18:00']);
+        AutoCloseSettings::save(['idle_minutes' => 60, 'business_hours_only' => true]);
+        $this->ours($this->ticket(), 120);
+        $locks = 0;
+        DB::listen(function ($query) use (&$locks): void {
+            $locks += (int) str_contains($query->sql, 'for update');
+        });
+
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
+        $this->assertSame(0, $locks);
+
+        // Segunda-feira, uma hora de expediente depois: vence, e só então trava.
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 14:00:00', 'UTC'));
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 1.')->assertSuccessful();
+        $this->assertGreaterThan(0, $locks);
+    }
 }

@@ -302,6 +302,8 @@ class ContactCardTagsTest extends TestCase
         $outra = Tag::factory()->contato()->create();
         $this->contact->tags()->attach($tag);
         $card = $this->card();
+        // O aviso só redesenha a ficha com algo mudado por fora.
+        $acao === 'atualizar' && $this->contact->tags()->attach($outra);
 
         $depois = match ($acao) {
             'remover' => $card->call('removeTag', $tag->id),
@@ -312,5 +314,20 @@ class ContactCardTagsTest extends TestCase
         };
 
         $this->assertSame($anima, ($depois->effects['transition']['skip'] ?? false) !== true);
+    }
+
+    /** Outra pessoa mexe nas etiquetas do contato: o aviso chega como `ticket.updated` do próprio ticket aberto. */
+    public function test_ticket_updated_do_ticket_aberto_so_redesenha_a_ficha_se_algo_dela_mudou(): void
+    {
+        $ticket = Ticket::factory()->create(['contact_id' => $this->contact->id]);
+        $aviso = ['ticket_id' => $ticket->id, 'contact_id' => $this->contact->id];
+        $card = Livewire::actingAs(User::factory()->admin()->create())
+            ->test(ContactCard::class, ['contactId' => $this->contact->id, 'compact' => true, 'currentTicketId' => $ticket->id]);
+
+        $ticket->forceFill(['last_inbound_at' => now()])->save();
+        $card->dispatch('echo-private:inbox,.ticket.updated', $aviso)->assertRenderSkipped();
+
+        $this->contact->tags()->attach(Tag::factory()->contato()->create(['name' => 'Etiqueta de fora']));
+        $card->dispatch('echo-private:inbox,.ticket.updated', $aviso)->assertSeeHtml('Etiqueta de fora');
     }
 }

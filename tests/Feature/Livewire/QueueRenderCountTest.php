@@ -30,8 +30,6 @@ class QueueRenderCountTest extends TestCase
 
     private const SEEN = 'echo-private:inbox,.ticket.seen';
 
-    private const CREATED = 'echo-private:inbox,.message.created';
-
     private User $me;
 
     private Sector $mine;
@@ -72,7 +70,7 @@ class QueueRenderCountTest extends TestCase
 
     private function created(Testable $t, int $ticketId, int $messageId, ?string $direction): Testable
     {
-        return $t->dispatch(self::CREATED, ['ticket_id' => $ticketId, 'message_id' => $messageId, 'type' => 'message.created', 'direction' => $direction]);
+        return $t->call('messageArrived', ['ticket_id' => $ticketId, 'message_id' => $messageId, 'type' => 'message.created', 'direction' => $direction]);
     }
 
     private function inbound(Ticket $ticket): Message

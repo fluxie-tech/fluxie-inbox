@@ -141,6 +141,40 @@ export function createAuthHandler({ request, currentSocketId, delayFor, schedule
     };
 }
 
+/** O mesmo teto do `BroadcastAuthController`. */
+const AUTH_BATCH_MAX = 20;
+
+/**
+ * Junta num envio só as autorizações pedidas em até `ms` para o mesmo socket. Cada canal recebe a resposta no formato do `fetch`: o negado vira
+ * 403, e a falha do lote (rede, 5xx, corpo que não é JSON) chega a todos, para nenhum canal ficar esperando.
+ */
+export function createAuthBatcher(send, ms, schedule = setTimeout) {
+    let open = null;
+
+    return (socketId, channelName) => {
+        if (open?.socketId !== socketId || open.channels.length >= AUTH_BATCH_MAX) {
+            const batch = { socketId, channels: [] };
+
+            batch.result = new Promise((resolve) => schedule(resolve, ms)).then(async () => {
+                if (open === batch) open = null;
+
+                const response = await send(socketId, batch.channels);
+
+                return { status: response.status, auth: response.ok ? await response.json() : null };
+            });
+            open = batch;
+        }
+
+        open.channels.push(channelName);
+
+        return open.result.then(({ status, auth }) => {
+            const own = auth?.[channelName] ?? null;
+
+            return { ok: own !== null, status: auth === null || own !== null ? status : 403, json: async () => own };
+        });
+    };
+}
+
 /** Grava a assinatura atual na entrada e diz se mudou desde a última: o relógio só redesenha quando é verdadeiro. */
 export function advance(entry, now) {
     const sig = entry.presence.signature(now);

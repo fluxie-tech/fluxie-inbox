@@ -11,8 +11,22 @@ export function formatTitle(title, count) {
     return count > 0 ? `(${count > MAX ? `${MAX}+` : count}) ${base}` : base;
 }
 
+/** As respostas podem chegar fora de ordem: vale a contagem lida por último no servidor (`at`), não a que chegou por último. */
+export function createReadOrder() {
+    let last = 0;
+
+    return (at) => {
+        if (at < last) return false;
+        last = at;
+
+        return true;
+    };
+}
+
 if (typeof window !== 'undefined') {
+    const isLatest = createReadOrder();
+
     window.addEventListener('queue-unread', (event) => {
-        document.title = formatTitle(document.title, Number(event.detail?.count) || 0);
+        if (isLatest(Number(event.detail?.at) || 0)) document.title = formatTitle(document.title, Number(event.detail?.count) || 0);
     });
 }

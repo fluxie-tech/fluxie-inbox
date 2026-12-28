@@ -17,6 +17,7 @@ use App\Services\Inbox\TicketQueueQuery;
 use App\Support\SidebarState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -115,7 +116,7 @@ class UnreadTitleTest extends TestCase
         $ticket = $this->ticket(2, ['assigned_user_id' => $user->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
         $screen = Livewire::test(QueueItem::class)->assertDispatched('queue-unread', count: 1);
 
-        Livewire::test(Inbox::class)->call('select', $ticket->id)->assertDispatched('ticket-seen');
+        Livewire::test(Inbox::class)->call('select', $ticket->id)->assertDispatched('queue-unread', count: 0)->assertNotDispatched('ticket-seen');
         $screen->dispatch('ticket-seen')->assertDispatched('queue-unread', count: 0);
     }
 
@@ -142,5 +143,31 @@ class UnreadTitleTest extends TestCase
         preg_match('/<title>\s*(.*?)\s*<\/title>/s', (string) $this->get(route('password.confirm'))->assertOk()->getContent(), $m);
 
         $this->assertStringStartsNotWith('(', $m[1]);
+    }
+
+    /** Abrir a conversa zera o título sem passar pelo menu, que segue com o número antigo: o próximo aviso igual ainda precisa chegar. */
+    public function test_numero_igual_ao_ultimo_do_menu_ainda_corrige_o_titulo(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->ticket(1);
+        $screen = Livewire::test(QueueItem::class)->assertDispatched('queue-unread', count: 1);
+
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999])->assertRenderSkipped()->assertDispatched('queue-unread', count: 1);
+    }
+
+    /** Corrida: o menu contou antes de a conversa ser aberta e responde depois. O navegador descarta a contagem lida primeiro. */
+    public function test_a_contagem_da_abertura_e_mais_nova_que_a_do_menu_em_andamento(): void
+    {
+        $user = User::factory()->admin()->create();
+        $this->actingAs($user);
+        $ticket = $this->ticket(1, ['assigned_user_id' => $user->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
+        $at = fn (Testable $screen): float => collect($screen->effects['dispatches'])->firstWhere('name', 'queue-unread')['params']['at'];
+
+        $menu = Livewire::test(QueueItem::class);
+        $atrasada = $at($menu->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999]));
+        $abertura = $at(Livewire::test(Inbox::class)->call('select', $ticket->id));
+
+        $this->assertGreaterThan(0, $atrasada);
+        $this->assertGreaterThan($atrasada, $abertura);
     }
 }

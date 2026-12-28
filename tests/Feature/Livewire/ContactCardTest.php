@@ -410,6 +410,7 @@ class ContactCardTest extends TestCase
         $this->assertCount(0, $tabelas);
         $this->assertArrayNotHasKey('html', $card->effects);
 
+        $meu->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
         $card->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $meu->id, 'contact_id' => $this->contact->id]);
         $this->assertArrayHasKey('html', $card->effects);
     }
