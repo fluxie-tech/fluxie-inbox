@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isComingUp, restartMessage, createRestartGuard } from '../../resources/js/system-update.js';
+import { isComingUp, restartMessage, updateText, createRestartGuard } from '../../resources/js/system-update.js';
 
 test('sem rede e respostas do proxy enquanto o app reinicia contam como "ainda subindo"', () => {
     assert.equal(isComingUp(0, null), true);
@@ -137,4 +137,50 @@ test('ciclo antigo que acha o /up no ar depois do reload: não recarrega de novo
     calls[3]?.(true);
     await flush();
     assert.equal(log.reload, 1);
+});
+
+test('reinício anunciado: a tela só é coberta quando o app cai, e recarrega quando ele volta', async () => {
+    const { guard, log } = harness([true, true, false, false, true]);
+    guard.watch();
+    guard.watch();
+    await flush();
+    assert.equal(log.ticks.length, 1, 'uma vigília só');
+    log.ticks.shift()();
+    await flush();
+    assert.deepEqual([log.show, log.reload], [0, 0], 'app no ar (baixando a imagem): ninguém é interrompido');
+    log.ticks.shift()();
+    await flush();
+    assert.deepEqual([log.show, log.reload], [1, 0], 'caiu');
+    log.ticks.shift()();
+    await flush();
+    assert.equal(log.reload, 1);
+});
+
+test('atualização desfeita: a vigília para e uma queda seguinte não é atribuída a ela', async () => {
+    const { guard, log } = harness([true, false]);
+    guard.watch();
+    await flush();
+    guard.unwatch();
+    log.ticks.shift()();
+    await flush();
+    assert.deepEqual([log.show, log.ticks.length], [0, 0]);
+});
+
+test('ação que falha durante a vigília não a interrompe', async () => {
+    const { guard, log } = harness([true, true, false, false]);
+    guard.watch();
+    await flush();
+    guard.failed();
+    await flush();
+    log.ticks.shift()();
+    await flush();
+    assert.equal(log.show, 1);
+});
+
+test('a faixa diz o que esperar em cada momento e some sem atualização', () => {
+    assert.match(updateText('running', 0), /Pode continuar usando/);
+    assert.match(updateText('restarting', 12), /em 12 s/);
+    assert.match(updateText('restarting', 0), /a qualquer momento/);
+    assert.equal(updateText('idle', 0), '');
+    assert.equal(updateText(undefined, 0), '');
 });

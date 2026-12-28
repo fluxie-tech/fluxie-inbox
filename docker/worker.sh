@@ -11,6 +11,9 @@
 artisan=/var/www/html/artisan
 pids=()
 
+# O vigia da atualização só a dá por concluída quando o worker também está na versão nova.
+timeout 20 php "$artisan" app:report-version worker || echo "app:report-version falhou"
+
 start() {
     php "$artisan" queue:work "$@" --timeout="${TIMEOUT:-120}" --max-time=3600 &
     pids+=($!)

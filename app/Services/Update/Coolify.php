@@ -54,6 +54,30 @@ final class Coolify
         $this->send('PATCH', '', ['docker_compose_raw' => base64_encode($raw)]);
     }
 
+    /** @return array<string, string> nome no compose => uuid; só os de aplicação (o Coolify lista postgres e redis à parte) */
+    public function components(): array
+    {
+        $components = [];
+
+        foreach ((array) $this->send('GET', '/applications')->json() as $component) {
+            $name = data_get($component, 'name');
+            $uuid = data_get($component, 'uuid');
+
+            if (is_string($name) && is_string($uuid)) {
+                $components[$name] = $uuid;
+            }
+        }
+
+        return $components;
+    }
+
+    /** Baixa a imagem e recria só este contêiner (`up -d --no-deps`). O `restart` do componente não serve: religa a imagem antiga. */
+    public function deploy(string $componentUuid): void
+    {
+        $this->send('POST', "/applications/{$componentUuid}/start?latest=true");
+    }
+
+    /** Recria todos os contêineres do Service, banco incluído (o Coolify usa `--force-recreate`). */
     public function restart(bool $pull): void
     {
         $this->send('POST', '/restart'.($pull ? '?latest=true' : ''));

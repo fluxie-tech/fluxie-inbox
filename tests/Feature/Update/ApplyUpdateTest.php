@@ -4,6 +4,7 @@ namespace Tests\Feature\Update;
 
 use App\Enums\AuditAction;
 use App\Enums\UpdateStatus;
+use App\Events\SystemUpdateChanged;
 use App\Jobs\ApplyUpdateJob;
 use App\Models\AuditLog;
 use App\Models\SystemUpdate;
@@ -24,9 +25,11 @@ use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -47,6 +50,7 @@ class ApplyUpdateTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Sleep::fake();
         $this->prepareUpdateSettings();
         $this->update = OpenUpdate::start(null, '0.1.0', '0.2.0') ?? throw new RuntimeException('trava');
     }
@@ -126,6 +130,104 @@ class ApplyUpdateTest extends TestCase
         $this->assertSame(base64_encode($this->releaseCompose()), $compose[0]->data()['docker_compose_raw']);
         $this->assertSame('0.2.0', $this->envs['FLUXIE_VERSION']);
         Http::assertSent(fn (Request $r): bool => $r->method() === 'POST' && $r->url() === self::PANEL.'/svc123/restart?latest=true');
+    }
+
+    /** O Coolify já tem o compose da versão anterior; `$edit` muda o que a Release nova traz. O app novo se apresenta quando é trocado. */
+    private function installedFromRelease(string $edit = '', string $to = ''): void
+    {
+        $installed = $this->fixture('release-0.1.0-docker-compose.yml');
+        $this->world['service_get'] = [200, ['uuid' => 'svc123', 'docker_compose_raw' => $installed]];
+        $this->world['release_compose'] = [200, str_replace($edit, $to, $this->releaseCompose())];
+        $this->world['deploy'] = function (Request $r): array {
+            str_contains($r->url(), 'uuid-app/') && UpdateSettings::reportRunning('app', '0.2.0');
+
+            return [200, ['message' => 'ok']];
+        };
+    }
+
+    /** @return list<string> os contêineres trocados e `restart` para o reinício completo, na ordem */
+    private function replaced(): array
+    {
+        $urls = array_map(fn (Request $r): string => $r->url(), array_filter($this->writes(), fn (Request $r): bool => $r->method() === 'POST' && ! str_ends_with($r->url(), '/envs')));
+
+        return array_values(array_map(fn (string $url): string => preg_match('~/applications/uuid-(\w+)/start\?latest=true$~', $url, $m) === 1 ? $m[1] : basename((string) strtok($url, '?')), $urls));
+    }
+
+    public function test_so_o_app_mudou_troca_so_os_conteineres_dele_com_o_worker_por_ultimo(): void
+    {
+        $this->backupOk();
+        $this->installedFromRelease();
+
+        $this->assertSame(UpdateStatus::Reiniciando, $this->apply()->status);
+        $this->assertSame(['app', 'reverb', 'scheduler', 'worker'], $this->replaced());
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function mudancasForaDoApp(): array
+    {
+        return [
+            'imagem do banco' => ['image: postgres:', 'image: postgres-novo:'],
+            'imagem do RustFS' => ['image: rustfs/rustfs:', 'image: rustfs/rustfs-novo:'],
+            'imagem do WAHA' => ['image: devlikeapro/waha:', 'image: devlikeapro/waha-novo:'],
+        ];
+    }
+
+    #[DataProvider('mudancasForaDoApp')]
+    public function test_release_que_mexe_em_outro_servico_reinicia_tudo(string $edit, string $to): void
+    {
+        $this->assertStringContainsString($edit, $this->releaseCompose());
+        $this->backupOk();
+        $this->installedFromRelease($edit, $to);
+
+        $this->assertSame(UpdateStatus::Reiniciando, $this->apply()->status);
+        $this->assertSame(['restart'], $this->replaced());
+    }
+
+    /** @return array<string, array{string, mixed, list<string>}> */
+    public static function trocaQueNaoCompleta(): array
+    {
+        return [
+            'Coolify sem a lista de componentes' => ['components', [404, ['message' => 'Not found.']], ['restart']],
+            'componente que o Coolify não conhece' => ['components', [200, [['uuid' => 'uuid-app', 'name' => 'app']]], ['restart']],
+            'troca recusada' => ['deploy', [400, ['message' => 'não']], ['app', 'restart']],
+        ];
+    }
+
+    /** @param  list<string>  $expected */
+    #[DataProvider('trocaQueNaoCompleta')]
+    public function test_troca_parcial_que_falha_termina_no_reinicio_completo(string $key, mixed $stub, array $expected): void
+    {
+        $this->backupOk();
+        $this->installedFromRelease();
+        $this->world[$key] = $stub;
+
+        $this->assertSame(UpdateStatus::Reiniciando, $this->apply()->status);
+        $this->assertSame($expected, $this->replaced());
+    }
+
+    public function test_app_novo_que_nao_sobe_deixa_os_outros_na_versao_anterior_para_o_vigia_decidir(): void
+    {
+        $this->backupOk();
+        $this->installedFromRelease();
+        $this->world['deploy'] = [200, ['message' => 'ok']];
+
+        $update = $this->apply();
+
+        $this->assertSame(UpdateStatus::Reiniciando, $update->status);
+        $this->assertStringContainsString('vigia', (string) $update->message);
+        $this->assertSame(['app'], $this->replaced());
+    }
+
+    public function test_avisa_as_telas_e_espera_a_contagem_antes_de_trocar(): void
+    {
+        Event::fake([SystemUpdateChanged::class]);
+        $this->backupOk();
+        Sleep::whenFakingSleep(fn () => $this->assertSame([], $this->replaced()));
+
+        $this->apply();
+
+        Event::assertDispatched(fn (SystemUpdateChanged $e): bool => $e->broadcastWith() === ['state' => 'restarting', 'seconds' => 30]);
+        Sleep::assertSequence([Sleep::for(30)->seconds()]);
     }
 
     public function test_o_backup_termina_antes_de_qualquer_troca_no_coolify(): void

@@ -115,6 +115,38 @@ final class Preflight
     }
 
     /**
+     * Os serviços que rodam a imagem do app, se a Release só mexe neles; nulo se muda o resto (banco, WAHA, RustFS, volumes) ou se não
+     * dá para garantir: aí o reinício é completo.
+     *
+     * @return list<string>|null
+     */
+    public function onlyAppChanged(string $current, string $release): ?array
+    {
+        try {
+            [$apps, $rest] = $this->splitApp($this->composeContent($current));
+            [$newApps, $newRest] = $this->splitApp($this->composeContent($release));
+        } catch (ParseException) {
+            return null;
+        }
+
+        return $apps !== [] && $apps === $newApps && $rest === $newRest ? $apps : null;
+    }
+
+    /** @return array{list<string>, mixed} os serviços da imagem do app e o compose sem eles */
+    private function splitApp(mixed $compose): array
+    {
+        $services = is_array($compose) && is_array($compose['services'] ?? null) ? $compose['services'] : [];
+        $isApp = fn (mixed $service): bool => is_array($service) && is_string($service['image'] ?? null) && str_starts_with($service['image'], config()->string('fluxie.image').':');
+        $apps = array_map(strval(...), array_keys(array_filter($services, $isApp)));
+
+        if (is_array($compose)) {
+            $compose['services'] = array_diff_key($services, array_flip($apps));
+        }
+
+        return [$apps, $compose];
+    }
+
+    /**
      * As chaves de topo que valem (sem as `x-`, que só servem às âncoras), com os escalares como texto: `'8080'` e `8080` são iguais.
      *
      * @throws ParseException

@@ -24,6 +24,12 @@ final readonly class Version
         return new self([(int) $m[1], (int) $m[2], (int) $m[3]], isset($m[4]) ? explode('.', $m[4]) : []);
     }
 
+    /** Compara dois textos como versão ("v1.2.0" e "1.2.0" são iguais); o que não é versão compara como texto. */
+    public static function same(string $a, string $b): bool
+    {
+        return (string) (self::parse($a) ?? $a) === (string) (self::parse($b) ?? $b);
+    }
+
     public function greaterThan(self $other): bool
     {
         if ($this->core !== $other->core) {

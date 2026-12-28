@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Notifications\NewVersionAvailable;
 use App\Notifications\UpdateFinished;
 use App\Services\Update\OpenUpdate;
+use App\Settings\UpdateSettings;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -38,6 +39,7 @@ class UpdateWatchTest extends TestCase
         parent::setUp();
         Notification::fake();
         $this->prepareUpdateSettings(); // versão rodando = 0.1.0
+        UpdateSettings::reportRunning('worker', '0.2.0');
         $this->update = OpenUpdate::start(null, '0.1.0', '0.2.0') ?? throw new RuntimeException('trava');
     }
 
@@ -93,6 +95,38 @@ class UpdateWatchTest extends TestCase
         $this->assertSame('0.2.0', AuditLog::query()->where('action', AuditAction::UpdateSucceeded->value)->firstOrFail()->subject);
         Notification::assertSentToTimes($admin, UpdateFinished::class, 1);
         $this->assertNotNull($update->notified_at);
+    }
+
+    public function test_so_conclui_quando_o_worker_tambem_esta_na_versao_nova(): void
+    {
+        UpdateSettings::reportRunning('worker', '0.1.0');
+        config(['fluxie.version' => '0.2.0']);
+        $this->at(UpdateStatus::Reiniciando, 5);
+        $this->assertSame(UpdateStatus::Reiniciando, $this->watch()->status);
+
+        $this->at(UpdateStatus::Reiniciando, 11);
+        $update = $this->watch();
+        $this->assertSame(UpdateStatus::Falhou, $update->status);
+        $this->assertStringContainsString('Pull Latest Images & Restart', (string) $update->message);
+    }
+
+    /** O app novo já migrou o banco: devolver a versão deixaria código velho sobre o esquema novo sem ninguém ter pedido. */
+    public function test_com_o_app_novo_no_ar_nao_devolve(): void
+    {
+        UpdateSettings::reportRunning('app', '0.2.0');
+        $this->at(UpdateStatus::Reiniciando, 11);
+
+        $this->assertSame(UpdateStatus::Falhou, $this->watch()->status);
+        $this->assertNoCoolifyWrites();
+    }
+
+    public function test_devolver_recria_o_app_anterior(): void
+    {
+        $this->at(UpdateStatus::Reiniciando, 11);
+
+        $this->assertSame(UpdateStatus::Revertida, $this->watch()->status);
+        $writes = $this->writes();
+        $this->assertSame(self::PANEL.'/svc123/applications/uuid-app/start?latest=true', end($writes)->url());
     }
 
     public function test_reiniciando_ha_mais_de_10_minutos_com_a_versao_origem_devolve(): void

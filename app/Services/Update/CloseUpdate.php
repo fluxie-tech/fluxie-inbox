@@ -4,6 +4,7 @@ namespace App\Services\Update;
 
 use App\Enums\AuditAction;
 use App\Enums\UpdateStatus;
+use App\Events\SystemUpdateChanged;
 use App\Models\SystemUpdate;
 use App\Models\User;
 use App\Notifications\NewVersionAvailable;
@@ -19,6 +20,7 @@ final class CloseUpdate
             return false; // já fechada por outro processo: sem segunda auditoria
         }
 
+        SystemUpdateChanged::dispatch('idle');
         Auditor::record($action, $update->requested_by === null ? null : User::query()->find($update->requested_by), $update->to_version, ['message' => $message]);
 
         return true;

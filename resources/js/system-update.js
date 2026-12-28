@@ -17,15 +17,46 @@ export function restartMessage(online) {
     return online ? 'Reiniciando o sistema. A página volta sozinha.' : 'Sem conexão. A página volta sozinha.';
 }
 
+/** O texto da faixa; vazio = sem atualização. */
+export function updateText(state, seconds) {
+    if (state === 'running') {
+        return 'Atualização do sistema em andamento. Pode continuar usando.';
+    }
+
+    if (state !== 'restarting') {
+        return '';
+    }
+
+    return seconds > 0 ? `O sistema reinicia em ${seconds} s. Termine o que está fazendo.` : 'O sistema vai reiniciar a qualquer momento.';
+}
+
 /**
  * Controla o ciclo do reinício. `failed()` só confirma a queda (o `/up` não responde) antes de mostrar o aviso: um tropeço de rede
  * não recarrega nem perde o rascunho. Com a queda confirmada, a cada ciclo reexibe o aviso (um `wire:navigate` pode escondê-lo) e,
  * quando o `/up` responde, recarrega uma única vez. Com o `/up` respondendo (falha passageira) a ação se perdeu: `notify` avisa.
+ * `watch()` (reinício anunciado) consulta o `/up` sem esperar uma ação falhar: o aviso só cobre a tela quando o app cai de fato, porque o
+ * Coolify baixa a imagem nova com o app ainda no ar.
  */
 export function createRestartGuard({ checkUp, reload, show, schedule, notify }) {
     let state = 'idle';
     let inFlight = false;
     let reloading = false;
+    let watching = false;
+
+    const look = async () => {
+        if (!watching || state === 'down') {
+            return;
+        }
+
+        if (state === 'idle' && !(await checkUp()) && state === 'idle' && watching) {
+            state = 'down';
+            tick();
+
+            return;
+        }
+
+        schedule(look, 2000);
+    };
 
     const tick = async () => {
         if (inFlight || reloading) {
@@ -61,6 +92,15 @@ export function createRestartGuard({ checkUp, reload, show, schedule, notify }) 
     };
 
     return {
+        watch() {
+            if (!watching) {
+                watching = true;
+                look();
+            }
+        },
+        unwatch() {
+            watching = false;
+        },
         async failed() {
             if (state !== 'idle') {
                 return;
@@ -144,6 +184,58 @@ if (typeof document !== 'undefined') {
 
     document.addEventListener('alpine:init', () => {
         // Ao abrir a confirmação, o foco vai para o campo da palavra (o botão que abriu sumiu com o morph).
+        window.Alpine.data('updateBanner', () => ({
+            state: 'idle',
+            seconds: 0,
+            channel: null,
+            timer: null,
+
+            init() {
+                this.onUpdate = (event) => this.set(event?.state, Number(event?.seconds) || 0);
+                this.channel = window.Echo?.private('inbox') ?? null;
+                this.channel?.listen('.system.update', this.onUpdate);
+                this.set(this.$el.dataset.state, Number(this.$el.dataset.seconds) || 0);
+            },
+            destroy() {
+                clearInterval(this.timer);
+                this.channel?.stopListening('.system.update', this.onUpdate);
+            },
+            get visible() {
+                return this.text !== '';
+            },
+            get text() {
+                return updateText(this.state, this.seconds);
+            },
+            // Sem os segundos: o leitor de tela falaria a cada um.
+            get announcement() {
+                return this.state === 'restarting' ? 'O sistema reinicia em instantes. Termine o que está fazendo.' : updateText(this.state, 0);
+            },
+            set(state, seconds) {
+                clearInterval(this.timer);
+                this.state = state;
+                this.seconds = seconds;
+
+                if (state !== 'restarting') {
+                    guard.unwatch();
+
+                    return;
+                }
+
+                const end = Date.now() + seconds * 1000;
+                const count = () => {
+                    this.seconds = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+
+                    if (this.seconds === 0) {
+                        clearInterval(this.timer);
+                        guard.watch();
+                    }
+                };
+
+                this.timer = setInterval(count, 1000);
+                count();
+            },
+        }));
+
         window.Alpine.data('updateConfirm', () => ({
             init() {
                 this.$nextTick(() => this.$el.querySelector('input')?.focus());

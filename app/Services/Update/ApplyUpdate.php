@@ -4,7 +4,9 @@ namespace App\Services\Update;
 
 use App\Enums\AuditAction;
 use App\Enums\UpdateStatus;
+use App\Events\SystemUpdateChanged;
 use App\Models\SystemUpdate;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 use Throwable;
 
@@ -22,6 +24,7 @@ final class ApplyUpdate
         private readonly Coolify $coolify,
         private readonly UpdateBackup $backup,
         private readonly CloseUpdate $closer,
+        private readonly AppContainers $appContainers,
         private readonly InstalledVersion $installed,
     ) {}
 
@@ -118,13 +121,26 @@ final class ApplyUpdate
                 return;
             }
 
-            $this->restart($update);
+            $this->swap($update, $previous, $compose);
         } catch (Throwable $e) {
             // Qualquer outra falha depois da primeira escrita devolve; o que não é do Coolify é relançado para ser reportado.
             $this->revert($update, $e instanceof CoolifyException ? $e->getMessage() : 'Erro inesperado ao aplicar a atualização.');
             if (! $e instanceof CoolifyException) {
                 throw $e;
             }
+        }
+    }
+
+    /** Conta os segundos na tela de todos e troca só os contêineres do app; se a Release mexe no resto, ou se isso falha, reinicia tudo. */
+    private function swap(SystemUpdate $update, string $previous, string $compose): void
+    {
+        SystemUpdateChanged::dispatch('restarting', UpdateNotice::COUNTDOWN_SECONDS);
+        Sleep::for(UpdateNotice::COUNTDOWN_SECONDS)->seconds();
+
+        $apps = $this->preflight->onlyAppChanged($previous, $compose);
+
+        if ($apps === null || ! ($this->appContainers)($update, $apps)) {
+            $this->restart($update);
         }
     }
 

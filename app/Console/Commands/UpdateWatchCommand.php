@@ -9,6 +9,7 @@ use App\Models\SystemUpdate;
 use App\Models\User;
 use App\Notifications\UpdateFinished;
 use App\Services\Alerts\AlertRecipients;
+use App\Services\Update\AppContainers;
 use App\Services\Update\ApplyUpdate;
 use App\Services\Update\InstalledVersion;
 use App\Services\Update\OpenUpdate;
@@ -21,13 +22,18 @@ use Throwable;
 
 /**
  * Vigia da atualização (a cada minuto, no scheduler que sobe junto com a versão nova): fecha, devolve ou dá por falha a que
- * ficou aberta, e avisa os admins uma vez de todo estado final. Nunca reinicia nem apaga nada no Coolify.
+ * ficou aberta, e avisa os admins uma vez de todo estado final. No Coolify só recria o app anterior, depois de devolver.
  */
 class UpdateWatchCommand extends Command
 {
     protected $signature = 'app:update-watch';
 
     protected $description = 'Fecha, devolve ou avisa sobre a atualização do sistema em andamento';
+
+    public function __construct(private readonly AppContainers $containers)
+    {
+        parent::__construct();
+    }
 
     public function handle(ApplyUpdate $apply, InstalledVersion $installed, Migrator $migrator, AlertRecipients $recipients): int
     {
@@ -71,19 +77,27 @@ class UpdateWatchCommand extends Command
 
     private function watchRestart(SystemUpdate $update, ApplyUpdate $apply, string $running, bool $pending, int $minutes): void
     {
-        if ($this->same($running, $update->to_version) && ! $pending) {
-            $apply->succeed($update); // o `migrate` roda só no container `app`: com migração pendente não é concluída
-        } elseif ($minutes > 10 && $this->same($running, $update->from_version)) {
-            $apply->revert($update, 'O sistema não subiu na versão nova.');
+        $onTarget = Version::same($running, $update->to_version) && ! $pending; // o `migrate` roda só no container `app`
+
+        if ($onTarget && $this->containers->runs('worker', $update->to_version)) {
+            $apply->succeed($update);
+        } elseif ($minutes > 10 && ($onTarget || $this->containers->runs('app', $update->to_version))) {
+            $apply->fail($update, 'Só parte do sistema trocou de versão. No Coolify, use Pull Latest Images & Restart no serviço para terminar.');
+        } elseif ($minutes > 10 && Version::same($running, $update->from_version)) {
+            $this->giveBack($update, $apply);
         } elseif ($minutes > 60) {
             // Versão desconhecida, ou destino com migração pendente: o vigia não mexe no Coolify; destrava para o dono recuperar.
             $apply->fail($update, 'A atualização não foi confirmada em 60 minutos. O vigia não alterou o Coolify; siga a recuperação do docs/deploy.md.');
         }
     }
 
-    private function same(string $a, string $b): bool
+    private function giveBack(SystemUpdate $update, ApplyUpdate $apply): void
     {
-        return (string) (Version::parse($a) ?? $a) === (string) (Version::parse($b) ?? $b);
+        $apply->revert($update, 'O sistema não subiu na versão nova.');
+
+        if ($update->refresh()->status === UpdateStatus::Revertida) { // devolução que não gravou subiria de novo a versão que falhou
+            $this->containers->bringBack();
+        }
     }
 
     private function hasPendingMigrations(Migrator $migrator): bool
