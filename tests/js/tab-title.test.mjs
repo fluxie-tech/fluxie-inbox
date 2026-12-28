@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatTitle } from '../../resources/js/tab-title.js';
+import { createReadOrder, formatTitle } from '../../resources/js/tab-title.js';
 
 const casos = [
     ['sem não lidas não leva o número', 'Fila · Empresa', 0, 'Fila · Empresa'],
@@ -15,3 +15,9 @@ const casos = [
 for (const [nome, title, count, esperado] of casos) {
     test(nome, () => assert.equal(formatTitle(title, count), esperado));
 }
+
+test('a resposta atrasada, que contou antes de a conversa ser aberta, não desfaz o número novo', () => {
+    const isLatest = createReadOrder();
+
+    assert.deepEqual([10.5, 10.2, 10.5, 11].map(isLatest), [true, false, true, true]);
+});

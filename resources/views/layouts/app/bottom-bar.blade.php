@@ -8,7 +8,7 @@
 
 <nav aria-label="Navegação principal" data-bottom-bar class="fixed inset-x-0 bottom-0 z-30 grid h-(--bottom-bar-h) grid-cols-4 border-t border-line bg-surface ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] lg:hidden">
     {{-- A Fila é o mesmo componente do menu lateral, os dois em `lazy`: só carrega a cópia que está à vista, então nenhuma tela conta duas vezes. --}}
-    <livewire:navigation.queue-item bar lazy.bundle :current="request()->routeIs('inbox')" />
+    <livewire:navigation.queue-item bar lazy :current="request()->routeIs('inbox')" />
 
     @foreach ($destinations as $item)
         <x-bottom-bar.item :href="route($item->route)" :icon="$item->icon" :label="$item->label" :current="$nav->isCurrent($item)" />

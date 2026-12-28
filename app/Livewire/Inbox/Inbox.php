@@ -114,7 +114,7 @@ class Inbox extends Component
 
         // O websocket não devolve o visto à aba que o gerou: o "(N)" do título dela vai nesta resposta, sem outro pedido. Encerrado não marca visto.
         if (app(MarkTicketSeenByAgent::class)($ticket, $this->user())) {
-            $this->dispatch('queue-unread', count: app(SidebarState::class)->unread($this->user()));
+            $this->dispatch('queue-unread', at: microtime(true), count: app(SidebarState::class)->unread($this->user()));
         }
 
         if ($this->ticketId !== $ticket->id) {
