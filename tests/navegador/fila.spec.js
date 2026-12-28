@@ -91,6 +91,22 @@ test('a conversa aberta chega decodificando, sem mostrar o texto pronto antes, e
     await expect(page.locator('[data-decode-layer] canvas')).toHaveCount(0);
 });
 
+test('em computador lento a conversa aparece direto, sem o efeito', async ({ page }) => {
+    await contarDecodificacao(page);
+    // Trava a página entre a resposta e a conversa na tela, como um computador lento montando a lista.
+    await page.evaluate(() => new MutationObserver(() => {
+        if (! document.documentElement.hasAttribute('data-decode-hold')) return;
+        const fim = performance.now() + 600;
+        while (performance.now() < fim);
+        window.travou = true;
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-decode-hold'] }));
+    await page.getByRole('button', { name: /^Cliente da Conversa Longa, em atendimento/ }).click();
+
+    await expect(page.getByTestId('header-title')).toContainText('Cliente da Conversa Longa');
+    await expect(page.locator('html')).not.toHaveAttribute('data-decode-hold');
+    expect(await page.evaluate(() => [window.travou, window.decodificou.comecou])).toEqual([true, 0]);
+});
+
 test('abrir outra conversa no meio do efeito não apaga o desenho da nova', async ({ page }) => {
     const desenhos = await page.evaluate(() => new Promise((resolve) => {
         // Como entre conversas da mesma altura: mudança de altura faria a biblioteca encerrar o primeiro efeito sozinha.

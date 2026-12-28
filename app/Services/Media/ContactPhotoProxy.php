@@ -20,6 +20,9 @@ class ContactPhotoProxy
 {
     private const MAX_BYTES = 2_097_152;
 
+    /** Uma semana: a URL da tela muda junto com a foto (`v`, em `Contact::avatarUrl`), então a cópia do navegador não fica velha. */
+    private const CACHE = 'private, max-age=604800';
+
     private const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
     public function response(Contact $contact): Response
@@ -27,6 +30,13 @@ class ContactPhotoProxy
         $url = $contact->avatar_url;
 
         abort_unless($url !== null && self::fromWhatsAppCdn($url), 404);
+
+        // Vencida a semana de cache, o navegador pergunta aqui se a foto mudou: a mesma URL é a mesma foto, sem buscá-la no CDN nem baixá-la de novo.
+        $known = response('', 200, ['Cache-Control' => self::CACHE])->setEtag(sha1($url));
+
+        if ($known->isNotModified(request())) {
+            return $known;
+        }
 
         try {
             // Tempo curto: cada foto da tela prende um worker enquanto espera; `stream` deixa recusar pelo cabeçalho sem ler o corpo.
@@ -51,7 +61,8 @@ class ContactPhotoProxy
         return response($body, 200, [
             'Content-Type' => $type,
             'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'private, max-age=86400',
+            'Cache-Control' => self::CACHE,
+            'ETag' => (string) $known->getEtag(),
         ]);
     }
 

@@ -29,12 +29,21 @@ class MessageMediaController extends Controller
         'application/pdf',
     ];
 
+    private const CACHE = 'private, max-age=3600';
+
     public function __invoke(Request $request, Message $message): Response
     {
         Gate::authorize('view', $message->ticket()->firstOrFail());
 
         // O arquivo já expirou (retenção de 90 dias): sem cópia e sem o WAHA, que a esta altura também não o tem mais.
         abort_if($message->media_purged_at !== null, 404);
+
+        // O arquivo de uma mensagem nunca muda: passada a hora do cache, o navegador confirma aqui que ainda pode vê-lo e não o baixa de novo.
+        $known = response('', 200, ['Cache-Control' => self::CACHE])->setEtag($this->etag($message));
+
+        if ($known->isNotModified($request)) {
+            return $known;
+        }
 
         // A cópia no disco de mídia vale mais que a do WAHA (e, no anexo enviado, é a única enquanto o eco não volta).
         $path = $message->media_path;
@@ -75,7 +84,8 @@ class MessageMediaController extends Controller
         $response = response()->file($file, [
             'Content-Type' => $inline ? $message->media_mime : 'application/octet-stream',
             'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'private, max-age=3600',
+            'Cache-Control' => self::CACHE,
+            'ETag' => $this->etag($message),
         ]);
 
         if (! $inline) {
@@ -100,6 +110,12 @@ class MessageMediaController extends Controller
         }, in_array($upstream->status(), [206, 416], true) ? $upstream->status() : 200, $this->headersFor($message, $fallbackName, $upstream));
     }
 
+    /** O id sozinho não basta: depois de zerar o sistema ou restaurar um backup, o mesmo número é de outra mensagem. */
+    private function etag(Message $message): string
+    {
+        return '"'.sha1($message->id.'|'.$message->created_at.'|'.$message->media_mime).'"';
+    }
+
     /**
      * O nome vem de um evento externo: nada que saia do diretório de arquivos chega ao WAHA.
      */
@@ -121,7 +137,8 @@ class MessageMediaController extends Controller
         $headers = [
             'Content-Type' => $inline ? $message->media_mime : 'application/octet-stream',
             'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'private, max-age=3600',
+            'Cache-Control' => self::CACHE,
+            'ETag' => $this->etag($message),
             'Accept-Ranges' => 'bytes',
             // Sem isto o nginx grava a resposta inteira em disco antes de entregar, e o vídeo só começa ao fim.
             'X-Accel-Buffering' => 'no',

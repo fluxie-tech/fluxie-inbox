@@ -149,8 +149,25 @@ class AvatarDeliveryTest extends TestCase
         $response->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->assertSame($body, $response->getContent());
         $this->assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
-        $this->assertStringContainsString('max-age=86400', (string) $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('max-age=604800', (string) $response->headers->get('Cache-Control'));
         $this->assertSame([], Storage::disk(config()->string('media.disk'))->allFiles());
+    }
+
+    public function test_foto_de_contato_que_nao_mudou_devolve_304_sem_buscar_no_cdn(): void
+    {
+        Http::fake(['https://pps.whatsapp.net/*' => Http::response($this->jpeg(), 200, ['Content-Type' => 'image/jpeg'])]);
+        $contact = Contact::factory()->create(['avatar_url' => 'https://pps.whatsapp.net/v/t61/foto.jpg?sig=1', 'avatar_checked_at' => now()]);
+        $this->actingAs(User::factory()->create());
+        $again = ['If-None-Match' => (string) $this->get($contact->avatarUrl())->assertOk()->headers->get('ETag')];
+
+        $this->get($contact->avatarUrl(), $again)->assertStatus(304);
+        Http::assertSentCount(1);
+
+        $contact->forceFill(['avatar_url' => 'https://pps.whatsapp.net/v/t61/outra.jpg?sig=2'])->save();
+        $this->get($contact->avatarUrl(), $again)->assertOk();
+
+        $contact->forceFill(['avatar_url' => null])->save();
+        $this->get(route('avatar', ['contacts', $contact->id]), $again)->assertNotFound();
     }
 
     public function test_foto_de_contato_com_cdn_403_devolve_404_e_enfileira_nova_busca(): void
