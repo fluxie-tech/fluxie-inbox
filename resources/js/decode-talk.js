@@ -23,6 +23,13 @@ export async function prepareDecode() {
 // O texto da conversa nova já entra na tela escondido (app.css); sem isto ela aparecia pronta, apagava e só então decodificava.
 // O prazo é a rede de segurança: aconteça o que acontecer, a mensagem do cliente não fica escondida.
 let deadline = 0;
+let heldAt = 0;
+
+// Da resposta até aqui já passou disto: o computador está lento, e o efeito só atrasaria mais a leitura.
+const SLOW_MS = 500;
+
+// O que entra na onda: só as linhas à vista. A biblioteca mede cada texto, e as dezenas de mensagens acima da tela atrasavam o começo.
+const ROWS = '.msg-row, [data-testid="day-separator"], [data-testid="event-line"], [data-testid="note-card"]';
 
 const releaseTalk = () => {
     clearTimeout(deadline);
@@ -35,6 +42,7 @@ export function holdTalk() {
 
     clearTimeout(deadline);
     document.documentElement.setAttribute('data-decode-hold', '');
+    heldAt = performance.now();
     deadline = setTimeout(releaseTalk, 1000);
 }
 
@@ -45,17 +53,22 @@ export async function decodeTalk() {
 
     // Só com o texto ainda escondido: se a biblioteca chegou depois da resposta, ou o prazo venceu, ele já está à vista e apagá-lo seria pior que não animar.
     const talk = document.documentElement.hasAttribute('data-decode-hold') ? document.querySelector('[data-decode]') : null;
-    if (! talk || document.hidden) return releaseTalk();
+    if (! talk || document.hidden || performance.now() - heldAt > SLOW_MS) return releaseTalk();
 
     let current = null;
 
     try {
-        // `lazy`: sem isto as mensagens fora da tela ficariam escondidas até a rolagem chegar a elas.
-        current = library.createAsciiReveal(talk, { overlay: talk.querySelector('[data-decode-layer]'), lazy: false });
+        const { left, top, bottom, width, height } = talk.parentElement.getBoundingClientRect();
+        talk.querySelectorAll(ROWS).forEach((row) => {
+            const box = row.getBoundingClientRect();
+            row.toggleAttribute('data-decode-row', box.bottom > top && box.top < bottom);
+        });
+        // `lazy`: sem isto as mensagens fora da tela ficariam escondidas até a rolagem chegar a elas. `speed`: na velocidade padrão a conversa só ficava
+        // toda legível uns 0,5 s depois de já estar na tela.
+        current = library.createAsciiReveal(talk, { overlay: talk.querySelector('[data-decode-layer]'), selector: '[data-decode-row]', lazy: false, speed: 2 });
         controller = current;
         // `reveal` esconde o texto antes de devolver a promessa: soltar aqui não deixa nenhum quadro com ele à vista.
         // A onda parte do meio do que está à vista: o padrão é o meio da conversa inteira, muito acima da tela, e tudo começava no atraso máximo (220 ms de bolha vazia).
-        const { left, top, width, height } = talk.parentElement.getBoundingClientRect();
         const landed = current.reveal({ origin: { x: left + width / 2, y: top + height / 2 } });
         releaseTalk();
         await landed;

@@ -69,6 +69,23 @@ class MessageMediaRouteTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_quem_ja_tem_o_arquivo_recebe_304_sem_baixar_de_novo_e_so_enquanto_pode_ver(): void
+    {
+        Http::fake(['*' => Http::response('DADOS', 200)]);
+        $message = $this->media();
+        $etag = (string) $this->actingAs($this->me)->get(route('midia', $message))->assertOk()->headers->get('ETag');
+        $again = ['If-None-Match' => $etag];
+
+        $this->get(route('midia', $message), $again)->assertStatus(304)->assertHeader('ETag', $etag);
+        $this->get(route('midia', $this->media()), $again)->assertOk();
+        Http::assertSentCount(2);
+
+        $this->actingAs(User::factory()->create())->get(route('midia', $message), $again)->assertForbidden();
+
+        $message->update(['media_purged_at' => now()]);
+        $this->actingAs($this->me)->get(route('midia', $message), $again)->assertNotFound();
+    }
+
     public function test_visitante_vai_para_o_login(): void
     {
         $this->get(route('midia', $this->media()))->assertRedirect(route('login'));

@@ -386,10 +386,10 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
   do navegador.
 - Esqueleto que sai: classe `.skeleton-fade` (`x-loading-region`, `x-conversation-skeleton`, esqueleto do canvas da
   Automação): fade de saída com o mesmo tamanho, sem layout shift.
-- Conversa que chega: `decode-talk.js` decodifica as mensagens à vista por uma grade de caracteres (`ascii-reveal`, ~0,5 s, do meio da
-  tela para fora). O texto já entra escondido (`data-decode-hold`): a bolha cheia do esqueleto vira a de verdade e o texto se forma nela, sem
+- Conversa que chega: `decode-talk.js` decodifica as mensagens à vista por uma grade de caracteres (`ascii-reveal`, ~0,25 s, do meio da
+  tela para fora; o efeito nunca pode custar mais que isso em leitura). O texto já entra escondido (`data-decode-hold`): a bolha cheia do esqueleto vira a de verdade e o texto se forma nela, sem
   aparecer pronto antes. Só ao abrir por um card; a falha que volta à conversa anterior não anima. A biblioteca baixa no
-  clique e, se não chegar antes da resposta, a conversa aparece direto. Reduced-motion e `forced-colors`: sem efeito.
+  clique e, se não chegar antes da resposta ou o computador estiver lento, a conversa aparece direto. Reduced-motion e `forced-colors`: sem efeito.
 - Vazio que entra: `x-empty-state` (`[data-empty-state]`) sobe 8 px com `@starting-style`, atrasado por
   `--duration-fast` para esperar a lista colapsar. Vale em toda tela que usa o componente.
 - Campo: o `[data-flux-error]` entra com fade e sobe 4 px (`@starting-style`). `x-password-rules` +
