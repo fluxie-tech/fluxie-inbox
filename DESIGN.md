@@ -386,8 +386,9 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
   do navegador.
 - Esqueleto que sai: classe `.skeleton-fade` (`x-loading-region`, `x-conversation-skeleton`, esqueleto do canvas da
   Automação): fade de saída com o mesmo tamanho, sem layout shift.
-- Conversa que chega: `decode-talk.js` decodifica as mensagens à vista por uma grade de caracteres (`ascii-reveal`, ~0,4 s, por
-  baixo do esqueleto que sai). Só ao abrir por um card; a falha que volta à conversa anterior não anima. A biblioteca baixa no
+- Conversa que chega: `decode-talk.js` decodifica as mensagens à vista por uma grade de caracteres (`ascii-reveal`, ~0,5 s, do meio da
+  tela para fora). O texto já entra escondido (`data-decode-hold`): a bolha cheia do esqueleto vira a de verdade e o texto se forma nela, sem
+  aparecer pronto antes. Só ao abrir por um card; a falha que volta à conversa anterior não anima. A biblioteca baixa no
   clique e, se não chegar antes da resposta, a conversa aparece direto. Reduced-motion e `forced-colors`: sem efeito.
 - Vazio que entra: `x-empty-state` (`[data-empty-state]`) sobe 8 px com `@starting-style`, atrasado por
   `--duration-fast` para esperar a lista colapsar. Vale em toda tela que usa o componente.
@@ -443,7 +444,7 @@ código já tinha, registrado pela sessão.
 - Folhas e painel do Histórico: a curva é o `ease-out` do CSS (`app.css`) e do `sheet-drag.js`; o CSS usa o token de tempo,
   mas o `sheet-drag.js` fixa `ANIMATION = 200` (ms) no código.
 - `x-collapse.duration.200ms` do compositor: modificador do Alpine, que não lê variável CSS.
-- Animações em laço: brilho do esqueleto (1,4 s; `background-position`), `flow-pulse` do canvas da Automação (`box-shadow`) e o
+- Animações em laço: brilho do esqueleto (1,4 s; `background-position`, e `transform` nas bolhas da conversa), `flow-pulse` do canvas da Automação (`box-shadow`) e o
   truque de 1 ms do `.pending-skeleton`.
 - O `clip-path` do círculo do tema.
 - A decodificação da conversa: desenha em canvas e usa os tempos da biblioteca, sem token (escolha do dono, 27/12/2026).
@@ -609,7 +610,8 @@ marcado sobe para `surface` com `shadow-1`.
   sempre `aria-hidden`. Ao abrir uma conversa a coluna esmaece, fica `inert` (o Tab não chega ao que o esqueleto cobre) e o
   esqueleto entra no clique, sem atraso: com o servidor longe a resposta leva uns 500 ms, e atrasado ele sumia antes de ser
   visto. O nome e a foto já são os do cliente, lidos do card clicado (`openTicket.contact`), no mesmo lugar da tela pronta; as
-  bolhas, o rodapé e os campos dos Detalhes são barras iguais para toda conversa. Mudou o cabeçalho, o rodapé ou o topo dos Detalhes: acerte
+  bolhas são cheias, com a forma e as cores das de verdade (`.bubble`) e o brilho atravessando cada uma (`.bubble-shine`); o rodapé e os
+  campos dos Detalhes são barras. Tudo igual para toda conversa. Mudou o cabeçalho, o rodapé ou o topo dos Detalhes: acerte
   `x-conversation-skeleton` junto, senão o nome pula quando a resposta chega. O do canvas da Automação aparece depois de 300 ms (`.pending-skeleton`), porque o editor costuma montar rápido.
 - **`.skeleton`**: barra `muted` com brilho de 1,4 s. Em `forced-colors` ganha contorno de 1 px, porque o fundo some.
 

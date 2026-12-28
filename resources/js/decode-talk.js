@@ -20,28 +20,52 @@ export async function prepareDecode() {
     }
 }
 
+// O texto da conversa nova já entra na tela escondido (app.css); sem isto ela aparecia pronta, apagava e só então decodificava.
+// O prazo é a rede de segurança: aconteça o que acontecer, a mensagem do cliente não fica escondida.
+let deadline = 0;
+
+const releaseTalk = () => {
+    clearTimeout(deadline);
+    document.documentElement.removeAttribute('data-decode-hold');
+};
+
+/** A resposta de uma abertura chegou e ainda não foi para a tela: esconde o texto até `decodeTalk` assumir. */
+export function holdTalk() {
+    if (! library || document.hidden || still()) return;
+
+    clearTimeout(deadline);
+    document.documentElement.setAttribute('data-decode-hold', '');
+    deadline = setTimeout(releaseTalk, 1000);
+}
+
 /** Decodifica as mensagens à vista. O texto segue no DOM (leitor de tela, seleção); a biblioteca só o deixa transparente sob o desenho. */
 export async function decodeTalk() {
     controller?.destroy();
     controller = null;
 
-    if (! library || document.hidden || still()) return;
+    // Só com o texto ainda escondido: se a biblioteca chegou depois da resposta, ou o prazo venceu, ele já está à vista e apagá-lo seria pior que não animar.
+    const talk = document.documentElement.hasAttribute('data-decode-hold') ? document.querySelector('[data-decode]') : null;
+    if (! talk || document.hidden) return releaseTalk();
 
-    const talk = document.querySelector('[data-decode]');
-    if (! talk) return;
-
-    // `lazy`: sem isto as mensagens fora da tela ficariam escondidas até a rolagem chegar a elas.
-    const current = library.createAsciiReveal(talk, { overlay: talk.querySelector('[data-decode-layer]'), lazy: false });
-    controller = current;
+    let current = null;
 
     try {
-        await current.reveal();
+        // `lazy`: sem isto as mensagens fora da tela ficariam escondidas até a rolagem chegar a elas.
+        current = library.createAsciiReveal(talk, { overlay: talk.querySelector('[data-decode-layer]'), lazy: false });
+        controller = current;
+        // `reveal` esconde o texto antes de devolver a promessa: soltar aqui não deixa nenhum quadro com ele à vista.
+        // A onda parte do meio do que está à vista: o padrão é o meio da conversa inteira, muito acima da tela, e tudo começava no atraso máximo (220 ms de bolha vazia).
+        const { left, top, width, height } = talk.parentElement.getBoundingClientRect();
+        const landed = current.reveal({ origin: { x: left + width / 2, y: top + height / 2 } });
+        releaseTalk();
+        await landed;
     } catch {
+        releaseTalk();
         // Sem canvas (falta de memória no iPhone) a biblioteca para no meio, com o texto já transparente: a mensagem do cliente não pode sumir.
         talk.querySelectorAll('[data-ar-t], [data-ar-tc], [data-ar-m]').forEach((el) => ['data-ar-t', 'data-ar-tc', 'data-ar-m'].forEach((name) => el.removeAttribute(name)));
     } finally {
         // Se outra conversa já abriu, este foi destruído no começo dela; de novo apagaria o desenho da nova.
-        if (controller === current) {
+        if (current && controller === current) {
             current.destroy();
             controller = null;
         }

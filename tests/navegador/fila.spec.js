@@ -68,11 +68,25 @@ const contarDecodificacao = (page) => page.evaluate(() => {
     document.addEventListener('asciireveal', ({ detail }) => { window.decodificou[detail.active ? 'comecou' : 'terminou'] += 1; });
 });
 
-test('a conversa aberta chega decodificando e termina com o texto à vista', async ({ page }) => {
+test('a conversa aberta chega decodificando, sem mostrar o texto pronto antes, e termina com ele à vista', async ({ page }) => {
     await contarDecodificacao(page);
+    // Quadro a quadro: a conversa nova na tela com o texto à vista antes de o efeito começar é o "aparece, apaga e decodifica".
+    await page.evaluate(() => {
+        const nova = () => document.querySelector('[data-testid="header-title"]').textContent.includes('Cliente da Conversa Longa');
+        window.prontoAntes = 0;
+        const quadro = () => {
+            if (window.decodificou.comecou) return;
+            const texto = nova() && document.querySelector('[data-decode] .bubble p, [data-decode] .bubble span');
+            if (texto && getComputedStyle(texto).webkitTextFillColor !== 'rgba(0, 0, 0, 0)') window.prontoAntes += 1;
+            requestAnimationFrame(quadro);
+        };
+        requestAnimationFrame(quadro);
+    });
     await page.getByRole('button', { name: /^Cliente da Conversa Longa, em atendimento/ }).click();
 
     await expect.poll(() => page.evaluate(() => window.decodificou)).toEqual({ comecou: 1, terminou: 1 });
+    expect(await page.evaluate(() => window.prontoAntes)).toBe(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-decode-hold');
     await expect(page.locator('#conversa [data-ar-t]')).toHaveCount(0);
     await expect(page.locator('[data-decode-layer] canvas')).toHaveCount(0);
 });
