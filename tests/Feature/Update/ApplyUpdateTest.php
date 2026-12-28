@@ -183,6 +183,16 @@ class ApplyUpdateTest extends TestCase
         $this->assertSame(['restart'], $this->replaced());
     }
 
+    public function test_compose_do_coolify_que_nao_se_le_reinicia_tudo(): void
+    {
+        $this->backupOk();
+        $this->installedFromRelease();
+        $this->world['service_get'] = [200, ['uuid' => 'svc123', 'docker_compose_raw' => "services:\n  app: [aberto"]];
+
+        $this->assertSame(UpdateStatus::Reiniciando, $this->apply()->status);
+        $this->assertSame(['restart'], $this->replaced());
+    }
+
     /** @return array<string, array{string, mixed, list<string>}> */
     public static function trocaQueNaoCompleta(): array
     {

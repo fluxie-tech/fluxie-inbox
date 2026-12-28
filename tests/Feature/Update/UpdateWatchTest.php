@@ -129,6 +129,27 @@ class UpdateWatchTest extends TestCase
         $this->assertSame(self::PANEL.'/svc123/applications/uuid-app/start?latest=true', end($writes)->url());
     }
 
+    /** @return array<string, array{array<string, mixed>, UpdateStatus}> */
+    public static function devolucaoSemRecriarOApp(): array
+    {
+        return [
+            'Coolify cai depois de gravar a devolução' => [['deploy' => [500, ['message' => 'x']]], UpdateStatus::Revertida],
+            'a devolução não gravou: recriar subiria a versão que falhou' => [['service_patch' => [500, ['message' => 'x']]], UpdateStatus::Falhou],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $world */
+    #[DataProvider('devolucaoSemRecriarOApp')]
+    public function test_falha_ao_recriar_o_app_anterior_nao_derruba_o_vigia_nem_muda_o_resultado(array $world, UpdateStatus $expected): void
+    {
+        $this->world = $world;
+        $this->at(UpdateStatus::Reiniciando, 11);
+
+        $this->assertSame($expected, $this->watch()->status);
+        $deploys = array_filter($this->writes(), fn (Request $r): bool => str_contains($r->url(), '/applications/'));
+        $this->assertCount($expected === UpdateStatus::Revertida ? 1 : 0, $deploys);
+    }
+
     public function test_reiniciando_ha_mais_de_10_minutos_com_a_versao_origem_devolve(): void
     {
         $admin = User::factory()->admin()->create();
