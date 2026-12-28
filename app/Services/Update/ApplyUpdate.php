@@ -19,6 +19,8 @@ final class ApplyUpdate
 {
     private const VERSION_KEY = 'FLUXIE_VERSION';
 
+    private const COMPLETING = 'Só parte do sistema trocou de versão. O vigia pediu o reinício completo.';
+
     public function __construct(
         private readonly Preflight $preflight,
         private readonly Coolify $coolify,
@@ -160,6 +162,22 @@ final class ApplyUpdate
             }
 
             $update->update(['message' => "O Coolify não confirmou o reinício ({$e->getMessage()}). O vigia confere a versão que subir nos próximos minutos."]);
+        }
+    }
+
+    /** Só parte trocou de versão: pede o reinício completo, uma vez; se nem assim termina, fecha como `falhou` para o dono. */
+    public function complete(SystemUpdate $update, int $minutes): void
+    {
+        if ($update->message !== self::COMPLETING) {
+            $update->update(['message' => self::COMPLETING]); // antes do pedido: o reinício pode derrubar este processo
+
+            try {
+                $this->coolify->restart(pull: true);
+            } catch (CoolifyException $e) {
+                report($e);
+            }
+        } elseif ($minutes > 20) {
+            $this->fail($update, 'Só parte do sistema trocou de versão. No Coolify, use Pull Latest Images & Restart no serviço para terminar.');
         }
     }
 

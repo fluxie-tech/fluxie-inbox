@@ -20,14 +20,14 @@ export function restartMessage(online) {
 /** O texto da faixa; vazio = sem atualização. */
 export function updateText(state, seconds) {
     if (state === 'running') {
-        return 'Atualização do sistema em andamento. Pode continuar usando.';
+        return 'Atualizando o sistema. Pode continuar usando.';
     }
 
     if (state !== 'restarting') {
         return '';
     }
 
-    return seconds > 0 ? `O sistema reinicia em ${seconds} s. Termine o que está fazendo.` : 'O sistema vai reiniciar a qualquer momento.';
+    return seconds > 0 ? `Reinicia em ${seconds} s. Termine o que está fazendo.` : 'O sistema vai reiniciar a qualquer momento.';
 }
 
 /**

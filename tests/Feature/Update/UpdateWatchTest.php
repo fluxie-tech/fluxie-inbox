@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Notifications\NewVersionAvailable;
 use App\Notifications\UpdateFinished;
 use App\Services\Update\OpenUpdate;
+use App\Settings\SettingStore;
 use App\Settings\UpdateSettings;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -104,19 +105,40 @@ class UpdateWatchTest extends TestCase
         $this->at(UpdateStatus::Reiniciando, 5);
         $this->assertSame(UpdateStatus::Reiniciando, $this->watch()->status);
 
+        UpdateSettings::reportRunning('worker', '0.2.0');
+        $this->assertSame(UpdateStatus::Concluida, $this->watch()->status);
+    }
+
+    /** @return array<string, array{string, string, array{int, mixed}}> versão do scheduler, contêiner que se apresentou e resposta do Coolify */
+    public static function sistemaPelaMetade(): array
+    {
+        return [
+            'worker nunca se apresentou' => ['0.2.0', 'ninguém', [200, ['message' => 'ok']]],
+            // O app novo já migrou o banco: devolver deixaria código velho sobre o esquema novo.
+            'só o app trocou' => ['0.1.0', 'app', [200, ['message' => 'ok']]],
+            'Coolify recusa o reinício' => ['0.2.0', 'ninguém', [422, ['message' => 'não']]],
+        ];
+    }
+
+    /** @param  array{int, mixed}  $restart */
+    #[DataProvider('sistemaPelaMetade')]
+    public function test_sistema_pela_metade_reinicia_tudo_uma_vez_e_so_depois_falha(string $scheduler, string $reported, array $restart): void
+    {
+        SettingStore::forget('update.running.worker');
+        UpdateSettings::reportRunning($reported, '0.2.0');
+        config(['fluxie.version' => $scheduler]);
+        $this->world['restart'] = $restart;
+
         $this->at(UpdateStatus::Reiniciando, 11);
+        $this->assertSame(UpdateStatus::Reiniciando, $this->watch()->status);
+        $this->assertSame([self::PANEL.'/svc123/restart?latest=true'], array_map(fn (Request $r): string => $r->url(), $this->writes()));
+        $this->assertSame(UpdateStatus::Reiniciando, $this->watch()->status);
+        $this->assertNoCoolifyWrites();
+
+        $this->at(UpdateStatus::Reiniciando, 21);
         $update = $this->watch();
         $this->assertSame(UpdateStatus::Falhou, $update->status);
         $this->assertStringContainsString('Pull Latest Images & Restart', (string) $update->message);
-    }
-
-    /** O app novo já migrou o banco: devolver a versão deixaria código velho sobre o esquema novo sem ninguém ter pedido. */
-    public function test_com_o_app_novo_no_ar_nao_devolve(): void
-    {
-        UpdateSettings::reportRunning('app', '0.2.0');
-        $this->at(UpdateStatus::Reiniciando, 11);
-
-        $this->assertSame(UpdateStatus::Falhou, $this->watch()->status);
         $this->assertNoCoolifyWrites();
     }
 

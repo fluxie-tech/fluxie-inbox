@@ -42,8 +42,8 @@ final class AppContainers
             }
 
             foreach ([...array_diff($apps, ['app', 'worker']), ...array_intersect($apps, ['worker'])] as $name) {
-                $this->coolify->deploy($components[$name]);
                 Sleep::for(self::CHECK_SECONDS)->seconds(); // cada troca regrava os mesmos arquivos no servidor: uma de cada vez
+                $this->coolify->deploy($components[$name]);
             }
         } catch (CoolifyException) {
             return false;

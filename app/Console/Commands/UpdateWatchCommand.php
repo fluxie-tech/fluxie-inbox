@@ -22,7 +22,8 @@ use Throwable;
 
 /**
  * Vigia da atualização (a cada minuto, no scheduler que sobe junto com a versão nova): fecha, devolve ou dá por falha a que
- * ficou aberta, e avisa os admins uma vez de todo estado final. No Coolify só recria o app anterior, depois de devolver.
+ * ficou aberta, e avisa os admins uma vez de todo estado final. No Coolify, só recria o app anterior depois de devolver e
+ * pede o reinício completo, uma vez, quando só parte trocou de versão.
  */
 class UpdateWatchCommand extends Command
 {
@@ -82,7 +83,7 @@ class UpdateWatchCommand extends Command
         if ($onTarget && $this->containers->runs('worker', $update->to_version)) {
             $apply->succeed($update);
         } elseif ($minutes > 10 && ($onTarget || $this->containers->runs('app', $update->to_version))) {
-            $apply->fail($update, 'Só parte do sistema trocou de versão. No Coolify, use Pull Latest Images & Restart no serviço para terminar.');
+            $apply->complete($update, $minutes);
         } elseif ($minutes > 10 && Version::same($running, $update->from_version)) {
             $this->giveBack($update, $apply);
         } elseif ($minutes > 60) {

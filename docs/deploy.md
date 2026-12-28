@@ -89,9 +89,10 @@ reiniciando) e o resultado:
 5. Só dá por concluída quando o `scheduler` e o `worker` também estão na versão nova.
 6. Se o reinício falhar, ou a versão nova não subir em 10 minutos com a anterior ainda rodando, o app devolve sozinho o compose
    e a versão anteriores.
-7. Se só parte do sistema trocou de versão em 10 minutos, ou a versão nova subiu e não confirmou em 60 (por exemplo, migração
-   quebrou), a atualização fica como "falhou" e nada é devolvido: use **Pull Latest Images & Restart** no Coolify para terminar,
-   ou siga o [Rollback](#rollback).
+7. Se depois de 10 minutos só parte do sistema trocou de versão, o app pede sozinho um reinício completo, uma vez. Se aos 20
+   minutos ainda não terminou, a atualização fica como "falhou" e nada é devolvido: use **Pull Latest Images & Restart** no
+   Coolify, ou siga o [Rollback](#rollback).
+8. Se a versão que sobe não é a de destino nem a de origem, fecha como "falhou" em 60 minutos: siga o [Rollback](#rollback).
 
 **O que as pessoas veem.** Do clique em Atualizar até o reinício, uma faixa em todas as telas diz que há uma atualização em
 andamento e que dá para continuar; nos últimos 30 segundos ela faz a contagem. A tela "Reiniciando o sistema" só cobre a página
