@@ -115,7 +115,7 @@ class UnreadTitleTest extends TestCase
         $ticket = $this->ticket(2, ['assigned_user_id' => $user->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
         $screen = Livewire::test(QueueItem::class)->assertDispatched('queue-unread', count: 1);
 
-        Livewire::test(Inbox::class)->call('select', $ticket->id)->assertDispatched('ticket-seen');
+        Livewire::test(Inbox::class)->call('select', $ticket->id)->assertDispatched('queue-unread', count: 0)->assertNotDispatched('ticket-seen');
         $screen->dispatch('ticket-seen')->assertDispatched('queue-unread', count: 0);
     }
 
@@ -142,5 +142,15 @@ class UnreadTitleTest extends TestCase
         preg_match('/<title>\s*(.*?)\s*<\/title>/s', (string) $this->get(route('password.confirm'))->assertOk()->getContent(), $m);
 
         $this->assertStringStartsNotWith('(', $m[1]);
+    }
+
+    /** Abrir a conversa zera o título sem passar pelo menu, que segue com o número antigo: o próximo aviso igual ainda precisa chegar. */
+    public function test_numero_igual_ao_ultimo_do_menu_ainda_corrige_o_titulo(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->ticket(1);
+        $screen = Livewire::test(QueueItem::class)->assertDispatched('queue-unread', count: 1);
+
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999])->assertRenderSkipped()->assertDispatched('queue-unread', count: 1);
     }
 }

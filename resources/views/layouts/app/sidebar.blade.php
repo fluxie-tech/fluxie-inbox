@@ -19,7 +19,7 @@
                 <p data-test="sidebar-identity" title="{{ auth()->user()->name }} · {{ auth()->user()->role->label() }}" class="min-w-0 flex-1 line-clamp-2 break-words px-2 text-xs leading-4 text-ink-2 in-data-flux-sidebar-collapsed-desktop:hidden">{{ auth()->user()->name }} · {{ auth()->user()->role->label() }}</p>
                 <flux:sidebar.collapse tooltip="Recolher ou expandir menu" class="in-data-flux-sidebar-collapsed-desktop:static! in-data-flux-sidebar-collapsed-desktop:opacity-100!" />
                 {{-- Abaixo de `lg` o sino é o da barra superior; o `lazy` só carrega o que está à vista, então esta cópia escondida nunca pede nada (um sino, um id de áudio por tela). shortcut: girar o tablet (cruzar `lg` sem recarregar) carrega a outra cópia e o id duplica até a próxima navegação; atualizar quando isso incomodar. --}}
-                <div class="max-lg:hidden" data-test="bell-slot"><livewire:alerts.bell lazy /></div>
+                <div class="max-lg:hidden" data-test="bell-slot"><livewire:alerts.bell lazy.bundle /></div>
             </flux:sidebar.header>
 
             @php
@@ -41,7 +41,7 @@
                         @foreach ($items as $item)
                             {{-- A Fila é um componente próprio: os selos se atualizam ao vivo (Livewire), o resto do menu só ao navegar. `lazy`, como a cópia da barra: só a que está à vista carrega, e cada `ticket.updated` conta uma vez só. --}}
                             @if ($item->route === 'inbox')
-                                <livewire:navigation.queue-item lazy :current="request()->routeIs($item->match)" />
+                                <livewire:navigation.queue-item lazy.bundle :current="request()->routeIs($item->match)" />
                             @else
                                 <flux:sidebar.item :href="route($item->route)" :current="request()->routeIs($item->match)" :aria-current="request()->routeIs($item->match) ? 'page' : null" aria-label="{{ $item->label }}" wire:navigate.hover>
                                     <x-slot:icon>
@@ -75,7 +75,7 @@
             </a>
             <p class="min-w-0 flex-1 truncate ps-1 text-base font-semibold text-ink">{{ $title }}</p>
             <flux:button type="button" size="sm" variant="ghost" icon="magnifying-glass" data-palette-open aria-label="Buscar" class="shrink-0" />
-            <livewire:alerts.bell lazy />
+            <livewire:alerts.bell lazy.bundle />
         </flux:header>
 
         {{ $slot }}

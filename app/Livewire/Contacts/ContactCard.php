@@ -49,6 +49,10 @@ class ContactCard extends Component
     #[Locked]
     public bool $readonly = false;
 
+    /** Impressão (`digestOf`) do último desenho. Só o servidor escreve. */
+    #[Locked]
+    public string $digest = '';
+
     /** Só tirar a etiqueta e desfazer movem os chips; adicionar e qualquer outra releitura pulam a transição. */
     private bool $moveChips = false;
 
@@ -237,7 +241,31 @@ class ContactCard extends Component
     {
         if ($this->editing || ($payload !== [] && $payload['contact_id'] !== $this->contactId)) {
             $this->skipRender();
+
+            return;
         }
+
+        // O aviso chega a cada mensagem do cliente e quase nunca muda a ficha.
+        $contact = Contact::query()->find($this->contactId);
+
+        if ($contact !== null && $this->digestOf($contact, $this->read($contact)) === $this->digest) {
+            $this->skipRender();
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function read(Contact $contact): array
+    {
+        $user = auth()->user();
+        assert($user instanceof User);
+
+        return app(ContactCardData::class)->for($contact, $this->currentTicketId, $user, $this->compact, $this->readonly);
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function digestOf(Contact $contact, array $data): string
+    {
+        return sha1(json_encode([$contact, $data], JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -269,7 +297,7 @@ class ContactCard extends Component
         }
     }
 
-    public function render(ContactCardData $data): View|string
+    public function render(): View|string
     {
         $contact = Contact::query()->find($this->contactId);
 
@@ -278,13 +306,13 @@ class ContactCard extends Component
             return '<div></div>';
         }
 
-        $user = auth()->user();
-        assert($user instanceof User);
-
         if (! $this->moveChips) {
             $this->skipTransition();
         }
 
-        return view('livewire.contacts.contact-card', ['contact' => $contact] + $data->for($contact, $this->currentTicketId, $user, $this->compact, $this->readonly));
+        $data = $this->read($contact);
+        $this->digest = $this->digestOf($contact, $data);
+
+        return view('livewire.contacts.contact-card', ['contact' => $contact] + $data);
     }
 }

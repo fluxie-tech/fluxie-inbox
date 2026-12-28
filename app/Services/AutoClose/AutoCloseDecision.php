@@ -19,6 +19,12 @@ class AutoCloseDecision
         private readonly CloseTicket $close,
     ) {}
 
+    /** Conferência sem travar nada: a maioria dos candidatos ainda não venceu (o expediente e os feriados adiam) e fica assim por várias rodadas. */
+    public function hasStep(Ticket $ticket, AutoCloseClock $clock, CarbonImmutable $now): bool
+    {
+        return $clock->step($ticket, $now, $this->messages->canMessage($ticket)) !== AutoCloseStep::NONE;
+    }
+
     /**
      * A mensagem nasce dentro da transação, junto da marca ou do encerramento: se ela falhar, tudo se desfaz. O job de envio sai
      * só depois do commit. Devolve o passo dado, o ticket e se uma mensagem foi criada, ou nulo se nada foi feito.

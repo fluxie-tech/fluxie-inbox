@@ -57,7 +57,7 @@ class InboxQueueComponentTest extends TestCase
         // Dados iguais não redesenham, nem para animar: a resposta precisa mudar a prévia do cartão.
         $other = $this->queue();
         $reply = Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'body' => 'Resposta nova', 'sent_at' => now()->addMinute()]);
-        $other->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $ticket->id, 'message_id' => $reply->id, 'type' => 'message.created', 'direction' => 'out'])->assertSee('Resposta nova');
+        $other->call('messageArrived', ['ticket_id' => $ticket->id, 'message_id' => $reply->id, 'type' => 'message.created', 'direction' => 'out'])->assertSee('Resposta nova');
     }
 
     /** Quem encerra vê o card sumir na hora: o aviso do websocket passa pela fila `realtime` e chega depois. */

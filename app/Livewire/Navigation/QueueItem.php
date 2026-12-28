@@ -36,7 +36,7 @@ class QueueItem extends Component
     {
         return [
             'echo-private:inbox,.ticket.updated' => 'onTicketUpdated',
-            // Zerar as não lidas muda o "(N)": noutra aba vem pelo websocket; nesta, o painel avisa (`ticket-seen`).
+            // Zerar as não lidas muda o "(N)": noutra aba vem pelo websocket; nesta, a conversa aberta avisa (`ticket-seen`, do Transcript).
             'echo-private:inbox,.ticket.seen' => 'onTicketSeen',
             'ticket-seen' => 'onTicketUpdated',
             'echo-private:users.'.Auth::id().',.Illuminate\Notifications\Events\BroadcastNotificationCreated' => '$refresh',
@@ -70,6 +70,8 @@ class QueueItem extends Component
 
         if ($counts === $this->counts) {
             $this->skipRender();
+            // Abrir uma conversa muda o título sem passar por aqui (`Inbox::open`): sem este aviso, o próximo número igual ao antigo não o corrigiria.
+            $this->dispatch('queue-unread', count: $counts['unread']);
         }
 
         $this->counts = $counts;

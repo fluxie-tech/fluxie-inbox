@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline, createChannelRefs, createAuthHandler, memberState, countMemberStates,
+    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline, createChannelRefs, createAuthHandler, createAuthBatcher, memberState, countMemberStates,
     VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS, REQUEST_MIN_MS,
 } from '../../resources/js/presence-state.js';
 
@@ -405,4 +405,56 @@ test('countMemberStates: conta online e ausentes só entre as pessoas da lista, 
     const count = countMemberStates([1, 2, 3, 4], [2, 3, 99], [3, 99]);
 
     assert.deepEqual(count, { online: 1, away: 1 });
+});
+
+const lote = (send) => {
+    const timers = [];
+    const request = createAuthBatcher(send, 20, (fn) => timers.push(fn));
+
+    return { request, vence: () => timers.splice(0).forEach((fn) => fn()) };
+};
+
+test('createAuthBatcher junta os canais do mesmo socket num envio e devolve a cada um a sua resposta', async () => {
+    const envios = [];
+    const { request, vence } = lote(async (socketId, channels) => {
+        envios.push([socketId, [...channels]]);
+        return { ok: true, status: 200, json: async () => ({ 'private-inbox': { auth: 'a' }, 'private-ticket.9': null }) };
+    });
+    const pedidos = [request('s1', 'private-inbox'), request('s1', 'private-ticket.9')];
+
+    vence();
+    const [aceito, negado] = await Promise.all(pedidos);
+
+    assert.deepEqual(envios, [['s1', ['private-inbox', 'private-ticket.9']]]);
+    assert.deepEqual([aceito.ok, await aceito.json()], [true, { auth: 'a' }]);
+    assert.deepEqual([negado.ok, negado.status], [false, 403]);
+});
+
+test('createAuthBatcher separa por socket, por teto de canais e por janela', async () => {
+    const envios = [];
+    const { request, vence } = lote(async (socketId, channels) => { envios.push([socketId, channels.length]); return { ok: true, status: 200, json: async () => ({}) }; });
+    const pedidos = [request('s1', 'c'), request('s2', 'c')];
+
+    for (let i = 0; i < 21; i++) pedidos.push(request('s3', `c${i}`));
+    vence();
+    await Promise.all(pedidos);
+    const depois = request('s3', 'd');
+    vence();
+    await depois;
+
+    assert.deepEqual(envios, [['s1', 1], ['s2', 1], ['s3', 20], ['s3', 1], ['s3', 1]]);
+});
+
+test('createAuthBatcher: a falha do lote chega a todos os canais, nenhum fica esperando', async () => {
+    const erro = lote(async () => ({ ok: false, status: 500 }));
+    const respostas = [erro.request('s', 'a'), erro.request('s', 'b')];
+    erro.vence();
+    assert.deepEqual((await Promise.all(respostas)).map((r) => [r.ok, r.status]), [[false, 500], [false, 500]]);
+
+    for (const send of [async () => { throw new Error('sem rede'); }, async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('html'); } })]) {
+        const { request, vence } = lote(send);
+        const pedidos = [request('s', 'a'), request('s', 'b')];
+        vence();
+        assert.deepEqual((await Promise.allSettled(pedidos)).map((r) => r.status), ['rejected', 'rejected']);
+    }
 });

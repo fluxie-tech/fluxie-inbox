@@ -2,8 +2,11 @@
 
 namespace App\Services\AutoClose;
 
+use App\Models\Ticket;
 use App\Services\Inbox\BusinessHours;
 use App\Settings\AutoCloseSettings;
+use App\Settings\AutoCloseSnapshot;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Context;
 use Throwable;
@@ -40,23 +43,16 @@ class AutoCloseRun
         $clock = new AutoCloseClock((new BusinessHours)->snapshot(), $this->last, $config);
         $farewells = 0;
 
-        foreach ($this->candidates->ids($now, $config) as $id) {
-            // Não corre contra uma resposta que o job do bot está processando agora.
-            $lock = Cache::lock('bot-ticket-'.$id, 120);
+        $tickets = Ticket::query()->with('channel')->whereKey($this->candidates->ids($now, $config))->orderBy('id')->get();
 
-            if (! $lock->get()) {
-                continue;
-            }
-
+        foreach ($tickets as $ticket) {
             try {
-                $done = ($this->decision)($id, $clock, $config, $now, $count['warned'] < self::MAX_WARNINGS, $farewells < self::MAX_FAREWELLS);
+                $done = $this->decide($ticket, $clock, $config, $now, $count['warned'] < self::MAX_WARNINGS, $farewells < self::MAX_FAREWELLS);
             } catch (Throwable $e) {
                 // Um chamado com problema não pode travar os seguintes a cada minuto: registra e segue.
-                Context::scope(fn () => report($e), ['auto_close_ticket_id' => $id]);
+                Context::scope(fn () => report($e), ['auto_close_ticket_id' => $ticket->id]);
 
                 continue;
-            } finally {
-                $lock->release();
             }
 
             if ($done !== null) {
@@ -67,5 +63,27 @@ class AutoCloseRun
         }
 
         return $count;
+    }
+
+    /** @return array{AutoCloseStep, Ticket, bool}|null */
+    private function decide(Ticket $ticket, AutoCloseClock $clock, AutoCloseSnapshot $config, CarbonImmutable $now, bool $canWarn, bool $canFarewell): ?array
+    {
+        // Só quem tem passo a dar paga o travamento e a transação; lá dentro tudo é conferido de novo.
+        if (! $this->decision->hasStep($ticket, $clock, $now)) {
+            return null;
+        }
+
+        // Não corre contra uma resposta que o job do bot está processando agora.
+        $lock = Cache::lock('bot-ticket-'.$ticket->id, 120);
+
+        if (! $lock->get()) {
+            return null;
+        }
+
+        try {
+            return ($this->decision)($ticket->id, $clock, $config, $now, $canWarn, $canFarewell);
+        } finally {
+            $lock->release();
+        }
     }
 }

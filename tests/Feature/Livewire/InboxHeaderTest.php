@@ -2,16 +2,19 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** Ações do cabeçalho da conversa: marcar "Não fecha sozinho", trava do ticket aberto e corridas. */
@@ -91,5 +94,43 @@ class InboxHeaderTest extends TestCase
             ->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.');
 
         $this->assertNull($ticket->fresh()->auto_close_paused_at);
+    }
+
+    public function test_mensagem_que_nao_muda_o_cabecalho_nao_redesenha_a_conversa(): void
+    {
+        $agent = User::factory()->create();
+        $ticket = $this->lockTicket($agent, ['waiting_since' => now()->subMinutes(5), 'last_inbound_at' => now()->subMinutes(5)]);
+        $component = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
+
+        $this->travel(1)->minutes();
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::IN]);
+        $ticket->forceFill(['last_inbound_at' => now(), 'agent_seen_at' => now()])->save();
+
+        $component->call('ticketUpdated')->assertRenderSkipped();
+    }
+
+    /** @return array<string, array{callable(Ticket): mixed, string}> */
+    public static function mudancasPorFora(): array
+    {
+        return [
+            'responsável' => [fn (Ticket $t) => $t->forceFill(['assigned_user_id' => User::factory()->create(['name' => 'Zuleica Nova'])->id])->save(), 'Zuleica Nova'],
+            'setor' => [fn (Ticket $t) => $t->forceFill(['sector_id' => Sector::factory()->create(['name' => 'Setor Novo'])->id])->save(), 'Setor Novo'],
+            'nome do contato' => [fn (Ticket $t) => $t->contact->forceFill(['name' => 'Nome Novo'])->save(), 'Nome Novo'],
+            'canal' => [fn (Ticket $t) => $t->channel->forceFill(['name' => 'Canal Novo'])->save(), 'Canal Novo'],
+            'SLA que venceu com o passar da hora, sem nada gravado' => [fn (Ticket $t) => now()->setTestNow(now()->addHour()), 'SLA estourado'],
+        ];
+    }
+
+    /** @param  callable(Ticket): mixed  $muda */
+    #[DataProvider('mudancasPorFora')]
+    public function test_o_que_a_conversa_mostra_e_muda_por_fora_redesenha(callable $muda, string $aparece): void
+    {
+        $supervisor = User::factory()->admin()->create();
+        $ticket = $this->lockTicket(User::factory()->create(), ['waiting_since' => now()->subMinutes(5), 'sla_due_at' => now()->addMinutes(30)]);
+        $component = Livewire::actingAs($supervisor)->test(Inbox::class)->call('select', $ticket->id)->assertDontSee($aparece);
+
+        $muda($ticket);
+
+        $component->call('ticketUpdated')->assertSee($aparece);
     }
 }

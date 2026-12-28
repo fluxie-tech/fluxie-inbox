@@ -8,6 +8,7 @@
     data-client-presence="{{ json_encode($clientPresence, JSON_THROW_ON_ERROR) }}"
     data-presence-ttl="{{ config('presence.state_ttl_seconds') }}"
 >
+    <div class="hidden" x-data="queueEvents"></div>
     <header class="border-b border-line p-3 lg:p-4">
         @php
             $closedTab = $tab === 'encerrados';
