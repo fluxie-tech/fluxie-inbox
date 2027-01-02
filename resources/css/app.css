@@ -938,7 +938,7 @@ flow-node { display: block; }
 /* Compacto: uma linha só, de 44 px (avatar de 32 px + .375rem acima e abaixo); em card estreito (abaixo de 384 px) o nome fica com a primeira linha e o estado desce para a segunda, senão sobravam duas letras do nome. */
 .queue-card--compact { align-items: center; min-height: 44px; padding-block: .375rem; }
 @container (width < 24rem) {
-    .queue-card--compact [data-compact-row] { flex-wrap: wrap; column-gap: .375rem; row-gap: 0; }
+    .queue-card--compact [data-compact-row] { flex-wrap: wrap; justify-content: flex-start; column-gap: .375rem; row-gap: 0; }
     .queue-card--compact [data-testid="card-name"] { flex-basis: 100%; }
     .queue-card--compact [data-unread-badge] { margin-inline-start: auto; }
 }
