@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Audit;
 
+use App\Enums\AuditFamily;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Support\TicketEventText;
@@ -71,7 +72,19 @@ class Index extends Component
             'events' => $events,
             'timeline' => new TicketTimeline($events->getCollection()),
             'users' => User::query()->orderBy('name')->get(['id', 'name']),
-            'types' => array_map(mb_ucfirst(...), TicketEventText::VERBS),
+            'types' => self::types(),
         ]);
+    }
+
+    /** @return array<string, array<string, string>> família → tipo → nome, para o filtro Ação */
+    private static function types(): array
+    {
+        $types = [];
+
+        foreach (array_keys(TicketEventText::TYPES) as $type) {
+            $types[AuditFamily::of($type)->value][$type] = TicketEventText::auditName($type);
+        }
+
+        return $types;
     }
 }

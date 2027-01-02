@@ -17,21 +17,21 @@ class AuditLogTextTest extends TestCase
         $atendente = UserRole::ATENDENTE->label();
 
         return [
-            'usuário criado com papel' => [AuditAction::UserCreated, ['role' => 'atendente'], "Ana criou o usuário Beto ({$atendente})"],
-            'usuário alterado ignora o que não é texto' => [AuditAction::UserUpdated, ['fields' => [5, 'email', 'bogus', 'max_tickets']], 'Ana alterou o usuário Beto (e-mail, limite de conversas)'],
-            'restauração concluída com mensagem' => [AuditAction::RestoreSucceeded, ['message' => 'Tudo certo.'], 'Restauração concluída (Beto), pedida por Ana. Tudo certo.'],
-            'restauração falhou com mensagem' => [AuditAction::RestoreFailed, ['message' => 'Sem espaço.'], 'Restauração falhou (Beto), pedida por Ana. Sem espaço.'],
-            'SLA só com minutos em número' => [AuditAction::SlaUpdated, ['minutos' => 15], 'Ana alterou o SLA: 15 min'],
-            'SLA só com meta em texto' => [AuditAction::SlaUpdated, ['meta' => '85'], 'Ana alterou o SLA: meta de 85%'],
+            'usuário criado com papel' => [AuditAction::UserCreated, ['role' => 'atendente'], "Beto ({$atendente})"],
+            'usuário alterado ignora o que não é texto' => [AuditAction::UserUpdated, ['fields' => [5, 'email', 'bogus', 'max_tickets']], 'Beto (e-mail, limite de conversas)'],
+            'restauração concluída com mensagem' => [AuditAction::RestoreSucceeded, ['message' => 'Tudo certo.'], 'Beto · Tudo certo.'],
+            'restauração falhou com mensagem' => [AuditAction::RestoreFailed, ['message' => 'Sem espaço.'], 'Beto · Sem espaço.'],
+            'SLA só com minutos em número' => [AuditAction::SlaUpdated, ['minutos' => 15], '15 min'],
+            'SLA só com meta em texto' => [AuditAction::SlaUpdated, ['meta' => '85'], 'meta de 85%'],
         ];
     }
 
     /** @param  array<string, mixed>  $detail */
     #[DataProvider('frases')]
-    public function test_frase_da_auditoria(AuditAction $acao, array $detail, string $esperado): void
+    public function test_detalhe_da_auditoria(AuditAction $acao, array $detail, string $esperado): void
     {
         $log = new AuditLog(['action' => $acao->value, 'actor_label' => 'Ana', 'subject' => 'Beto', 'detail' => $detail]);
 
-        $this->assertSame($esperado, AuditLogText::sentence($log));
+        $this->assertSame($esperado, AuditLogText::detail($log));
     }
 }

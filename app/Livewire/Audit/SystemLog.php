@@ -18,6 +18,11 @@ class SystemLog extends Component
 {
     use WithPagination;
 
+    /** Os registros ficam 365 dias (`app:purge-audit-logs`): aqui o período chega até lá. */
+    public const PERIODS = Index::PERIODS + ['90' => '90 dias', '365' => '1 ano'];
+
+    private const DAYS = Index::DAYS + ['90' => 90, '365' => 365];
+
     private const PER_PAGE = 25;
 
     #[Url]
@@ -52,7 +57,7 @@ class SystemLog extends Component
     public function render(): View
     {
         $now = CarbonImmutable::now(config()->string('app.display_timezone'));
-        $since = $now->subDays(Index::DAYS[$this->period] ?? 7)->startOfDay();
+        $since = $now->subDays(self::DAYS[$this->period] ?? 7)->startOfDay();
 
         $actions = in_array($this->group, AuditAction::groups(), true)
             ? array_filter(AuditAction::cases(), fn (AuditAction $action): bool => $action->group() === $this->group)

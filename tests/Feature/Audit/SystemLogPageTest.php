@@ -12,10 +12,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Concerns\ReadsTableRows;
 use Tests\TestCase;
 
 class SystemLogPageTest extends TestCase
 {
+    use ReadsTableRows;
     use RefreshDatabase;
 
     private function page(UserRole $role = UserRole::ADMIN): Testable
@@ -46,7 +48,13 @@ class SystemLogPageTest extends TestCase
         $this->log('auth.logout', null, now()->subHour());
         $this->log('backup.manual_requested', null, now()->subMinutes(5), 'Beto <beto@fluxie.test>', null, null, '10.1.2.3');
 
-        $this->page()->assertSeeInOrder(['Beto <beto@fluxie.test> pediu um backup manual', 'Ana Souza <ana@fluxie.test> saiu do sistema'])
+        $page = $this->page();
+        // O e-mail de quem fez vem junto do nome.
+        $this->assertSame([
+            ['30/10 08:55', 'Beto beto@fluxie.test', 'Backup manual pedido', 'backup.manual_requested', '', '10.1.2.3'],
+            ['30/10 08:00', 'Ana Souza ana@fluxie.test', 'Saída', 'auth.logout', '', '10.0.0.9'],
+        ], $this->rows($page));
+        $page
             ->assertSee('10.1.2.3')
             ->assertSee('30/10 08:55');
     }
@@ -67,10 +75,10 @@ class SystemLogPageTest extends TestCase
         $this->log('auth.logout', null, now(), 'Ana Souza <ana@fluxie.test>', null, $ana->id);
         $this->log('backup.downloaded', 'arquivo-x.dump', now(), 'Beto <beto@fluxie.test>');
 
-        $this->page()->set('group', 'Backup')->assertSee('baixou o backup arquivo-x.dump')->assertDontSee('saiu do sistema');
+        $this->page()->set('group', 'Backup')->assertSee('arquivo-x.dump')->assertDontSee('auth.logout');
         $page = $this->page();
         $this->assertMatchesRegularExpression('/value="'.$ana->id.'"[^>]*>Ana Souza</', $page->html());
-        $page->set('userId', $ana->id)->assertSee('saiu do sistema')->assertDontSee('arquivo-x.dump');
+        $page->set('userId', $ana->id)->assertSee('auth.logout')->assertDontSee('arquivo-x.dump');
     }
 
     public function test_pagina_de_25_em_25(): void
@@ -123,14 +131,14 @@ class SystemLogPageTest extends TestCase
         $this->page()->assertSee('—');
     }
 
-    public function test_frase_longa_fica_recolhida_e_a_curta_aparece_direto(): void
+    public function test_detalhe_longo_fica_recolhida_e_a_curta_aparece_direto(): void
     {
-        $this->log('auth.logout', actor: 'Fulano de Tal Com Nome Bem Comprido <fulano.de.tal.comprido@fluxie.test>');
-        $this->page()->assertSee('Ver detalhe')->assertSee('saiu do sistema');
+        $this->log('restore.failed', 'dump.dump', detail: ['message' => 'O arquivo não pôde ser lido até o fim; nada foi alterado no banco.']);
+        $this->page()->assertSee('<summary', false)->assertSee('dump.dump · O arquivo não pôde ser lido até o')->assertSee('fim; nada foi alterado no banco.');
 
         DB::table('audit_logs')->delete();
         $this->log('auth.logout');
-        $this->page()->assertDontSee('Ver detalhe')->assertSee('saiu do sistema');
+        $this->page()->assertDontSee('<summary', false)->assertSee('auth.logout');
     }
 
     public function test_o_periodo_inclui_o_ultimo_dia_e_deixa_o_seguinte_de_fora(): void
@@ -143,6 +151,33 @@ class SystemLogPageTest extends TestCase
         $this->page()->assertSee('dia-7.dump')->assertDontSee('dia-8.dump')
             ->set('period', '30')->assertSee('dia-30.dump')->assertDontSee('dia-31.dump')
             ->set('period', 'xyz')->assertSee('dia-7.dump')->assertDontSee('dia-8.dump');
+    }
+
+    public function test_periodo_chega_a_90_dias_e_a_1_ano_com_o_ano_na_data_quando_nao_e_o_corrente(): void
+    {
+        $this->travelTo(now()->setDate(2027, 1, 2)->setTime(12, 0));
+        foreach ([1, 90, 91, 365, 366] as $dias) {
+            $this->log('backup.downloaded', "dia-{$dias}.dump", now()->subDays($dias));
+        }
+
+        $page = $this->page()->set('period', '90');
+        $this->assertSame([['01/01 09:00', 'dia-1.dump'], ['04/10/2026 09:00', 'dia-90.dump']], array_map(fn (array $row): array => [$row[0], $row[4]], $this->rows($page)));
+        $this->assertSame(['dia-1.dump', 'dia-90.dump', 'dia-91.dump', 'dia-365.dump'], array_column($this->rows($page->set('period', '365')), 4));
+    }
+
+    public function test_login_recusado_nao_tem_autor_e_mostra_a_conta_tentada(): void
+    {
+        $this->log('auth.login_failed', 'camila@fluxie.test', actor: null, ip: '10.0.0.7');
+
+        $this->assertSame(['—', 'Login recusado', 'auth.login_failed', 'camila@fluxie.test', '10.0.0.7'], array_slice($this->rows($this->page())[0], 1));
+    }
+
+    public function test_sem_ator_e_acao_desconhecida_nao_quebram_a_tela(): void
+    {
+        $this->log('algo.novo', 'assunto', actor: null, detail: ['x' => 'dado interno']);
+
+        $page = $this->page()->assertDontSee('dado interno');
+        $this->assertSame(['Sistema', 'algo.novo', 'algo.novo', ''], array_slice($this->rows($page)[0], 1, 4));
     }
 
     public function test_trocar_o_filtro_volta_para_a_primeira_pagina(): void

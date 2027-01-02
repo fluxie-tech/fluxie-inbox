@@ -5,7 +5,7 @@
 
     <div class="grid gap-3 sm:grid-cols-3">
         <flux:select wire:model.live="period" label="Período">
-            @foreach (\App\Livewire\Audit\Index::PERIODS as $value => $label)
+            @foreach (\App\Livewire\Audit\SystemLog::PERIODS as $value => $label)
                 <flux:select.option :value="$value">{{ $label }}</flux:select.option>
             @endforeach
         </flux:select>
@@ -23,6 +23,9 @@
         </flux:select>
     </div>
 
+    <x-loading-region target="period,userId,group,page,gotoPage,nextPage,previousPage" class="min-h-[22rem]">
+        <x-slot:skeleton><x-skeleton-rows shape="table" :rows="14" class="lg:rounded-xl lg:border lg:border-line lg:bg-surface" /></x-slot:skeleton>
+
     {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada registro é um card. --}}
     <div data-panel class="lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
         {{-- Sem eventos não há tabela: o estado vazio ocupa a largura do painel, inclusive no celular. --}}
@@ -32,38 +35,31 @@
         <flux:table role="table" aria-label="Eventos do sistema" class="table-cards w-full">
             <thead role="rowgroup" class="bg-canvas" data-flux-columns>
                 <tr role="row">
-                    <flux:table.column role="columnheader" class="lg:w-32 lg:px-4! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Data e hora</span></flux:table.column>
-                    <flux:table.column role="columnheader" class="lg:w-36 lg:px-4! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Grupo</span></flux:table.column>
-                    <flux:table.column role="columnheader" class="lg:w-52 lg:px-4! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Ação</span></flux:table.column>
-                    <flux:table.column role="columnheader" class="lg:px-4! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">O que aconteceu</span></flux:table.column>
-                    <flux:table.column role="columnheader" class="lg:w-36 lg:px-4! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">IP</span></flux:table.column>
+                    <flux:table.column role="columnheader" class="lg:w-30 lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Data e hora</span></flux:table.column>
+                    <flux:table.column role="columnheader" class="lg:w-26 xl:w-32 lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Usuário</span></flux:table.column>
+                    <flux:table.column role="columnheader" class="lg:w-42 xl:w-50 lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Ação</span></flux:table.column>
+                    <flux:table.column role="columnheader" class="lg:w-53 lg:max-xl:hidden lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Código</span></flux:table.column>
+                    <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Detalhe</span></flux:table.column>
+                    <flux:table.column role="columnheader" class="lg:w-33 lg:max-xl:hidden lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">IP</span></flux:table.column>
                 </tr>
             </thead>
             <flux:table.rows role="rowgroup">
                 @foreach ($logs as $log)
                     @php
-                        $action = \App\Enums\AuditAction::tryFrom($log->action);
-                        $sentence = \App\Support\AuditLogText::sentence($log);
+                        $name = \App\Enums\AuditAction::tryFrom($log->action)?->label() ?? $log->action;
+                        $actor = \App\Support\AuditLogText::actor($log);
+                        $detail = \App\Support\AuditLogText::detail($log);
+                        $at = $log->created_at->timezone(config()->string('app.display_timezone'));
                     @endphp
                     <flux:table.row wire:key="log-{{ $log->id }}" role="row">
-                        <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="tabular-nums text-sm whitespace-nowrap text-ink-2">{{ $log->created_at->timezone(config()->string('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
-                        <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line! whitespace-normal">
-                            @if ($action)
-                                <x-status-badge :tone="$action->group() === 'Segurança' ? 'warn' : 'neutral'" wrap>{{ $action->group() }}</x-status-badge>
-                            @else
-                                <span class="text-sm text-ink-2">—</span>
-                            @endif
-                        </flux:table.cell>
-                        <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line! whitespace-normal"><span class="table-cards-label" aria-hidden="true">Ação</span><span class="text-sm text-ink max-lg:font-medium">{{ $action?->label() ?? $log->action }}</span></flux:table.cell>
-                        <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line! whitespace-normal">
-                            {{-- Frase de uma linha aparece direto; a que passa disso recolhe e abre pelo teclado (<details>). --}}
-                            @if (mb_strlen($sentence) > 70)
-                                <x-disclosure title="Ver detalhe" :open="false" class="border-t-0!"><span class="text-sm break-words text-ink-2">{{ $sentence }}</span></x-disclosure>
-                            @else
-                                <span class="text-sm break-words text-ink-2">{{ $sentence }}</span>
-                            @endif
-                        </flux:table.cell>
-                        <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="font-mono text-sm text-ink-2">{{ $log->ip ?? '—' }}</span></flux:table.cell>
+                        {{-- Com o período de 1 ano o dia e o mês se repetem: o ano aparece quando não é o corrente. --}}
+                        <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal"><span class="tabular-nums text-sm text-ink-2">{{ $at->format($at->isCurrentYear() ? 'd/m H:i' : 'd/m/Y H:i') }}</span></flux:table.cell>
+                        {{-- O e-mail fica à vista no card e, na tabela, no `title` e para o leitor de tela. --}}
+                        <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal"><span class="table-cards-label" aria-hidden="true">Usuário</span><span class="relative text-sm text-ink break-words max-lg:font-medium" title="{{ $log->actor_label }}">{{ $actor['name'] }}@if ($actor['email'] !== null) <span class="text-xs font-normal break-all text-ink-3 lg:sr-only">{{ $actor['email'] }}</span>@endif</span></flux:table.cell>
+                        <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal"><x-audit-action :code="$log->action" :name="$name" /></flux:table.cell>
+                        <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal lg:max-xl:hidden"><span class="table-cards-label" aria-hidden="true">Código</span><span class="font-mono text-xs break-words text-ink-2">{{ $log->action }}</span></flux:table.cell>
+                        <flux:table.cell :data-empty="$detail === '' ? true : null" role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal"><x-audit-detail :detail="$detail" :code="$log->action" :ip="$log->ip" /></flux:table.cell>
+                        <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal lg:max-xl:hidden"><span class="inline-block font-mono text-xs break-all text-ink-2 max-lg:max-w-44 max-lg:text-right">{{ $log->ip ?? '—' }}</span></flux:table.cell>
                     </flux:table.row>
                 @endforeach
             </flux:table.rows>
@@ -74,4 +70,5 @@
             <div class="border-t border-line px-4 py-3">{{ $logs->links() }}</div>
         @endif
     </div>
+    </x-loading-region>
 </section>

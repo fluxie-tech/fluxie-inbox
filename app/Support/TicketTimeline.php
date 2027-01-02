@@ -93,7 +93,7 @@ final class TicketTimeline
 
     /**
      * O que aconteceu, sem o nome de quem fez: "de Comercial para Financeiro · nota"; com pessoa, "de Vendas para Financeiro · para Ana · nota";
-     * em `reassigned`, "para Ana · nota".
+     * em `reassigned`, "para Ana · nota"; em `bot_handoff`, "para Comercial · cliente pediu atendente".
      */
     public function detail(TicketEvent $event): string
     {
@@ -101,7 +101,8 @@ final class TicketTimeline
 
         return match ($event->type) {
             'transferred' => implode(' · ', array_filter([
-                'de '.$this->sector($payload['from_sector'] ?? null).' para '.$this->sector($payload['to_sector'] ?? null),
+                // Payload vazio: a Automação mandou para a fila geral e não gravou de onde.
+                ($payload === [] ? '' : 'de '.$this->sector($payload['from_sector'] ?? null).' ').'para '.$this->sector($payload['to_sector'] ?? null),
                 isset($payload['to_user']) ? 'para '.$this->user($payload['to_user']) : null,
                 is_string($payload['note'] ?? null) ? $payload['note'] : null,
             ])),
@@ -109,6 +110,7 @@ final class TicketTimeline
                 'para '.$this->user($payload['to_user'] ?? null),
                 is_string($payload['note'] ?? null) ? $payload['note'] : null,
             ])),
+            'bot_handoff' => implode(' · ', array_filter(['para '.$this->sector($payload['sector_id'] ?? null), self::handoffReason($payload)])),
             'taken_over' => 'de '.$this->user($payload['from_user'] ?? null),
             'merged' => 'em outro ticket do mesmo cliente',
             'closed' => $this->closedDetail($payload),
@@ -120,11 +122,17 @@ final class TicketTimeline
         };
     }
 
+    /** @param  array<string, mixed>  $payload */
+    private static function handoffReason(array $payload): ?string
+    {
+        return is_string($payload['reason'] ?? null) ? (self::HANDOFF_REASONS[$payload['reason']] ?? null) : null;
+    }
+
     /** "Automação encaminhou para Comercial (cliente pediu atendente)". */
     private function botHandoff(TicketEvent $event): string
     {
         $payload = $event->payload ?? [];
-        $reason = is_string($payload['reason'] ?? null) ? (self::HANDOFF_REASONS[$payload['reason']] ?? null) : null;
+        $reason = self::handoffReason($payload);
         $sentence = 'Automação encaminhou para '.$this->sector($payload['sector_id'] ?? null);
 
         return $reason === null ? $sentence : $sentence.' ('.$reason.')';
@@ -153,9 +161,7 @@ final class TicketTimeline
             };
         }
 
-        $verb = TicketEventText::VERBS[$event->type] ?? mb_strtolower(TicketEventText::label($event->type));
-
-        return $actorName.' '.$verb.($detail === '' ? '' : ($event->type === 'closed' ? ': ' : ' ').$detail);
+        return $actorName.' '.TicketEventText::verb($event->type).($detail === '' ? '' : ($event->type === 'closed' ? ': ' : ' ').$detail);
     }
 
     /**

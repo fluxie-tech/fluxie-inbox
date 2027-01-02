@@ -202,6 +202,14 @@ class TicketTimelineTest extends TestCase
         $this->assertSame($sentence, $this->timeline([$event])->sentence($event));
     }
 
+    /** O registro antigo da Automação não traz setor nenhum: "de Fila geral para Fila geral" não diria nada. */
+    public function test_transferencia_sem_payload_diz_so_o_destino(): void
+    {
+        $event = $this->event('transferred', null, []);
+
+        $this->assertSame('Transferido (para Fila geral)', $this->timeline([$event])->sentence($event));
+    }
+
     public function test_changes_descarta_so_os_eventos_de_conversa(): void
     {
         $events = new Collection([

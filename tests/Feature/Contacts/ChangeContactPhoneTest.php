@@ -161,7 +161,7 @@ class ChangeContactPhoneTest extends TestCase
         $this->assertSame($this->admin->id, $log->actor_user_id);
         $this->assertSame('Cliente', $log->subject);
         $this->assertSame(['from' => '5516911111111@c.us', 'to' => '551692222222@c.us'], $log->detail);
-        $this->assertSame('Cliente: (16) 91111-1111 → (16) 9222-2222', explode(' corrigiu o número de ', AuditLogText::sentence($log))[1] ?? '');
+        $this->assertSame('Cliente: (16) 91111-1111 → (16) 9222-2222', AuditLogText::detail($log));
 
         $event = TicketEvent::query()->sole();
         $this->assertSame($open->id, $event->ticket_id);

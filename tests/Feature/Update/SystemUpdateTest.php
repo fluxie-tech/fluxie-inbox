@@ -194,14 +194,14 @@ class SystemUpdateTest extends TestCase
         $this->assertSame($blocker, app(UpdateGate::class)->blocker());
     }
 
-    public function test_frases_da_auditoria(): void
+    public function test_detalhe_na_auditoria(): void
     {
-        $text = fn (AuditAction $a, array $detail = []): string => AuditLogText::sentence(new AuditLog(['action' => $a->value, 'actor_label' => 'Ana', 'subject' => '0.2.0', 'detail' => $detail]));
+        $text = fn (AuditAction $a, array $detail = []): string => AuditLogText::detail(new AuditLog(['action' => $a->value, 'actor_label' => 'Ana', 'subject' => '0.2.0', 'detail' => $detail]));
 
-        $this->assertSame('Ana pediu a atualização para 0.2.0', $text(AuditAction::UpdateRequested));
-        $this->assertSame('Atualização para 0.2.0 concluída, pedida por Ana.', $text(AuditAction::UpdateSucceeded));
-        $this->assertSame('Atualização para 0.2.0 desfeita, pedida por Ana. Voltou.', $text(AuditAction::UpdateReverted, ['message' => 'Voltou.']));
-        $this->assertSame('Atualização para 0.2.0 falhou, pedida por Ana. Erro.', $text(AuditAction::UpdateFailed, ['message' => 'Erro.']));
+        $this->assertSame('0.2.0', $text(AuditAction::UpdateRequested));
+        $this->assertSame('0.2.0', $text(AuditAction::UpdateSucceeded));
+        $this->assertSame('0.2.0 · Voltou.', $text(AuditAction::UpdateReverted, ['message' => 'Voltou.']));
+        $this->assertSame('0.2.0 · Erro.', $text(AuditAction::UpdateFailed, ['message' => 'Erro.']));
         $this->assertSame('Configurações', AuditAction::UpdateFailed->group());
     }
 }
