@@ -150,7 +150,7 @@ class Ticket extends Model
     }
 
     /**
-     * As atrasadas cujo alerta este usuário recebe: as que contam para ele (`slaOverdueFor`), menos as silenciadas. Alimenta a faixa, o som
+     * As atrasadas cujo alerta este usuário recebe: as que cabe a ele responder (`answerableBy`), menos as silenciadas. Alimenta a faixa, o som
      * repetido e a "mais atrasada" do sino.
      *
      * @param  Builder<Ticket>  $query
@@ -165,12 +165,13 @@ class Ticket extends Model
     /**
      * As atrasadas que contam para este usuário, silenciadas ou não: o número do menu, da barra do celular e do aviso da Fila, e só ele.
      * Mudar aqui quem conta (o supervisor, por exemplo) não mexe no sino nem na faixa.
+     * O `visibleTo` tira o em atendimento sem responsável e sem setor: o atendente não pode abrir, e o "Ver" levaria a nada.
      *
      * @param  Builder<Ticket>  $query
      */
     protected function scopeSlaOverdueFor(Builder $query, User $user): void
     {
-        $query->slaOverdue(now())->answerableBy($user);
+        $query->slaOverdue(now())->visibleTo($user)->answerableBy($user);
     }
 
     /**

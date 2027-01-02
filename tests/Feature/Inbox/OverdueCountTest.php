@@ -68,6 +68,7 @@ class OverdueCountTest extends TestCase
                 'silenciada' => ['sla_alarm_muted_at' => now()],
                 'fora dos meus setores' => ['sector_id' => $this->other->id],
                 'sem setor' => ['sector_id' => null],
+                'aberta pelo celular' => ['status' => TicketStatus::EM_ATENDIMENTO, 'sector_id' => null],
                 'na automação' => ['status' => TicketStatus::PENDENTE, 'sector_id' => null],
                 'ainda no prazo' => ['sla_due_at' => now()->addMinute()],
             },
@@ -98,6 +99,7 @@ class OverdueCountTest extends TestCase
             'silenciada' => ['silenciada', 1, 0],
             'fora dos meus setores' => ['fora dos meus setores', 0, 0],
             'sem setor' => ['sem setor', 1, 1],
+            'em atendimento sem responsável nem setor, que o atendente não abre' => ['aberta pelo celular', 0, 1],
             'na automação' => ['na automação', 0, 0],
             'ainda no prazo' => ['ainda no prazo', 0, 0],
         ];
