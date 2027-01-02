@@ -129,7 +129,7 @@
             @if ($closed->isEmpty())
                 @if ($searching)
                     <x-empty-state compact icon="magnifying-glass" title="Nada por aqui" :description="'Nada encontrado para «'.trim($search).'».'">
-                        <x-slot:action><flux:button size="sm" variant="filled" wire:click="clearFilters">Limpar filtro</flux:button></x-slot:action>
+                        <x-slot:action><flux:button size="sm" variant="filled" wire:click="clearFilters">Limpar busca e filtros</flux:button></x-slot:action>
                     </x-empty-state>
                 @else
                     <x-empty-state compact icon="archive-box" title="Nenhuma conversa encerrada nos últimos 7 dias." />
@@ -150,7 +150,7 @@
         @if ($list->isEmpty())
             @if ($searching || $tagId !== null || $botOn)
                 <x-empty-state compact icon="magnifying-glass" title="Nada por aqui" :description="$searching ? 'Nada encontrado para «'.trim($search).'».' : 'Nenhuma conversa com este filtro.'">
-                    <x-slot:action><flux:button size="sm" variant="filled" wire:click="clearFilters">Limpar filtro</flux:button></x-slot:action>
+                    <x-slot:action><flux:button size="sm" variant="filled" wire:click="clearFilters">Limpar busca e filtros</flux:button></x-slot:action>
                 </x-empty-state>
             @else
                 <x-empty-state compact icon="inbox" title="Ninguém esperando" />

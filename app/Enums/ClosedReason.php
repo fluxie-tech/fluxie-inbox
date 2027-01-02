@@ -25,6 +25,18 @@ enum ClosedReason: string
     /** O motivo nas telas do atendente, que dizem "conversa"; Relatórios e Auditoria ficam com o `label()`. */
     public function screenLabel(): string
     {
-        return $this === self::MESCLADO ? 'Mesclada em outra conversa do mesmo cliente' : $this->label();
+        return match ($this) {
+            self::MANUAL => 'Encerrada por atendente',
+            self::INATIVIDADE => 'Encerrada por inatividade',
+            self::MESCLADO => 'Mesclada em outra conversa do mesmo cliente',
+            self::BOT => 'Encerrada pela Automação',
+            self::IMPORTADO => $this->label(),
+        };
+    }
+
+    /** O texto já diz "Encerrada": ao lado do estado, a palavra repetiria. */
+    public function saysClosed(): bool
+    {
+        return in_array($this, [self::MANUAL, self::INATIVIDADE, self::BOT], true);
     }
 }

@@ -19,6 +19,7 @@
     // O `content-visibility: auto` do card tira o conteúdo dele da árvore de acessibilidade enquanto está fora da tela: o nome do botão não pode depender dos filhos.
     // Os minutos ficam fora do nome: ele é escrito uma vez, e o número andaria só na tela.
     $cardLabel = implode(', ', array_filter([$item->contact->label(), ...($closedCard ? ['encerrada'] : [mb_lcfirst($waitText), mb_lcfirst($owner), $sector])]));
+    $autoClosed = $closedCard && $item->closeReason === null && $item->closed_reason?->saysClosed();
     $unreadCount = $closedCard ? 0 : (int) $item->getAttribute('unread');
     $cardLabel .= $unreadCount > 0 ? ', '.$unreadCount.' '.($unreadCount === 1 ? 'mensagem não lida' : 'mensagens não lidas') : '';
     $seenOnOpen = ! $closedCard && (int) $item->getAttribute('unread') > 0 && $item->isMineOrUnassigned(auth()->user());
@@ -44,9 +45,11 @@
                 <span data-testid="closed-card-time" class="shrink-0 whitespace-nowrap tabular-nums text-xs text-ink-3">{{ $item->closed_at?->timezone(config('app.display_timezone'))->format('d/m H:i') }}</span>
             </span>
             <span class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
-                <x-status-badge :status="$item->status" data-testid="card-status" />
+                <x-status-badge :status="$item->status" data-testid="card-status">{{ $autoClosed ? $item->closed_reason->screenLabel() : $item->status->label() }}</x-status-badge>
                 <span data-testid="card-protocol" class="shrink-0 font-mono text-xs text-ink-3">{{ $item->protocol }}</span>
-                <span class="truncate">{{ $item->closeReason?->name ?? $item->closed_reason?->screenLabel() }}</span>
+                @unless ($autoClosed)
+                    <span class="truncate">{{ $item->closeReason?->name ?? $item->closed_reason?->screenLabel() }}</span>
+                @endunless
             </span>
         </span>
     @else

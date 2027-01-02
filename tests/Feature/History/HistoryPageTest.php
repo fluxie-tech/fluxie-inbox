@@ -80,7 +80,7 @@ class HistoryPageTest extends TestCase
         $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
         $this->closed('Joana', ['closed_reason' => ClosedReason::INATIVIDADE]);
 
-        $this->page()->assertSee('Encerrado por atendente')->assertSee('Encerrado por inatividade');
+        $this->page()->assertSee('Encerrada por atendente')->assertSee('Encerrada por inatividade');
     }
 
     /** O elemento com esse `data-testid` na página renderizada, ou null. */

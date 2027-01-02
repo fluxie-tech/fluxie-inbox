@@ -105,7 +105,7 @@ class InboxQueueComponentTest extends TestCase
         $this->queue()->assertSee('Ninguém esperando')->assertDontSee('Nada por aqui');
     }
 
-    /** Filtro ou busca sem resultado diz "Nada por aqui" e "Limpar filtro" tira busca, etiqueta e botão da Automação de uma vez. */
+    /** Filtro ou busca sem resultado diz "Nada por aqui" e "Limpar busca e filtros" tira busca, etiqueta e botão da Automação de uma vez. */
     public function test_filtro_sem_resultado_diz_nada_por_aqui_e_limpar_filtro_desfaz_tudo(): void
     {
         $this->ticket('Alice Aberta');
@@ -115,6 +115,7 @@ class InboxQueueComponentTest extends TestCase
         $this->queue()->set('bot', true)->set('tagId', $tag->id)->set('search', 'zzz')
             ->assertSet('bot', true)
             ->assertSee('Nada por aqui')->assertDontSee('Ninguém esperando')
+            ->assertSeeText('Limpar busca e filtros')
             ->call('clearFilters')
             ->assertSet('search', '')->assertSet('tagId', null)->assertSet('bot', false)
             ->assertSee('Alice Aberta')->assertDontSee('Nada por aqui');

@@ -83,9 +83,17 @@ final class TicketEventText
         'contact_phone_changed' => 'corrigiu o número do contato',
     ];
 
-    /** Nas telas do atendente estes rótulos de `TYPES` trocam "ticket" e "SLA"; a Auditoria fica com `TYPES`. */
+    /** Nas telas do atendente estes rótulos de `TYPES` falam da conversa (feminino, sem "ticket" nem "SLA"); a Auditoria fica com `TYPES`. */
     private const SCREEN_NAMES = [
         'opened' => 'Conversa aberta',
+        'claimed' => 'Assumida',
+        'closed' => 'Encerrada',
+        'transferred' => 'Transferida',
+        'reassigned' => 'Reatribuída',
+        'merged' => 'Mesclada',
+        'reopened' => 'Reaberta',
+        'auto_close_paused' => 'Marcada para não fechar sozinha',
+        'auto_close_resumed' => 'Voltou a fechar sozinha',
         'sla_breached' => 'Conversa atrasada',
         'sla_alarm_muted' => 'Alarme de atraso silenciado',
         'sla_alarm_unmuted' => 'Alarme de atraso religado',

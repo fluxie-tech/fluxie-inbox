@@ -166,7 +166,7 @@ class Queue extends Component
         $this->dispatch('queue-focus-first', ticketId: app(TicketQueueQuery::class)->urgency($this->user())['oldest']?->id);
     }
 
-    /** "Limpar filtro" do estado vazio: busca, etiqueta e botão "Na automação" voltam ao padrão. */
+    /** "Limpar busca e filtros" do estado vazio: busca, etiqueta e botão "Na automação" voltam ao padrão. */
     public function clearFilters(): void
     {
         $this->search = '';

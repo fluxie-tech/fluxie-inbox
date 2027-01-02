@@ -140,7 +140,7 @@ final class TicketTimeline
 
     /**
      * "Ana transferiu de Comercial para Financeiro". Sem ator, o evento é do sistema (ou do cliente) e lê como rótulo:
-     * "Conversa atrasada (esperando desde …)", "Conversa aberta", "Encerrado por inatividade".
+     * "Conversa atrasada (esperando desde …)", "Conversa aberta", "Encerrada por inatividade".
      */
     public function sentence(TicketEvent $event): string
     {
