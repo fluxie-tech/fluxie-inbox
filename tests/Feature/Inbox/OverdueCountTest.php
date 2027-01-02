@@ -135,6 +135,53 @@ class OverdueCountTest extends TestCase
         $this->assertSame($expected, $this->countFor($this->user($role, $active)));
     }
 
+    /** @return array<string, array{string}> */
+    public static function quemOlha(): array
+    {
+        return array_map(fn (string $who): array => [$who], ['atendente' => 'atendente', 'atendente sem setor' => 'sem setor', 'supervisor' => 'supervisor', 'admin' => 'admin', 'inativo' => 'inativo']);
+    }
+
+    /** O cruzamento de estado, responsável, setor e alarme: o que conta é exatamente o atrasado da lista da pessoa que cabe a ela, e o "Ver" cai nele. */
+    #[DataProvider('quemOlha')]
+    public function test_toda_conversa_contada_esta_na_lista_da_pessoa(string $who): void
+    {
+        $viewer = match ($who) {
+            'atendente' => $this->me,
+            'sem setor' => User::factory()->create(),
+            'supervisor' => $this->user(UserRole::SUPERVISOR),
+            'admin' => $this->user(UserRole::ADMIN),
+            'inativo' => $this->user(UserRole::ATENDENTE, active: false),
+        };
+        $minutes = 0;
+
+        foreach (TicketStatus::cases() as $status) {
+            foreach ([null, $viewer->id, $this->colleague->id] as $owner) {
+                foreach ([null, $this->mine->id, $this->other->id] as $sector) {
+                    foreach ([null, now()] as $muted) {
+                        $this->overdue('sem responsável', ++$minutes)->forceFill([
+                            'status' => $status, 'assigned_user_id' => $owner, 'sector_id' => $sector, 'sla_alarm_muted_at' => $muted,
+                            'closed_at' => $status === TicketStatus::ENCERRADO ? now() : null,
+                        ])->save();
+                    }
+                }
+            }
+        }
+
+        $counted = Ticket::query()->slaOverdueFor($viewer)->pluck('id');
+        $queue = Livewire::actingAs($viewer)->test(Queue::class);
+        $seesAll = in_array($who, ['supervisor', 'admin'], true);
+        $listed = Ticket::query()->findMany($queue->get('drawnIds'))
+            ->filter(fn (Ticket $t): bool => $seesAll || $t->assigned_user_id === null || $t->assigned_user_id === $viewer->id)->pluck('id');
+
+        $this->assertEqualsCanonicalizing($listed->all(), $counted->all());
+        $this->assertSame($counted->count(), $this->countFor($viewer));
+        $this->assertSame($who === 'inativo', $counted->isEmpty());
+
+        if ($counted->isNotEmpty()) {
+            $queue->call('showOverdue')->assertDispatched('queue-focus-first', fn (string $event, array $params): bool => $counted->contains($params['ticketId']));
+        }
+    }
+
     public function test_a_de_colega_continua_marcada_atrasada_na_lista_e_o_tempo_do_aviso_nao_e_o_dela(): void
     {
         $this->overdue('de colega', minutes: 90);
