@@ -188,6 +188,13 @@ class SystemLogPageTest extends TestCase
         $this->assertSame(['Código: restore.failed · IP: —', 'Código: auth.logout · IP: 10.0.0.9'], $this->narrowLines($this->page()));
     }
 
+    public function test_linha_sob_o_detalhe_aparece_onde_as_colunas_codigo_e_ip_se_ocultam(): void
+    {
+        $this->log('auth.logout');
+
+        $this->assertNarrowLineReplaces(['Código', 'IP'], $this->page());
+    }
+
     public function test_trocar_o_filtro_volta_para_a_primeira_pagina(): void
     {
         foreach (range(1, 30) as $n) {

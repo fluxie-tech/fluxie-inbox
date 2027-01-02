@@ -42,4 +42,31 @@ trait ReadsTableRows
 
         return $lines;
     }
+
+    /**
+     * A faixa de largura em que a linha sob o Detalhe aparece (`faixa:block`) é a mesma em que cada coluna se oculta (`faixa:hidden`), no
+     * cabeçalho e na célula: com faixas diferentes, ou sem uma delas, o valor some ou aparece duas vezes.
+     *
+     * @param  list<string>  $columns
+     */
+    private function assertNarrowLineReplaces(array $columns, Testable $page): void
+    {
+        $table = HTMLDocument::createFromString($page->html(), LIBXML_NOERROR)->querySelector('table');
+        $range = fn (string $class, string $display): string => preg_match('/(?:^|\s)(\S+):'.$display.'(?:\s|$)/', $class, $match) === 1 ? $match[1] : 'sem faixa';
+
+        $line = (string) $table->querySelector('tbody tr [data-narrow-line]')->getAttribute('class');
+        $expected = $range($line, 'block');
+        $this->assertNotSame('sem faixa', $expected, 'a linha sob o Detalhe não aparece em largura nenhuma');
+        $this->assertMatchesRegularExpression('/(?:^|\s)hidden(?:\s|$)/', $line, 'a linha sob o Detalhe aparece também onde há colunas');
+
+        $headers = array_map(fn ($header): string => trim($header->textContent), iterator_to_array($table->querySelectorAll('thead th')));
+        foreach ($columns as $column) {
+            $position = array_search($column, $headers, true);
+            $this->assertIsInt($position, "coluna {$column}");
+
+            foreach (['cabeçalho' => 'thead th', 'célula' => 'tbody tr td'] as $part => $selector) {
+                $this->assertSame($expected, $range((string) $table->querySelectorAll($selector)->item($position)->getAttribute('class'), 'hidden'), "{$column}, {$part}");
+            }
+        }
+    }
 }

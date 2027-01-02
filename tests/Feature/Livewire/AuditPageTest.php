@@ -261,6 +261,13 @@ class AuditPageTest extends TestCase
         $this->assertSame(['Código: claimed'], $this->narrowLines($this->page()));
     }
 
+    public function test_linha_sob_o_detalhe_aparece_onde_a_coluna_codigo_se_oculta(): void
+    {
+        $this->event('claimed');
+
+        $this->assertNarrowLineReplaces(['Código'], $this->page());
+    }
+
     public function test_auditoria_vazia_diz_que_nao_ha_evento(): void
     {
         $this->page()->assertSee('Nenhum evento no período.');
