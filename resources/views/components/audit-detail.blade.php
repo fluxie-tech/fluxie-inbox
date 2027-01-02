@@ -7,12 +7,12 @@
 @endphp
 
 @if ($long)
-    <x-disclosure :open="false" class="border-t-0! py-0! text-sm break-words text-ink-2 [&>summary]:font-normal [&>summary]:text-ink-2">
+    <x-disclosure :open="false" class="border-t-0! py-0! text-sm wrap-anywhere text-ink-2 [&>summary]:font-normal [&>summary]:text-ink-2">
         <x-slot:title>{{ $head }}<span class="group-open:hidden">…</span></x-slot:title>
         {{ mb_substr($detail, mb_strlen($head)) }}
     </x-disclosure>
 @else
-    <span class="text-sm break-words text-ink-2">{{ $detail }}</span>
+    <span class="text-sm wrap-anywhere text-ink-2">{{ $detail }}</span>
 @endif
 {{-- De 1024 a 1279 px as colunas Código e IP se ocultam e os valores ficam aqui. `display: none` nas outras larguras: cada valor é lido uma vez só. --}}
 <span class="hidden font-mono text-xs break-words text-ink-2 lg:max-xl:block"><span class="sr-only">Código: </span>{{ $code }}@if ($ip !== null) · <span class="sr-only">IP: </span>{{ $ip }}@endif</span>

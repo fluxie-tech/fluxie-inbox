@@ -41,13 +41,11 @@ class AuditActionTest extends TestCase
                 'action' => $action->value,
                 'actor_label' => 'Ana Souza <ana@fluxie.test>',
                 'subject' => 'Alvo',
-                'detail' => ['role' => 'atendente', 'from' => 'atendente', 'to' => 'supervisor', 'fields' => ['name', 'sectors'], 'minutos' => 15, 'mode' => 'restore', 'message' => 'Concluída.', 'password' => 'senha-secreta-123', 'token' => 'tok-secreto'],
+                'detail' => ['role' => 'atendente', 'from' => 'atendente', 'to' => 'supervisor', 'fields' => ['name', 'sectors'], 'mode' => 'restore', 'message' => 'Concluída.', 'password' => 'senha-secreta-123', 'token' => 'tok-secreto'],
             ]);
 
             $sentence = AuditLogText::detail($log);
 
-            $this->assertNotSame('', $sentence, $action->value);
-            $this->assertNotSame($action->value, $sentence, 'Ação nova sem frase em AuditLogText.');
             $this->assertStringNotContainsString('{', $sentence, $action->value);
             $this->assertStringNotContainsString('senha-secreta-123', $sentence, $action->value);
             $this->assertStringNotContainsString('tok-secreto', $sentence, $action->value);

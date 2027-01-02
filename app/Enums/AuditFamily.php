@@ -45,7 +45,7 @@ enum AuditFamily: string
     {
         [$icon, $tone] = match ($code) {
             'sla_breached', AuditAction::RestoreFailed->value, AuditAction::UpdateFailed->value => ['exclamation-triangle', 'danger'],
-            AuditAction::LoginFailed->value, AuditAction::CspViolation->value, AuditAction::UpdateReverted->value => ['exclamation-triangle', 'warn'],
+            AuditAction::LoginFailed->value, AuditAction::UpdateReverted->value => ['exclamation-triangle', 'warn'],
             default => match (self::of($code)) {
                 self::Ticket => ['arrows-right-left', 'accent'],
                 self::Automation => ['cpu-chip', 'bot'],
