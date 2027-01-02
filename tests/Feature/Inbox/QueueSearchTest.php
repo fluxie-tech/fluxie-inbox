@@ -45,7 +45,7 @@ class QueueSearchTest extends TestCase
 
     public function test_a_fila_tem_o_campo_de_busca(): void
     {
-        $this->page()->assertSee('Buscar por nome, telefone ou protocolo');
+        $this->page()->assertSee('Buscar cliente por nome, telefone ou protocolo');
     }
 
     public function test_acha_pelo_nome_parcial_sem_diferenciar_maiuscula(): void
@@ -84,8 +84,8 @@ class QueueSearchTest extends TestCase
     {
         $this->pair();
 
-        $this->page()->set('search', 'zzz')->assertSee('Nada encontrado para «zzz».')->assertDontSee('Nenhum ticket por aqui.');
-        $this->page()->set('tab', 'encerrados')->set('search', 'zzz')->assertSee('Nada encontrado para «zzz».')->assertDontSee('Nenhum ticket encerrado');
+        $this->page()->set('search', 'zzz')->assertSee('Nada encontrado para «zzz».')->assertDontSee('Nenhuma conversa com este filtro.');
+        $this->page()->set('tab', 'encerrados')->set('search', 'zzz')->assertSee('Nada encontrado para «zzz».')->assertDontSee('Nenhuma conversa encerrada');
         $this->page()->assertSee('Maria Souza')->assertDontSee('Nada encontrado');
     }
 

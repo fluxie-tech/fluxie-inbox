@@ -105,7 +105,7 @@ class NewConversationModalTest extends TestCase
             ->assertSee('Financeiro')
             ->assertDontSee('Diretoria');
 
-        $screen->set('sectorId', $foreign->id)->set('text', 'Olá')->call('submit')->assertSet('failure', 'Escolha um setor que receba tickets e que você atenda.');
+        $screen->set('sectorId', $foreign->id)->set('text', 'Olá')->call('submit')->assertSet('failure', 'Escolha um setor que receba conversas e que você atenda.');
 
         $this->assertSame(0, Ticket::query()->count());
     }

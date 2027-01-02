@@ -34,7 +34,7 @@ class StatusBadgeTest extends TestCase
 
     public function test_renderiza_o_texto_do_enum(): void
     {
-        $this->blade('<x-status-badge :status="$status" />', ['status' => TicketStatus::AGUARDANDO])->assertSeeText('Aguardando');
+        $this->blade('<x-status-badge :status="$status" />', ['status' => TicketStatus::AGUARDANDO])->assertSeeText('Para assumir');
     }
 
     public function test_slot_vence_o_rotulo_do_enum_e_vale_sem_enum(): void

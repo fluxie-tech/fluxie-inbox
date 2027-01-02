@@ -56,7 +56,7 @@ class WaitLabelTest extends TestCase
     {
         $now = CarbonImmutable::parse('2026-11-07 12:00:00');
 
-        $this->assertSame('13 min · SLA 15 min', WaitLabel::narrow($now->subMinutes(13), $now).WaitLabel::slaSuffix(15));
+        $this->assertSame('13 min · prazo 15 min', WaitLabel::narrow($now->subMinutes(13), $now).WaitLabel::slaSuffix(15));
         $this->assertSame('2 h', WaitLabel::narrow($now->subHours(2), $now).WaitLabel::slaSuffix(null));
     }
 }

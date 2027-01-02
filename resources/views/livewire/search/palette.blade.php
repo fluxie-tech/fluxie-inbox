@@ -6,7 +6,7 @@
 
     <div id="palette-list" data-palette-list role="listbox" aria-label="Resultados" class="max-h-80 space-y-3 overflow-y-auto p-2">
         @php($index = 0)
-        @foreach (['tickets' => 'Tickets', 'contacts' => 'Contatos', 'actions' => 'Ações'] as $group => $title)
+        @foreach (['tickets' => 'Conversas', 'contacts' => 'Contatos', 'actions' => 'Ações'] as $group => $title)
             @if ($results[$group] !== [])
                 <div role="group" aria-label="{{ $title }}">
                     <p aria-hidden="true" class="px-3 pb-1 text-xs font-medium text-ink-3">{{ $title }}</p>

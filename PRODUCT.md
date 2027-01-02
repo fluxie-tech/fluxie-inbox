@@ -46,7 +46,7 @@ Sucesso: nenhum cliente esquecido na fila, atendente respondendo sem atrito e o 
 
 - Interface toda em português do Brasil.
 - Terminologia: "Automação" (nunca "Bot" na interface; no código segue `bot`), "Fila", "Histórico", "Contatos", "Relatórios",
-  "Auditoria", "Configuração", "protocolo", "setor", "etiqueta", "resposta rápida", "nota privada".
+  "Auditoria", "Configuração", "protocolo", "setor", "etiqueta", "resposta rápida", "nota privada". Nas telas do atendente, "conversa" (nunca "ticket") e "atrasada" (nunca "SLA estourado").
 - Stack fixa: Laravel 13, Livewire 4, Flux 2 (versão grátis antes de componente próprio), Tailwind 4, PostgreSQL, Redis.
 - Política de segurança de conteúdo (CSP) ativa; nada de chamada a serviço de terceiros sem decisão do dono.
 - Regras de botão em `docs/ui-botoes.md`: `danger` e vermelho só para ação destrutiva, SLA estourado e erro.

@@ -4,12 +4,11 @@ namespace App\Support;
 
 use App\Models\Tag;
 use App\Models\Ticket;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
- * @phpstan-type QueueData array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, tabCounts: array{aguardando: int, meus: int, automacao: int}, urgency: array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}, showSector: bool, showChannel: bool}
+ * @phpstan-type QueueData array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, tabCounts: array{aguardando: int, meus: int, automacao: int}, urgency: array{overdue: int, oldest: ?Ticket}}
  *
  * Impressão do que a Fila desenha: se não mudou entre duas leituras, redesenhar daria o mesmo HTML. Só entram dados que o cartão e o
  * cabeçalho mostram; a presença do cliente fica fora, porque vive na store do navegador.
@@ -34,19 +33,15 @@ final class QueueDigest
             $tickets,
             $data['tabCounts'],
             // O mais antigo entra como instante, não como minutos: o passar do tempo sozinho não muda o desenho gravado.
-            [$data['urgency']['waiting'], $data['urgency']['overdue'], $data['urgency']['oldestSince']?->toIso8601String()],
+            [$data['urgency']['overdue'], $data['urgency']['oldest']?->waiting_since?->toIso8601String()],
             TagList::visible($data['contactTags']),
             TagList::visible($data['ticketTags']),
-            $data['showSector'],
-            $data['showChannel'],
         ]));
     }
 
     /** @return list<mixed> */
     private static function ticket(Ticket $t): array
     {
-        $channel = $t->channel;
-
         return [
             $t->id,
             $t->status->value,
@@ -61,11 +56,10 @@ final class QueueDigest
             $t->opened_at->toIso8601String(),
             $t->auto_close_paused_at?->toIso8601String(),
             $t->isSlaAlarmMuted(),
+            // O id junto do nome: o card diz "Com você" pelo responsável, e dois colegas podem ter o mesmo nome.
+            $t->assigned_user_id,
             $t->assignee?->name,
             $t->sector?->name,
-            [$channel?->id, $channel?->name, $channel?->phoneLabel(), $channel?->kind->value],
-            TagList::visible(TagList::sortedByName($t->contact->tags ?? new EloquentCollection)),
-            TagList::visible(TagList::sortedByName($t->tags)),
         ];
     }
 }

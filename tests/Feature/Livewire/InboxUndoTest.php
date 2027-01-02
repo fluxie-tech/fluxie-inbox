@@ -126,7 +126,7 @@ class InboxUndoTest extends TestCase
 
         $screen = $case === 'outro-id' ? $screen->call('undo', $eventId + 1) : $this->late($screen, $eventId);
 
-        $screen->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Não dá mais para desfazer: o ticket mudou.' && ($params['dataset']['variant'] ?? null) === 'warning' && ($params['duration'] ?? null) === 6000);
+        $screen->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Não dá mais para desfazer: a conversa mudou.' && ($params['dataset']['variant'] ?? null) === 'warning' && ($params['duration'] ?? null) === 6000);
 
         $this->assertSame($this->financeiro->id, $this->ticket->refresh()->sector_id);
         $this->assertSame($events, TicketEvent::query()->count());

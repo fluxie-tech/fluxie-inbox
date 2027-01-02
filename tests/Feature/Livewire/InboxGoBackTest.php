@@ -35,14 +35,14 @@ class InboxGoBackTest extends TestCase
         $second->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
 
         $screen = Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)
-            ->call('select', $first->id)->assertDontSee('Voltar ao ticket anterior')
-            ->call('select', $second->id)->assertSee('Voltar ao ticket anterior (2026-000801)');
+            ->call('select', $first->id)->assertDontSee('Voltar à conversa anterior')
+            ->call('select', $second->id)->assertSee('Voltar à conversa anterior (2026-000801)');
 
         $screen->call('goBack')->assertSet('ticketId', $first->id)->assertSet('previousTicketId', null)
-            ->assertDontSee('Voltar ao ticket anterior');
+            ->assertDontSee('Voltar à conversa anterior');
     }
 
-    /** Trocar de card na fila é navegação comum: a faixa "Voltar ao ticket anterior" não aparece. */
+    /** Trocar de card na fila é navegação comum: a faixa "Voltar à conversa anterior" não aparece. */
     public function test_trocar_entre_tickets_abertos_nao_mostra_voltar(): void
     {
         $first = $this->ticket('2026-000801');
@@ -50,7 +50,7 @@ class InboxGoBackTest extends TestCase
 
         Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)
             ->call('select', $first->id)->call('select', $second->id)
-            ->assertSet('previousTicketId', null)->assertDontSee('Voltar ao ticket anterior');
+            ->assertSet('previousTicketId', null)->assertDontSee('Voltar à conversa anterior');
     }
 
     public function test_link_com_ticket_mostra_o_aviso_e_o_rascunho_da_nova_conversa(): void
@@ -112,7 +112,7 @@ class InboxGoBackTest extends TestCase
         // Enquanto o atendente olhava o outro, o primeiro foi transferido para um setor que ele não atende.
         $first->update(['status' => TicketStatus::EM_ATENDIMENTO, 'sector_id' => Sector::factory()->create()->id, 'assigned_user_id' => User::factory()->create()->id]);
 
-        $screen->call('$refresh')->assertDontSee('Voltar ao ticket anterior')->call('goBack')
+        $screen->call('$refresh')->assertDontSee('Voltar à conversa anterior')->call('goBack')
             ->assertSet('ticketId', $second->id)->assertSet('previousTicketId', null);
     }
 

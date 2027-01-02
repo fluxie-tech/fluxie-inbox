@@ -72,6 +72,21 @@ class TicketDetailsBlocksTest extends TestCase
         ], $this->panelRows($html, 'details-ticket'));
     }
 
+    /** As etiquetas e o canal saíram do card da Fila: o painel é onde ficam, com o número quando há mais de um canal. */
+    public function test_painel_mostra_as_etiquetas_e_o_canal_com_o_numero_quando_ha_mais_de_um(): void
+    {
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO);
+        $ticket->channel->forceFill(['name' => 'Comercial', 'phone' => '5516999990000'])->save();
+        $ticket->tags()->attach(Tag::factory()->create(['name' => 'Orçamento']));
+        $ticket->contact->tags()->attach(Tag::factory()->contato()->create(['name' => 'Revenda']));
+        Channel::factory()->create(['waha_session' => 'segundo']);
+
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id);
+
+        $page->assertSee('Orçamento')->assertSee('Revenda');
+        $this->assertSame('Comercial · '.$ticket->channel->fresh()->phoneLabel(), $this->panelRows($page->html(), 'details-ticket')['Canal']);
+    }
+
     /** @return array<string, array{UserRole, bool, bool, TicketStatus, bool, bool}> */
     public static function sheetActions(): array
     {
@@ -112,11 +127,11 @@ class TicketDetailsBlocksTest extends TestCase
             return Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)->html();
         };
         $this->assertStringContainsString('Responder até', $sla(['waiting_since' => now()->subMinute(), 'sla_warn_at' => now()->addMinutes(30), 'sla_due_at' => now()->addHour()]));
-        $this->assertStringContainsString('SLA estourado', $sla(['waiting_since' => now()->subHours(2), 'sla_due_at' => now()->subHour()]));
+        $this->assertStringContainsString('Atrasada', $sla(['waiting_since' => now()->subHours(2), 'sla_due_at' => now()->subHour()]));
 
         $semPrazo = $sla(['waiting_since' => now()->subMinute(), 'sla_due_at' => null]);
         $this->assertStringNotContainsString('Responder até', $semPrazo);
-        $this->assertStringNotContainsString('SLA estourado', $semPrazo);
+        $this->assertStringNotContainsString('Atrasada', $semPrazo);
     }
 
     public function test_contato_em_linhas_rotuladas(): void
@@ -154,7 +169,7 @@ class TicketDetailsBlocksTest extends TestCase
         $this->assertSame(['Protocolo', 'Setor', 'Responsável', 'Canal', 'Aberto em', 'Encerrado em'], array_keys($this->panelRows($html, 'details-ticket')));
         $this->assertSame($ticket->contact->phoneLabel(), $this->panelRows($html, 'details-contact')['Telefone']);
 
-        foreach (['Responder até', 'SLA estourado', 'Transferir', 'Encerrar'] as $soDaInbox) {
+        foreach (['Responder até', 'Atrasada', 'Transferir', 'Encerrar'] as $soDaInbox) {
             $this->assertStringNotContainsString($soDaInbox, $html);
         }
     }

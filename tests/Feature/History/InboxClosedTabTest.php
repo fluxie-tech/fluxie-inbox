@@ -19,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InboxClosedTabTest extends TestCase
@@ -50,6 +51,31 @@ class InboxClosedTabTest extends TestCase
             'closed_at' => now()->subHour(),
             'sector_id' => $this->mine->id,
         ], $override));
+    }
+
+    /** @return array<string, array{?ClosedReason, bool, string, string}> motivo automático, se há motivo escolhido, o texto da faixa e o do card */
+    public static function motivos(): array
+    {
+        return [
+            'motivo escolhido' => [ClosedReason::MANUAL, true, 'Encerrada · Resolvido.', 'Encerrada 2026-000777 Resolvido'],
+            'por atendente, sem motivo escolhido' => [ClosedReason::MANUAL, false, 'Encerrada por atendente.', 'Encerrada por atendente 2026-000777'],
+            'por inatividade' => [ClosedReason::INATIVIDADE, false, 'Encerrada por inatividade.', 'Encerrada por inatividade 2026-000777'],
+            'pela Automação' => [ClosedReason::BOT, false, 'Encerrada pela Automação.', 'Encerrada pela Automação 2026-000777'],
+            'mesclada' => [ClosedReason::MESCLADO, false, 'Encerrada · Mesclada em outra conversa do mesmo cliente.', 'Encerrada 2026-000777 Mesclada em outra conversa do mesmo cliente'],
+            'sem motivo gravado' => [null, false, 'Encerrada.', 'Encerrada 2026-000777'],
+        ];
+    }
+
+    /** Com motivo automático a faixa e o card não repetem "Encerrada". */
+    #[DataProvider('motivos')]
+    public function test_faixa_e_card_dizem_o_encerramento_uma_vez_so(?ClosedReason $reason, bool $chosen, string $banner, string $card): void
+    {
+        $ticket = $this->closed('Maria', ['closed_reason' => $reason, 'protocol' => '2026-000777', 'close_reason_id' => $chosen ? CloseReason::query()->where('name', 'Resolvido')->value('id') : null]);
+        $text = fn (string $html): string => trim((string) preg_replace('/\s+/', ' ', strip_tags($html)));
+
+        $this->assertStringContainsString('> '.$banner.' Se o cliente', '> '.strstr($text($this->inbox()->call('select', $ticket->id)->html()), $banner));
+        $this->assertSame(1, preg_match('/data-card="closed".*?<\/button>/s', $this->queue()->set('tab', 'encerrados')->html(), $found));
+        $this->assertStringEndsWith(now()->subHour()->timezone(config('app.display_timezone'))->format('d/m H:i').' '.$card, $text('<'.$found[0]));
     }
 
     private function inbox(?User $user = null): Testable

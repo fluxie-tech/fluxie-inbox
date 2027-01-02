@@ -130,7 +130,7 @@ class Ticket extends Model
 
     /**
      * Vencido agora: esperando resposta humana e já passou do vencimento do SLA. A única definição, usada pelo cartão e pela lista
-     * de Relatórios, pela faixa de alerta e pelo selo da barra lateral.
+     * de Relatórios, pela faixa de alerta, pelo selo do menu e pelo aviso da Fila.
      *
      * @param  Builder<Ticket>  $query
      */
@@ -150,17 +150,38 @@ class Ticket extends Model
     }
 
     /**
-     * Tickets com SLA estourado cujo alerta este usuário recebe: a regra de AlertRecipients::sla() vista do outro lado
-     * (o responsável, ou a fila quando não há responsável; supervisor e admin, todos). Alimenta a faixa, o som repetido e o selo do menu.
+     * As atrasadas cujo alerta este usuário recebe: as que cabe a ele responder (`answerableBy`), menos as silenciadas. Alimenta a faixa, o som
+     * repetido e a "mais atrasada" do sino.
      *
      * @param  Builder<Ticket>  $query
      */
     protected function scopeSlaBreachedFor(Builder $query, User $user): void
     {
         // Silenciado (até a próxima resposta) não conta: a faixa some e o som repetido para para todos.
-        $query->slaOverdue(now())
+        $query->slaOverdue(now())->answerableBy($user)
             ->where(fn (Builder $q) => $q->whereNull('sla_alarm_muted_at')->orWhereColumn('sla_alarm_muted_at', '<', 'sla_due_at'));
+    }
 
+    /**
+     * As atrasadas que contam para este usuário, silenciadas ou não: o número do menu, da barra do celular e do aviso da Fila, e só ele.
+     * Mudar aqui quem conta (o supervisor, por exemplo) não mexe no sino nem na faixa.
+     * O `visibleTo` tira o em atendimento sem responsável e sem setor: o atendente não pode abrir, e o "Ver" levaria a nada.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    protected function scopeSlaOverdueFor(Builder $query, User $user): void
+    {
+        $query->slaOverdue(now())->visibleTo($user)->answerableBy($user);
+    }
+
+    /**
+     * De quem é a vez de responder: o responsável ou, sem responsável, a fila dos setores da pessoa (ou sem setor); supervisor e admin, todos;
+     * inativo, nenhum. É a regra de AlertRecipients::sla() vista do outro lado.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    protected function scopeAnswerableBy(Builder $query, User $user): void
+    {
         if (! $user->active) {
             $query->whereRaw('false');
         }

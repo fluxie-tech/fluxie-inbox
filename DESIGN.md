@@ -200,8 +200,8 @@ modo compacto da Fila.
 O **diferencial é a urgência**:
 
 - a Fila abre em “Mais urgente” (quem espera resposta há mais tempo vem primeiro);
-- o topo da Fila mostra quantos esperam, quantos passaram do SLA e qual é a espera mais antiga;
-- o tempo de espera de cada card é a informação mais forte da tela: colorido pelo SLA e sempre com número.
+- o topo da Fila avisa em texto quantas conversas estão atrasadas e há quanto tempo, e o menu mostra o mesmo número;
+- o estado e o tempo de espera de cada card são a informação mais forte da tela: "Atrasada · 40 min", em texto, com a cor do prazo.
 
 Três papéis usam o mesmo painel:
 
@@ -306,14 +306,15 @@ build e o app os serve de `public/build`, então o navegador não consulta servi
   Hora, data, telefone e contador usam Onest com `tabular-nums`. A exceção é o rótulo da nota privada (`note.blade.php`),
   em mono, caixa-alta e 12 px. Nunca para texto corrido.
 - **The Twelve Floor Rule.** O piso é 12 px (`text-xs`). `ViewConventionsTest` recusa `text-[10px]`, `text-[11px]` e afins.
-- **The Quiet Caps Rule.** Caixa-alta com `tracking-wide` (ou `tracking-wider`) só em título de seção pequena (divisor "Já respondidos", blocos do
+- **The Quiet Caps Rule.** Caixa-alta com `tracking-wide` (ou `tracking-wider`) só em título de seção pequena (divisor "Já respondidas", blocos do
   editor da Automação, seções da ficha do contato). Não vai em título de página nem de painel.
 - O rótulo de autor da bolha (`author-line`) é texto comum de 12 px em 600, não mono.
 
 ## Layout
 
 - **Desktop (a partir de `lg`, 1024 px):**
-  - Menu lateral `flux:sidebar` de 240 px (`w-60`), recolhível por `flux:sidebar.collapse` para um trilho de ícones.
+  - Menu lateral `flux:sidebar` de 240 px (`w-60`), recolhível por `flux:sidebar.collapse` para um trilho de 84 px em que
+    cada ícone mantém o nome embaixo (regras em `app.css` sobre os `data-flux-*`: o Flux não tem opção para isso).
   - Inbox em colunas (`inbox.blade.php`): Fila em `clamp(320px, 22vw, 420px)`, conversa flexível e, a partir de `xl`
     (1280 px), os detalhes em 320 px (`--details-w`), que o botão "Detalhes" mostra ou esconde. De `lg` a `xl`, Detalhes
     abre em tela cheia por cima da conversa; abaixo de `lg`, como folha.
@@ -419,7 +420,7 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
 - Fila (`queue-flip.js`): o servidor decide SE anima, em `Queue::$animate` (`App\Support\ListChange`: entrou + saiu + trocou de
   lugar; quem manteve a ordem relativa não conta): de 1 a 20 mudanças. Fica falso no primeiro desenho, com 0 mudanças (abrir um
   ticket só muda o destaque) e com mais de 20. O navegador decide o QUANDO: sem reduced-motion e com a aba à vista (aba escondida
-  troca seca). Só os cards a até 160 px da área visível e o divisor "Já respondidos" deslizam; os longe e os da aba Encerrados
+  troca seca). Só os cards a até 160 px da área visível e o divisor "Já respondidas" deslizam; os longe e os da aba Encerrados
   trocam secos, então o custo não cresce com a lista.
 - O card que sai deixa um fantasma (clone inerte, sem clique, na camada `[data-queue-ghosts]`, `wire:ignore`) que encolhe
   (`scaleY`) e esmaece; o que entra faz o inverso; o Desfazer devolve o card com a mesma entrada. Uma troca seca no meio de uma
@@ -466,7 +467,7 @@ código já tinha, registrado pela sessão.
 
 Quanto maior o objeto, maior o canto (tokens `--radius-*`):
 
-- `xs` 4: etiqueta de contato, setor no card, tempo de espera e esqueleto;
+- `xs` 4: etiqueta de contato, tempo de espera e esqueleto;
 - `sm` 8: botão `xs`, item de menu e item do segmentado;
 - `md` 10: botão, campo e trilho do segmentado;
 - `lg` 14: menu, popover, bolha e cartão de escolha dos modais;
@@ -492,32 +493,37 @@ Só `flux:button` (`docs/ui-botoes.md`; `<button>` cru só para gatilho interno,
 
 ### Fila (signature)
 
-O cabeçalho (`livewire/inbox/queue.blade.php`) tem três linhas:
+O cabeçalho (`livewire/inbox/queue.blade.php`) é para quem está começando: cada controle tem nome, e o avançado fica a um clique.
 
-1. "Fila", o resumo de urgência em texto (fora do SLA, esperando e espera mais antiga; "fora do SLA" é um botão que leva ao
-   primeiro card), o botão de densidade e "Nova conversa".
-2. Busca, filtro de etiqueta (`x-popover`), o botão "Na automação" (`cpu-chip`, o texto "Automação" e a contagem, com
-   `aria-pressed`, só em Todos e Aguardando e só com alguém lá) e o botão de ordem (`fire` para mais urgente, `clock` para
-   mais recente). "Nova conversa" usa o ícone `plus`.
-- No celular, rolando a lista para baixo, as linhas 1 e 2 e o "Nova conversa" flutuante saem do caminho (ficam as abas);
+1. "Fila" e "Nova conversa", com nome. Abaixo de `lg` o título está na barra superior e o botão flutua, também com nome.
+2. O aviso "2 atrasadas · há 40 min" com "Ver", só com alguma atrasada. "Ver" abre Todas em "Mais urgente" e leva o foco à
+   que espera há mais tempo entre as contadas. O leitor de tela é avisado só quando a contagem muda.
+3. Busca ("Buscar cliente") e o botão "Filtros" (`x-popover`), com etiqueta, "Só na automação" (só em Todas e Para assumir, e só com
+   alguém lá), ordem e tamanho da lista.
+4. Os filtros ligados (etiqueta e automação), cada um com o seu X, e "Limpar filtros", que não mexe na busca. O botão mostra quantos
+   são. Ordem e tamanho são preferências da conta: não contam nem são limpas. Em Encerradas a etiqueta não filtra e não aparece.
+5. As abas, em segmentado: Todas, Para assumir, Minhas e Encerradas. O número de Minhas conta as que esperam a resposta da pessoa; a
+   lista mostra também as já respondidas.
+
+- No celular, rolando a lista para baixo, o aviso, a busca e o "Nova conversa" saem do caminho (ficam os filtros ligados e as abas);
   rolando para cima, voltam (`queue-scroll.js`). Com texto na busca, o cabeçalho fica.
-3. As abas, em segmentado: Todos, Aguardando, Meus e Encerrados.
+- **Conta de atrasadas:** uma só no aviso, no menu e na barra do celular (`Ticket::slaOverdueFor`): as da pessoa e as sem responsável que
+  ela vê; supervisor e admin, todas. Silenciar cala o sino, não tira do número. A de um colega fica marcada no card, mas não conta.
 
-A ordem padrão é "mais urgente". Em Encerrados e com "Na automação" ligado a ordem fica desabilitada, e o motivo vai no
-nome acessível. Na ordem urgente, o divisor "Já respondidos · aguardam o cliente" separa quem já recebeu resposta.
+A ordem padrão é "mais urgente". Em Encerradas e com "Só na automação" ligado a ordem fica desabilitada, com o motivo escrito
+embaixo. Na ordem urgente, o divisor "Já respondidas · aguardam o cliente" separa quem já recebeu resposta.
 
 O card (`queue-card.blade.php`) tem três linhas:
 
-- nome e tempo de espera, em quatro estados (ok, perto, estourou e respondido), cada um com ícone e número ou texto;
+- nome e estado em texto: "Atrasada · 40 min", "Vence logo · 26 min", "Esperando · 14 min", "Respondido" ou "Na automação";
 - prévia (em `ink` com não lidas, em `ink-2` sem) e o selo de não lidas; com rascunho guardado no navegador, a prévia vira
   "Rascunho: ..." (`card-draft.js`). O nome fica em 600 só com não lidas (500 sem);
-- selo de estado, setor, até 2 etiquetas e "+N", cadeado, alarme silenciado e o responsável ("Você" quando é a pessoa).
+- de quem é a vez e o setor: "Para assumir · SAC", "Com você · Financeiro", "Com Camila · SAC" ou "Sem ação sua agora" (Automação);
+  e, à direita, cadeado e alarme silenciado.
 
-O card aberto (`aria-current`) fica em `muted` com barra `accent` de 3 px à esquerda. O modo compacto é uma linha só,
-de 44 px,
-e o selo de não lidas continua. Pela largura do card: a partir de `@md` (448 px) duas etiquetas e "+N"; de `@xs` (320 px,
-o celular) o estado em texto, uma etiqueta e "+N"; abaixo, só o ícone do estado e um "+N". O ícone do canal no avatar só
-aparece com mais de um canal.
+Etiquetas e canal ficam nos Detalhes da conversa. O card aberto (`aria-current`) fica em `muted` com barra `accent` de 3 px à
+esquerda. O modo compacto é uma linha só, de 44 px, com nome, estado e não lidas; em card com menos de 384 px o estado desce para uma
+segunda linha, para o nome continuar legível.
 
 ### Conversa (signature)
 
@@ -555,8 +561,7 @@ aparece com mais de um canal.
 
 - `x-tag-chip`: etiqueta de contato retangular (4 px) e cheia; etiqueta de conversa em pílula com contorno. A cor é uma das
   12 `.tag-*`.
-- `x-status-badge`: pílula com ponto e texto, no tom do `TicketStatus::tone()`. Em contêiner estreito (`icon-only-narrow`) o
-  ponto dá lugar ao ícone `TicketStatus::icon()` e o texto fica só para o leitor de tela.
+- `x-status-badge`: pílula com ponto e texto, no tom do `TicketStatus::tone()`.
 - `x-unread-badge`: pílula `accent` com o número ("99+" acima de 99) e texto para o leitor de tela.
 
 ### Cards / Containers
@@ -588,6 +593,8 @@ marcado sobe para `surface` com `shadow-1`.
 
 - **Menu lateral:** `flux:sidebar` com a marca da empresa no topo, "Buscar Ctrl K", os destinos de `App\Support\Navigation` e
   o item ativo em `surface` com borda `line`. A lista é a mesma da barra inferior no celular.
+  A Fila leva o selo "2 atrasadas"; recolhido, o número vai sobre o ícone. O nome e o papel da pessoa ficam só no rodapé (recolhido, o
+  avatar com "Conta").
   No toque (iPad com o menu lateral) cada item tem 44 px. "Configuração" abre a última tela de Configuração aberta na sessão
   (`RememberSettingsPage`), ou a primeira que a pessoa vê.
 - **Busca Ctrl+K** (`livewire/search/palette.blade.php`): `<dialog>` com combobox e três grupos: Tickets, Contatos e Ações.
@@ -639,7 +646,7 @@ marcado sobe para `surface` com `shadow-1`.
 ### Acessibilidade
 
 - **Alvos:** 24 px no mouse (WCAG 2.5.8). No toque (`@media (hover: none)`, no fim do `app.css`) o botão `sm` e os de ícone
-  vão a 44 px, e os pequenos (`xs`, `.urg-overdue`, o menu e o reenvio da bolha, os botões do player de áudio) ganham a área
+  vão a 44 px, e os pequenos (`xs`, `.queue-overdue-open`, o menu e o reenvio da bolha, os botões do player de áudio) ganham a área
   de 44 por um `::before` transparente, sem mudar o desenho. O blade não troca `size` para o toque. A exceção é o
   segmentado, com trilho de 44 e itens de 40 (`docs/ui-botoes.md`).
   Opção de lista (`x-tag-picker`, paleta Ctrl+K, "Ações da mensagem", cartões de rádio dos modais, item do `flux:menu`) cresce de
@@ -647,14 +654,14 @@ marcado sobe para `surface` com `shadow-1`.
 - **Foco:** anel de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo (`:focus-visible`, em `@layer
   base`),
   sem transição. No card da Fila o anel fica por dentro.
-- **Estado nunca só por cor:** o selo de estado tem texto (e ícone no contêiner estreito); o tempo de espera tem ícone e
-  número; o botão ligado leva `aria-pressed` ("Na automação", densidade da Fila); o cartão escolhido em Encerrar e
+- **Estado nunca só por cor:** o selo de estado tem texto; o tempo de espera tem ícone e
+  número; o botão ligado leva `aria-pressed` ("Só na automação", ordem da Fila); o cartão escolhido em Encerrar e
   Transferir tem o rádio nativo visível; na Cor do sistema o rádio é invisível e por isso o cartão leva um check.
 - **Alto contraste (`forced-colors`):** o cartão escolhido ganha contorno de 4 px `Highlight`
   (`forced-colors:has-checked:outline-4`) em Encerrar, Transferir, Cor do sistema e nos cartões de tema de Aparência. Em Encerrar e Transferir não há check,
   porque o rádio nativo já mostra a escolha. O esqueleto ganha contorno (ver Carregamento).
 - **Movimento:** `prefers-reduced-motion: reduce` zera animação e transição (ver Motion).
-- **Leitor de tela:** mudança de estado vai em região `role="status"` que já existia no DOM (o aviso de "fora do SLA", a
+- **Leitor de tela:** mudança de estado vai em região `role="status"` que já existia no DOM (a contagem de atrasadas, a
   espera do esqueleto, o texto de quem está vendo a conversa); a espera que sobe sozinha fica fora, com `aria-live="off"`.
 
 ### CSP e Alpine
@@ -673,7 +680,10 @@ marcado sobe para `surface` com `shadow-1`.
 
 ### Do:
 
-- Mostrar o tempo de espera e o estado em todo lugar onde aparece um ticket.
+- Mostrar o tempo de espera e o estado em todo lugar onde aparece uma conversa.
+- Nas telas do atendente, "conversa" (não "ticket"), "atrasada" (não "SLA estourado") e "vence logo" (não "perto de estourar"). Equipe,
+  Relatórios, Auditoria e Configuração ficam com "ticket" e "SLA". Texto que os dois lados leem tem uma versão para cada
+  (`TicketEventText::screenLabel`, `ClosedReason::screenLabel`).
 - Usar o vocabulário fixo: Automação, Fila, Histórico, Contatos, Relatórios, Auditoria, Configuração, protocolo, setor,
   etiqueta, resposta rápida e nota privada.
 - Ilustração leve em vazio, primeiros passos e erro, desenhada em SVG com tokens.

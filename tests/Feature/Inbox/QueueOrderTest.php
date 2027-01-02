@@ -50,7 +50,7 @@ class QueueOrderTest extends TestCase
         $this->assertSame([$respondido->id, $espera->id, $maisAntiga->id], $ids($admin->fresh()));
     }
 
-    /** Com texto na busca entram tickets da Automação, que cairiam abaixo do divisor "Já respondidos": sem busca há divisor, com busca não. */
+    /** Com texto na busca entram tickets da Automação, que cairiam abaixo do divisor "Já respondidas": sem busca há divisor, com busca não. */
     public function test_com_busca_a_fila_nao_tem_divisor_de_ja_respondidos(): void
     {
         $admin = User::factory()->admin()->create();
@@ -135,7 +135,7 @@ class QueueOrderTest extends TestCase
     public function test_em_encerrados_a_ordem_fica_desabilitada_com_o_motivo_escrito(): void
     {
         $admin = User::factory()->admin()->create();
-        $motivo = 'Encerrados ficam pela data de encerramento';
+        $motivo = 'Encerradas ficam pela data de encerramento';
 
         Livewire::actingAs($admin)->test(Queue::class)
             ->assertDontSee($motivo)

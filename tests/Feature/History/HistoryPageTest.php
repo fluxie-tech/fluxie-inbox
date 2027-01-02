@@ -80,7 +80,7 @@ class HistoryPageTest extends TestCase
         $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
         $this->closed('Joana', ['closed_reason' => ClosedReason::INATIVIDADE]);
 
-        $this->page()->assertSee('Encerrado por atendente')->assertSee('Encerrado por inatividade');
+        $this->page()->assertSee('Encerrada por atendente')->assertSee('Encerrada por inatividade');
     }
 
     /** O elemento com esse `data-testid` na página renderizada, ou null. */
@@ -217,7 +217,7 @@ class HistoryPageTest extends TestCase
 
     public function test_lista_vazia_com_filtros_diz_que_nao_ha_ticket_encerrado(): void
     {
-        $this->page()->assertSee('Nenhum ticket encerrado com esses filtros.');
+        $this->page()->assertSee('Nenhuma conversa encerrada com esses filtros.');
     }
 
     public function test_url_antiga_com_slug_no_motivo_abre_sem_filtro(): void

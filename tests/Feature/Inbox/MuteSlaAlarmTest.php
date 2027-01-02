@@ -117,7 +117,7 @@ class MuteSlaAlarmTest extends TestCase
         $ticket = $this->breached();
         (new MuteSlaAlarm)($ticket, $this->owner, true);
 
-        Livewire::actingAs($this->owner)->test(Inbox::class)->assertSee('Alarme do SLA silenciado')->call('select', $ticket->id)->call('toggleSlaAlarm', false);
+        Livewire::actingAs($this->owner)->test(Inbox::class)->assertSee('Alarme de atraso silenciado')->call('select', $ticket->id)->call('toggleSlaAlarm', false);
 
         $this->assertSame(1, $this->alarms($this->owner));
         $this->assertSame(1, $ticket->events()->where('type', 'sla_alarm_unmuted')->count());
@@ -140,6 +140,6 @@ class MuteSlaAlarmTest extends TestCase
         $ticket = $this->breached(['sla_due_at' => now()->addHour()]);
 
         Livewire::actingAs($this->owner)->test(Inbox::class)->call('select', $ticket->id)->call('toggleSlaAlarm', true)
-            ->assertSet('notice', 'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.');
+            ->assertSet('notice', 'O alarme desta conversa já mudou: alguém respondeu ou mexeu nela agora.');
     }
 }

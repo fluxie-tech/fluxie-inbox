@@ -27,7 +27,7 @@ use Livewire\Component;
  * `openTicket`); `$openTicketId` só o informa ao servidor (filtrar `showsContact`).
  *
  * Ela sabe o que desenhou (`$drawnIds`, `$unreadIds`): `ticket.updated` de ticket que ela não mostra nem pode mostrar e
- * `ticket.seen` de cartão sem selo não a redesenham. Canal, `contact-saved`, `tags-changed` do painel, reconexão e densidade caem em
+ * `ticket.seen` de cartão sem selo não a redesenham. `contact-saved`, `tags-changed` do painel, reconexão e densidade caem em
  * `refresh()` (com digest); `contact.updated` vai ao trait `RefreshesOnContactUpdate` (sem digest: só relê se a Fila mostra o contato) e
  * `.tags.changed` ao `tagsChanged()` daqui, que esquece a etiqueta do filtro apagada e só redesenha se o digest mudou.
  * Antes de redesenhar, compara o digest dos dados visíveis (`QueueDigest`) com o do último desenho.
@@ -118,10 +118,9 @@ class Queue extends Component
      * Esses eventos só pedem nova leitura do banco; o texto nunca viaja pelo websocket.
      * `ticket.updated` e `ticket.seen` têm ouvinte próprio (`ticketUpdated`, `seen`), que pula o que a Fila não desenhou.
      */
-    #[On('echo-private:inbox,.channel.status')]
     #[On('contact-saved')]
     #[On('realtime-reconnected')]
-    // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): o card se atualiza na hora, sem esperar o websocket.
+    // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): a lista filtrada por etiqueta se atualiza na hora, sem esperar o websocket.
     #[On('tags-changed')]
     // A densidade da fila mudou no menu do usuário: o card se redesenha no modo novo.
     #[On('queue-density-changed')]
@@ -155,21 +154,28 @@ class Queue extends Component
         }
     }
 
-    /** "Fora do SLA" do resumo: abre Todos em "Mais urgente", sem busca nem etiqueta, e pede ao navegador que foque o primeiro card. */
+    /**
+     * "Ver" do aviso de atrasadas: abre Todas em "Mais urgente", sem busca nem filtro, e pede ao navegador que foque o card da que espera há
+     * mais tempo entre as contadas (o primeiro da lista pode ser a conversa de um colega, que não entra na conta).
+     */
     public function showOverdue(): void
     {
         $this->tab = 'todos';
-        $this->search = '';
-        $this->tagId = null;
-        $this->bot = false;
+        $this->clearFilters();
         $this->user()->chooseQueueSort(QueueSort::URGENTE->value);
-        $this->dispatch('queue-focus-first');
+        $this->dispatch('queue-focus-first', ticketId: app(TicketQueueQuery::class)->urgency($this->user())['oldest']?->id);
     }
 
-    /** "Limpar filtro" do estado vazio: busca, etiqueta e botão "Na automação" voltam ao padrão. */
+    /** "Limpar busca e filtros" do estado vazio: busca, etiqueta e botão "Na automação" voltam ao padrão. */
     public function clearFilters(): void
     {
         $this->search = '';
+        $this->removeFilters();
+    }
+
+    /** "Limpar filtros" do cabeçalho: etiqueta e "Na automação". A busca fica no campo dela; ordem e densidade são preferências da conta. */
+    public function removeFilters(): void
+    {
         $this->tagId = null;
         $this->bot = false;
     }

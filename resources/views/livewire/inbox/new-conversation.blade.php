@@ -7,7 +7,7 @@
         <form wire:submit="submit" x-data="inboxModal" class="space-y-4">
             <div>
                 <flux:heading level="2" size="lg" id="new-conversation-title">Nova conversa</flux:heading>
-                <flux:subheading>O ticket nasce com a primeira mensagem e fica com você.</flux:subheading>
+                <flux:subheading>A conversa começa com a primeira mensagem e fica com você.</flux:subheading>
             </div>
 
             @if ($contact)

@@ -1,6 +1,6 @@
 // A Fila desliza por FLIP (flip.js), sem View Transition: o clique num card que corre continua clicável e uma mudança no meio parte da posição visual.
 // O servidor decide SE anima (`Queue::$animate`: 1 a 20 mudanças no desenho); aqui ficam o QUANDO (sem reduced-motion e com a aba à vista) e o QUÊ
-// (os cards a até 160 px da área visível e o divisor "Já respondidos"; os da aba Encerrados e os longe trocam secos).
+// (os cards a até 160 px da área visível e o divisor "Já respondidas"; os da aba Encerrados e os longe trocam secos).
 // O que sai deixa um fantasma (clone inerte, na camada `[data-queue-ghosts]` da lista) que encolhe e esmaece; o que entra faz o inverso.
 import { isNear, slide } from './flip.js';
 import { fastMotion, reducedMotion } from './motion.js';

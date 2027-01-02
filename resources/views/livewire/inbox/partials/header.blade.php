@@ -3,6 +3,12 @@
     $name = $ticket->contact->label();
     $closed = $ticket->status === \App\Enums\TicketStatus::ENCERRADO;
     $isOwner = $ticket->assigned_user_id === auth()->id();
+    // Como no card da Fila, quem decide é o responsável: a aberta pelo celular da empresa fica em atendimento sem ninguém, e é para assumir.
+    $badge = match (true) {
+        $closed, $ticket->status === \App\Enums\TicketStatus::PENDENTE => $ticket->status,
+        $ticket->assigned_user_id === null => \App\Enums\TicketStatus::AGUARDANDO,
+        default => \App\Enums\TicketStatus::EM_ATENDIMENTO,
+    };
     $waiting = ! $closed && $ticket->waiting_since !== null;
     $slaState = $waiting && $ticket->sla_due_at !== null ? $ticket->slaState() : null;
 @endphp
@@ -21,13 +27,13 @@
         {{-- Alvo do foco ao abrir a conversa no celular (open-ticket.js), não um controle: sem anel, que no toque parecia erro. --}}
         <div data-testid="header-title" tabindex="-1" class="focus-visible:outline-none flex flex-nowrap items-center gap-x-2 text-base font-semibold text-ink max-sm:flex-wrap max-sm:gap-y-0">
             <span class="max-w-full min-w-0 truncate max-sm:basis-full max-sm:leading-5" title="{{ $name }}">{{ $name }}</span>
-            <x-status-badge :status="$ticket->status" class="shrink-0" />
+            <x-status-badge :status="$badge" class="shrink-0" data-testid="header-status" />
             @if ($ticket->auto_close_paused_at)
                 <x-keep-open-lock />
             @endif
         </div>
         {{-- O leitor de tela só anuncia o texto que muda numa região que já existia, e a chave por conversa evita anunciar a troca de ticket. O texto só muda quando o SLA muda de estado (perto, estourado); os minutos da espera ficam fora da região. --}}
-        <div wire:key="header-sla-{{ $ticket->id }}" role="status" aria-live="polite" class="sr-only">{{ match ($slaState) { 'estourou' => 'SLA estourado', 'perto' => 'SLA perto de estourar', default => '' } }}</div>
+        <div wire:key="header-sla-{{ $ticket->id }}" role="status" aria-live="polite" class="sr-only">{{ match ($slaState) { 'estourou' => 'Atrasada', 'perto' => 'Vence logo', default => '' } }}</div>
     </div>
 
     {{-- Iniciais de quem mais está vendo esta conversa (resources/js/ticket-presence.js); o key refaz o componente ao trocar de conversa. --}}
@@ -106,7 +112,7 @@
         @if ($waiting)
             @php
                 $waitIcon = $slaState === 'estourou' ? 'exclamation-triangle' : 'clock';
-                $waitSr = match ($slaState) { 'estourou' => 'SLA estourado · ', 'perto' => 'Perto de estourar · ', default => '' };
+                $waitSr = match ($slaState) { 'estourou' => 'Atrasada · ', 'perto' => 'Vence logo · ', default => '' };
             @endphp
             {{-- Anda sozinho (`relativeTime`, o mesmo do card da fila); o estado do SLA tem ícone e texto para o leitor de tela, além da cor. A chave com o instante recria o relógio se a espera recomeçar. --}}
             <span wire:key="header-wait-{{ $ticket->waiting_since->timestamp }}" data-testid="header-wait" x-data="relativeTime('{{ $ticket->waiting_since->toIso8601String() }}')" class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium relative before:absolute before:end-[calc(100%+0.3125rem)] before:content-['·'] {{ $slaState === 'estourou' ? 'text-danger' : ($slaState === 'perto' ? 'text-warn' : 'text-ink-2') }}"><flux:icon :icon="$waitIcon" variant="micro" class="size-3" aria-hidden="true" /><span class="sr-only">{{ $waitSr }}</span><span>Espera <span x-text="label">{{ \App\Support\WaitLabel::narrow($ticket->waiting_since, now()) }}</span>{{ \App\Support\WaitLabel::slaSuffix($ticket->sla_due_at !== null ? \App\Settings\CompanySettings::slaMinutes() : null) }}</span></span>

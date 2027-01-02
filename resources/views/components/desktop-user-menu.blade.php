@@ -1,15 +1,22 @@
-<flux:dropdown position="bottom" align="start">
-    {{-- Recolhido só sobra o avatar: o nome vem do aria-label e o tooltip só aparece no trilho (como nos itens do menu). --}}
+<flux:dropdown position="bottom" align="start" class="block">
+    {{-- O único lugar do menu com o nome da pessoa: nome e papel com o menu aberto; recolhido, o avatar com "Conta" embaixo, e o nome no tooltip. --}}
     <flux:tooltip position="right" class="block min-w-0">
         <flux:sidebar.profile
-            :name="auth()->user()->name"
-            icon:trailing="chevrons-up-down"
+            class="w-full"
             aria-label="Conta de {{ auth()->user()->name }}"
             data-test="sidebar-menu-button"
         >
             <x-slot:avatar>
                 <x-avatar :src="auth()->user()->avatarUrl()" :name="auth()->user()->name" shape="round" size="sm" decorative />
             </x-slot:avatar>
+            <x-slot:icon-trailing>
+                <span data-test="sidebar-identity" class="mx-2 min-w-0 flex-1 text-start in-data-flux-sidebar-collapsed-desktop:hidden">
+                    <span class="block truncate text-sm font-medium text-ink">{{ auth()->user()->name }}</span>
+                    <span class="block truncate text-xs text-ink-3">{{ auth()->user()->role->label() }}</span>
+                </span>
+                <flux:icon.chevrons-up-down variant="micro" class="me-2 shrink-0 text-ink-3 in-data-flux-sidebar-collapsed-desktop:hidden" aria-hidden="true" />
+                <span class="hidden text-xs font-medium text-ink-2 in-data-flux-sidebar-collapsed-desktop:block" aria-hidden="true">Conta</span>
+            </x-slot:icon-trailing>
         </flux:sidebar.profile>
         <flux:tooltip.content class="not-in-data-flux-sidebar-collapsed-desktop:hidden cursor-default">Conta de {{ auth()->user()->name }}</flux:tooltip.content>
     </flux:tooltip>

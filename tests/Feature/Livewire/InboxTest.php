@@ -120,7 +120,7 @@ class InboxTest extends TestCase
         $tela->call('claim')->assertSet('notice', 'Você já assumiu esta conversa.');
 
         $ticket->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
-        $tela->call('claim')->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.');
+        $tela->call('claim')->assertSet('notice', 'Esta conversa já foi encerrada por outra pessoa.');
     }
 
     public function test_enviar_despacha_job_e_limpa_rascunho(): void

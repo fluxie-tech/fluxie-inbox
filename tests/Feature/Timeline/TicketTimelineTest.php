@@ -99,8 +99,8 @@ class TicketTimelineTest extends TestCase
         $system = $this->event('reopened');
         $timeline = $this->timeline([$byAna, $system]);
 
-        $this->assertSame('Ana Atendente reabriu o ticket', $timeline->sentence($byAna));
-        $this->assertSame('Reaberto', $timeline->sentence($system));
+        $this->assertSame('Ana Atendente reabriu a conversa', $timeline->sentence($byAna));
+        $this->assertSame('Reaberta', $timeline->sentence($system));
     }
 
     public function test_eventos_do_sistema_leem_como_rotulo(): void
@@ -111,10 +111,12 @@ class TicketTimelineTest extends TestCase
         $merged = $this->event('merged');
         $timeline = $this->timeline([$opened, $inactive, $sla, $merged]);
 
-        $this->assertSame('Ticket aberto', $timeline->sentence($opened));
+        $this->assertSame('Conversa aberta', $timeline->sentence($opened));
+        // A Auditoria lê `detail()` e continua dizendo "ticket"; a linha do tempo do atendente diz "conversa".
         $this->assertSame('em outro ticket do mesmo cliente', $timeline->detail($merged));
-        $this->assertSame('Encerrado por inatividade', $timeline->sentence($inactive));
-        $this->assertSame('SLA estourado (esperando desde 30/10 10:00, limite 30/10 10:10)', $timeline->sentence($sla));
+        $this->assertSame('Mesclada (em outra conversa do mesmo cliente)', $timeline->sentence($merged));
+        $this->assertSame('Encerrada por inatividade', $timeline->sentence($inactive));
+        $this->assertSame('Conversa atrasada (esperando desde 30/10 10:00, limite 30/10 10:10)', $timeline->sentence($sla));
     }
 
     public function test_aviso_e_despedida_do_encerramento_automatico_aparecem_na_linha_do_tempo(): void
@@ -124,7 +126,7 @@ class TicketTimelineTest extends TestCase
         $timeline = $this->timeline([$warned, $farewell]);
 
         $this->assertSame('Automação avisou o cliente do encerramento por inatividade', $timeline->sentence($warned));
-        $this->assertSame('Encerrado por inatividade · despedida enviada', $timeline->sentence($farewell));
+        $this->assertSame('Encerrada por inatividade · despedida enviada', $timeline->sentence($farewell));
         $this->assertSame([$warned->id, $farewell->id], TicketTimeline::changes(new Collection([$warned, $farewell]))->pluck('id')->all());
     }
 
@@ -207,7 +209,7 @@ class TicketTimelineTest extends TestCase
     {
         $event = $this->event('transferred', null, []);
 
-        $this->assertSame('Transferido (para Fila geral)', $this->timeline([$event])->sentence($event));
+        $this->assertSame('Transferida (para Fila geral)', $this->timeline([$event])->sentence($event));
     }
 
     public function test_changes_descarta_so_os_eventos_de_conversa(): void

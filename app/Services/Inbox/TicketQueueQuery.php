@@ -12,7 +12,6 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Support\TagList;
 use App\Support\TicketQueue;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -37,10 +36,10 @@ final class TicketQueueQuery
     private const CLOSED_TAB_LIMIT = 50;
 
     /**
-     * O que o componente da Fila desenha: a lista aberta (lida uma vez e reaproveitada pela presença e pelo setor), as abas, os
+     * O que o componente da Fila desenha: a lista aberta (lida uma vez e reaproveitada pela presença), as abas, os
      * encerrados recentes, as etiquetas e o "digitando…" do cliente. O que é só da conversa aberta (cabeçalho, resumo) fica com o `Inbox`.
      *
-     * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{aguardando: int, meus: int, automacao: int}, urgency: array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}, showSector: bool, showChannel: bool}
+     * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{aguardando: int, meus: int, automacao: int}, urgency: array{overdue: int, oldest: ?Ticket}}
      */
     public function queue(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort, bool $bot = false): array
     {
@@ -58,9 +57,6 @@ final class TicketQueueQuery
             'clientPresence' => app(ClientPresence::class)->states($list->modelKeys()),
             'tabCounts' => $this->counts($user),
             'urgency' => $this->urgency($user),
-            'showSector' => QueueOverview::showSector($list),
-            // O selo do número só ajuda quando há mais de um número ativo.
-            'showChannel' => ChannelNumber::isShown(),
         ];
     }
 
@@ -94,7 +90,7 @@ final class TicketQueueQuery
         return Ticket::query()
             ->open()
             ->visibleTo($user)
-            ->with(['contact.tags', 'channel', 'tags', 'assignee', 'sector'])
+            ->with(['contact', 'assignee', 'sector'])
             ->tap(TicketQueue::withUnread(...))
             ->addSelect(['preview' => Message::query()
                 ->selectRaw(self::PREVIEW_SQL)->whereColumn('ticket_id', 'tickets.id')->orderByDesc('sent_at')->orderByDesc('id')->limit(1)])
@@ -115,20 +111,21 @@ final class TicketQueueQuery
 
     /**
      * As contagens das abas e do botão "Na automação" numa consulta só. `visible` marca, por ticket aberto, se `visibleTo` o deixa ver; o `meus` conta por
-     * `assigned_user_id` mesmo fora do que o usuário vê (inativo, por exemplo), mas sem os da Automação: a lista de Meus não os mostra.
+     * `assigned_user_id` mesmo fora do que o usuário vê (inativo, por exemplo), só as em atendimento que esperam a resposta dele; a lista da aba
+     * mostra também as já respondidas.
      *
      * @return array{aguardando: int, meus: int, automacao: int}
      */
     public function counts(User $user): array
     {
-        $open = Ticket::query()->open()->select('status', 'assigned_user_id')->addSelect(['visible' => Ticket::query()
+        $open = Ticket::query()->open()->select('status', 'assigned_user_id', 'waiting_since')->addSelect(['visible' => Ticket::query()
             ->from('tickets', 'seen')->visibleTo($user)->selectRaw('true')->whereColumn('seen.id', 'tickets.id')]);
 
         $row = (array) DB::query()->fromSub($open, 'open')->selectRaw(
             'count(*) filter (where status = ? and visible) as aguardando, '
-            .'count(*) filter (where assigned_user_id = ? and status <> ?) as meus, '
+            .'count(*) filter (where assigned_user_id = ? and status = ? and waiting_since is not null) as meus, '
             .'count(*) filter (where status = ? and visible) as automacao',
-            [TicketStatus::AGUARDANDO->value, $user->id, TicketStatus::PENDENTE->value, TicketStatus::PENDENTE->value],
+            [TicketStatus::AGUARDANDO->value, $user->id, TicketStatus::EM_ATENDIMENTO->value, TicketStatus::PENDENTE->value],
         )->first();
 
         // O agregado sem `group by` sempre devolve uma linha, com as três contagens.
@@ -138,24 +135,16 @@ final class TicketQueueQuery
     }
 
     /**
-     * O resumo de urgência: quem espera resposta, quantos deles estão fora do SLA (todo card estourado que o usuário vê, como nos Relatórios; silenciar
-     * cala só o alarme do sino e do menu) e desde quando o mais antigo espera. Não depende de aba, busca nem etiqueta.
+     * O aviso de atrasadas da Fila: quantas são e a que espera há mais tempo. O mesmo conjunto do selo do menu (`slaOverdueFor`): a conversa
+     * atrasada de um colega fica marcada no card, mas não conta. Não depende de aba, busca nem etiqueta.
      *
-     * @return array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}
+     * @return array{overdue: int, oldest: ?Ticket}
      */
     public function urgency(User $user): array
     {
-        $row = (array) Ticket::query()->awaiting()->visibleTo($user)
-            ->selectRaw('count(*) as waiting, count(*) filter (where sla_due_at <= ?) as overdue, min(waiting_since) as oldest', [now()])
-            ->toBase()->first();
+        $overdue = Ticket::query()->slaOverdueFor($user)->orderBy('waiting_since')->orderBy('id')->get(['id', 'waiting_since']);
 
-        assert(is_int($row['waiting']) && is_int($row['overdue']));
-
-        return [
-            'waiting' => $row['waiting'],
-            'overdue' => $row['overdue'],
-            'oldestSince' => is_string($row['oldest'] ?? null) ? CarbonImmutable::parse($row['oldest']) : null,
-        ];
+        return ['overdue' => $overdue->count(), 'oldest' => $overdue->first()];
     }
 
     /**

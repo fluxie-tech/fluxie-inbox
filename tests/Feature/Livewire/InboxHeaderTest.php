@@ -46,6 +46,33 @@ class InboxHeaderTest extends TestCase
         $this->assertNull($ticket->fresh()->auto_close_paused_at);
     }
 
+    /** @return array<string, array{TicketStatus, bool, string}> o estado, se tem responsável e o selo do topo */
+    public static function selos(): array
+    {
+        return [
+            'na fila do setor' => [TicketStatus::AGUARDANDO, false, 'Para assumir'],
+            'em atendimento' => [TicketStatus::EM_ATENDIMENTO, true, 'Em atendimento'],
+            'aberta pelo celular, sem responsável' => [TicketStatus::EM_ATENDIMENTO, false, 'Para assumir'],
+            'aguardando com responsável (nenhum caminho grava hoje)' => [TicketStatus::AGUARDANDO, true, 'Em atendimento'],
+            'na automação' => [TicketStatus::PENDENTE, false, 'Na automação'],
+            'encerrada, com responsável' => [TicketStatus::ENCERRADO, true, 'Encerrada'],
+            'encerrada, sem responsável' => [TicketStatus::ENCERRADO, false, 'Encerrada'],
+        ];
+    }
+
+    /** O selo do topo concorda com o card da Fila: quem decide entre "Para assumir" e "Em atendimento" é o responsável. */
+    #[DataProvider('selos')]
+    public function test_selo_do_topo_segue_o_responsavel(TicketStatus $status, bool $owned, string $expected): void
+    {
+        $admin = User::factory()->admin()->create();
+        $ticket = $this->lockTicket($admin, ['status' => $status, 'closed_at' => $status === TicketStatus::ENCERRADO ? now() : null, ...($owned ? [] : ['assigned_user_id' => null])]);
+
+        $html = Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->html();
+
+        $this->assertSame(1, preg_match('/data-testid="header-status".*?<\/span>\s*([^<]+?)\s*<\/span>/s', $html, $badge));
+        $this->assertSame($expected, $badge[1]);
+    }
+
     public function test_ticket_aberto_nao_muda_por_fora(): void
     {
         $a = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'contact_id' => Contact::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO]);
@@ -91,7 +118,7 @@ class InboxHeaderTest extends TestCase
 
         $component->call('toggleAutoClosePause', true)
             ->assertOk()
-            ->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.');
+            ->assertSet('notice', 'Esta conversa já foi encerrada por outra pessoa.');
 
         $this->assertNull($ticket->fresh()->auto_close_paused_at);
     }
@@ -117,7 +144,7 @@ class InboxHeaderTest extends TestCase
             'setor' => [fn (Ticket $t) => $t->forceFill(['sector_id' => Sector::factory()->create(['name' => 'Setor Novo'])->id])->save(), 'Setor Novo'],
             'nome do contato' => [fn (Ticket $t) => $t->contact->forceFill(['name' => 'Nome Novo'])->save(), 'Nome Novo'],
             'canal' => [fn (Ticket $t) => $t->channel->forceFill(['name' => 'Canal Novo'])->save(), 'Canal Novo'],
-            'SLA que venceu com o passar da hora, sem nada gravado' => [fn (Ticket $t) => now()->setTestNow(now()->addHour()), 'SLA estourado'],
+            'SLA que venceu com o passar da hora, sem nada gravado' => [fn (Ticket $t) => now()->setTestNow(now()->addHour()), 'Atrasada'],
         ];
     }
 

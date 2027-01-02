@@ -140,7 +140,7 @@ final class TicketTimeline
 
     /**
      * "Ana transferiu de Comercial para Financeiro". Sem ator, o evento é do sistema (ou do cliente) e lê como rótulo:
-     * "SLA estourado (esperando desde …)", "Ticket aberto", "Encerrado por inatividade".
+     * "Conversa atrasada (esperando desde …)", "Conversa aberta", "Encerrada por inatividade".
      */
     public function sentence(TicketEvent $event): string
     {
@@ -148,11 +148,12 @@ final class TicketTimeline
             return $this->botHandoff($event);
         }
 
-        $detail = $this->detail($event);
+        // A Auditoria também usa `detail()` e continua dizendo "ticket"; a frase é só das telas do atendente.
+        $detail = $event->type === 'merged' ? 'em outra conversa do mesmo cliente' : $this->detail($event);
         $actorName = $event->actor_user_id === null ? null : ($event->relationLoaded('actor') ? $event->actor?->name : $this->users->get($event->actor_user_id));
 
         if ($actorName === null) {
-            $label = TicketEventText::label($event->type);
+            $label = TicketEventText::screenLabel($event->type);
 
             return match (true) {
                 $detail === '' => $label,

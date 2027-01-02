@@ -99,7 +99,7 @@
             <div class="@container p-3 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-0">
                 {{-- Sem tickets não há tabela: um <td> dentro do card do .table-cards sai deslocado. --}}
                 @if ($tickets->isEmpty())
-                    <x-empty-state title="Nenhum ticket encerrado com esses filtros." description="Ajuste o período ou os filtros." />
+                    <x-empty-state title="Nenhuma conversa encerrada com esses filtros." description="Ajuste o período ou os filtros." />
                 @else
                     <flux:table data-testid="history-table" role="table" class="table-cards w-full">
                         {{-- <thead> à mão: o flux:table.columns não repassa atributos ao <tr>, e o `role="row"` precisa estar nele. --}}
@@ -130,7 +130,7 @@
                                     <flux:table.cell role="cell" :data-empty="$item->assignee ? null : true" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Atendente</span><span class="text-xs text-ink-2">{{ $item->assignee?->name ?? '—' }}</span></flux:table.cell>
                                     <flux:table.cell role="cell" :data-empty="$item->closeReason || $item->closed_reason ? null : true" class="@max-[68rem]:lg:hidden lg:px-4! lg:py-[11px] border-line!">
                                         @if ($item->closeReason || $item->closed_reason)
-                                            <x-status-badge tone="neutral">{{ $item->closeReason?->name ?? $item->closed_reason?->label() }}</x-status-badge>
+                                            <x-status-badge tone="neutral">{{ $item->closeReason?->name ?? $item->closed_reason?->screenLabel() }}</x-status-badge>
                                         @else
                                             <span class="text-xs text-ink-3">—</span>
                                         @endif
@@ -178,7 +178,7 @@
                 <span>Encerrado em {{ $ticket->closed_at?->timezone($tz)->format('d/m/Y \à\s H:i') }}@if ($closer) por {{ $closer }}@endif</span>
                 <span class="relative whitespace-nowrap before:absolute before:end-[calc(100%+0.3125rem)] before:content-['·']">duração {{ \App\Support\WaitLabel::duration($ticket->opened_at, $ticket->closed_at) }}</span>
                 @if ($ticket->closeReason || $ticket->closed_reason)
-                    <x-status-badge tone="neutral">{{ $ticket->closeReason?->name ?? $ticket->closed_reason?->label() }}</x-status-badge>
+                    <x-status-badge tone="neutral">{{ $ticket->closeReason?->name ?? $ticket->closed_reason?->screenLabel() }}</x-status-badge>
                 @endif
             </div>
         </div>

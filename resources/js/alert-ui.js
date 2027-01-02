@@ -63,7 +63,7 @@ document.addEventListener('alpine:init', () => {
         get slaText() {
             const count = alertState().breached;
 
-            return count === 1 ? '1 conversa fora do SLA' : `${count} conversas fora do SLA`;
+            return count === 1 ? '1 conversa atrasada' : `${count} conversas atrasadas`;
         },
 
         // O silêncio é do Banner (grava a preferência e avisa o alerts.js): aqui só se pede.

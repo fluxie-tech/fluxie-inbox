@@ -45,7 +45,7 @@ trait UndoesTicketChange
         $this->undoableEventIds = array_values(array_diff($this->undoableEventIds, [$eventId]));
 
         if ($event === null || ! $this->user()->can('undo', $event) || ! app(UndoTicketChange::class)($event, $this->user())) {
-            Flux::toast(text: 'Não dá mais para desfazer: o ticket mudou.', variant: 'warning', duration: 6000);
+            Flux::toast(text: 'Não dá mais para desfazer: a conversa mudou.', variant: 'warning', duration: 6000);
 
             return;
         }

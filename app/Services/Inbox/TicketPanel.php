@@ -28,8 +28,8 @@ final class TicketPanel
 {
     public const TRANSFER_MESSAGES = [
         'transferSectorId.required' => 'Escolha o setor de destino.',
-        'transferSectorId.exists' => 'Esse setor não recebe tickets.',
-        'transferUserId.in' => 'Essa pessoa não pode receber tickets deste setor.',
+        'transferSectorId.exists' => 'Esse setor não recebe conversas.',
+        'transferUserId.in' => 'Essa pessoa não pode receber conversas deste setor.',
         'transferNote.max' => 'A nota passa de 500 caracteres.',
     ];
 
@@ -80,7 +80,7 @@ final class TicketPanel
     public static function transferMessages(Ticket $ticket, ?int $sectorId): array
     {
         return $sectorId === $ticket->sector_id
-            ? [...self::TRANSFER_MESSAGES, 'transferSectorId.required' => 'Escolha um setor que recebe tickets.', 'transferSectorId.exists' => 'Escolha um setor que recebe tickets.']
+            ? [...self::TRANSFER_MESSAGES, 'transferSectorId.required' => 'Escolha um setor que recebe conversas.', 'transferSectorId.exists' => 'Escolha um setor que recebe conversas.']
             : self::TRANSFER_MESSAGES;
     }
 

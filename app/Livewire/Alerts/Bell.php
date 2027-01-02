@@ -205,14 +205,14 @@ class Bell extends Component
         // Só entram na lista os criados nos últimos 7 dias (filtro do render): nunca nulo aqui.
         assert($n->created_at instanceof CarbonImmutable);
         $ticket = $tickets->get($this->ticketId($data));
-        $detail = $ticket !== null ? 'Ticket '.($ticket->protocol ?? '#'.$ticket->id) : '';
+        $detail = $ticket !== null ? 'Conversa '.($ticket->protocol ?? '#'.$ticket->id) : '';
         $state = $data['state'] ?? '';
         $channel = is_string($data['channel_name'] ?? null) ? $data['channel_name'] : 'WhatsApp';
 
         [$icon, $tone, $title, $detail] = match ($data['kind'] ?? '') {
-            'sla_breached' => ['clock', 'danger', 'SLA estourado', $detail],
-            'sla_warn' => ['clock', 'warn', 'SLA perto de estourar', $detail],
-            'assigned' => ['user-plus', 'accent', 'Ticket atribuído a você', $detail],
+            'sla_breached' => ['clock', 'danger', 'Conversa atrasada', $detail],
+            'sla_warn' => ['clock', 'warn', 'Vence logo', $detail],
+            'assigned' => ['user-plus', 'accent', 'Conversa atribuída a você', $detail],
             'mention' => ['at-symbol', 'accent', 'Mencionou você numa nota', $detail],
             'connection' => match ($state) {
                 'down' => ['exclamation-triangle', 'danger', 'WhatsApp desconectado', $channel],

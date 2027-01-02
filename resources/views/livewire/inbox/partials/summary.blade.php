@@ -5,8 +5,8 @@
 <div wire:key="conversation-summary" data-testid="queue-summary" class="grid flex-1 place-items-center p-6">
     <div class="w-full max-w-sm space-y-4 text-center">
         <div class="flex items-center justify-center gap-8 text-sm text-ink-2">
-            <p>Aguardando <span data-testid="summary-waiting" class="ms-1 tabular-nums text-base font-semibold text-ink">{{ $summary['waiting'] }}</span></p>
-            <p>Meus <span data-testid="summary-mine" class="ms-1 tabular-nums text-base font-semibold text-ink">{{ $summary['mine'] }}</span></p>
+            <p>Para assumir <span data-testid="summary-waiting" class="ms-1 tabular-nums text-base font-semibold text-ink">{{ $summary['waiting'] }}</span></p>
+            <p title="Esperam a sua resposta">Minhas <span data-testid="summary-mine" class="ms-1 tabular-nums text-base font-semibold text-ink">{{ $summary['mine'] }}</span><span class="sr-only"> {{ $summary['mine'] === 1 ? 'espera' : 'esperam' }} a sua resposta</span></p>
         </div>
 
         @if ($nearest)

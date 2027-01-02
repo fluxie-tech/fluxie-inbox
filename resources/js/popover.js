@@ -19,7 +19,7 @@ document.addEventListener('alpine:init', () => {
             this.open ? this.close() : this.show();
         },
 
-        /** Abre e leva o foco ao primeiro campo, assim que o painel estiver de fato visível (o `x-show` demora alguns ms; foco em oculto falha sem aviso). */
+        /** Abre e leva o foco ao primeiro campo (ou ao que tiver `data-popover-focus`), assim que o painel estiver de fato visível (o `x-show` demora alguns ms; foco em oculto falha sem aviso). */
         show() {
             this.open = true;
 
@@ -30,11 +30,28 @@ document.addEventListener('alpine:init', () => {
 
                 const panel = this.root.querySelector('[data-popover-panel]');
 
-                panel.offsetParent === null ? requestAnimationFrame(focusWhenShown) : panel.querySelector('input, select, textarea, button')?.focus();
+                if (panel.offsetParent === null) {
+                    requestAnimationFrame(focusWhenShown);
+
+                    return;
+                }
+
+                // A altura antes do foco, e sem rolar: o painel já cabe na tela e abre no começo dele.
+                this.fit();
+                (panel.querySelector('[data-popover-focus]') ?? panel.querySelector('input, select, textarea, button'))?.focus({ preventScroll: true });
             };
 
             // Primeiro o próximo tick do Alpine (o `x-show` já abriu o painel): esperar só o quadro seguinte atrasava o foco em telas pesadas.
             this.$nextTick(focusWhenShown);
+        },
+
+        /** Conta ao CSS onde o painel começa na tela: quem limita a altura por isso (os Filtros da Fila) cabe acima da barra inferior. Fica no `html`, que o Livewire não redesenha: no painel, a medida sumiria a cada mensagem nova. */
+        fit() {
+            if (this.open) {
+                const panel = this.root.querySelector('[data-popover-panel]');
+
+                document.documentElement.style.setProperty('--popover-top', `${panel.getBoundingClientRect().top}px`);
+            }
         },
 
         /** Um campo do painel mudou: fechar passa a aplicar. */
