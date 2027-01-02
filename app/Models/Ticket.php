@@ -150,28 +150,37 @@ class Ticket extends Model
     }
 
     /**
-     * As atrasadas cujo alerta este usuário recebe: o que `slaOverdueFor` conta, menos as silenciadas. Alimenta a faixa, o som repetido e a
-     * "mais atrasada" do sino.
+     * As atrasadas cujo alerta este usuário recebe: as que contam para ele (`slaOverdueFor`), menos as silenciadas. Alimenta a faixa, o som
+     * repetido e a "mais atrasada" do sino.
      *
      * @param  Builder<Ticket>  $query
      */
     protected function scopeSlaBreachedFor(Builder $query, User $user): void
     {
         // Silenciado (até a próxima resposta) não conta: a faixa some e o som repetido para para todos.
-        $query->slaOverdueFor($user)
+        $query->slaOverdue(now())->answerableBy($user)
             ->where(fn (Builder $q) => $q->whereNull('sla_alarm_muted_at')->orWhereColumn('sla_alarm_muted_at', '<', 'sla_due_at'));
     }
 
     /**
-     * As atrasadas deste usuário: as dele e as sem responsável dos seus setores (ou sem setor); supervisor e admin, todas. É a regra de
-     * AlertRecipients::sla() vista do outro lado, e a única conta de atrasadas do menu, da barra do celular e do aviso da Fila.
+     * As atrasadas que contam para este usuário, silenciadas ou não: o número do menu, da barra do celular e do aviso da Fila, e só ele.
+     * Mudar aqui quem conta (o supervisor, por exemplo) não mexe no sino nem na faixa.
      *
      * @param  Builder<Ticket>  $query
      */
     protected function scopeSlaOverdueFor(Builder $query, User $user): void
     {
-        $query->slaOverdue(now());
+        $query->slaOverdue(now())->answerableBy($user);
+    }
 
+    /**
+     * De quem é a vez de responder: o responsável ou, sem responsável, a fila dos setores da pessoa (ou sem setor); supervisor e admin, todos;
+     * inativo, nenhum. É a regra de AlertRecipients::sla() vista do outro lado.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    protected function scopeAnswerableBy(Builder $query, User $user): void
+    {
         if (! $user->active) {
             $query->whereRaw('false');
         }

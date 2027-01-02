@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/inbox');
-    await page.getByRole('button', { name: /^Maria Souza, / }).click();
+    await page.getByRole('button', { name: /^Maria Souza, .*, com / }).click();
     await expect(page.locator('[data-bubble]').filter({ hasText: 'o pedido 4521 ainda não chegou' })).toBeVisible();
 });
 
@@ -20,15 +20,15 @@ test('responde o cliente e a resposta continua lá depois de recarregar', async 
 
 test('trocar de conversa que falha tira a espera e volta à conversa que estava aberta', async ({ page }) => {
     await page.route(/livewire.*\/update/, (route) => route.abort());
-    await page.getByRole('button', { name: /^Cliente da Conversa Longa, / }).click();
+    await page.getByRole('button', { name: /^Cliente da Conversa Longa, .*, com / }).click();
 
     await expect(page.locator('#conversa [data-pending-skeleton]')).toBeHidden();
     await expect(page.locator('#conversa')).not.toHaveAttribute('data-pending');
-    await expect(page.getByRole('button', { name: /^Maria Souza, / })).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByRole('button', { name: /^Maria Souza, .*, com / })).toHaveAttribute('aria-current', 'true');
 });
 
 test('trocar de conversa mostra a espera até a resposta chegar', async ({ page }) => {
-    const outra = page.getByRole('button', { name: /^Cliente da Conversa Longa, / });
+    const outra = page.getByRole('button', { name: /^Cliente da Conversa Longa, .*, com / });
     const esqueleto = page.locator('#conversa [data-pending-skeleton]');
     let responder;
     const resposta = new Promise((resolve) => { responder = resolve; });
@@ -53,7 +53,7 @@ test('a primeira conversa já mostra o painel da direita na espera, com o nome d
 
     await page.goto('/inbox');
     await page.route(/livewire.*\/update/, async (route) => { await resposta; await route.continue(); });
-    await page.getByRole('button', { name: /^Maria Souza, / }).click();
+    await page.getByRole('button', { name: /^Maria Souza, .*, com / }).click();
     await expect(page.getByTestId('details-wait').getByTestId('wait-name')).toHaveText('Maria Souza');
     await expect(page.getByTestId('details-wait')).toBeVisible();
 
@@ -82,7 +82,7 @@ test('a conversa aberta chega decodificando, sem mostrar o texto pronto antes, e
         };
         requestAnimationFrame(quadro);
     });
-    await page.getByRole('button', { name: /^Cliente da Conversa Longa, / }).click();
+    await page.getByRole('button', { name: /^Cliente da Conversa Longa, .*, com / }).click();
 
     await expect.poll(() => page.evaluate(() => window.decodificou)).toEqual({ comecou: 1, terminou: 1 });
     expect(await page.evaluate(() => window.prontoAntes)).toBe(0);
@@ -100,7 +100,7 @@ test('em computador lento a conversa aparece direto, sem o efeito', async ({ pag
         while (performance.now() < fim);
         window.travou = true;
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-decode-hold'] }));
-    await page.getByRole('button', { name: /^Cliente da Conversa Longa, / }).click();
+    await page.getByRole('button', { name: /^Cliente da Conversa Longa, .*, com / }).click();
 
     await expect(page.getByTestId('header-title')).toContainText('Cliente da Conversa Longa');
     await expect(page.locator('html')).not.toHaveAttribute('data-decode-hold');
@@ -132,7 +132,7 @@ test('abrir outra conversa no meio do efeito não apaga o desenho da nova', asyn
 
 test('sem canvas o texto da conversa aparece mesmo assim', async ({ page }) => {
     await page.evaluate(() => { HTMLCanvasElement.prototype.getContext = () => null; });
-    await page.getByRole('button', { name: /^Cliente da Conversa Longa, / }).click();
+    await page.getByRole('button', { name: /^Cliente da Conversa Longa, .*, com / }).click();
 
     await expect(page.getByTestId('header-title')).toContainText('Cliente da Conversa Longa');
     await expect(page.locator('#conversa [data-pending-skeleton]')).toBeHidden();
