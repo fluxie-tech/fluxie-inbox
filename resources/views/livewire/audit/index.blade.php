@@ -58,7 +58,7 @@
                         <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal"><span class="table-cards-label" aria-hidden="true">Usuário</span><span class="text-sm text-ink break-words max-lg:font-medium" title="{{ $actor }}">{{ $actor }}</span></flux:table.cell>
                         <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal"><x-audit-action :code="$event->type" :name="\App\Support\TicketEventText::auditName($event->type)" /></flux:table.cell>
                         <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal lg:max-xl:hidden"><span class="table-cards-label" aria-hidden="true">Código</span><span class="font-mono text-xs break-words text-ink-2">{{ $event->type }}</span></flux:table.cell>
-                        <flux:table.cell :data-empty="$detail === '' ? true : null" role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal"><x-audit-detail :detail="$detail" :code="$event->type" /></flux:table.cell>
+                        <flux:table.cell :data-empty="$detail === '' ? true : null" role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal"><x-audit-detail class="lg:max-xl:block" :detail="$detail" :code="$event->type" /></flux:table.cell>
                         <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line!">
                             @if ($event->ticket?->protocol)
                                 {{-- O Histórico só abre ticket encerrado; o aberto está na Fila. --}}
