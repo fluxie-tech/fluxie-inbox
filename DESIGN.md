@@ -573,8 +573,9 @@ aparece com mais de um canal.
   - "Desempenho por atendente" é uma lista só: a barra da mediana contra o SLA e, sob o nome, assumidos e encerrados (sem tabela
     que rola de lado). "Motivos de encerramento" e "Volume por etiqueta e por canal" usam o `x-bar-chart`.
 
-- **Auditoria:** a coluna Ação leva o nome em português e a Código, o valor gravado. De 1024 a 1279 px as colunas Código e IP se ocultam juntas e
-  os valores vão numa linha mono sob o Detalhe (`x-audit-detail`); abaixo de `lg` ficam no card.
+- **Auditoria:** a coluna Ação leva o nome em português e a Código, o valor gravado. De 1024 px até a largura
+  em que a coluna cabe, Código e IP vão numa linha mono sob o Detalhe (`x-audit-detail`): a aba Tickets mostra a coluna Código a partir de
+  1280 px, e a Sistema, Código e IP a partir de 1440. Abaixo de `lg` ficam no card.
 
 ### Inputs / Fields
 

@@ -17,8 +17,8 @@ trait ReadsTableRows
             $cells = [];
 
             foreach ($row->querySelectorAll('td') as $cell) {
-                // O rótulo do card e a linha de Código e IP da largura média repetem o que já tem célula própria.
-                foreach ($cell->querySelectorAll('.table-cards-label, .lg\:max-xl\:block') as $repeated) {
+                // O rótulo do card e a linha de Código e IP sob o Detalhe (ver `narrowLines`) repetem o que já tem célula própria.
+                foreach ($cell->querySelectorAll('.table-cards-label, [data-narrow-line]') as $repeated) {
                     $repeated->remove();
                 }
 
@@ -29,5 +29,17 @@ trait ReadsTableRows
         }
 
         return $rows;
+    }
+
+    /** @return list<string> a linha sob o Detalhe, que leva Código e IP onde as colunas deles se ocultam */
+    private function narrowLines(Testable $page): array
+    {
+        $lines = [];
+
+        foreach (HTMLDocument::createFromString($page->html(), LIBXML_NOERROR)->querySelectorAll('tbody tr [data-narrow-line]') as $line) {
+            $lines[] = trim((string) preg_replace('/\s+/u', ' ', $line->textContent));
+        }
+
+        return $lines;
     }
 }

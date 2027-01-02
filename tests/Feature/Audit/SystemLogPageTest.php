@@ -180,6 +180,14 @@ class SystemLogPageTest extends TestCase
         $this->assertSame(['Sistema', 'algo.novo', 'algo.novo', ''], array_slice($this->rows($page)[0], 1, 4));
     }
 
+    public function test_codigo_e_ip_seguem_sob_o_detalhe_onde_as_colunas_se_ocultam(): void
+    {
+        $this->log('auth.logout', at: now()->subHour(), ip: '10.0.0.9');
+        $this->log('restore.failed', ip: null);
+
+        $this->assertSame(['Código: restore.failed · IP: —', 'Código: auth.logout · IP: 10.0.0.9'], $this->narrowLines($this->page()));
+    }
+
     public function test_trocar_o_filtro_volta_para_a_primeira_pagina(): void
     {
         foreach (range(1, 30) as $n) {
