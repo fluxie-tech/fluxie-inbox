@@ -19,7 +19,7 @@ document.addEventListener('alpine:init', () => {
             this.open ? this.close() : this.show();
         },
 
-        /** Abre e leva o foco ao primeiro campo, assim que o painel estiver de fato visível (o `x-show` demora alguns ms; foco em oculto falha sem aviso). */
+        /** Abre e leva o foco ao primeiro campo (ou ao que tiver `data-popover-focus`), assim que o painel estiver de fato visível (o `x-show` demora alguns ms; foco em oculto falha sem aviso). */
         show() {
             this.open = true;
 
@@ -30,7 +30,7 @@ document.addEventListener('alpine:init', () => {
 
                 const panel = this.root.querySelector('[data-popover-panel]');
 
-                panel.offsetParent === null ? requestAnimationFrame(focusWhenShown) : panel.querySelector('input, select, textarea, button')?.focus();
+                panel.offsetParent === null ? requestAnimationFrame(focusWhenShown) : (panel.querySelector('[data-popover-focus]') ?? panel.querySelector('input, select, textarea, button'))?.focus();
             };
 
             // Primeiro o próximo tick do Alpine (o `x-show` já abriu o painel): esperar só o quadro seguinte atrasava o foco em telas pesadas.

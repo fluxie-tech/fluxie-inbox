@@ -80,8 +80,6 @@ class TagScopeTest extends TestCase
     {
         $channel = Channel::factory()->create()->refresh();
         $this->assertSame(ChannelKind::WHATSAPP, $channel->kind);
-        $this->assertNotSame('', ChannelKind::WHATSAPP->icon());
-        $this->assertSame('WhatsApp', ChannelKind::WHATSAPP->label());
 
         $ticket = Ticket::factory()->create(['channel_id' => $channel->id]);
         $this->assertNull($ticket->fresh()->agent_seen_at);

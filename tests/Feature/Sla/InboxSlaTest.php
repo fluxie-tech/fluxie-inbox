@@ -84,10 +84,10 @@ class InboxSlaTest extends TestCase
     /** @return iterable<string, array{string, array<string, mixed>, string, list<string>}> o instante, o que muda no ticket, o texto do card e o que não pode aparecer */
     public static function temposDoCard(): iterable
     {
-        yield 'dentro do prazo' => ['2026-10-30 10:05', [], '5 min de espera', ['SLA estourado', 'Perto de estourar', 'respondido']];
-        yield 'perto de estourar' => ['2026-10-30 10:09', [], 'Perto de estourar · 9 min de espera', ['SLA estourado', 'respondido']];
-        yield 'estourado' => ['2026-10-30 10:42', [], 'SLA estourado · 42 min de espera', ['Perto de estourar', 'respondido']];
-        yield 'respondido' => ['2026-10-30 11:00', ['waiting_since' => null, 'sla_warn_at' => null, 'sla_due_at' => null], 'respondido', ['de espera', 'SLA estourado', 'Perto de estourar']];
+        yield 'dentro do prazo' => ['2026-10-30 10:05', [], 'Esperando · 5 min', ['Atrasada', 'Vence logo', 'Respondido']];
+        yield 'perto de estourar' => ['2026-10-30 10:09', [], 'Vence logo · 9 min', ['Atrasada', 'Respondido']];
+        yield 'estourado' => ['2026-10-30 10:42', [], 'Atrasada · 42 min', ['Vence logo', 'Respondido']];
+        yield 'respondido' => ['2026-10-30 11:00', ['waiting_since' => null, 'sla_warn_at' => null, 'sla_due_at' => null], 'Respondido', ['Esperando', 'Atrasada', 'Vence logo']];
     }
 
     /**
@@ -111,17 +111,18 @@ class InboxSlaTest extends TestCase
         }
     }
 
-    /** Na Automação ninguém espera resposta da equipe: o card não diz "respondido" nem usa cor de SLA, só quanto faz que o cliente escreveu (ou nada, sem mensagem). */
-    public function test_card_na_automacao_mostra_o_tempo_desde_a_ultima_mensagem_do_cliente_sem_dizer_respondido(): void
+    /** Na Automação ninguém espera a equipe: o card diz o estado e que não há o que fazer, sem tempo nem "Respondido". */
+    public function test_card_na_automacao_diz_o_estado_e_que_nao_ha_acao(): void
     {
         $this->travelTo($this->sp('2026-10-30 10:20'));
-        $this->waiting('Com Mensagem', ['status' => TicketStatus::PENDENTE, 'assigned_user_id' => null, 'waiting_since' => null, 'sla_warn_at' => null, 'sla_due_at' => null, 'last_inbound_at' => $this->sp('2026-10-30 10:00')]);
-        $this->waiting('Sem Mensagem', ['status' => TicketStatus::PENDENTE, 'assigned_user_id' => null, 'waiting_since' => null, 'sla_warn_at' => null, 'sla_due_at' => null, 'last_inbound_at' => null]);
+        $this->waiting('Com Mensagem', ['status' => TicketStatus::PENDENTE, 'assigned_user_id' => null, 'sector_id' => Sector::factory()->create(['name' => 'Cobrança'])->id, 'waiting_since' => null, 'sla_warn_at' => null, 'sla_due_at' => null, 'last_inbound_at' => $this->sp('2026-10-30 10:00')]);
 
-        $this->queue()->set('bot', true)
-            ->assertSeeText('Última mensagem do cliente há 20 min')
-            ->assertDontSeeText('respondido')
-            ->assertDontSeeText('de espera');
+        Livewire::actingAs($this->agent)->withQueryParams(['bot' => '1'])->test(Queue::class)
+            ->assertSeeTextInOrder(['Com Mensagem', 'Na automação', 'Sem ação sua agora'])
+            ->assertSee('aria-label="Com Mensagem, na automação, sem ação sua agora"', false)
+            ->assertDontSeeText('Respondido')
+            ->assertDontSeeText('Cobrança')
+            ->assertDontSeeText('20 min');
     }
 
     public function test_horario_limite_na_conversa_com_o_dia(): void
@@ -139,7 +140,7 @@ class InboxSlaTest extends TestCase
         $this->travelTo($this->sp('2026-10-30 10:30'));
         $ticket = $this->waiting('Atrasado');
 
-        $this->inbox()->call('select', $ticket->id)->assertSee('SLA estourado')->assertSee('venceu hoje às 10h10');
+        $this->inbox()->call('select', $ticket->id)->assertSee('Atrasada: venceu hoje às 10h10');
     }
 
     public function test_atendente_nao_ve_selo_de_ticket_que_nao_pode_ver(): void
@@ -148,6 +149,6 @@ class InboxSlaTest extends TestCase
         $other = User::factory()->create();
         $this->waiting('Do Colega', ['assigned_user_id' => $other->id, 'sector_id' => Sector::factory()->create()->id]);
 
-        $this->queue()->assertDontSee('SLA estourado')->assertDontSee('Do Colega');
+        $this->queue()->assertDontSee('Atrasada')->assertDontSee('Do Colega');
     }
 }

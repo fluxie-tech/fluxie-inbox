@@ -21,4 +21,10 @@ enum ClosedReason: string
             self::IMPORTADO => 'Histórico importado',
         };
     }
+
+    /** O motivo nas telas do atendente, que dizem "conversa"; Relatórios e Auditoria ficam com o `label()`. */
+    public function screenLabel(): string
+    {
+        return $this === self::MESCLADO ? 'Mesclada em outra conversa do mesmo cliente' : $this->label();
+    }
 }

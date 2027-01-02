@@ -38,7 +38,7 @@ class InboxChannelBadgeTest extends TestCase
         Livewire::actingAs(User::factory()->admin()->create())->test(Queue::class)->assertDontSee('(16) 99999-0001')->assertDontSee('(16) 98888-7777');
     }
 
-    public function test_com_dois_canais_ativos_lista_e_cabecalho_mostram_nome_e_numero(): void
+    public function test_com_dois_canais_ativos_cabecalho_e_detalhes_mostram_nome_e_numero_e_a_lista_nao(): void
     {
         $first = $this->channel('Comercial', 'a', '5516999990001');
         $second = $this->channel('Suporte', 'b', '5516988887777');
@@ -48,12 +48,12 @@ class InboxChannelBadgeTest extends TestCase
         $queue = Livewire::actingAs(User::factory()->admin()->create())->test(Queue::class);
 
         $list = preg_replace('/\s+/', ' ', strip_tags($queue->html()));
-        $this->assertStringContainsString('Comercial · (16) 99999-0001', $list);
-        $this->assertStringContainsString('Suporte · (16) 98888-7777', $list);
+        $this->assertStringNotContainsString('(16) 99999-0001', $list);
+        $this->assertStringNotContainsString('(16) 98888-7777', $list);
 
         $header = Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)->html();
         $this->assertStringContainsString($ticket->protocol.' ·', $header);
-        // Só o texto visível (atributos como `data-line` e `title` repetem a linha): o item da lista e o cabeçalho (o painel não repete o canal).
-        $this->assertSame(2, preg_match_all('/Suporte · \(16\) 98888-7777/', preg_replace('/\s+/', ' ', strip_tags($queue->html().$header))), 'item da lista e cabeçalho');
+        // Só o texto visível (atributos como `data-line` e `title` repetem a linha): o cabeçalho e os Detalhes (abaixo de `lg` o cabeçalho esconde o canal).
+        $this->assertSame(2, preg_match_all('/Suporte · \(16\) 98888-7777/', preg_replace('/\s+/', ' ', strip_tags($header))), 'cabeçalho e Detalhes');
     }
 }

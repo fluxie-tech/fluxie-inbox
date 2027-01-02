@@ -130,7 +130,7 @@ class Ticket extends Model
 
     /**
      * Vencido agora: esperando resposta humana e já passou do vencimento do SLA. A única definição, usada pelo cartão e pela lista
-     * de Relatórios, pela faixa de alerta e pelo selo da barra lateral.
+     * de Relatórios, pela faixa de alerta, pelo selo do menu e pelo aviso da Fila.
      *
      * @param  Builder<Ticket>  $query
      */
@@ -150,16 +150,27 @@ class Ticket extends Model
     }
 
     /**
-     * Tickets com SLA estourado cujo alerta este usuário recebe: a regra de AlertRecipients::sla() vista do outro lado
-     * (o responsável, ou a fila quando não há responsável; supervisor e admin, todos). Alimenta a faixa, o som repetido e o selo do menu.
+     * As atrasadas cujo alerta este usuário recebe: o que `slaOverdueFor` conta, menos as silenciadas. Alimenta a faixa, o som repetido e a
+     * "mais atrasada" do sino.
      *
      * @param  Builder<Ticket>  $query
      */
     protected function scopeSlaBreachedFor(Builder $query, User $user): void
     {
         // Silenciado (até a próxima resposta) não conta: a faixa some e o som repetido para para todos.
-        $query->slaOverdue(now())
+        $query->slaOverdueFor($user)
             ->where(fn (Builder $q) => $q->whereNull('sla_alarm_muted_at')->orWhereColumn('sla_alarm_muted_at', '<', 'sla_due_at'));
+    }
+
+    /**
+     * As atrasadas deste usuário: as dele e as sem responsável dos seus setores (ou sem setor); supervisor e admin, todas. É a regra de
+     * AlertRecipients::sla() vista do outro lado, e a única conta de atrasadas do menu, da barra do celular e do aviso da Fila.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    protected function scopeSlaOverdueFor(Builder $query, User $user): void
+    {
+        $query->slaOverdue(now());
 
         if (! $user->active) {
             $query->whereRaw('false');

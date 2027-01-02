@@ -82,7 +82,7 @@ new #[Title('Meus alertas')] class extends Component {
                         ['soundMessage', 'Mensagem em conversa minha', 'Toca quando o cliente escreve numa conversa que é sua.'],
                         ['soundQueue', 'Conversa nova na minha fila', 'Toca quando entra uma conversa no setor em que você atende.'],
                         ['soundAssigned', 'Conversa atribuída ou transferida a mim', 'Toca quando alguém passa uma conversa para você.'],
-                        ['soundSla', 'SLA perto de estourar ou estourado', 'Toca quando o prazo de uma conversa sua está acabando ou acabou. Desligar também cala o balão do SLA.'],
+                        ['soundSla', 'Conversa que vence logo ou está atrasada', 'Toca quando o prazo de uma conversa sua está acabando ou acabou. Desligar também cala o balão de conversa atrasada.'],
                     ] as [$model, $label, $hint])
                         <div class="rounded-lg border border-line bg-surface px-4 py-3">
                             <flux:switch wire:model="{{ $model }}" label="{{ $label }}" description="{{ $hint }}" />
@@ -94,10 +94,10 @@ new #[Title('Meus alertas')] class extends Component {
             <x-panel title="Repetição e balão">
                 <div class="grid gap-3 p-4">
                     <div class="rounded-lg border border-line bg-surface px-4 py-3">
-                        <flux:switch wire:model="repeat" label="Repetir até resolver" description="Só SLA estourado e WhatsApp caído repetem." />
+                        <flux:switch wire:model="repeat" label="Repetir até resolver" description="Só conversa atrasada e WhatsApp caído repetem." />
                     </div>
                     <div class="rounded-lg border border-line bg-surface px-4 py-3" x-data="desktopAlerts" x-on:click="ask()">
-                        <flux:switch wire:model="desktop" label="Balão do navegador" description="Só WhatsApp caído e SLA estourado, sem texto do cliente." />
+                        <flux:switch wire:model="desktop" label="Balão do navegador" description="Só WhatsApp caído e conversa atrasada, sem texto do cliente." />
                         <p class="mt-2 text-xs text-ink-2" role="status">
                             <span x-show="granted">Permissão do navegador: permitida.</span>
                             <span x-show="notAsked" x-cloak>Permissão do navegador: ainda não pedida. Ao ligar a chave, o navegador pergunta.</span>
@@ -121,7 +121,7 @@ new #[Title('Meus alertas')] class extends Component {
                 <div class="space-y-2 px-4 py-3">
                     <p class="text-sm text-ink-2">Prévia dos sons</p>
                     <div class="flex flex-wrap gap-2">
-                        @foreach (['comum' => 'Comum', 'sla' => 'SLA', 'critico' => 'Crítico'] as $kind => $label)
+                        @foreach (['comum' => 'Comum', 'sla' => 'Atraso', 'critico' => 'Crítico'] as $kind => $label)
                             <flux:button type="button" icon="speaker-wave" size="sm" x-on:click="$dispatch('alerts-preview', { kind: '{{ $kind }}' })">{{ $label }}</flux:button>
                         @endforeach
                     </div>

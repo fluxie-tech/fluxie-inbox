@@ -25,7 +25,7 @@
 
             <flux:textarea wire:model="closeSummary" name="closeSummary" rows="3" resize="vertical" label="Resumo do atendimento" placeholder="O que foi pedido e o que ficou combinado" maxlength="500" :description:trailing="($summaryRequired ? 'Obrigatório para este motivo.' : 'Opcional para este motivo.').' Aparece no histórico do contato e na auditoria.'" />
 
-            <p class="text-sm text-ink-3">O cliente não recebe aviso. Se ele escrever de novo, abre um ticket novo com outro protocolo.</p>
+            <p class="text-sm text-ink-3">O cliente não recebe aviso. Se ele escrever de novo, abre outra conversa, com outro protocolo.</p>
 
             <p role="status" x-text="warning" class="text-sm text-warn empty:hidden"></p>
 

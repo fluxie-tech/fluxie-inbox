@@ -13,10 +13,10 @@ use Carbon\CarbonInterface;
  */
 final class WaitLabel
 {
-    /** O fim da linha do cabeçalho da conversa: "Espera 13 min · SLA 15 min". O prazo vem aqui; sem prazo de SLA agendado, nada. */
+    /** O fim da linha do cabeçalho da conversa: "Espera 13 min · prazo 15 min". O prazo vem aqui; sem prazo de SLA agendado, nada. */
     public static function slaSuffix(?int $slaMinutes): string
     {
-        return $slaMinutes === null ? '' : " · SLA {$slaMinutes} min";
+        return $slaMinutes === null ? '' : " · prazo {$slaMinutes} min";
     }
 
     /** Da abertura ao encerramento no mesmo formato ("12 min", "5 h", "4 d"); menos de um minuto é "< 1 min". Vazio se ainda não encerrou. */

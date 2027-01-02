@@ -1,31 +1,21 @@
 <div>
     @if ($item !== null)
         @php
-            // Fechada, o texto do item some e o `aria-label` vira o nome do link; ele substitui o conteúdo, então leva as contagens do selo.
-            // O nome COMEÇA pelo texto visível (a Fila e os números dos selos, nessa ordem): WCAG 2.5.3, nome acessível contém o rótulo visível.
-            $name = $item->label;
-
-            if ($counts['waiting'] > 0 || $counts['breached'] > 0) {
-                $details = array_filter([
-                    $counts['waiting'] > 0 ? $counts['waiting'].' aguardando' : null,
-                    $counts['breached'] > 0 ? $counts['breached'].' com SLA estourado' : null,
-                ]);
-                $name = implode(' ', array_filter([$item->label, $counts['breached'] ?: null, $counts['waiting'] ?: null])).': '.implode(', ', $details);
-            }
+            $breached = $counts['breached'];
+            $badge = $breached.($breached === 1 ? ' atrasada' : ' atrasadas');
         @endphp
-        <flux:sidebar.item :href="route($item->route)" :current="$current" :aria-current="$current ? 'page' : null" aria-label="{{ $name }}" wire:navigate
-            :badge="$counts['waiting'] ?: null" badge-color="yellow"
-            badge:data-test="queue-badge" badge:class="tabular-nums">
-            {{-- Fechada, o Flux esconde badge e selo: o estado da Fila vai num ponto sobre o ícone (vermelho só com SLA estourado). --}}
+        {{-- O `aria-label` é o nome do link com o menu aberto ou recolhido: começa pelo texto visível (WCAG 2.5.3). --}}
+        <flux:sidebar.item :href="route($item->route)" :current="$current" :aria-current="$current ? 'page' : null" aria-label="{{ $breached > 0 ? $item->label.' '.$badge : $item->label }}" wire:navigate>
+            {{-- Recolhido, o selo de texto não cabe: o número vai sobre o ícone. --}}
             <x-slot:icon>
                 <flux:icon :icon="$item->icon" class="size-4" />
-                @if ($counts['breached'] > 0 || $counts['waiting'] > 0)
-                    <span data-test="queue-dot" aria-hidden="true" class="absolute -end-0.5 -top-0.5 hidden size-2.5 rounded-full ring-2 ring-(--sidebar-bg) in-data-flux-sidebar-collapsed-desktop:block {{ $counts['breached'] > 0 ? 'bg-danger' : 'bg-accent' }}"></span>
+                @if ($breached > 0)
+                    <span data-test="sla-badge-collapsed" aria-hidden="true" class="absolute -top-2 start-2.5 hidden min-w-4 rounded-full bg-danger px-1 text-center text-xs leading-4 font-semibold tabular-nums text-surface in-data-flux-sidebar-collapsed-desktop:block">{{ $breached > 99 ? '99+' : $breached }}</span>
                 @endif
             </x-slot:icon>
-            @if ($counts['breached'] > 0)
+            @if ($breached > 0)
                 <x-slot:icon-trailing>
-                    <span data-test="sla-badge" aria-label="{{ $counts['breached'] }} com SLA estourado" class="rounded-full bg-danger px-1.5 text-xs tabular-nums font-semibold text-surface in-data-flux-sidebar-collapsed-desktop:hidden"><span x-data="countTo" data-count-to="{{ $counts['breached'] }}"><span data-count-live wire:ignore>{{ $counts['breached'] }}</span></span></span>
+                    <span data-test="sla-badge" class="shrink-0 rounded-xs bg-danger-soft px-1.5 text-xs leading-5 font-semibold whitespace-nowrap tabular-nums text-danger in-data-flux-sidebar-collapsed-desktop:hidden"><span x-data="countTo" data-count-to="{{ $breached }}"><span data-count-live wire:ignore>{{ $breached }}</span></span> {{ $breached === 1 ? 'atrasada' : 'atrasadas' }}</span>
                 </x-slot:icon-trailing>
             @endif
             {{ $item->label }}

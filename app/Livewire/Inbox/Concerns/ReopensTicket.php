@@ -29,7 +29,7 @@ trait ReopensTicket
             return;
         }
 
-        Flux::toast(text: 'Ticket '.$ticket->protocol.' reaberto.', variant: 'success', duration: 6000);
+        Flux::toast(text: 'Conversa '.$ticket->protocol.' reaberta.', variant: 'success', duration: 6000);
         $this->dispatch('ticket-moved');
         // O compositor monta com a resposta; o foco vai para o campo, pronto para escrever.
         $this->dispatch('composer-focus');

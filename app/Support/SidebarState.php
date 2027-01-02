@@ -5,44 +5,29 @@ namespace App\Support;
 use App\Enums\TicketStatus;
 use App\Models\Ticket;
 use App\Models\User;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /** O que o menu lateral mostra além dos links: pendências do usuário. */
 class SidebarState
 {
-    /** @return array{waiting: int, breached: int, unread: int} */
+    /** @return array{breached: int, unread: int} */
     public function counts(User $user): array
     {
         return [
-            ...$this->queueCounts($user),
-            'breached' => Ticket::query()->slaBreachedFor($user)->count(),
+            // A mesma conta do aviso da Fila (`TicketQueueQuery::urgency`).
+            'breached' => Ticket::query()->slaOverdueFor($user)->count(),
+            'unread' => $this->unread($user),
         ];
-    }
-
-    /** As conversas com selo de não lidas que a pessoa vê na Fila: o "(N)" do título da aba. */
-    public function unread(User $user): int
-    {
-        return $this->queueCounts($user)['unread'];
     }
 
     /**
-     * Aguardando e não lidas numa consulta só (o título da aba não custa consulta a mais por evento). As não lidas seguem o selo do card
-     * (`TicketQueue::withUnread`) e a lista Todos, que deixa a Automação (pendentes) de fora.
-     *
-     * @return array{waiting: int, unread: int}
+     * As conversas com selo de não lidas que a pessoa vê na Fila: o "(N)" do título da aba. Segue o selo do card (`TicketQueue::withUnread`) e a
+     * lista Todas, que deixa a Automação (pendentes) de fora.
      */
-    private function queueCounts(User $user): array
+    public function unread(User $user): int
     {
-        $tickets = Ticket::query()->open()->visibleTo($user)->select('status')->tap(TicketQueue::withUnread(...));
+        $tickets = Ticket::query()->open()->visibleTo($user)->where('status', '<>', TicketStatus::PENDENTE->value)->tap(TicketQueue::withUnread(...));
 
-        $row = (array) DB::query()->fromSub($tickets, 'tickets')
-            ->selectRaw('count(*) filter (where status = ?) as waiting, count(*) filter (where status <> ? and unread > 0) as unread', [TicketStatus::AGUARDANDO->value, TicketStatus::PENDENTE->value])
-            ->first();
-
-        return [
-            'waiting' => Arr::integer($row, 'waiting'),
-            'unread' => Arr::integer($row, 'unread'),
-        ];
+        return DB::query()->fromSub($tickets, 'tickets')->where('unread', '>', 0)->count();
     }
 }

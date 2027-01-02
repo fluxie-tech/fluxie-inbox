@@ -24,7 +24,7 @@ class StartConversation
 {
     public const TEXT_LIMIT = 4096;
 
-    private const SECTOR_REFUSED = 'Escolha um setor que receba tickets e que você atenda.';
+    private const SECTOR_REFUSED = 'Escolha um setor que receba conversas e que você atenda.';
 
     public function __construct(
         private readonly OpenTicketByAgent $open,

@@ -48,18 +48,18 @@ final class TicketEventText
 
     /** A ação como verbo no passado, para ler depois do nome de quem fez ("Ana transferiu"); uma entrada por tipo de `TYPES`. */
     public const VERBS = [
-        'opened' => 'abriu o ticket',
+        'opened' => 'abriu a conversa',
         'claimed' => 'assumiu',
         'closed' => 'encerrou',
         'transferred' => 'transferiu',
         'reassigned' => 'reatribuiu',
         'taken_over' => 'assumiu a conversa',
-        'merged' => 'mesclou o ticket',
+        'merged' => 'mesclou a conversa',
         'message_out' => 'enviou uma mensagem',
         'message_in' => 'recebeu uma mensagem',
         'after_hours_reply' => 'respondeu fora do horário',
         'media_purged' => 'apagou a mídia',
-        'sla_breached' => 'estourou o SLA',
+        'sla_breached' => 'deixou a conversa atrasar',
         'message_reacted' => 'reagiu a uma mensagem',
         'message_edited' => 'editou uma mensagem',
         'message_revoked_by_agent' => 'apagou uma mensagem para todos',
@@ -75,12 +75,20 @@ final class TicketEventText
         'auto_close_warned' => 'avisou o cliente do encerramento por inatividade',
         'auto_close_paused' => 'marcou para não fechar sozinho',
         'auto_close_resumed' => 'voltou a fechar sozinho',
-        'sla_alarm_muted' => 'silenciou o alarme do SLA',
-        'sla_alarm_unmuted' => 'religou o alarme do SLA',
+        'sla_alarm_muted' => 'silenciou o alarme de atraso',
+        'sla_alarm_unmuted' => 'religou o alarme de atraso',
         'transfer_undone' => 'desfez a transferência',
         'close_undone' => 'desfez o encerramento',
-        'reopened' => 'reabriu o ticket',
+        'reopened' => 'reabriu a conversa',
         'contact_phone_changed' => 'corrigiu o número do contato',
+    ];
+
+    /** Nas telas do atendente estes rótulos de `TYPES` trocam "ticket" e "SLA"; a Auditoria fica com `TYPES`. */
+    private const SCREEN_NAMES = [
+        'opened' => 'Conversa aberta',
+        'sla_breached' => 'Conversa atrasada',
+        'sla_alarm_muted' => 'Alarme de atraso silenciado',
+        'sla_alarm_unmuted' => 'Alarme de atraso religado',
     ];
 
     /** Na Auditoria a coluna Ação leva só o nome: estes rótulos de `TYPES` já trazem quem fez ou o motivo, que lá têm coluna própria. */
@@ -100,6 +108,12 @@ final class TicketEventText
     public static function label(string $type): string
     {
         return self::TYPES[$type] ?? $type;
+    }
+
+    /** O rótulo na linha do tempo da conversa, que o atendente lê: "conversa" e "atrasada" no lugar de "ticket" e "SLA". */
+    public static function screenLabel(string $type): string
+    {
+        return self::SCREEN_NAMES[$type] ?? self::label($type);
     }
 
     /** O nome da ação na Auditoria, igual na coluna e no filtro. */

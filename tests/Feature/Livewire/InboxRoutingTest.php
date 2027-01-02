@@ -287,7 +287,7 @@ class InboxRoutingTest extends TestCase
 
         $component->call('transfer')
             ->assertHasNoErrors()
-            ->assertSet('notice', 'Não foi possível transferir: o ticket mudou de responsável ou foi encerrado.')
+            ->assertSet('notice', 'Não foi possível transferir: a conversa mudou de responsável ou foi encerrada.')
             ->assertSet('panel', null)
             ->assertDispatched('modal-close', name: 'transfer')
             ->assertNotDispatched('toast-show');
@@ -327,7 +327,7 @@ class InboxRoutingTest extends TestCase
 
         $component->call('transfer')
             ->assertHasNoErrors()
-            ->assertSet('notice', 'Não foi possível transferir: essa pessoa já está com o ticket ou ele foi encerrado.')
+            ->assertSet('notice', 'Não foi possível transferir: essa pessoa já está com a conversa ou ela foi encerrada.')
             ->assertNotDispatched('toast-show');
     }
 
@@ -342,7 +342,7 @@ class InboxRoutingTest extends TestCase
             ->set('transferSectorId', $this->vendas->id)
             ->call('transfer')
             ->assertHasNoErrors()
-            ->assertSet('notice', 'Não foi possível transferir: o ticket já está nesse setor ou foi encerrado.')
+            ->assertSet('notice', 'Não foi possível transferir: a conversa já está nesse setor ou foi encerrada.')
             ->assertNotDispatched('toast-show');
 
         $this->assertSame($this->vendas->id, $ticket->fresh()?->sector_id);
@@ -379,7 +379,7 @@ class InboxRoutingTest extends TestCase
             ->call('openPanel', 'transfer')
             ->call('transfer')
             ->assertHasErrors(['transferSectorId'])
-            ->assertSee('Escolha um setor que recebe tickets.');
+            ->assertSee('Escolha um setor que recebe conversas.');
     }
 
     public function test_ticket_sem_setor_vai_para_pessoa_e_o_setor_continua_nulo(): void
@@ -451,7 +451,7 @@ class InboxRoutingTest extends TestCase
 
         // O usuário autenticado é global no teste: volta a ser quem demorou.
         $this->actingAs($second);
-        $slow->call('takeover', $colleague->id)->assertSet('notice', 'Este ticket mudou de responsável antes de você assumi-lo.');
+        $slow->call('takeover', $colleague->id)->assertSet('notice', 'Esta conversa mudou de responsável antes de você assumi-la.');
 
         $this->assertSame($first->id, $ticket->fresh()?->assigned_user_id);
     }

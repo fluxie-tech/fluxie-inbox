@@ -27,7 +27,7 @@
             @endif
         </div>
         {{-- O leitor de tela só anuncia o texto que muda numa região que já existia, e a chave por conversa evita anunciar a troca de ticket. O texto só muda quando o SLA muda de estado (perto, estourado); os minutos da espera ficam fora da região. --}}
-        <div wire:key="header-sla-{{ $ticket->id }}" role="status" aria-live="polite" class="sr-only">{{ match ($slaState) { 'estourou' => 'SLA estourado', 'perto' => 'SLA perto de estourar', default => '' } }}</div>
+        <div wire:key="header-sla-{{ $ticket->id }}" role="status" aria-live="polite" class="sr-only">{{ match ($slaState) { 'estourou' => 'Atrasada', 'perto' => 'Vence logo', default => '' } }}</div>
     </div>
 
     {{-- Iniciais de quem mais está vendo esta conversa (resources/js/ticket-presence.js); o key refaz o componente ao trocar de conversa. --}}
@@ -106,7 +106,7 @@
         @if ($waiting)
             @php
                 $waitIcon = $slaState === 'estourou' ? 'exclamation-triangle' : 'clock';
-                $waitSr = match ($slaState) { 'estourou' => 'SLA estourado · ', 'perto' => 'Perto de estourar · ', default => '' };
+                $waitSr = match ($slaState) { 'estourou' => 'Atrasada · ', 'perto' => 'Vence logo · ', default => '' };
             @endphp
             {{-- Anda sozinho (`relativeTime`, o mesmo do card da fila); o estado do SLA tem ícone e texto para o leitor de tela, além da cor. A chave com o instante recria o relógio se a espera recomeçar. --}}
             <span wire:key="header-wait-{{ $ticket->waiting_since->timestamp }}" data-testid="header-wait" x-data="relativeTime('{{ $ticket->waiting_since->toIso8601String() }}')" class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium relative before:absolute before:end-[calc(100%+0.3125rem)] before:content-['·'] {{ $slaState === 'estourou' ? 'text-danger' : ($slaState === 'perto' ? 'text-warn' : 'text-ink-2') }}"><flux:icon :icon="$waitIcon" variant="micro" class="size-3" aria-hidden="true" /><span class="sr-only">{{ $waitSr }}</span><span>Espera <span x-text="label">{{ \App\Support\WaitLabel::narrow($ticket->waiting_since, now()) }}</span>{{ \App\Support\WaitLabel::slaSuffix($ticket->sla_due_at !== null ? \App\Settings\CompanySettings::slaMinutes() : null) }}</span></span>

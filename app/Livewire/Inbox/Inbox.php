@@ -45,7 +45,7 @@ class Inbox extends Component
     /** Colunas do ticket que mudam a cada mensagem e não aparecem no cabeçalho, no compositor nem nos detalhes. */
     private const NOT_SHOWN = ['last_inbound_at', 'last_outbound_at', 'agent_seen_at', 'agent_seen_message_id', 'updated_at'];
 
-    private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';
+    private const ALREADY_CLOSED = 'Esta conversa já foi encerrada por outra pessoa.';
 
     #[Locked]
     public ?int $ticketId = null;
@@ -191,7 +191,7 @@ class Inbox extends Component
 
         $this->notice = (new TakeoverTicket)($ticket, $this->user(), $seenAssignee)
             ? null
-            : 'Este ticket mudou de responsável antes de você assumi-lo.';
+            : 'Esta conversa mudou de responsável antes de você assumi-la.';
     }
 
     public function openPanel(string $panel): void
@@ -243,7 +243,7 @@ class Inbox extends Component
 
         // Outra pessoa mudou o ticket enquanto o painel estava aberto: aviso, não erro 403.
         if (! $this->user()->can('transfer', $ticket)) {
-            $this->notice = 'Não foi possível transferir: o ticket mudou de responsável ou foi encerrado.';
+            $this->notice = 'Não foi possível transferir: a conversa mudou de responsável ou foi encerrada.';
             $this->closePanel();
 
             return;
@@ -266,8 +266,8 @@ class Inbox extends Component
 
         $this->notice = match (true) {
             $moved => null,
-            $this->transferUserId !== null => 'Não foi possível transferir: essa pessoa já está com o ticket ou ele foi encerrado.',
-            default => 'Não foi possível transferir: o ticket já está nesse setor ou foi encerrado.',
+            $this->transferUserId !== null => 'Não foi possível transferir: essa pessoa já está com a conversa ou ela foi encerrada.',
+            default => 'Não foi possível transferir: a conversa já está nesse setor ou foi encerrada.',
         };
         $this->closePanel();
     }
@@ -299,7 +299,7 @@ class Inbox extends Component
         }
 
         // Fim do atendimento: confirma numa linha e volta ao resumo da fila, com o próximo cliente em destaque.
-        $this->toast('Ticket '.$ticket->protocol.' encerrado.', 'success', $wasPending ? null : $eventId);
+        $this->toast('Conversa '.$ticket->protocol.' encerrada.', 'success', $wasPending ? null : $eventId);
         $this->dispatch('ticket-moved');
         $this->notice = null;
         $this->reset('ticketId', 'draft', 'replyToId');

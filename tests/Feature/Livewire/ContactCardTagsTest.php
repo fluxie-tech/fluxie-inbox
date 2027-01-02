@@ -221,14 +221,13 @@ class ContactCardTagsTest extends TestCase
         $this->ticketOf($this->contact, TicketStatus::AGUARDANDO);
         $tag = Tag::factory()->contato()->create(['name' => 'Revenda']);
 
-        $inbox = Livewire::actingAs($user)->test(QueueComponent::class);
-        // O nome também aparece no filtro de etiquetas da fila: o que conta é o chip a mais no card.
-        $before = substr_count($inbox->html(), 'Revenda');
+        // O card não mostra etiqueta: o que muda é a lista filtrada por ela.
+        $inbox = Livewire::actingAs($user)->test(QueueComponent::class)->set('tagId', $tag->id)->assertSet('drawnIds', []);
         $this->contact->tags()->attach($tag);
 
         $inbox->dispatch('tags-changed');
 
-        $this->assertGreaterThan($before, substr_count($inbox->html(), 'Revenda'));
+        $this->assertCount(1, $inbox->get('drawnIds'));
     }
 
     public function test_remover_etiqueta_pede_o_foco_de_volta_ao_seletor(): void

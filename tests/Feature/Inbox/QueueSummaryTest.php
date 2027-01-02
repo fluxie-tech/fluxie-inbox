@@ -42,7 +42,7 @@ class QueueSummaryTest extends TestCase
         $admin = User::factory()->admin()->create();
         $near = $this->ticket('2026-000001', ['sla_due_at' => now()->subMinutes(10)]);
         $this->ticket('2026-000002', ['sla_due_at' => now()->addMinutes(40)]);
-        $this->ticket('2026-000003', ['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $admin->id, 'sla_due_at' => null, 'waiting_since' => null]);
+        $this->ticket('2026-000003', ['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $admin->id, 'sla_due_at' => null]);
 
         $this->page($admin)->assertViewHas('summary', fn (array $summary): bool => $summary['waiting'] === 2
             && $summary['mine'] === 1

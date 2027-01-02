@@ -118,7 +118,7 @@ class SidebarTest extends TestCase
         $html = (string) $this->actingAs($user)->get('/inbox')->assertOk()->getContent();
         $xpath = $this->xpath($html);
 
-        $this->assertSame('Ana Lima · Atendente', trim((string) $xpath->query('//ui-sidebar//*[@data-test="sidebar-identity"]')->item(0)?->textContent));
+        $this->assertSame('Ana Lima Atendente', preg_replace('/\s+/', ' ', trim((string) $xpath->query('//ui-sidebar//button//*[@data-test="sidebar-identity"]')->item(0)?->textContent)));
         $this->assertSame('Conta de Ana Lima', $xpath->query('//ui-sidebar//button[@data-test="sidebar-menu-button"]')->item(0)?->getAttribute('aria-label'));
         $this->assertSame(1, $xpath->query('//ui-sidebar//ui-tooltip[.//button[@data-test="sidebar-menu-button"]]//*[@data-flux-tooltip-content][contains(normalize-space(.), "Conta de Ana Lima")]')->length);
     }
@@ -139,7 +139,7 @@ class SidebarTest extends TestCase
         $this->assertSame('page', $this->entry($this->page(UserRole::ADMIN, '/configuracoes/setores'))?->getAttribute('aria-current'));
     }
 
-    /** Fechada, o Flux esconde o texto do item (só sobra a descrição do tooltip): o nome tem de vir do `aria-label`. */
+    /** Aberta ou recolhida, o nome do link vem do `aria-label`. */
     public function test_links_do_menu_e_o_logo_tem_nome_acessivel_com_a_sidebar_fechada(): void
     {
         $html = $this->page(UserRole::ADMIN);
@@ -158,7 +158,7 @@ class SidebarTest extends TestCase
         $this->assertSame(mb_strtoupper(mb_substr((string) config('app.name'), 0, 1)).' '.config('app.name'), $xpath->query('//a[@data-flux-sidebar-brand]')->item(0)?->getAttribute('aria-label'));
     }
 
-    public function test_contadores_de_aguardando_e_sla_estourado(): void
+    public function test_selo_de_atrasadas_diz_o_que_conta_e_as_que_so_aguardam_ficam_fora(): void
     {
         $channel = Channel::factory()->connected()->create();
         Ticket::factory()->count(2)->for($channel)->create(['status' => TicketStatus::AGUARDANDO]);
@@ -168,10 +168,11 @@ class SidebarTest extends TestCase
 
         $xpath = $this->queue();
 
-        $this->assertSame('3', trim($xpath->query('//*[@data-test="queue-badge"]')->item(0)?->textContent ?? ''));
-        // O `aria-label` do link substitui o conteúdo dele: começa pelo texto visível (WCAG 2.5.3) e leva as contagens.
-        $this->assertSame('Fila 1 3: 3 aguardando, 1 com SLA estourado', $xpath->query('//a[@data-flux-sidebar-item][1]')->item(0)?->getAttribute('aria-label'));
-        $this->assertSame('1 com SLA estourado', $xpath->query('//*[@data-test="sla-badge"]')->item(0)?->getAttribute('aria-label'));
+        $this->assertSame('1 atrasada', trim($xpath->query('//*[@data-test="sla-badge"]')->item(0)?->textContent ?? ''));
+        // Recolhido, o número vai sobre o ícone (não só a cor).
+        $this->assertSame('1', trim($xpath->query('//*[@data-test="sla-badge-collapsed"]')->item(0)?->textContent ?? ''));
+        // O `aria-label` do link substitui o conteúdo dele: começa pelo texto visível (WCAG 2.5.3).
+        $this->assertSame('Fila 1 atrasada', $xpath->query('//a[@data-flux-sidebar-item][1]')->item(0)?->getAttribute('aria-label'));
     }
 
     public function test_sla_estourado_sem_ninguem_aguardando_ainda_mostra_o_selo_vermelho(): void
@@ -184,15 +185,13 @@ class SidebarTest extends TestCase
         $xpath = $this->queue();
 
         $this->assertSame(1, $xpath->query('//*[@data-test="sla-badge"]')->length);
-        $this->assertSame(0, $xpath->query('//*[@data-test="queue-badge"]')->length);
     }
 
     public function test_sem_pendencia_nao_ha_selo(): void
     {
         $xpath = $this->queue();
 
-        $this->assertSame(0, $xpath->query('//*[@data-test="queue-badge"]')->length);
         $this->assertSame(0, $xpath->query('//*[@data-test="sla-badge"]')->length);
-        $this->assertSame(0, $xpath->query('//*[@data-test="queue-dot"]')->length);
+        $this->assertSame(0, $xpath->query('//*[@data-test="sla-badge-collapsed"]')->length);
     }
 }

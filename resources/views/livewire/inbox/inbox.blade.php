@@ -35,13 +35,13 @@
 
             @if ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)
                 @php
-                    $closeLabel = $ticket->closeReason?->name ?? $ticket->closed_reason?->label();
+                    $closeLabel = $ticket->closeReason?->name ?? $ticket->closed_reason?->screenLabel();
                 @endphp
                 <div wire:key="conversation-closed" class="flex items-center gap-3 border-b border-line bg-ok-soft px-4 py-2 text-xs text-ok">
                     {{-- A região viva é só o texto: com o botão dentro, o anúncio leria "Reabrir, botão". --}}
                     <div class="min-w-0 flex-1" role="status">
                     {{-- No celular cada frase numa linha (motivo longo reticente), para a faixa não passar de 2; o resumo fica só nos Detalhes. --}}
-                    <p><span class="max-lg:block max-lg:truncate">Encerrado{{ $closeLabel ? ' · '.$closeLabel : '' }}.</span> <span class="max-lg:block">Se o cliente escrever de novo, abre um ticket novo.</span></p>
+                    <p><span class="max-lg:block max-lg:truncate">Encerrado{{ $closeLabel ? ' · '.$closeLabel : '' }}.</span> <span class="max-lg:block">Se o cliente escrever de novo, abre outra conversa.</span></p>
                     @if ($ticket->close_summary)
                         <p class="mt-0.5 max-h-16 overflow-y-auto break-words text-ink-2 max-lg:hidden">{{ $ticket->close_summary }}</p>
                     @endif
@@ -62,7 +62,7 @@
 
             @if ($previous)
                 <div wire:key="conversation-previous" class="border-b border-line px-4 py-1.5 text-xs">
-                    <flux:button type="button" size="xs" variant="subtle" icon="arrow-left" wire:click="goBack">Voltar ao ticket anterior ({{ $previous->protocol ?? '#'.$previous->id }})</flux:button>
+                    <flux:button type="button" size="xs" variant="subtle" icon="arrow-left" wire:click="goBack">Voltar à conversa anterior ({{ $previous->protocol ?? '#'.$previous->id }})</flux:button>
                 </div>
             @endif
 

@@ -14,7 +14,7 @@ setup('entra com a senha certa e recusa a errada', async ({ page }) => {
 
     await entrar('secret123');
     await expect(page).toHaveURL(/\/inbox/);
-    await expect(page.getByRole('button', { name: /^Maria Souza, em atendimento/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Maria Souza, / })).toBeVisible();
 
     await page.context().storageState({ path: 'storage/framework/testing/navegador.json' });
 });

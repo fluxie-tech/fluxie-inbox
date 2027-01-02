@@ -123,18 +123,4 @@ class RealtimeRefreshTest extends TestCase
         $screen->dispatch('echo-private:inbox,.channel.status', ['channel_id' => $ticket->channel_id, 'status' => 'STOPPED'])
             ->assertSee('Canal Renomeado');
     }
-
-    public function test_fila_acompanha_o_estado_do_canal_do_card(): void
-    {
-        $ticket = $this->ticket();
-        $ticket->channel->update(['name' => 'Canal Antigo']);
-        Channel::factory()->create(['waha_session' => 'segundo']); // com dois canais ativos o card mostra o nome do canal
-
-        $screen = Livewire::actingAs($this->admin)->test(Queue::class, ['openTicketId' => $ticket->id])->assertSee('Canal Antigo');
-
-        $ticket->channel->update(['name' => 'Canal Renomeado', 'status' => ChannelStatus::STOPPED]);
-
-        $screen->dispatch('echo-private:inbox,.channel.status', ['channel_id' => $ticket->channel_id, 'status' => 'STOPPED'])
-            ->assertSee('Canal Renomeado');
-    }
 }

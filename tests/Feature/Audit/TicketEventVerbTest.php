@@ -15,12 +15,12 @@ class TicketEventVerbTest extends TestCase
             'transferência' => ['transferred', 'transferiu'],
             'assumir' => ['claimed', 'assumiu'],
             'encerrar' => ['closed', 'encerrou'],
-            'SLA estourado' => ['sla_breached', 'estourou o SLA'],
-            'alarme do SLA silenciado' => ['sla_alarm_muted', 'silenciou o alarme do SLA'],
-            'alarme do SLA religado' => ['sla_alarm_unmuted', 'religou o alarme do SLA'],
+            'SLA estourado' => ['sla_breached', 'deixou a conversa atrasar'],
+            'alarme do SLA silenciado' => ['sla_alarm_muted', 'silenciou o alarme de atraso'],
+            'alarme do SLA religado' => ['sla_alarm_unmuted', 'religou o alarme de atraso'],
             'transferência desfeita' => ['transfer_undone', 'desfez a transferência'],
             'encerramento desfeito' => ['close_undone', 'desfez o encerramento'],
-            'ticket reaberto' => ['reopened', 'reabriu o ticket'],
+            'ticket reaberto' => ['reopened', 'reabriu a conversa'],
             'Automação encaminhou' => ['bot_handoff', 'encaminhou'],
         ];
     }

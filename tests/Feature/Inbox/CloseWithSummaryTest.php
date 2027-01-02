@@ -120,7 +120,7 @@ class CloseWithSummaryTest extends TestCase
         (new CloseTicket)($this->ticket, User::factory()->supervisor()->create(), ClosedReason::MANUAL, $this->reason('Sem resposta'), 'Primeiro resumo');
 
         $component->call('close')
-            ->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.')
+            ->assertSet('notice', 'Esta conversa já foi encerrada por outra pessoa.')
             ->assertSet('panel', null)
             ->assertDispatched('modal-close', name: 'close')
             ->assertNotDispatched('toast-show');
@@ -141,7 +141,7 @@ class CloseWithSummaryTest extends TestCase
         });
 
         $component->call('close')
-            ->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.')
+            ->assertSet('notice', 'Esta conversa já foi encerrada por outra pessoa.')
             ->assertSet('panel', null)
             ->assertNotDispatched('toast-show');
 
@@ -180,7 +180,7 @@ class CloseWithSummaryTest extends TestCase
 
         $component->call('openPanel', 'close')->set('closeReasonId', (string) $resolvido->id)->call('close')
             ->assertDispatched('modal-close', name: 'close')
-            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Ticket '.$this->ticket->protocol.' encerrado.' && ($params['duration'] ?? null) === 6000);
+            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Conversa '.$this->ticket->protocol.' encerrada.' && ($params['duration'] ?? null) === 6000);
     }
 
     public function test_quem_nao_ve_o_ticket_nao_abre_o_painel_de_encerramento(): void

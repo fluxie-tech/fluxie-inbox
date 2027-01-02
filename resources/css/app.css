@@ -228,8 +228,14 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     @starting-style { [data-flux-error] { opacity: 0; translate: 0 -4px; } }
 }
 
-/* Nome no rodapé do menu lateral: o Flux o pinta de zinc-500 (4,49:1 sobre o canvas); usa ink-2. */
-[data-flux-sidebar-profile] > span { color: var(--color-ink-2); }
+/* Menu recolhido: trilho de 84 px em que cada item mantém o nome sob o ícone. O Flux esconde o texto (`data-content`) e deixa 56 px; não há opção
+   no componente, então as regras usam os `data-flux-*`, o caminho de personalização dele (fluxui.dev/docs/customization). */
+[data-flux-sidebar][data-flux-sidebar-collapsed-desktop] { width: 5.25rem; padding-inline: .125rem; }
+/* Com todos os itens numa tela baixa (768 px) o menu rola; sem isto o cabeçalho encolhia e o sino cobria o "Buscar". */
+[data-flux-sidebar][data-flux-sidebar-collapsed-desktop] > :not([data-flux-spacer]) { flex-shrink: 0; }
+[data-flux-sidebar-collapsed-desktop] [data-flux-sidebar-item] { flex-direction: column; justify-content: center; gap: .125rem; width: 100%; height: auto; min-height: 2.75rem; padding: .25rem 0; }
+[data-flux-sidebar-collapsed-desktop] [data-flux-sidebar-item] > [data-content] { display: block; flex: none; max-width: 100%; font-size: .75rem; line-height: 1rem; }
+[data-flux-sidebar-collapsed-desktop] [data-flux-sidebar-profile] { flex-direction: column; gap: .25rem; width: 100%; padding-block: .375rem; }
 
 /* Seleção segmentada (Fila, Relatórios, Aparência): trilho muted com borda line; o item ligado sobe para surface com shadow-1 e texto ink, dos dois temas (o contador ink-2 do item ligado passa de 4,5:1 sobre surface). Item de 26 px no desktop (trilho sm de 34 px menos 3 px de folga e 1 px de borda) e de 40 px no toque (trilho de 44 px). */
 [data-flux-radio-group-segmented] {
@@ -409,11 +415,11 @@ html:has([data-fixed-screen]) { overscroll-behavior-y: none; }
 @media (hover: none) {
     :is(input, textarea, select):is([class~="text-sm"], [class~="text-xs"], [class~="sm:text-sm"]) { font-size: 1rem; }
 }
-/* "Nova conversa" da Fila no celular (Tarefa 33): 56 px, radius 18, acima da barra inferior e da área segura; a lista reserva o espaço (56 + 16 de margem + 16 de folga) para o botão não cobrir o último card. */
+/* "Nova conversa" da Fila no celular (Tarefa 33): com nome, 56 px de altura, radius 18, acima da barra inferior e da área segura; a lista reserva o espaço (56 + 16 de margem + 16 de folga) para o botão não cobrir o último card. */
 @media (width < 64rem) {
-    .queue-fab { position: fixed; inset-inline-end: 1rem; bottom: calc(var(--bottom-bar-h) + 1rem); z-index: 20; width: 3.5rem !important; height: 3.5rem !important; border-radius: 18px !important; box-shadow: var(--shadow-3); }
+    .queue-fab { position: fixed; inset-inline-end: 1rem; bottom: calc(var(--bottom-bar-h) + 1rem); z-index: 20; height: 3.5rem !important; border-radius: 18px !important; box-shadow: var(--shadow-3); }
     .queue-list { padding-bottom: 5.5rem; }
-    /* Rolando a lista para baixo (queue-scroll.js): a busca, os filtros e a urgência saem (as abas ficam) e o "Nova conversa" desce para fora da tela. */
+    /* Rolando a lista para baixo (queue-scroll.js): o aviso de atrasadas, a busca e o botão Filtros saem (as abas e os filtros ligados ficam) e o "Nova conversa" desce para fora da tela. */
     html.queue-down .queue-head-row { display: none; }
     .queue-fab { transition: translate var(--duration-fast) var(--ease-out); }
     html.queue-down .queue-fab { translate: 0 calc(100% + 2rem); }
@@ -919,18 +925,9 @@ flow-node { display: block; }
     [data-hide-below-lg] { display: none; }
 }
 
-/* Resumo de urgência da Fila: três números com ícone ao lado do título (fora do SLA, esperando resposta, espera mais antiga); "fora do SLA" é o botão. */
-.urg-row { container-type: inline-size; }
-.urg { display: flex; min-width: 0; align-items: center; gap: .5rem; white-space: nowrap; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--color-ink-2); }
-.urg-item { display: inline-flex; align-items: center; gap: .25rem; }
-/* O botão tem 24 px de altura (alvo mínimo da 2.5.8) sem crescer a linha: a margem negativa devolve o espaço. */
-.urg-overdue, .urg-ok { display: inline-flex; align-items: center; gap: .25rem; font-weight: 700; }
-.urg-overdue { min-height: 1.5rem; padding-inline: .25rem; margin-inline: -.25rem; }
-.urg-overdue { cursor: pointer; border-radius: .25rem; color: var(--color-danger); }
-.urg-ok { color: var(--color-ok); }
-@media (hover: hover) {
-    .urg-overdue:hover { text-decoration: underline; }
-}
+/* Aviso de atrasadas da Fila: só existe com alguma; texto e ícone dizem o estado, a cor só reforça. */
+.queue-overdue { display: flex; align-items: center; justify-content: space-between; gap: .5rem; border-radius: var(--radius-sm); background-color: var(--color-danger-soft); padding: .375rem .625rem; color: var(--color-danger); font-size: .75rem; line-height: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.queue-overdue-open { flex: none; min-height: 1.5rem; padding-inline: .25rem; margin-inline-end: -.25rem; border-radius: .25rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
 /* Cards da Fila fora da tela não são desenhados; o `auto` guarda a altura real depois do primeiro desenho (reserva = moda medida em 1080p com 205 cards). Sem `overflow` no card, o selo de canal (-end-1 -bottom-1) segue visível. */
 .queue-card { content-visibility: auto; contain-intrinsic-size: auto 84px; }
@@ -938,8 +935,13 @@ flow-node { display: block; }
 
 /* Classes fixas do card (antes repetidas em cada botão). O hover fica em `(hover: hover)`, como o Tailwind gera: no toque o fundo não gruda. O destaque do aberto é o `aria-current` posto pelo navegador. */
 .queue-card, .queue-card-ghost { container-type: inline-size; display: flex; width: 100%; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; text-align: start; }
-/* Compacto: uma linha só, de 44 px (avatar de 32 px + .375rem acima e abaixo). */
+/* Compacto: uma linha só, de 44 px (avatar de 32 px + .375rem acima e abaixo); em card estreito (abaixo de 384 px) o nome fica com a primeira linha e o estado desce para a segunda, senão sobravam duas letras do nome. */
 .queue-card--compact { align-items: center; min-height: 44px; padding-block: .375rem; }
+@container (width < 24rem) {
+    .queue-card--compact [data-compact-row] { flex-wrap: wrap; column-gap: .375rem; row-gap: 0; }
+    .queue-card--compact [data-testid="card-name"] { flex-basis: 100%; }
+    .queue-card--compact [data-unread-badge] { margin-inline-start: auto; }
+}
 .queue-card--compact .queue-avatar { width: 2rem; height: 2rem; font-size: .75rem; }
 .queue-card:not([data-card="closed"]) { scroll-margin-top: 2.25rem; }
 @media (hover: hover) {
@@ -1125,7 +1127,7 @@ html:has([data-page-layout]) {
     [data-message-actions] [aria-label="Reagir"] [role="menuitem"] { min-width: 2.75rem; }
 }
 
-/* Alvos de 44 px no toque (WCAG 2.5.8 e a regra do redesenho). Fora do `@layer`, para valer sobre as classes do Flux, e só sem mouse; no desktop os botões seguem com 32 px. O blade não troca `size`: o CSS leva `sm` e os de ícone a 44 e dá aos pequenos (`xs`, `.urg-overdue`, o reenvio da bolha) a área de 44 por um `::before` transparente, sem mudar o que se vê. */
+/* Alvos de 44 px no toque (WCAG 2.5.8 e a regra do redesenho). Fora do `@layer`, para valer sobre as classes do Flux, e só sem mouse; no desktop os botões seguem com 32 px. O blade não troca `size`: o CSS leva `sm` e os de ícone a 44 e dá aos pequenos (`xs`, `.queue-overdue-open`, o reenvio da bolha) a área de 44 por um `::before` transparente, sem mudar o que se vê. */
 @media (hover: none) {
     :is(button, a).h-8, :is(button, a).h-10 { height: 2.75rem; }
     :is(button, a).h-8.w-8, :is(button, a).h-10.w-10 { width: 2.75rem; }
@@ -1136,9 +1138,9 @@ html:has([data-page-layout]) {
     [data-pairing-method] { min-height: 2.75rem; }
     /* Código de duas etapas: a célula do Flux tem 32 px de largura (`w-8!`, que o `!important` em camada deixa acima de qualquer largura nossa; por isso `min-width`); no toque vai a 44, encolhendo só em telas de 320 px para os 6 caberem sob 16 px de margem. */
     [data-flux-otp] > div { min-width: clamp(2rem, calc((100vw - 4.5rem) / 6), 2.75rem); }
-    :where(button, a).h-6, a.min-h-6, .urg-overdue, .bubble-action,
+    :where(button, a).h-6, a.min-h-6, .queue-overdue-open, .bubble-action,
     [data-audio-player] :is(button, [role="slider"]), [data-document-card] > :is(button, a), [data-pdf-preview] :is(button, a) { position: relative; }
-    :where(button, a).h-6::before, a.min-h-6::before, .urg-overdue::before, .bubble-action::before,
+    :where(button, a).h-6::before, a.min-h-6::before, .queue-overdue-open::before, .bubble-action::before,
     [data-audio-player] :is(button, [role="slider"])::before, [data-document-card] > :is(button, a)::before, [data-pdf-preview] :is(button, a)::before {
         content: ""; position: absolute; top: 50%; left: 50%;
         width: max(100%, 2.75rem); height: 2.75rem; transform: translate(-50%, -50%);

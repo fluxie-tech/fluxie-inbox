@@ -3,25 +3,13 @@
 namespace App\Services\Inbox;
 
 use App\Enums\QueueSort;
-use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
-/** O que a Fila decide a partir da lista que mostra: se o card diz o setor e o resumo do dia da coluna vazia. */
+/** O que a Fila decide a partir da lista que mostra: onde cai o divisor dos respondidos e o resumo do dia da coluna vazia. */
 final class QueueOverview
 {
-    /**
-     * O setor no card só ajuda quando há mais de um setor recebendo tickets e a lista mostrada mistura setores: repetir o mesmo em
-     * todo card só polui.
-     *
-     * @param  Collection<int, Ticket>  $list
-     */
-    public static function showSector(Collection $list): bool
-    {
-        return $list->pluck('sector_id')->unique()->count() > 1 && Sector::query()->receivingTickets()->count() >= 2;
-    }
-
     /**
      * O id do ticket antes do qual vai o divisor "Já respondidos": o primeiro que não espera resposta, em "Mais urgente" (quem espera
      * vem antes). `null` sem divisor: em "Mais recente", se ninguém espera ou se todos esperam.
@@ -40,7 +28,7 @@ final class QueueOverview
     }
 
     /**
-     * O resumo da Fila sem ticket aberto: quantos aguardam, quantos são do usuário e o ticket com o prazo de resposta mais perto (ou já
+     * O resumo da Fila sem ticket aberto: quantos ninguém assumiu, quantos do usuário esperam a resposta dele e o ticket com o prazo de resposta mais perto (ou já
      * vencido). Só olha tickets que o usuário vê, sem os filtros da lista: é um retrato do dia, não da busca. `null` com ticket aberto.
      *
      * @param  array{aguardando: int, meus: int}  $counts

@@ -30,7 +30,7 @@
                             <span class="block truncate text-ink-2" data-testid="history-summary">{{ \Illuminate\Support\Str::before(trim($past->close_summary), "\n") }}</span>
                         @endif
                         @if (! $closed && $otherNumber)
-                            <span class="block font-semibold text-warn">também tem ticket aberto no número {{ $number }} ({{ $past->status->label() }})</span>
+                            <span class="block font-semibold text-warn">também tem conversa aberta no número {{ $number }} ({{ $past->status->label() }})</span>
                         @endif
                     </x-link-card>
                 </li>

@@ -77,9 +77,8 @@ class QueueDigestTest extends TestCase
 
         $changes = [
             'contagem das abas' => fn (array &$d) => $d['tabCounts']['meus']++,
-            'urgência: aguardando' => fn (array &$d) => $d['urgency']['waiting']++,
             'urgência: estourados' => fn (array &$d) => $d['urgency']['overdue']++,
-            'urgência: mais antigo' => fn (array &$d) => $d['urgency']['oldestSince'] = now()->toImmutable()->subMinutes(10),
+            'urgência: mais antigo' => fn (array &$d) => $d['urgency']['oldest'] = (new Ticket)->forceFill(['waiting_since' => now()->subMinutes(10)]),
             'ordem da lista' => fn (array &$d) => $d['list'] = $d['list']->reverse()->values(),
             'status' => fn (array $d, Ticket $t) => $t->setAttribute('status', TicketStatus::PENDENTE),
             'resposta zera só a espera' => fn (array $d, Ticket $t) => $t->setAttribute('waiting_since', null),
@@ -92,12 +91,10 @@ class QueueDigestTest extends TestCase
             'não lidas' => fn (array $d, Ticket $t) => $t->setAttribute('unread', 7),
             'prévia' => fn (array $d, Ticket $t) => $t->setAttribute('preview', 'Você: Combinado'),
             'responsável' => fn (array $d, Ticket $t) => $t->setRelation('assignee', User::factory()->make(['name' => 'Bia'])),
+            'quem é o responsável, com o mesmo nome' => fn (array $d, Ticket $t) => $t->setAttribute('assigned_user_id', 987),
             'setor' => fn (array $d, Ticket $t) => $t->setRelation('sector', Sector::factory()->make(['name' => 'Outro setor'])),
-            'canal' => fn (array $d, Ticket $t) => $t->channel->setAttribute('name', 'Canal renomeado'),
             'contato' => fn (array $d, Ticket $t) => $t->contact->setAttribute('name', 'Outro Nome'),
             'foto do contato' => fn (array $d, Ticket $t) => $t->contact->setAttribute('avatar_url', 'https://exemplo.test/foto.jpg'),
-            'etiqueta do contato' => fn (array $d, Ticket $t) => $t->contact->setRelation('tags', Tag::factory()->count(1)->make(['id' => 1])),
-            'etiqueta da conversa' => fn (array $d, Ticket $t) => $t->setRelation('tags', Tag::factory()->count(1)->make(['id' => 1])),
             'filtro de etiquetas da conversa' => fn (array &$d) => $d['ticketTags'] = Tag::factory()->count(1)->make(['id' => 1]),
             'id do ticket' => fn (array $d, Ticket $t) => $t->setAttribute('id', 999999),
         ];

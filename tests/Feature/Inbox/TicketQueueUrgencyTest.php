@@ -19,7 +19,7 @@ use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** O resumo de urgência da Fila: quem espera resposta, quantos estão fora do SLA e desde quando o mais antigo espera. */
+/** O aviso de atrasadas da Fila: quantas são e a que espera há mais tempo. Quem entra na conta, por perfil, está em `OverdueCountTest`. */
 class TicketQueueUrgencyTest extends TestCase
 {
     use RefreshDatabase;
@@ -55,28 +55,28 @@ class TicketQueueUrgencyTest extends TestCase
 
     public function test_conta_so_quem_espera_resposta_entre_os_abertos_e_visiveis(): void
     {
-        $oldest = now()->subHour()->startOfSecond();
-        $this->ticket(['waiting_since' => $oldest]);
-        $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
-        $this->ticket(['waiting_since' => null]);
-        $this->ticket(['status' => TicketStatus::PENDENTE]);
-        $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
-        $this->ticket(['sector_id' => $this->other->id, 'waiting_since' => now()->subDay()]);
+        $due = ['sla_due_at' => now()->subMinute()];
+        $oldest = $this->ticket(['waiting_since' => now()->subHour(), ...$due]);
+        $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id, ...$due]);
+        $this->ticket(['waiting_since' => null, ...$due]);
+        $this->ticket(['status' => TicketStatus::PENDENTE, ...$due]);
+        $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now(), ...$due]);
+        $this->ticket(['sector_id' => $this->other->id, 'waiting_since' => now()->subDay(), ...$due]);
 
         $urgency = app(TicketQueueQuery::class)->urgency($this->me);
 
-        $this->assertSame(2, $urgency['waiting']);
-        $this->assertTrue($oldest->equalTo($urgency['oldestSince']));
+        $this->assertSame(2, $urgency['overdue']);
+        $this->assertSame($oldest->id, $urgency['oldest']?->id);
     }
 
-    public function test_sem_ninguem_esperando_nao_ha_mais_antigo(): void
+    public function test_sem_atrasada_nao_ha_mais_antiga(): void
     {
-        $this->ticket(['waiting_since' => null]);
+        $this->ticket(['sla_due_at' => now()->addMinute()]);
 
-        $this->assertSame(['waiting' => 0, 'overdue' => 0, 'oldestSince' => null], app(TicketQueueQuery::class)->urgency($this->me));
+        $this->assertSame(['overdue' => 0, 'oldest' => null], app(TicketQueueQuery::class)->urgency($this->me));
     }
 
-    public function test_fora_do_sla_conta_o_alarme_silenciado_e_o_menu_e_o_sino_nao(): void
+    public function test_a_atrasada_silenciada_conta_na_fila_e_no_menu_e_nao_no_sino(): void
     {
         $due = now()->subMinute();
         $overdue = $this->ticket(['sla_due_at' => $due]);
@@ -89,8 +89,8 @@ class TicketQueueUrgencyTest extends TestCase
         $this->assertSame(2, $urgency['overdue']);
         $this->assertSame('estourou', $overdue->slaState());
         $this->assertSame('estourou', $muted->slaState());
-        // O resumo conta todo card estourado, como os Relatórios; silenciar cala só o alarme (menu, sino e som).
-        $this->assertSame(1, app(SidebarState::class)->counts($this->me)['breached']);
+        // Silenciar cala só o alarme (sino, faixa e som): a conversa continua no número do menu e da Fila.
+        $this->assertSame(2, app(SidebarState::class)->counts($this->me)['breached']);
         $this->assertSame(1, Ticket::query()->slaBreachedFor($this->me)->count());
     }
 
@@ -101,7 +101,7 @@ class TicketQueueUrgencyTest extends TestCase
     }
 
     #[DataProvider('papeis')]
-    public function test_fora_do_sla_do_resumo_conta_o_que_o_usuario_ve_e_o_menu_so_o_alerta_dele(UserRole $role, int $esperado): void
+    public function test_a_atrasada_de_colega_so_conta_para_supervisor_e_admin_na_fila_e_no_menu(UserRole $role, int $esperado): void
     {
         $user = User::factory()->create(['role' => $role]);
         $user->sectors()->attach($this->mine);
@@ -109,11 +109,11 @@ class TicketQueueUrgencyTest extends TestCase
         $due = now()->subMinute();
         $this->ticket(['sla_due_at' => $due]);
         $this->ticket(['sla_due_at' => $due, 'assigned_user_id' => $user->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
-        // Conversa de colega: o atendente a vê na Fila (entra no resumo), mas o alerta (sino e menu) não é dele.
+        // Conversa de colega: o atendente a vê marcada na lista, mas ela não entra na conta dele.
         $this->ticket(['sla_due_at' => $due, 'assigned_user_id' => $colega->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
 
         $this->assertSame($esperado, app(SidebarState::class)->counts($user)['breached']);
-        $this->assertSame(3, app(TicketQueueQuery::class)->urgency($user)['overdue']);
+        $this->assertSame($esperado, app(TicketQueueQuery::class)->urgency($user)['overdue']);
     }
 
     public function test_o_numero_nao_muda_com_aba_busca_ou_etiqueta(): void
@@ -126,23 +126,23 @@ class TicketQueueUrgencyTest extends TestCase
 
         $todos = $query->queue($this->me, 'todos', null, '', $sort)['urgency'];
 
-        $this->assertSame(['waiting' => 2, 'overdue' => 1], ['waiting' => $todos['waiting'], 'overdue' => $todos['overdue']]);
+        $this->assertSame(1, $todos['overdue']);
         $this->assertEquals($todos, $query->queue($this->me, 'meus', null, '', $sort)['urgency']);
         $this->assertEquals($todos, $query->queue($this->me, 'encerrados', null, '', $sort)['urgency']);
         $this->assertEquals($todos, $query->queue($this->me, 'todos', $tag->id, 'ninguém com este nome', $sort)['urgency']);
     }
 
-    public function test_o_resumo_aparece_na_fila_so_quando_alguem_espera_resposta(): void
+    public function test_o_aviso_aparece_na_fila_so_com_conversa_atrasada(): void
     {
         $queue = Livewire::actingAs($this->me)->test(Queue::class);
-        $queue->assertDontSeeText('fora do SLA');
+        $this->ticket(['waiting_since' => now()->subHours(3)]);
+        $queue->call('$refresh')->assertDontSeeText('atrasada');
 
         $this->ticket(['sla_due_at' => now()->subMinute()]);
-        $this->ticket();
-        $queue->call('$refresh')->assertSeeText('1 fora do SLA')->assertSeeText('2 esperando resposta')->assertSeeText('espera mais antiga 5 min');
+        $queue->call('$refresh')->assertSeeText('1 atrasada · há 5 min')->assertSeeText('1 conversa atrasada');
     }
 
-    public function test_ver_fora_do_sla_vai_para_todos_em_mais_urgente_sem_busca_nem_etiqueta_nem_automacao_e_foca_o_primeiro_card(): void
+    public function test_ver_as_atrasadas_vai_para_todas_em_mais_urgente_sem_busca_nem_etiqueta_nem_automacao_e_foca_um_card(): void
     {
         $this->me->chooseQueueSort('recente');
         $tag = Tag::factory()->create(['scope' => TagScope::CONVERSA]);

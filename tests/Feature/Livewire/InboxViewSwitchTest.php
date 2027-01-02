@@ -21,11 +21,11 @@ class InboxViewSwitchTest extends TestCase
         $me = User::factory()->admin()->create();
         $channel = Channel::factory()->connected()->create();
         Ticket::factory()->count(2)->for($channel)->create(['status' => TicketStatus::AGUARDANDO]);
-        Ticket::factory()->for($channel)->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
+        Ticket::factory()->for($channel)->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id, 'waiting_since' => now()->subMinute()]);
         Ticket::factory()->for($channel)->create(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);
 
         Livewire::actingAs($me)->test(Queue::class)
-            ->assertSeeTextInOrder(['Todos', 'Aguardando', 'Meus', 'Encerrados'])
+            ->assertSeeTextInOrder(['Todas', 'Para assumir', 'Minhas', 'Encerradas'])
             ->assertViewHas('tabCounts', fn (array $counts): bool => $counts['aguardando'] === 2 && $counts['meus'] === 1);
     }
 }

@@ -11,12 +11,10 @@
         {{-- --sidebar-bg: fundo da sidebar, também usado no anel do ponto da Fila (uma só fonte para as duas cores). --}}
         <flux:sidebar sticky collapsible class="w-60 max-lg:hidden border-e border-line bg-(--sidebar-bg) [--sidebar-bg:var(--color-canvas)]">
             <flux:sidebar.header class="flex-wrap in-data-flux-sidebar-collapsed-desktop:flex-col in-data-flux-sidebar-collapsed-desktop:flex-nowrap in-data-flux-sidebar-collapsed-desktop:items-center in-data-flux-sidebar-collapsed-desktop:gap-3">
-                {{-- Aberto, a marca ocupa a primeira linha inteira (nome em até 2 linhas); na segunda ficam "Pessoa · Papel", o botão e o sino. Fechada, o Flux tira a marca do fluxo no hover e só então mostra o botão de colapso: sem mouse (toque, teclado) não haveria como
+                {{-- Aberto, a marca ocupa a primeira linha inteira (nome em até 2 linhas); na segunda ficam o botão e o sino. Fechada, o Flux tira a marca do fluxo no hover e só então mostra o botão de colapso: sem mouse (toque, teclado) não haveria como
                      reabrir, e o sino pulava de lugar. Aqui a marca fica fixa e o botão fica sempre à vista. A ordem do DOM é a ordem visual nos dois
                      estados (marca, botão, sino): o Tab segue o que se vê. --}}
                 <x-app-logo :sidebar="true" href="{{ route('inbox') }}" aria-label="{{ \App\Settings\CompanySettings::logoUrl() === null ? mb_strtoupper(mb_substr(trim(\App\Settings\CompanySettings::name()), 0, 1)).' ' : '' }}{{ trim(\App\Settings\CompanySettings::name()) }}" wire:navigate title="{{ trim(\App\Settings\CompanySettings::name()) }}" class="w-full in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:static! in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:opacity-100!" />
-                {{-- Quem está logado e o papel: some com o menu recolhido. --}}
-                <p data-test="sidebar-identity" title="{{ auth()->user()->name }} · {{ auth()->user()->role->label() }}" class="min-w-0 flex-1 line-clamp-2 break-words px-2 text-xs leading-4 text-ink-2 in-data-flux-sidebar-collapsed-desktop:hidden">{{ auth()->user()->name }} · {{ auth()->user()->role->label() }}</p>
                 <flux:sidebar.collapse tooltip="Recolher ou expandir menu" class="in-data-flux-sidebar-collapsed-desktop:static! in-data-flux-sidebar-collapsed-desktop:opacity-100!" />
                 {{-- Abaixo de `lg` o sino é o da barra superior; o `lazy` só carrega o que está à vista, então esta cópia escondida nunca pede nada (um sino, um id de áudio por tela). shortcut: girar o tablet (cruzar `lg` sem recarregar) carrega a outra cópia e o id duplica até a próxima navegação; atualizar quando isso incomodar. --}}
                 <div class="max-lg:hidden" data-test="bell-slot"><livewire:alerts.bell lazy /></div>
@@ -35,7 +33,7 @@
                 </flux:sidebar.item>
 
                 @foreach ($nav->primaryGroups(auth()->user()) as $groupTitle => $items)
-                    {{-- O título some com o menu recolhido (trilho); o nome do grupo continua no `aria-labelledby`. --}}
+                    {{-- O título some com o menu recolhido (trilho de 84 px, em que cada item mostra o nome sob o ícone: app.css); o nome do grupo continua no `aria-labelledby`. --}}
                     <div role="group" aria-labelledby="nav-group-{{ \Illuminate\Support\Str::slug($groupTitle) }}" class="mt-3 flex flex-col">
                         <p id="nav-group-{{ \Illuminate\Support\Str::slug($groupTitle) }}" class="px-3 pb-1 text-xs font-semibold text-ink-3 in-data-flux-sidebar-collapsed-desktop:hidden">{{ $groupTitle }}</p>
                         @foreach ($items as $item)
@@ -65,7 +63,7 @@
                 </flux:sidebar.nav>
             @endif
 
-            <x-desktop-user-menu :name="auth()->user()->name" />
+            <x-desktop-user-menu />
         </flux:sidebar>
 
         {{-- Barra superior do celular (56 px): marca, título da tela, busca e sino. A navegação é a barra inferior; abaixo de `lg` a barra lateral fica escondida. Dentro da conversa as duas somem (app.css). --}}

@@ -31,7 +31,7 @@ trait TogglesTicketOptions
         $ticket = $this->optionTicket();
 
         if ($ticket !== null) {
-            $this->notice = (new MuteSlaAlarm)($ticket, $this->user(), $muted) ? null : 'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.';
+            $this->notice = (new MuteSlaAlarm)($ticket, $this->user(), $muted) ? null : 'O alarme desta conversa já mudou: alguém respondeu ou mexeu nela agora.';
         }
     }
 

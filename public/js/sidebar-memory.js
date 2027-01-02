@@ -1,4 +1,4 @@
-// Menu lateral: trilho (56 px) por padrão no Inbox, expandido nas outras telas, e a escolha da pessoa vale em todas (`localStorage`,
+// Menu lateral: trilho (84 px) por padrão no Inbox, expandido nas outras telas, e a escolha da pessoa vale em todas (`localStorage`,
 // `fluxie:sidebar:{id da pessoa}` = '1' recolhido, '0' expandido; só a pessoa grava). O Flux guarda o recolhido em `flux-sidebar-collapsed-desktop` e o
 // lê ao montar o menu: antes de cada tela (carga ou `wire:navigate`) escrevemos lá o valor certo, sem o menu "pular". Sem storage vale o padrão.
 // Script clássico no <head> (fora do Vite) de propósito: módulo só roda depois do flux.js, que monta o menu antes; o CSP não aceita script inline.

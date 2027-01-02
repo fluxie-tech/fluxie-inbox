@@ -91,7 +91,7 @@ class InboxHeaderTest extends TestCase
 
         $component->call('toggleAutoClosePause', true)
             ->assertOk()
-            ->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.');
+            ->assertSet('notice', 'Esta conversa já foi encerrada por outra pessoa.');
 
         $this->assertNull($ticket->fresh()->auto_close_paused_at);
     }
@@ -117,7 +117,7 @@ class InboxHeaderTest extends TestCase
             'setor' => [fn (Ticket $t) => $t->forceFill(['sector_id' => Sector::factory()->create(['name' => 'Setor Novo'])->id])->save(), 'Setor Novo'],
             'nome do contato' => [fn (Ticket $t) => $t->contact->forceFill(['name' => 'Nome Novo'])->save(), 'Nome Novo'],
             'canal' => [fn (Ticket $t) => $t->channel->forceFill(['name' => 'Canal Novo'])->save(), 'Canal Novo'],
-            'SLA que venceu com o passar da hora, sem nada gravado' => [fn (Ticket $t) => now()->setTestNow(now()->addHour()), 'SLA estourado'],
+            'SLA que venceu com o passar da hora, sem nada gravado' => [fn (Ticket $t) => now()->setTestNow(now()->addHour()), 'Atrasada'],
         ];
     }
 

@@ -99,7 +99,7 @@ class TicketTimelineTest extends TestCase
         $system = $this->event('reopened');
         $timeline = $this->timeline([$byAna, $system]);
 
-        $this->assertSame('Ana Atendente reabriu o ticket', $timeline->sentence($byAna));
+        $this->assertSame('Ana Atendente reabriu a conversa', $timeline->sentence($byAna));
         $this->assertSame('Reaberto', $timeline->sentence($system));
     }
 
@@ -111,10 +111,12 @@ class TicketTimelineTest extends TestCase
         $merged = $this->event('merged');
         $timeline = $this->timeline([$opened, $inactive, $sla, $merged]);
 
-        $this->assertSame('Ticket aberto', $timeline->sentence($opened));
+        $this->assertSame('Conversa aberta', $timeline->sentence($opened));
+        // A Auditoria lê `detail()` e continua dizendo "ticket"; a linha do tempo do atendente diz "conversa".
         $this->assertSame('em outro ticket do mesmo cliente', $timeline->detail($merged));
+        $this->assertSame('Mesclado (em outra conversa do mesmo cliente)', $timeline->sentence($merged));
         $this->assertSame('Encerrado por inatividade', $timeline->sentence($inactive));
-        $this->assertSame('SLA estourado (esperando desde 30/10 10:00, limite 30/10 10:10)', $timeline->sentence($sla));
+        $this->assertSame('Conversa atrasada (esperando desde 30/10 10:00, limite 30/10 10:10)', $timeline->sentence($sla));
     }
 
     public function test_aviso_e_despedida_do_encerramento_automatico_aparecem_na_linha_do_tempo(): void

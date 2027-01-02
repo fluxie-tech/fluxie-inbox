@@ -146,7 +146,7 @@ function start(id) {
 
         const [title, body] = kind === 'connection_down'
             ? ['WhatsApp desconectado', 'Reconecte em Configurações > Canais.']
-            : ['SLA estourado', 'Há tickets esperando além do prazo.'];
+            : ['Conversa atrasada', 'Há conversas esperando além do prazo.'];
 
         // Sem texto de cliente, de propósito.
         new Notification(title, { body, tag: `fluxie-${kind}`, silent: true });

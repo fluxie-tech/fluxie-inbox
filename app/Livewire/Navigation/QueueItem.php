@@ -11,22 +11,22 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/** O item "Fila" do menu com os selos de aguardando e de SLA estourado, que se atualizam sem recarregar a página. */
+/** O item "Fila" do menu com o selo de atrasadas, que se atualiza sem recarregar a página. */
 class QueueItem extends Component
 {
     /** Se a página aberta é a Fila: o layout diz ao montar (no pedido de atualização do Livewire a rota não é a da página). */
     public bool $current = false;
 
-    /** A cópia da barra inferior do celular (`lazy`, só carrega onde está à vista): só o selo vermelho de estourados, o mesmo número do menu lateral. */
+    /** A cópia da barra inferior do celular (`lazy`, só carrega onde está à vista): só o número de atrasadas, o mesmo do menu lateral. */
     public bool $bar = false;
 
     /**
      * Os últimos números desenhados: o `ticket.updated` só redesenha se algum mudou. `unread` é o "(N)" do título da aba (vai ao navegador, não ao menu).
      *
-     * @var array{waiting: int, breached: int, unread: int}
+     * @var array{breached: int, unread: int}
      */
     #[Locked]
-    public array $counts = ['waiting' => 0, 'breached' => 0, 'unread' => 0];
+    public array $counts = ['breached' => 0, 'unread' => 0];
 
     /** Marca "os números mudaram nesta requisição": `onTicketUpdated` a liga para o `render()` da mesma requisição não contar de novo (não persiste). */
     private bool $counted = false;
@@ -87,13 +87,13 @@ class QueueItem extends Component
         $this->dispatch('queue-unread', count: $count, at: $this->readAt);
     }
 
-    /** @return array{waiting: int, breached: int, unread: int} */
+    /** @return array{breached: int, unread: int} */
     private function currentCounts(): array
     {
         $this->readAt = microtime(true);
         $user = Auth::user();
 
-        return $user === null ? ['waiting' => 0, 'breached' => 0, 'unread' => 0] : app(SidebarState::class)->counts($user);
+        return $user === null ? ['breached' => 0, 'unread' => 0] : app(SidebarState::class)->counts($user);
     }
 
     /**
@@ -107,7 +107,7 @@ class QueueItem extends Component
 
         return ($params['bar'] ?? false)
             ? view('livewire.navigation.queue-item-bar', ['item' => $this->item(), 'badge' => 0, 'current' => $current])
-            : view('livewire.navigation.queue-item', ['item' => $this->item(), 'counts' => ['waiting' => 0, 'breached' => 0, 'unread' => 0], 'current' => $current]);
+            : view('livewire.navigation.queue-item', ['item' => $this->item(), 'counts' => ['breached' => 0, 'unread' => 0], 'current' => $current]);
     }
 
     private function item(): ?NavItem
@@ -127,7 +127,6 @@ class QueueItem extends Component
         $this->announceUnread($this->counts['unread']);
 
         // `counts` e `current` são propriedades públicas: o Livewire já as entrega à view.
-        // A barra só tem o selo vermelho: o número é o de estourados, nunca o de aguardando (decisão 3).
         return $this->bar
             ? view('livewire.navigation.queue-item-bar', ['item' => $this->item(), 'badge' => $this->counts['breached']])
             : view('livewire.navigation.queue-item', ['item' => $this->item()]);

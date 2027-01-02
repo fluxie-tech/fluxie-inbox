@@ -90,8 +90,8 @@ class BellTest extends TestCase
             ['Número do WhatsApp mudou', 'Comercial'],
             ['WhatsApp voltou', 'Comercial'],
             ['Banco restaurado', 'Veja Configuração > Backup'],
-            ['Ticket atribuído a você', 'Ticket 2026-000900'],
-            ['Mencionou você numa nota', 'Ticket 2026-000900'],
+            ['Conversa atribuída a você', 'Conversa 2026-000900'],
+            ['Mencionou você numa nota', 'Conversa 2026-000900'],
             ['Backup do banco atrasado', 'Veja Configuração > Backup'],
             ['Backup diário não rodou', 'Outro backup estava em andamento'],
             ['Alerta', ''],
@@ -110,7 +110,7 @@ class BellTest extends TestCase
         $this->actingAs($eu);
 
         Livewire::test(Bell::class)
-            ->assertSee('SLA estourado')
+            ->assertSee('Conversa atrasada')
             ->assertSee('2026-000142')
             ->assertSee('WhatsApp desconectado')
             ->assertViewHas('unread', 2);
@@ -216,7 +216,7 @@ class BellTest extends TestCase
 
         $this->actingAs($eu);
 
-        Livewire::test(Bell::class)->assertDontSee('SLA estourado');
+        Livewire::test(Bell::class)->assertDontSee('Conversa atrasada');
     }
 
     public function test_clicar_no_alerta_de_sla_marca_como_lido_e_abre_o_ticket(): void
@@ -283,9 +283,9 @@ class BellTest extends TestCase
 
         $screen = Livewire::test(Bell::class);
 
-        $screen->assertSee('SLA estourado')->assertSee('2026-000501')->assertViewHas('unread', 2);
+        $screen->assertSee('Conversa atrasada')->assertSee('2026-000501')->assertViewHas('unread', 2);
         $this->assertCount(2, $screen->viewData('items'));
-        $this->assertSame(['SLA perto de estourar', 'SLA estourado'], array_column($screen->viewData('items'), 'title'));
+        $this->assertSame(['Vence logo', 'Conversa atrasada'], array_column($screen->viewData('items'), 'title'));
     }
 
     public function test_depois_de_3_s_aberto_zera_o_contador_e_mantem_o_destaque_dos_que_eram_novos(): void
@@ -353,7 +353,7 @@ class BellTest extends TestCase
 
         $items = Livewire::test(Bell::class)->viewData('items');
 
-        $this->assertSame(['Ticket #'.$semProtocolo->id, 'Ticket 2026-000321'], array_column($items, 'detail'));
+        $this->assertSame(['Conversa #'.$semProtocolo->id, 'Conversa 2026-000321'], array_column($items, 'detail'));
         $this->assertSame([now()->subMinutes(1)->diffForHumans(), now()->subMinutes(2)->diffForHumans()], array_column($items, 'time'));
         $this->assertSame(now()->subMinutes(1)->toIso8601String(), $items[0]['at']);
     }

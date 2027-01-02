@@ -221,7 +221,7 @@
         @elseif ($inTriage)
             {{-- Só a faixa "Em triagem automática" da conversa. --}}
         @elseif ($ticket->assigned_user_id === null)
-            <p class="text-center text-sm text-ink-3">Assuma o ticket para responder.</p>
+            <p class="text-center text-sm text-ink-3">Assuma a conversa para responder.</p>
         @else
             <p class="text-sm text-ink-2">Conversa de {{ $ownerName }}</p>
         @endif

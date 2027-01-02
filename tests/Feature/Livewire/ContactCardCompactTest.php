@@ -189,7 +189,7 @@ class ContactCardCompactTest extends TestCase
         $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
 
         $this->card(['compact' => true, 'currentTicketId' => $current->id])
-            ->assertSee('também tem ticket aberto no número (16) 98888-7777');
+            ->assertSee('também tem conversa aberta no número (16) 98888-7777');
     }
 
     public function test_ticket_aberto_no_mesmo_numero_nao_ganha_destaque(): void
@@ -198,7 +198,7 @@ class ContactCardCompactTest extends TestCase
         $current = $this->ticketOn($channel, TicketStatus::ENCERRADO);
         $this->ticketOn($channel, TicketStatus::AGUARDANDO);
 
-        $this->card(['compact' => true, 'currentTicketId' => $current->id])->assertDontSee('também tem ticket aberto');
+        $this->card(['compact' => true, 'currentTicketId' => $current->id])->assertDontSee('também tem conversa aberta');
     }
 
     public function test_sem_acesso_nao_mostra_setor_nem_quem_atendeu(): void

@@ -9,7 +9,7 @@
 <div x-show="sheet" x-cloak aria-hidden="true" class="fixed inset-0 z-40 bg-black/40 lg:hidden" x-on:click="sheet = false"></div>
 <aside
     id="ticket-details"
-    aria-label="Detalhes do ticket"
+    aria-label="Detalhes da conversa"
     class="overflow-y-auto bg-surface p-4"
     x-bind:class="sheet ? 'sheet flex flex-col fixed inset-0 z-40' : {{ $panel ? "'hidden'" : "(details ? 'hidden border-s border-line xl:flex xl:flex-col' : 'hidden')" }}"
     x-trap="trapped"
@@ -40,7 +40,7 @@
         {{-- Sem `role="status"`: o anúncio ao leitor de tela fica só na região viva do SLA do cabeçalho (`header.blade.php`). --}}
         <div data-testid="details-sla" @class(['mb-3 flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold', 'bg-danger/10 text-danger' => $breached, 'bg-warn/10 text-warn' => $slaState === 'perto', 'bg-muted text-ink-2' => $slaState === null])>
             <flux:icon :icon="$breached ? 'exclamation-triangle' : 'clock'" variant="micro" class="size-3.5 shrink-0" aria-hidden="true" />
-            {{ $breached ? 'SLA estourado: venceu '.$when : 'Responder até '.$when }}
+            {{ $breached ? 'Atrasada: venceu '.$when : 'Responder até '.$when }}
         </div>
     @endif
 
@@ -53,10 +53,11 @@
                     'Protocolo' => $panel ? $ticket->protocol : null,
                     'Setor' => $ticket->sector?->name ?? 'Fila geral',
                     'Responsável' => $ticket->assignee?->name ?? 'Não atribuído',
-                    'Canal' => $ticket->channel->name,
+                    // Com mais de um número ativo, o nome do canal leva o número: abaixo de `lg` o cabeçalho da conversa não o mostra.
+                    'Canal' => $ticket->channel->name.(\App\Services\Inbox\ChannelNumber::isShown() ? ' · '.($ticket->channel->phoneLabel() ?? 'sem número') : ''),
                     'Aberto em' => $ticket->opened_at->timezone($tz)->format('d/m/Y H:i'),
                     'Encerrado em' => $ticket->closed_at?->timezone($tz)->format('d/m/Y H:i'),
-                    'Motivo' => $ticket->closeReason?->name ?? $ticket->closed_reason?->label(),
+                    'Motivo' => $ticket->closeReason?->name ?? $ticket->closed_reason?->screenLabel(),
                 ], fn ($value) => $value !== null) as $label => $value)
                     <div class="space-y-0.5">
                         <dt class="text-xs text-ink-3">{{ $label }}</dt>

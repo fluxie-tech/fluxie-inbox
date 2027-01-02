@@ -59,113 +59,53 @@ class InboxQueueCardTest extends TestCase
         return Livewire::actingAs(User::factory()->admin()->create())->test(Queue::class)->html();
     }
 
-    /** @return iterable<string, array{?string, bool, ?string}> */
+    /** @return iterable<string, array{?string, bool, string, string}> */
     public static function responsaveis(): iterable
     {
-        yield 'outra pessoa: só o primeiro nome' => ['Marina Souza Albuquerque', false, 'Marina'];
-        yield 'espaço no começo do nome' => [' Marina Souza', false, 'Marina'];
-        yield 'espaço não separável no começo do nome' => ["\u{00A0}Marina Souza", false, 'Marina'];
-        yield 'a própria pessoa: "Você"' => ['Marina Souza', true, 'Você'];
-        yield 'sem responsável: nada' => [null, false, null];
+        yield 'outra pessoa: só o primeiro nome' => ['Marina Souza Albuquerque', false, 'Com Marina · Vendas', 'com Marina Souza Albuquerque, Vendas'];
+        yield 'espaço no começo do nome' => [' Marina Souza', false, 'Com Marina · Vendas', 'com Marina Souza, Vendas'];
+        yield 'espaço não separável no começo do nome' => ["\u{00A0}Marina Souza", false, 'Com Marina · Vendas', 'com Marina Souza, Vendas'];
+        yield 'a própria pessoa: "Com você"' => ['Marina Souza', true, 'Com você · Vendas', 'com você, Vendas'];
+        yield 'sem responsável: para assumir' => [null, false, 'Para assumir · Vendas', 'para assumir, Vendas'];
     }
 
-    /** O responsável fica na linha 3: o primeiro nome de outra pessoa, "Você" para quem está olhando, e nada sem responsável. */
+    /** A linha de baixo diz de quem é a vez e o setor; para o leitor de tela o nome do colega sai inteiro (duas "Ana" não se confundem). */
     #[DataProvider('responsaveis')]
-    public function test_card_mostra_o_responsavel_na_linha_3(?string $name, bool $mine, ?string $expected): void
+    public function test_card_diz_de_quem_e_a_vez_e_o_setor(?string $name, bool $mine, string $expected, string $accessible): void
     {
         $owner = $name === null ? null : User::factory()->admin()->create(['name' => $name]);
-        $this->ticket($owner === null ? [] : ['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $owner->id]);
+        $sector = Sector::factory()->create(['name' => 'Vendas']);
+        $this->ticket(['sector_id' => $sector->id, ...($owner === null ? [] : ['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $owner->id])]);
         $viewer = $mine ? $owner : User::factory()->admin()->create();
 
         $page = Livewire::actingAs($viewer)->test(Queue::class);
 
-        if ($expected === null) {
-            $page->assertDontSee('Atendente:')->assertDontSee('Você');
-
-            return;
-        }
-
-        $page->assertSee($expected);
-
-        // Para o leitor de tela o nome sai inteiro (duas "Ana" não se confundem); quem olha continua sendo só "Você".
-        if ($mine) {
-            $page->assertDontSee('Marina')->assertSeeText('Atendente: você');
-        } else {
-            $page->assertSeeText('Atendente: '.trim(str_replace("\u{00A0}", ' ', (string) $name)));
-        }
+        $page->assertSeeText($expected)->assertSee('aria-label="Joaquim, respondido, '.$accessible.'"', false);
+        // Vale em toda aba, também em Minhas.
+        $mine && $page->set('tab', 'meus')->assertSeeText($expected);
     }
 
-    /** @return iterable<string, array{list<string>, bool}> */
-    public static function listasDeSetores(): iterable
+    public function test_sem_setor_a_linha_nao_deixa_separador_solto(): void
     {
-        yield 'a lista mistura setores' => [['Vendas', 'Suporte'], true];
-        yield 'todos os cards do mesmo setor' => [['Vendas', 'Vendas'], false];
+        $this->ticket(['sector_id' => null]);
+
+        $this->assertMatchesRegularExpression('/data-testid="card-owner"[^>]*>Para assumir</', $this->html());
     }
 
-    /** O setor só ajuda quando a lista tem mais de um: com todos os cards do mesmo, repetir só polui. */
-    #[DataProvider('listasDeSetores')]
-    public function test_setor_so_aparece_quando_a_lista_mistura(array $sectors, bool $expected): void
+    /** Etiquetas, canal e selo de estado saíram do card: ficam nos Detalhes da conversa (`TicketDetailsBlocksTest`). */
+    public function test_card_nao_mostra_etiqueta_nem_canal(): void
     {
-        $bySector = [];
-        foreach ($sectors as $name) {
-            $this->ticket(['sector_id' => ($bySector[$name] ??= Sector::factory()->create(['name' => $name]))->id]);
-        }
-
-        Livewire::actingAs(User::factory()->admin()->create())->test(Queue::class)->assertViewHas('showSector', $expected);
-    }
-
-    /** Na visão "Meus" o responsável é sempre quem está olhando: repetir o "Você" em todo card só polui. */
-    public function test_na_visao_meus_o_responsavel_some_do_card_e_nas_outras_aparece_como_voce(): void
-    {
-        $me = User::factory()->admin()->create();
-        $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
-
-        $page = Livewire::actingAs($me)->test(Queue::class);
-
-        $page->assertSee('Você');
-        $page->set('tab', 'meus')->assertDontSee('Você');
-    }
-
-    /** @return list<string> */
-    private function names(int $count): array
-    {
-        return array_slice(['Alfa', 'Beta', 'Cama', 'Delta', 'Eta', 'Fox', 'Gama', 'Hotel'], 0, $count);
-    }
-
-    private function conversationTags(Ticket $ticket, int $count): void
-    {
-        $ticket->tags()->attach(Tag::factory()->count($count)->sequence(...array_map(fn (string $name): array => ['name' => $name], $this->names($count)))->create());
-    }
-
-    /** @return iterable<string, array{int, bool, list<string>, ?string}> Etiquetas da conversa, se o contato tem a dele, as que aparecem e os nomes escondidos no "+N". */
-    public static function etiquetas(): iterable
-    {
-        yield 'uma: sem o mais' => [1, false, ['Alfa'], null];
-        // No card do celular (de @xs a @md) só a primeira fica à vista e a segunda vira "+1"; no largo aparecem as duas.
-        yield 'duas: no celular a segunda vira mais 1' => [2, false, ['Alfa', 'Beta'], 'Beta'];
-        yield 'três: mais 1' => [3, false, ['Alfa', 'Beta'], 'Cama'];
-        yield 'quatro: mais 2 com os nomes' => [4, false, ['Alfa', 'Beta'], 'Cama, Delta'];
-        yield 'a do contato vem primeiro e conta no limite' => [3, true, ['Revenda', 'Alfa'], 'Beta, Cama'];
-    }
-
-    /** @param  list<string>  $shown */
-    #[DataProvider('etiquetas')]
-    public function test_card_mostra_ate_duas_etiquetas_e_o_resto_vira_mais_n(int $count, bool $withContactTag, array $shown, ?string $hidden): void
-    {
+        Channel::factory()->create(['waha_session' => 'segundo']);
+        $this->channel->forceFill(['name' => 'Comercial Centro'])->save();
         $ticket = $this->ticket();
-        $this->conversationTags($ticket, $count);
-        if ($withContactTag) {
-            $ticket->contact->tags()->attach(Tag::factory()->contato()->create(['name' => 'Revenda']));
-        }
+        $ticket->tags()->attach(Tag::factory()->create(['name' => 'Orçamento']));
+        $ticket->contact->tags()->attach(Tag::factory()->contato()->create(['name' => 'Revenda']));
 
-        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Queue::class);
+        $text = strip_tags($this->html());
 
-        $page->assertSeeInOrder($shown);
-        if ($hidden === null) {
-            $page->assertDontSee('mais etiquetas');
-        } else {
-            $page->assertSee('mais etiquetas: '.$hidden);
-            $page->assertSee('+'.count(explode(', ', $hidden)));
+        $this->assertStringContainsString('Joaquim', $text);
+        foreach (['Orçamento', 'Revenda', 'Comercial Centro', 'Aguardando'] as $absent) {
+            $this->assertStringNotContainsString($absent, $text);
         }
     }
 
@@ -208,7 +148,7 @@ class InboxQueueCardTest extends TestCase
         yield 'compacto' => [true];
     }
 
-    /** O compacto é uma linha só: sem prévia nem linha 3 (estado, setor, etiqueta, responsável). O selo de não lidas fica nos dois. */
+    /** O compacto é uma linha só: sem prévia nem a linha de quem atende. O estado em texto e o selo de não lidas ficam nos dois. */
     #[DataProvider('modos')]
     public function test_compacto_tira_a_previa_e_a_linha_3_e_mantem_o_selo(bool $compact): void
     {
@@ -220,18 +160,17 @@ class InboxQueueCardTest extends TestCase
             'assigned_user_id' => User::factory()->create(['name' => 'Marina Souza'])->id,
             'sector_id' => Sector::factory()->create(['name' => 'Vendas'])->id,
         ]);
-        $this->conversationTags($ticket, 1);
         Message::factory()->for($ticket)->count(120)->create(['direction' => MessageDirection::IN, 'body' => 'Quero saber o preço', 'sent_at' => now()->subMinute()]);
         $user = $compact ? $this->compactUser() : User::factory()->admin()->create();
 
         $page = Livewire::actingAs($user)->test(Queue::class);
 
-        $page->assertSee('Rosana Prado')->assertSee('99+');
+        $page->assertSee('Rosana Prado')->assertSee('99+')->assertSeeText('Respondido');
 
         if ($compact) {
-            $page->assertDontSee('Quero saber o preço')->assertDontSee('Vendas')->assertDontSee('Marina');
+            $page->assertDontSee('Quero saber o preço')->assertDontSeeText('Vendas')->assertDontSeeText('Marina');
         } else {
-            $page->assertSeeInOrder(['Quero saber o preço', 'Em atendimento', 'Vendas', 'Alfa', 'Marina']);
+            $page->assertSeeTextInOrder(['Quero saber o preço', 'Com Marina · Vendas']);
         }
     }
 
@@ -253,6 +192,6 @@ class InboxQueueCardTest extends TestCase
         $html = Livewire::actingAs($user)->test(Queue::class)->html();
 
         $this->assertSame(1, substr_count($html, 'aria-label="Não fecha sozinho"'));
-        $this->assertSame(1, substr_count($html, 'aria-label="Alarme do SLA silenciado"'));
+        $this->assertSame(1, substr_count($html, 'aria-label="Alarme de atraso silenciado"'));
     }
 }

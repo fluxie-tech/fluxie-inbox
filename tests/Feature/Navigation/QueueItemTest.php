@@ -25,7 +25,7 @@ class QueueItemTest extends TestCase
         ]);
     }
 
-    /** Decisão 3: o selo da barra inferior é o mesmo número do menu lateral (sem os silenciados) e só o vermelho, sem o de aguardando. */
+    /** Decisão 3: o selo da barra inferior é o mesmo número do menu lateral (com as silenciadas) e só o de atrasadas, sem o de aguardando. */
     #[DataProvider('selosDaBarra')]
     public function test_o_selo_da_barra_inferior_e_o_mesmo_numero_do_menu_lateral(int $estourados, int $silenciados, ?string $nome, int $aguardando): void
     {
@@ -39,9 +39,9 @@ class QueueItemTest extends TestCase
         $menu = Livewire::test(QueueItem::class);
         $barra = Livewire::test(QueueItem::class, ['bar' => true]);
 
-        $this->assertSame($estourados, app(SidebarState::class)->counts($user)['breached']);
-        $barra->assertSet('counts.breached', $menu->get('counts.breached'))->assertViewHas('badge', $estourados)->assertDontSee('aguardando');
-        $nome === null ? $barra->assertDontSee('SLA estourado') : $barra->assertSee($nome);
+        $this->assertSame($estourados + $silenciados, app(SidebarState::class)->counts($user)['breached']);
+        $barra->assertSet('counts.breached', $menu->get('counts.breached'))->assertViewHas('badge', $estourados + $silenciados)->assertDontSee('aguardando');
+        $nome === null ? $barra->assertDontSee('atrasada') : $barra->assertSee($nome);
     }
 
     /** @return array<string, array{int, int, ?string, int}> */
@@ -49,7 +49,7 @@ class QueueItemTest extends TestCase
     {
         return [
             'sem estourado' => [0, 0, null, 1],
-            'silenciado e aguardando não entram no número' => [2, 1, '2 com SLA estourado', 3],
+            'silenciada entra no número e quem só aguarda não' => [2, 1, 'Fila 3 atrasadas', 3],
         ];
     }
 
@@ -112,7 +112,7 @@ class QueueItemTest extends TestCase
 
             $screen->dispatch($evento);
 
-            $this->assertSame([1, 0], [$screen->get('counts.waiting'), $screen->get('counts.breached')], $evento);
+            $this->assertSame(0, $screen->get('counts.breached'), $evento);
             $this->assertArrayHasKey('html', $screen->effects, $evento);
         }
     }
