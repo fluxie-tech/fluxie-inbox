@@ -6,7 +6,7 @@
     $claimOnSend = $canCompose && ! $canReply && ! $noteOnly;
     // Em triagem da Automação não há campo: a faixa da conversa já diz o que fazer, e o rodapé fica de fora.
     $inTriage = ! $canCompose && $ticket->status === \App\Enums\TicketStatus::PENDENTE;
-    // Encerrado: a faixa "Encerrado · motivo" da conversa já diz que é só leitura; o rodapé não repete.
+    // Encerrado: a faixa "Encerrada · motivo" da conversa já diz que é só leitura; o rodapé não repete.
     $footerHidden = $inTriage || $ticket->status === \App\Enums\TicketStatus::ENCERRADO;
     $ownerName = $ticket->assignee === null ? null : \Illuminate\Support\Str::before(trim($ticket->assignee->name), ' ');
 @endphp

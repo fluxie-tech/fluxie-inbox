@@ -41,7 +41,7 @@
                     {{-- A região viva é só o texto: com o botão dentro, o anúncio leria "Reabrir, botão". --}}
                     <div class="min-w-0 flex-1" role="status">
                     {{-- No celular cada frase numa linha (motivo longo reticente), para a faixa não passar de 2; o resumo fica só nos Detalhes. --}}
-                    <p><span class="max-lg:block max-lg:truncate">Encerrado{{ $closeLabel ? ' · '.$closeLabel : '' }}.</span> <span class="max-lg:block">Se o cliente escrever de novo, abre outra conversa.</span></p>
+                    <p><span class="max-lg:block max-lg:truncate">Encerrada{{ $closeLabel ? ' · '.$closeLabel : '' }}.</span> <span class="max-lg:block">Se o cliente escrever de novo, abre outra conversa.</span></p>
                     @if ($ticket->close_summary)
                         <p class="mt-0.5 max-h-16 overflow-y-auto break-words text-ink-2 max-lg:hidden">{{ $ticket->close_summary }}</p>
                     @endif
