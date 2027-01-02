@@ -98,11 +98,18 @@ document.addEventListener('alpine:init', () => {
         next() {
             this.open = true;
             this.active = stepActive(this.active, 1, this.items.length);
+            this.reveal();
         },
 
         prev() {
             this.open = true;
             this.active = stepActive(this.active, -1, this.items.length);
+            this.reveal();
+        },
+
+        /** O foco fica no campo: sem isto, a opção destacada pelas setas sai da vista na lista longa ou no painel baixo. */
+        reveal() {
+            this.$nextTick(() => document.getElementById(this.activeId)?.scrollIntoView({ block: 'nearest' }));
         },
 
         hover(index) {

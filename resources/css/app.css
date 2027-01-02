@@ -415,6 +415,12 @@ html:has([data-fixed-screen]) { overscroll-behavior-y: none; }
 @media (hover: none) {
     :is(input, textarea, select):is([class~="text-sm"], [class~="text-xs"], [class~="sm:text-sm"]) { font-size: 1rem; }
 }
+/* Filtros da Fila em tela baixa ou com zoom: o painel acaba acima da barra inferior e rola por dentro. `--popover-top` vem de popover.js. Com a lista de etiquetas aberta ele cresce, se houver tela, para ela não sair cortada. */
+#queue-filters {
+    --popover-room: max(8rem, calc(100dvh - var(--popover-top, 0px) - var(--bottom-bar-h, 0px) - 0.5rem));
+    max-height: var(--popover-room); overflow-y: auto; overscroll-behavior: contain;
+}
+#queue-filters:has([role="combobox"][aria-expanded="true"]) { min-height: min(21rem, var(--popover-room)); }
 /* "Nova conversa" da Fila no celular (Tarefa 33): com nome, 56 px de altura, radius 18, acima da barra inferior e da área segura; a lista reserva o espaço (56 + 16 de margem + 16 de folga) para o botão não cobrir o último card. */
 @media (width < 64rem) {
     .queue-fab { position: fixed; inset-inline-end: 1rem; bottom: calc(var(--bottom-bar-h) + 1rem); z-index: 20; height: 3.5rem !important; border-radius: 18px !important; box-shadow: var(--shadow-3); }
