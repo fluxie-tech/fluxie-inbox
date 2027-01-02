@@ -92,7 +92,7 @@ class InboxSlaTest extends TestCase
 
     /**
      * O card diz o estado e o tempo em texto (nunca só cor); o prazo fica na conversa e no painel, não na lista. A ordem é "Mais recente"
-     * para o divisor "Já respondidos" (que também diz "respondidos") não aparecer.
+     * para o divisor "Já respondidas" (que também diz "respondidas") não aparecer.
      *
      * @param  array<string, mixed>  $override
      * @param  list<string>  $absent

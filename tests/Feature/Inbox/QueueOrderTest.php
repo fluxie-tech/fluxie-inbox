@@ -50,7 +50,7 @@ class QueueOrderTest extends TestCase
         $this->assertSame([$respondido->id, $espera->id, $maisAntiga->id], $ids($admin->fresh()));
     }
 
-    /** Com texto na busca entram tickets da Automação, que cairiam abaixo do divisor "Já respondidos": sem busca há divisor, com busca não. */
+    /** Com texto na busca entram tickets da Automação, que cairiam abaixo do divisor "Já respondidas": sem busca há divisor, com busca não. */
     public function test_com_busca_a_fila_nao_tem_divisor_de_ja_respondidos(): void
     {
         $admin = User::factory()->admin()->create();

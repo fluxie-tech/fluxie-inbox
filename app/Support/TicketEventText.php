@@ -59,7 +59,7 @@ final class TicketEventText
         'message_in' => 'recebeu uma mensagem',
         'after_hours_reply' => 'respondeu fora do horário',
         'media_purged' => 'apagou a mídia',
-        'sla_breached' => 'deixou a conversa atrasar',
+        'sla_breached' => 'teve uma conversa atrasada',
         'message_reacted' => 'reagiu a uma mensagem',
         'message_edited' => 'editou uma mensagem',
         'message_revoked_by_agent' => 'apagou uma mensagem para todos',

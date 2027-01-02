@@ -3,6 +3,12 @@
     $name = $ticket->contact->label();
     $closed = $ticket->status === \App\Enums\TicketStatus::ENCERRADO;
     $isOwner = $ticket->assigned_user_id === auth()->id();
+    // Como no card da Fila, quem decide é o responsável: a aberta pelo celular da empresa fica em atendimento sem ninguém, e é para assumir.
+    $badge = match (true) {
+        $closed, $ticket->status === \App\Enums\TicketStatus::PENDENTE => $ticket->status,
+        $ticket->assigned_user_id === null => \App\Enums\TicketStatus::AGUARDANDO,
+        default => \App\Enums\TicketStatus::EM_ATENDIMENTO,
+    };
     $waiting = ! $closed && $ticket->waiting_since !== null;
     $slaState = $waiting && $ticket->sla_due_at !== null ? $ticket->slaState() : null;
 @endphp
@@ -21,7 +27,7 @@
         {{-- Alvo do foco ao abrir a conversa no celular (open-ticket.js), não um controle: sem anel, que no toque parecia erro. --}}
         <div data-testid="header-title" tabindex="-1" class="focus-visible:outline-none flex flex-nowrap items-center gap-x-2 text-base font-semibold text-ink max-sm:flex-wrap max-sm:gap-y-0">
             <span class="max-w-full min-w-0 truncate max-sm:basis-full max-sm:leading-5" title="{{ $name }}">{{ $name }}</span>
-            <x-status-badge :status="$ticket->status" class="shrink-0" />
+            <x-status-badge :status="$badge" class="shrink-0" data-testid="header-status" />
             @if ($ticket->auto_close_paused_at)
                 <x-keep-open-lock />
             @endif

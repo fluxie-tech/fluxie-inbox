@@ -35,7 +35,7 @@ class StatusBadgeScreensTest extends TestCase
         $this->ticket(TicketStatus::ENCERRADO, ['contact_id' => $current->contact_id, 'close_reason_id' => CloseReason::query()->where('name', 'Resolvido')->value('id')]);
 
         Livewire::actingAs(User::factory()->admin()->create())->test(ContactCard::class, ['contactId' => $current->contact_id, 'compact' => true, 'currentTicketId' => $current->id])
-            ->assertSeeText('Encerrado')
+            ->assertSeeText('Encerrada')
             ->assertSeeText('Resolvido');
     }
 }

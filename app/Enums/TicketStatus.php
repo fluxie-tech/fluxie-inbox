@@ -13,9 +13,9 @@ enum TicketStatus: string
     {
         return match ($this) {
             self::PENDENTE => 'Na automação',
-            self::AGUARDANDO => 'Aguardando',
+            self::AGUARDANDO => 'Para assumir',
             self::EM_ATENDIMENTO => 'Em atendimento',
-            self::ENCERRADO => 'Encerrado',
+            self::ENCERRADO => 'Encerrada',
         };
     }
 

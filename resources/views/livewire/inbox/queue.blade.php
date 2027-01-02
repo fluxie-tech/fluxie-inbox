@@ -141,7 +141,7 @@
         {{-- Lista plana: o divisor só aparece em "Mais urgente" e só se alguém espera resposta. --}}
         @foreach ($list as $item)
             @if ($item->id === $dividerBefore)
-                <h2 class="px-4 pt-4 pb-2 text-xs font-bold tracking-wider text-ink-2 uppercase" data-testid="queue-divider">Já respondidos · aguardam o cliente</h2>
+                <h2 class="px-4 pt-4 pb-2 text-xs font-bold tracking-wider text-ink-2 uppercase" data-testid="queue-divider">Já respondidas · aguardam o cliente</h2>
             @endif
 
             @include('livewire.inbox.queue-card')

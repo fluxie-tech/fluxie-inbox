@@ -306,7 +306,7 @@ build e o app os serve de `public/build`, então o navegador não consulta servi
   Hora, data, telefone e contador usam Onest com `tabular-nums`. A exceção é o rótulo da nota privada (`note.blade.php`),
   em mono, caixa-alta e 12 px. Nunca para texto corrido.
 - **The Twelve Floor Rule.** O piso é 12 px (`text-xs`). `ViewConventionsTest` recusa `text-[10px]`, `text-[11px]` e afins.
-- **The Quiet Caps Rule.** Caixa-alta com `tracking-wide` (ou `tracking-wider`) só em título de seção pequena (divisor "Já respondidos", blocos do
+- **The Quiet Caps Rule.** Caixa-alta com `tracking-wide` (ou `tracking-wider`) só em título de seção pequena (divisor "Já respondidas", blocos do
   editor da Automação, seções da ficha do contato). Não vai em título de página nem de painel.
 - O rótulo de autor da bolha (`author-line`) é texto comum de 12 px em 600, não mono.
 
@@ -420,7 +420,7 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
 - Fila (`queue-flip.js`): o servidor decide SE anima, em `Queue::$animate` (`App\Support\ListChange`: entrou + saiu + trocou de
   lugar; quem manteve a ordem relativa não conta): de 1 a 20 mudanças. Fica falso no primeiro desenho, com 0 mudanças (abrir um
   ticket só muda o destaque) e com mais de 20. O navegador decide o QUANDO: sem reduced-motion e com a aba à vista (aba escondida
-  troca seca). Só os cards a até 160 px da área visível e o divisor "Já respondidos" deslizam; os longe e os da aba Encerrados
+  troca seca). Só os cards a até 160 px da área visível e o divisor "Já respondidas" deslizam; os longe e os da aba Encerrados
   trocam secos, então o custo não cresce com a lista.
 - O card que sai deixa um fantasma (clone inerte, sem clique, na camada `[data-queue-ghosts]`, `wire:ignore`) que encolhe
   (`scaleY`) e esmaece; o que entra faz o inverso; o Desfazer devolve o card com a mesma entrada. Uma troca seca no meio de uma
@@ -511,7 +511,7 @@ O cabeçalho (`livewire/inbox/queue.blade.php`) é para quem está começando: c
   ela vê; supervisor e admin, todas. Silenciar cala o sino, não tira do número. A de um colega fica marcada no card, mas não conta.
 
 A ordem padrão é "mais urgente". Em Encerradas e com "Só na automação" ligado a ordem fica desabilitada, com o motivo escrito
-embaixo. Na ordem urgente, o divisor "Já respondidos · aguardam o cliente" separa quem já recebeu resposta.
+embaixo. Na ordem urgente, o divisor "Já respondidas · aguardam o cliente" separa quem já recebeu resposta.
 
 O card (`queue-card.blade.php`) tem três linhas:
 
