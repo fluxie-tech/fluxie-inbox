@@ -11,14 +11,18 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use App\Support\TicketEventText;
 use Carbon\CarbonImmutable;
+use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Concerns\ReadsTableRows;
 use Tests\TestCase;
 
 class AuditPageTest extends TestCase
 {
+    use ReadsTableRows;
     use RefreshDatabase;
 
     private ?Channel $channel = null;
@@ -68,7 +72,9 @@ class AuditPageTest extends TestCase
         $this->event('closed', $ana, ['reason' => 'manual', 'close_reason_id' => CloseReason::query()->where('name', 'Resolvido')->value('id'), 'summary' => 'Cotacao enviada'], now()->subHour());
         $this->event('claimed', $ana, null, now());
 
-        $this->page()->assertSeeInOrder(['assumiu', 'encerrou'])
+        $page = $this->page();
+        $this->assertSame([['Assumido', 'claimed'], ['Encerrado', 'closed']], array_map(fn (array $row): array => [$row[2], $row[3]], $this->rows($page)));
+        $page
             ->assertSee('Ana Atendente')->assertSee('2026-000')
             ->assertSee('Cotacao enviada')->assertSee('Resolvido');
     }
@@ -132,7 +138,7 @@ class AuditPageTest extends TestCase
         $this->assertMatchesRegularExpression('#<a href="[^"]*/inbox"[^>]*>\s*2026-000902\s*</a>#', $html);
     }
 
-    public function test_acao_aparece_como_verbo_inclusive_a_do_sla(): void
+    public function test_acao_aparece_pelo_nome_inclusive_a_do_sla(): void
     {
         $this->event('sla_breached', null, ['waiting_since' => '2026-10-30T13:00:00+00:00', 'due_at' => '2026-10-30T13:10:00+00:00']);
         $this->event('sla_alarm_muted', User::factory()->create());
@@ -140,7 +146,7 @@ class AuditPageTest extends TestCase
         $this->event('close_undone', User::factory()->create(), ['undone_event_id' => 2]);
         $this->event('reopened', User::factory()->create(), ['previous' => ['closed_at' => '2026-10-30T13:00:00+00:00']]);
 
-        $this->page()->assertSee('estourou o SLA')->assertSee('silenciou o alarme do SLA')->assertSee('desfez a transferência')->assertSee('desfez o encerramento')->assertSee('reabriu o ticket');
+        $this->assertEqualsCanonicalizing(['SLA estourado', 'Alarme do SLA silenciado', 'Transferência desfeita', 'Encerramento desfeito', 'Reaberto'], array_column($this->rows($this->page()), 2));
     }
 
     public function test_detalhe_longo_fica_recolhido_e_o_curto_aparece_direto(): void
@@ -148,12 +154,16 @@ class AuditPageTest extends TestCase
         $longo = str_repeat('Cliente pediu segunda via e prazo. ', 4);
         $this->event('closed', null, ['reason' => 'manual', 'summary' => $longo]);
 
-        $this->page()->assertSee('Ver detalhe')->assertSee(trim($longo));
+        // O começo é o resumo e o resto abre embaixo: juntos são o texto inteiro, uma vez só.
+        $html = $this->page()->assertSee('<summary', false)->html();
+        $this->assertStringContainsString('Cliente pediu segunda via e prazo. Cliente<', $html);
+        $this->assertSame(4, substr_count($html, 'segunda via e prazo'));
 
         TicketEvent::query()->delete();
         $this->event('closed', null, ['reason' => 'manual', 'summary' => 'Resolvido na hora']);
 
         $this->page()->assertDontSee('Ver detalhe')->assertSee('Resolvido na hora');
+        $this->page()->assertDontSee('<summary', false);
     }
 
     public function test_periodo_padrao_e_o_invalido_valem_sete_dias(): void
@@ -179,9 +189,69 @@ class AuditPageTest extends TestCase
     {
         $ana = User::factory()->create(['name' => 'Ana Atendente']);
 
-        $html = $this->page()->assertSee('Abriu o ticket')->html();
+        $html = $this->page()->assertSee('Ticket aberto')->html();
 
         $this->assertMatchesRegularExpression('/value="'.$ana->id.'"[^>]*>\s*Ana Atendente\s*</', $html);
+    }
+
+    public function test_sem_ator_so_diz_cliente_ou_automacao_quando_o_registro_prova(): void
+    {
+        $setor = Sector::factory()->create(['name' => 'Comercial'])->id;
+        $ana = User::factory()->create(['name' => 'Ana']);
+
+        foreach ([
+            ['message_in', null, null, 'Cliente', ''],
+            ['message_out', null, null, 'Sistema', ''],
+            ['message_out', null, $ana, 'Ana', ''],
+            ['bot_started', ['workflow_version_id' => 2], null, 'Automação', ''],
+            ['bot_abandoned', null, null, 'Automação', 'a equipe respondeu pelo celular'],
+            ['bot_ended_by_team', null, null, 'Automação', 'a equipe encaminhou durante a triagem'],
+            ['bot_handoff', ['reason' => 'sair', 'sector_id' => $setor], null, 'Automação', 'para Comercial · cliente pediu atendente'],
+            ['bot_handoff', ['reason' => 'fluxo', 'sector_id' => $setor], null, 'Automação', 'para Comercial'],
+            ['bot_handoff', ['reason' => 'sem_workflow'], null, 'Automação', 'para Fila geral · sem automação ativa'],
+            ['auto_close_warned', null, null, 'Automação', ''],
+            ['auto_close_paused', null, null, 'Sistema', ''],
+            ['transferred', [], null, 'Automação', 'para Fila geral'],
+            ['transferred', ['to_sector' => $setor], null, 'Sistema', 'de Fila geral para Comercial'],
+            ['closed', ['reason' => 'bot'], null, 'Automação', ''],
+            ['closed', ['reason' => 'inatividade'], null, 'Sistema', 'por inatividade'],
+        ] as [$type, $payload, $actor, $author, $detail]) {
+            TicketEvent::query()->delete();
+            $this->event($type, $actor, $payload);
+
+            [[, $who, , $code, $what]] = $this->rows($this->page());
+            $this->assertSame([$author, $type, $detail], [$who, $code, $what]);
+        }
+    }
+
+    public function test_filtro_agrupa_por_familia_com_os_nomes_da_coluna(): void
+    {
+        $this->event('bot_abandoned');
+        $this->event('bot_ended_by_team');
+
+        $page = $this->page();
+        $groups = [];
+        foreach (HTMLDocument::createFromString($page->html(), LIBXML_NOERROR)->querySelectorAll('optgroup') as $group) {
+            foreach ($group->querySelectorAll('option') as $option) {
+                $groups[$group->getAttribute('label')][$option->getAttribute('value')] = trim($option->textContent);
+            }
+        }
+
+        $this->assertSame(['Ticket', 'Mensagem', 'SLA', 'Etiqueta, nota e contato', 'Automação'], array_keys($groups));
+        $this->assertCount(count(TicketEventText::TYPES), array_merge(...array_values($groups)));
+
+        foreach (['bot_abandoned' => 'Triagem encerrada', 'bot_ended_by_team' => 'Triagem encerrada por encaminhamento'] as $type => $name) {
+            $this->assertSame($name, $groups['Automação'][$type]);
+            $this->assertSame([$name], array_column($this->rows($page->set('type', $type)), 2));
+        }
+    }
+
+    public function test_tipo_desconhecido_aparece_pelo_codigo_sem_quebrar_a_tela_nem_mostrar_o_payload(): void
+    {
+        $this->event('tipo_novo', null, ['coisa' => 'dado interno']);
+
+        $page = $this->page()->assertDontSee('dado interno');
+        $this->assertSame(['Sistema', 'tipo_novo', 'tipo_novo', ''], array_slice($this->rows($page)[0], 1, 4));
     }
 
     public function test_auditoria_vazia_diz_que_nao_ha_evento(): void

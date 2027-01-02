@@ -30,6 +30,7 @@ colors:
   bot: "#6440C4"
   bot-soft: "#F0EBFF"
   read: "#006A8E"
+  read-soft: "#E0F0F5"
   ink-dark: "#EEF3FA"
   ink-2-dark: "#C3CDDB"
   ink-3-dark: "#93A0B4"
@@ -58,6 +59,7 @@ colors:
   bot-dark: "#B9A4FF"
   bot-soft-dark: "#2A2147"
   read-dark: "#5CC8F0"
+  read-soft-dark: "#10303D"
 typography:
   headline:
     fontFamily: "Onest, ui-sans-serif, system-ui, sans-serif"
@@ -238,7 +240,7 @@ claro, `.dark` no escuro) com a paleta Oceano.
 - **Bolha da equipe** (`bubble-out`): azul claro. A do cliente é `surface` com borda.
 - **Automação** (`bot`): violeta no Oceano e ciano nas outras três paletas (ver "Cor do sistema"). É tudo o que a
   Automação disse ou fez.
-- **Lida** (`read`): azul-petróleo, longe do azul de ação.
+- **Lida** (`read`): azul-petróleo, longe do azul de ação. `read-soft` é o fundo dela nos ícones da Auditoria.
 - **Estado:** `ok` (verde: conectado, dentro do SLA), `warn` (âmbar: SLA a 80 %, aviso e nota privada) e `danger`
   (vermelho: SLA estourado, erro, ação destrutiva). Cada um tem a sua versão `-soft` de fundo.
 
@@ -268,6 +270,10 @@ O `ThemeTokensTest` mede os pares de cada paleta e confere o `theme-color` com o
 - Estado nunca aparece só pela cor.
 - Vermelho só para destruir, para SLA estourado e para erro.
 - Âmbar só para aviso e nota privada.
+- **Ícone colorido por família só na Auditoria** (`AuditFamily`, `x-audit-action`): quadrado de 26 px, canto `sm`, decorativo, ao lado do nome
+  da ação. `accent`: ticket e usuários; `bot`: Automação; `read`: mensagem e backup; neutro: etiqueta, nota, contato, SLA silenciado ou
+  religado, acesso, configuração e tipo desconhecido. `danger` só em SLA estourado e falha; `warn` só em login recusado, violação da CSP e
+  atualização desfeita.
 - Os pares de texto passam de 4,5:1 nos dois temas, medidos em `tests/Unit/ThemeTokensTest.php`.
 - Etiquetas têm 12 tons (`.tag-*`, enum `TagColor`). Os blocos da Automação têm 6 categorias (`--flow-cat-*`). Os
   gráficos usam `chart-1…6` em ordem fixa, com a cor seguindo a série, e o mapa de calor usa `heat-0…5`.
@@ -291,12 +297,12 @@ build e o app os serve de `public/build`, então o navegador não consulta servi
 | Botão | 14 / 20 | 500 | `flux:button` sm e base; o `xs` usa 12 / 16 |
 | Metadado | 12 / 16 | 400 a 600 | hora, selo, chip, aba, legenda, mensagem de erro |
 | Número de resumo | 24 / 32 | 600 | `x-stat`, com `tabular-nums` |
-| Código | 12 / 16 mono | 400 | protocolo, sessão, URL, versão |
+| Código | 12 / 16 mono | 400 | protocolo, sessão, URL, versão, código do evento |
 
 ### Named Rules
 
-- **The Mono Is Code Rule.** JetBrains Mono é só para código: protocolo, sessão, URL de webhook, versão, IP e nome de
-  arquivo. Conferido na revisão (nenhum teste trava desde 18/12/2026).
+- **The Mono Is Code Rule.** JetBrains Mono é só para código: protocolo, sessão, URL de webhook, versão, IP, código do evento
+  (Auditoria) e nome de arquivo. Conferido na revisão (nenhum teste trava desde 18/12/2026).
   Hora, data, telefone e contador usam Onest com `tabular-nums`. A exceção é o rótulo da nota privada (`note.blade.php`),
   em mono, caixa-alta e 12 px. Nunca para texto corrido.
 - **The Twelve Floor Rule.** O piso é 12 px (`text-xs`). `ViewConventionsTest` recusa `text-[10px]`, `text-[11px]` e afins.
@@ -567,6 +573,9 @@ aparece com mais de um canal.
   - "Desempenho por atendente" é uma lista só: a barra da mediana contra o SLA e, sob o nome, assumidos e encerrados (sem tabela
     que rola de lado). "Motivos de encerramento" e "Volume por etiqueta e por canal" usam o `x-bar-chart`.
 
+- **Auditoria:** a coluna Ação leva o nome em português e a Código, o valor gravado. De 1024 a 1279 px as colunas Código e IP se ocultam juntas e
+  os valores vão numa linha mono sob o Detalhe (`x-audit-detail`); abaixo de `lg` ficam no card.
+
 ### Inputs / Fields
 
 Campos do Flux: borda `line-strong`, fundo `surface`, canto `md` e `shadow-1`. O padrão tem 40 px; o `sm` (32 px) fica para
@@ -677,7 +686,7 @@ marcado sobe para `surface` com `shadow-1`.
 
 - Cor como única pista de estado.
 - Vermelho para ação que não destrói.
-- Termo técnico em tela de atendente.
+- Termo técnico em tela de atendente. Na Auditoria, só na coluna Código, ao lado do nome em português.
 - Fonte, ícone ou serviço de terceiros em tempo de execução.
 - Confirmação em ação que se desfaz (ideia 1: desfazer em vez de perguntar).
 - Script inline, `unsafe-eval` ou expressão do Alpine fora do subconjunto do build CSP.

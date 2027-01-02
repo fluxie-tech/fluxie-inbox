@@ -39,6 +39,7 @@
     --color-bot: #6440C4; /* Automação (violeta, longe do azul de ação) */
     --color-bot-soft: #F0EBFF; /* Fundo da bolha e do selo da Automação */
     --color-read: #006A8E; /* Tique de lida (azul-petróleo) */
+    --color-read-soft: #E0F0F5; /* Fundo do ícone de mensagem e de backup na Auditoria */
 
     /* Gráficos de Relatórios: ordem fixa, a cor segue o setor/série, nunca a posição (validado: luminosidade, croma, daltonismo, 3:1). */
     --color-chart-1: #1763D1;
@@ -538,6 +539,7 @@ ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; widt
         --color-bot: #B9A4FF;
         --color-bot-soft: #2A2147;
         --color-read: #5CC8F0;
+        --color-read-soft: #10303D;
         --color-chart-1: #4F86EC;
         --color-chart-2: #D9752A;
         --color-chart-3: #1B9C8E;

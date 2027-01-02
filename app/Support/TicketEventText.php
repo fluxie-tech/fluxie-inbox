@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\ClosedReason;
 use App\Models\TicketEvent;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
@@ -82,6 +83,15 @@ final class TicketEventText
         'contact_phone_changed' => 'corrigiu o número do contato',
     ];
 
+    /** Na Auditoria a coluna Ação leva só o nome: estes rótulos de `TYPES` já trazem quem fez ou o motivo, que lá têm coluna própria. */
+    private const AUDIT_NAMES = [
+        'bot_started' => 'Triagem iniciada',
+        'bot_abandoned' => 'Triagem encerrada',
+        'bot_ended_by_team' => 'Triagem encerrada por encaminhamento',
+        'bot_handoff' => 'Encaminhado',
+        'auto_close_warned' => 'Aviso de inatividade',
+    ];
+
     public static function verb(string $type): string
     {
         return self::VERBS[$type] ?? $type;
@@ -90,6 +100,41 @@ final class TicketEventText
     public static function label(string $type): string
     {
         return self::TYPES[$type] ?? $type;
+    }
+
+    /** O nome da ação na Auditoria, igual na coluna e no filtro. */
+    public static function auditName(string $type): string
+    {
+        return self::AUDIT_NAMES[$type] ?? self::label($type);
+    }
+
+    /** O motivo que `auditName` tirou do rótulo. Só na Auditoria: na linha do tempo o rótulo já o diz. */
+    public static function auditReason(string $type): string
+    {
+        return match ($type) {
+            'bot_abandoned' => 'a equipe respondeu pelo celular',
+            'bot_ended_by_team' => 'a equipe encaminhou durante a triagem',
+            default => '',
+        };
+    }
+
+    /**
+     * Quem fez, para a Auditoria. Sem ator gravado, só diz "Cliente" ou "Automação" quando o tipo ou o payload prova: `message_out` também
+     * vem do celular da empresa, e transferência com setor pode ser de um usuário apagado. Payload vazio só a Automação grava (`LiveQueue`).
+     */
+    public static function author(TicketEvent $event): string
+    {
+        $payload = $event->payload ?? [];
+
+        return match (true) {
+            $event->actor !== null => $event->actor->name,
+            $event->type === 'message_in' => 'Cliente',
+            str_starts_with($event->type, 'bot_'),
+            $event->type === 'auto_close_warned',
+            $event->type === 'transferred' && $payload === [],
+            $event->type === 'closed' && ($payload['reason'] ?? null) === ClosedReason::BOT->value => 'Automação',
+            default => 'Sistema',
+        };
     }
 
     /** O que aconteceu, em texto: a espera do SLA; os demais não têm detalhe aqui (o encerramento é da TicketTimeline). */

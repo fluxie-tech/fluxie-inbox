@@ -12,7 +12,7 @@ use RecursiveIteratorIterator;
 
 class ThemeTokensTest extends TestCase
 {
-    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'quote', 'danger-foreground', 'warn-foreground', 'line-strong', 'accent-hover', 'ok-soft', 'danger-soft', 'bot-soft'];
+    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'quote', 'danger-foreground', 'warn-foreground', 'line-strong', 'accent-hover', 'ok-soft', 'danger-soft', 'bot-soft', 'read-soft'];
 
     private function css(): string
     {
@@ -309,6 +309,7 @@ class ThemeTokensTest extends TestCase
             'ok sobre ok-soft' => ['ok', 'ok-soft'],
             'danger sobre danger-soft' => ['danger', 'danger-soft'],
             'bot sobre bot-soft' => ['bot', 'bot-soft'],
+            'read sobre read-soft' => ['read', 'read-soft'],
             'ink sobre bot-soft' => ['ink', 'bot-soft'],
             'accent-content sobre accent-soft (menção em nota)' => ['accent-content', 'accent-soft'],
         ];
